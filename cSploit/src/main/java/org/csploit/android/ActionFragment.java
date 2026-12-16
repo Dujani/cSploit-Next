@@ -98,6 +98,7 @@ public class ActionFragment extends Fragment {
     static final int ACTION_WIRELESS_DEBUG = 1;
     static final int ACTION_USB = 2;
     static final int ACTION_AI = 3;
+    static final int ACTION_TERMINAL = 4;
 
     static final class ModuleEntry {
         final Plugin plugin;
@@ -875,6 +876,12 @@ public class ActionFragment extends Fragment {
                 R.drawable.ic_hex_ai,
                 R.color.md_primary_dark, null, false,
                 ACTION_AI));
+        addEntry(entries, new ModuleEntry(null,
+                R.string.ui_module_terminal,
+                R.string.ui_module_terminal_desc,
+                R.drawable.ic_hex_terminal,
+                R.color.md_secondary_dark, null, false,
+                ACTION_TERMINAL));
 
         // Resto de módulos reales (Trazar ruta, Descifrador de
         // inicios de sesión, Forjador de paquetes, Router PWN y
@@ -1016,6 +1023,13 @@ public class ActionFragment extends Fragment {
                 return;
             if (entry.action == ACTION_AI) {
                 startActivity(new Intent(activity, AiActivity.class));
+                activity.overridePendingTransition(R.anim.fadeout,
+                        R.anim.fadein);
+                return;
+            }
+            if (entry.action == ACTION_TERMINAL) {
+                startActivity(new Intent(activity,
+                        TerminalActivity.class));
                 activity.overridePendingTransition(R.anim.fadeout,
                         R.anim.fadein);
                 return;

@@ -1,0 +1,1311 @@
+package org.csploit.android;
+
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.Spinner;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+
+import org.csploit.android.core.PrivilegeProvider;
+import org.csploit.android.terminal.AdbBridge;
+import org.csploit.android.terminal.DistroCatalog;
+import org.csploit.android.terminal.DistroManager;
+import org.csploit.android.terminal.RootfsInstaller;
+import org.csploit.android.terminal.ToolCatalog;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * Terminal integrada de Herramientas.
+ *
+ * Entrada manual: comandos libres en el shell de Android o dentro de
+ * una distribucion instalada, gestor de paquetes de la distribucion
+ * (apt/apk/pacman/dnf/zypper/xbps/emerge) y cualquier otra
+ * herramienta que el usuario instale con sus propios comandos (p.
+ * ej. scripts por curl que el pida). La app no descarga ni ejecuta
+ * scripts por su cuenta sin que el lo pida: solo ejecuta lo que el
+ * escribe y las instalaciones que el confirma.
+ *
+ * Entrar en una distribucion necesita proot (hoy el APK no lo
+ * incluye) o root activo con chroot. Sin ninguna de las dos cosas se
+ * dice en pantalla y la terminal ejecuta en el shell de Android, sin
+ * fingir que corre dentro de la distribucion. El comando adb lo
+ * atiende AdbBridge sobre la infraestructura ADB existente
+ * (inalambrico emparejado/autorizado y USB), en cualquier modo.
+ */
+public class TerminalActivity extends AppCompatActivity {
+
+    private static final String ACTION_USB_PERMISSION =
+            "org.csploit.android.TERMINAL_USB_PERMISSION";
+    private static final int MAX_OUTPUT_CHARS = 200000;
+
+    private DistroManager distroManager;
+    private AdbBridge adbBridge;
+    private final ExecutorService executor =
+            Executors.newSingleThreadExecutor();
+    private final AtomicBoolean installCancelled =
+            new AtomicBoolean(false);
+
+    private TextView statusView;
+    private LinearLayout installedList;
+    private Spinner toolSpinner;
+    private TextView toolInfo;
+    private LinearLayout distroList;
+    private ProgressBar installProgress;
+    private TextView installStatus;
+    private Button cancelInstallButton;
+    private Spinner modeSpinner;
+    private TextView modeInfo;
+    private TextView outputView;
+    private ScrollView outputScroll;
+    private EditText inputView;
+    private Button stopButton;
+
+    private List<DistroManager.Installed> installed =
+            new ArrayList<DistroManager.Installed>();
+    /** null = shell de Android; si no, distribucion elegida. */
+    private DistroManager.Installed selectedDistro;
+    private volatile Process currentProcess;
+    private volatile OutputStream currentStdin;
+    private volatile boolean commandRunning;
+    /** El usuario eligio entrar en una distribucion a mano. */
+    private boolean userPickedInsideMode;
+    private BroadcastReceiver usbPermissionReceiver;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setTheme(R.style.DarkTheme);
+        setContentView(R.layout.terminal);
+        distroManager = new DistroManager(this);
+        adbBridge = new AdbBridge(this,
+                new AdbBridge.UsbPermissionRequester() {
+                    @Override
+                    public void request(UsbDevice device) {
+                        requestUsbPermission(device);
+                    }
+                });
+        bindViews();
+        registerUsbPermissionReceiver();
+        setupToolSpinner();
+        refreshAll();
+        appendOutput("Terminal de cSploit. Escribe comandos libres; "
+                + "con una distribución instalada puedes entrar en "
+                + "ella (proot o root) y usar su gestor de paquetes, "
+                + "o instalar cualquier otra herramienta con tus "
+                + "propios comandos (p. ej. un script por curl que "
+                + "tú pidas). La app no descarga ni ejecuta scripts "
+                + "por su cuenta. «adb» atiende aparatos emparejados/"
+                + "autorizados por USB o inalámbrico: prueba "
+                + "«adb devices» o «adb help».");
+        if (installed.isEmpty())
+            appendOutput("Aún no hay ninguna distribución instalada: "
+                    + "elige una de la lista para instalarla. "
+                    + "Mientras tanto, el shell de Android ya funciona.");
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopCurrentProcess();
+        executor.shutdownNow();
+        if (usbPermissionReceiver != null) {
+            try {
+                unregisterReceiver(usbPermissionReceiver);
+            } catch (Exception e) {
+                // Ya desregistrado.
+            }
+        }
+        super.onDestroy();
+    }
+
+    private void bindViews() {
+        statusView = findViewById(R.id.terminalStatus);
+        installedList = findViewById(R.id.terminalInstalledList);
+        toolSpinner = findViewById(R.id.terminalToolSpinner);
+        toolInfo = findViewById(R.id.terminalToolInfo);
+        distroList = findViewById(R.id.terminalDistroList);
+        installProgress = findViewById(R.id.terminalInstallProgress);
+        installStatus = findViewById(R.id.terminalInstallStatus);
+        cancelInstallButton = findViewById(R.id.terminalCancelInstall);
+        modeSpinner = findViewById(R.id.terminalModeSpinner);
+        modeInfo = findViewById(R.id.terminalModeInfo);
+        outputView = findViewById(R.id.terminalOutput);
+        outputScroll = findViewById(R.id.terminalOutputScroll);
+        inputView = findViewById(R.id.terminalInput);
+        stopButton = findViewById(R.id.terminalStop);
+
+        findViewById(R.id.terminalBack).setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        finish();
+                    }
+                });
+        findViewById(R.id.terminalRun).setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        submitInput();
+                    }
+                });
+        inputView.setOnEditorActionListener(
+                new TextView.OnEditorActionListener() {
+                    @Override
+                    public boolean onEditorAction(TextView v, int actionId,
+                                                  KeyEvent event) {
+                        if (actionId == EditorInfo.IME_ACTION_SEND) {
+                            submitInput();
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+        stopButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                stopCurrentProcess();
+            }
+        });
+        findViewById(R.id.terminalClear).setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        outputView.setText("");
+                    }
+                });
+        findViewById(R.id.terminalRunTool).setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        runSelectedTool();
+                    }
+                });
+        cancelInstallButton.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        installCancelled.set(true);
+                        installStatus.setText(
+                                R.string.ui_terminal_cancelling);
+                    }
+                });
+        findViewById(R.id.terminalPkgUpdate).setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        packageManagerAction(true);
+                    }
+                });
+        findViewById(R.id.terminalPkgInstall).setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        packageManagerAction(false);
+                    }
+                });
+    }
+
+    // ------------------------------------------------------------------
+    // Estado, instaladas, herramientas y distribuciones
+    // ------------------------------------------------------------------
+
+    private void refreshAll() {
+        installed = distroManager.listInstalled();
+        if (selectedDistro != null) {
+            DistroManager.Installed stillThere = distroManager.find(
+                    selectedDistro.distro.id, selectedDistro.variant);
+            selectedDistro = stillThere;
+        }
+        if (selectedDistro == null && !installed.isEmpty())
+            selectedDistro = installed.get(0);
+        // Sin proot ni root no se puede entrar: por defecto el
+        // shell de Android, salvo que el usuario elija entrar a
+        // mano (entonces se le explica al ejecutar).
+        if (selectedDistro != null && !userPickedInsideMode
+                && entryMethod(selectedDistro) == null)
+            selectedDistro = null;
+        refreshStatus();
+        refreshInstalledList();
+        refreshToolInfo();
+        refreshDistroList();
+        refreshModeSpinner();
+    }
+
+    private String privilegeLabel() {
+        PrivilegeProvider.Level level = PrivilegeProvider.getLevel();
+        if (level == PrivilegeProvider.Level.ROOT)
+            return "Root activo";
+        if (level == PrivilegeProvider.Level.SHIZUKU)
+            return "Shizuku (shell, sin red cruda)";
+        return "Normal (sin privilegios)";
+    }
+
+    private void refreshStatus() {
+        File proot = distroManager.findProot(this);
+        StringBuilder builder = new StringBuilder();
+        builder.append("Modo: ").append(privilegeLabel()).append(". ");
+        builder.append(proot != null
+                ? "proot disponible: " + proot.getPath() + ". "
+                : "El APK no incluye proot todavía: entrar en una "
+                        + "distribución exige root activo (chroot); "
+                        + "sin root la terminal ejecuta en el shell "
+                        + "de Android y no se finge otra cosa. ");
+        builder.append(installed.isEmpty()
+                ? "Sin distribuciones instaladas."
+                : installed.size() + " distribución(es) instalada(s), "
+                        + "cada una aislada en su carpeta.");
+        statusView.setText(builder.toString());
+    }
+
+    private void refreshInstalledList() {
+        installedList.removeAllViews();
+        if (installed.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText(R.string.ui_terminal_none_installed);
+            installedList.addView(empty);
+            return;
+        }
+        for (final DistroManager.Installed entry : installed) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(0, dp(8), 0, dp(8));
+            TextView title = new TextView(this);
+            title.setText(entry.label() + " · "
+                    + entry.distro.family.manager);
+            title.setTextSize(15);
+            row.addView(title);
+            TextView detail = new TextView(this);
+            long usage = distroManager.diskUsageBytes(entry.rootfsDir);
+            StringBuilder text = new StringBuilder();
+            text.append(entry.rootfsDir.getPath()).append("\n≈ ")
+                    .append(formatMb(usage)).append(" en disco");
+            if (entry.pendingPackages.length > 0)
+                text.append("\nPaquetes del tamaño elegido pendientes "
+                        + "de instalar dentro: ")
+                        .append(join(entry.pendingPackages));
+            detail.setText(text.toString());
+            detail.setTextSize(12);
+            row.addView(detail);
+            LinearLayout buttons = new LinearLayout(this);
+            buttons.setOrientation(LinearLayout.HORIZONTAL);
+            Button use = new Button(this);
+            use.setText(R.string.ui_terminal_use);
+            use.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selectedDistro = entry;
+                    userPickedInsideMode = true;
+                    refreshModeSpinner();
+                    appendOutput("Distribución elegida: "
+                            + entry.label());
+                }
+            });
+            buttons.addView(use);
+            if (entry.pendingPackages.length > 0) {
+                Button pending = new Button(this);
+                pending.setText(R.string.ui_terminal_install_pending);
+                pending.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        selectedDistro = entry;
+                        refreshModeSpinner();
+                        installPendingPackages(entry);
+                    }
+                });
+                buttons.addView(pending);
+            }
+            Button delete = new Button(this);
+            delete.setText(R.string.ui_terminal_delete);
+            delete.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    confirmDelete(entry);
+                }
+            });
+            buttons.addView(delete);
+            row.addView(buttons);
+            installedList.addView(row);
+        }
+    }
+
+    private void confirmDelete(final DistroManager.Installed entry) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ui_terminal_delete)
+                .setMessage(getString(R.string.ui_terminal_delete_msg,
+                        entry.label()))
+                .setPositiveButton(R.string.yes,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog,
+                                                int which) {
+                                executor.execute(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        final boolean ok =
+                                                distroManager.delete(entry);
+                                        runOnUiThread(new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                appendOutput(ok
+                                                        ? "Borrada "
+                                                                + entry.label()
+                                                        : "No se pudo "
+                                                                + "borrar "
+                                                                + entry.label());
+                                                if (selectedDistro == entry)
+                                                    selectedDistro = null;
+                                                refreshAll();
+                                            }
+                                        });
+                                    }
+                                });
+                            }
+                        })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void setupToolSpinner() {
+        List<String> labels = new ArrayList<String>();
+        for (ToolCatalog.Tool tool : ToolCatalog.all())
+            labels.add(tool.name);
+        toolSpinner.setAdapter(new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_dropdown_item, labels));
+        toolSpinner.setOnItemSelectedListener(
+                new AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(AdapterView<?> parent,
+                                               View view, int position,
+                                               long id) {
+                        refreshToolInfo();
+                        refreshDistroList();
+                    }
+
+                    @Override
+                    public void onNothingSelected(AdapterView<?> parent) {
+                    }
+                });
+    }
+
+    private ToolCatalog.Tool selectedTool() {
+        int position = toolSpinner.getSelectedItemPosition();
+        if (position < 0 || position >= ToolCatalog.all().size())
+            return ToolCatalog.all().get(0);
+        return ToolCatalog.all().get(position);
+    }
+
+    private boolean toolCompatibleWithPrivilege(ToolCatalog.Tool tool) {
+        return tool.privilege != ToolCatalog.Privilege.ROOT_RAW
+                || PrivilegeProvider.isRootActive();
+    }
+
+    private void refreshToolInfo() {
+        ToolCatalog.Tool tool = selectedTool();
+        DistroCatalog.Distro recommended =
+                DistroCatalog.byId(tool.recommendedDistroId);
+        StringBuilder builder = new StringBuilder();
+        builder.append(tool.description).append("\n");
+        builder.append("Distribución recomendada: ")
+                .append(recommended != null ? recommended.name : "-")
+                .append(" · Tamaño recomendado: ")
+                .append(tool.recommendedVariant.label).append(" — ")
+                .append(tool.variantReason).append("\n");
+        builder.append("Dependencias: ").append(tool.dependencies)
+                .append("\n");
+        if (tool.privilege == ToolCatalog.Privilege.ROOT_RAW) {
+            builder.append(PrivilegeProvider.isRootActive()
+                    ? "Privilegio: root (red cruda), activo.\n"
+                    : "No compatible en modo "
+                            + (PrivilegeProvider.getLevel()
+                                    == PrivilegeProvider.Level.SHIZUKU
+                                    ? "Shizuku" : "Normal")
+                            + ": necesita root (red cruda, "
+                            + "CAP_NET_RAW/CAP_NET_ADMIN) y Android no "
+                            + "lo permite sin root. Shizuku corre como "
+                            + "shell y tampoco lo da.\n");
+        } else {
+            builder.append("Privilegio: usuario normal.\n");
+        }
+        if (tool.existingModule != null)
+            builder.append("Ya en cSploit: ").append(tool.existingModule)
+                    .append("\n");
+        if (tool.warning != null)
+            builder.append("Aviso: ").append(tool.warning).append("\n");
+        DistroManager.Installed compatible =
+                distroManager.compatibleInstalledFor(tool);
+        if (compatible != null)
+            builder.append("Se usará ").append(compatible.label())
+                    .append(", ya instalada, por ser compatible. "
+                            + "No se descarga nada"
+                            + (distroManager.toolPresent(compatible, tool)
+                                    ? "; la herramienta ya está dentro."
+                                    : "; falta la herramienta y se "
+                                            + "instalará solo su paquete."))
+                    .append("\n");
+        toolInfo.setText(builder.toString());
+    }
+
+    private void refreshDistroList() {
+        distroList.removeAllViews();
+        ToolCatalog.Tool tool = selectedTool();
+        for (final DistroCatalog.Distro distro : DistroCatalog.all()) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(0, dp(8), 0, dp(8));
+            TextView title = new TextView(this);
+            StringBuilder titleText = new StringBuilder(distro.name);
+            if (distro.id.equals(tool.recommendedDistroId))
+                titleText.append("  ★ recomendada para ")
+                        .append(tool.name);
+            titleText.append("  ·  ").append(distro.family.manager);
+            if (distro.installable)
+                titleText.append("  ·  ≈ ")
+                        .append(distro.baseDownloadMb)
+                        .append(" MiB de descarga base");
+            title.setText(titleText.toString());
+            title.setTextSize(15);
+            row.addView(title);
+            TextView detail = new TextView(this);
+            StringBuilder text = new StringBuilder();
+            text.append(distro.description).append("\n")
+                    .append(distro.features);
+            if (!distro.installable)
+                text.append("\nNo instalable todavía: ")
+                        .append(distro.notInstallableReason);
+            if (distro.warning != null)
+                text.append("\nAviso: ").append(distro.warning);
+            detail.setText(text.toString());
+            detail.setTextSize(12);
+            row.addView(detail);
+            if (distro.installable) {
+                Button install = new Button(this);
+                install.setText(getString(
+                        R.string.ui_terminal_install_distro,
+                        distro.name));
+                install.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        chooseVariant(distro);
+                    }
+                });
+                row.addView(install);
+            }
+            distroList.addView(row);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Instalacion de distribuciones
+    // ------------------------------------------------------------------
+
+    private void chooseVariant(final DistroCatalog.Distro distro) {
+        ToolCatalog.Tool tool = selectedTool();
+        final DistroCatalog.Variant[] variants =
+                DistroCatalog.Variant.values();
+        String[] labels = new String[variants.length];
+        int checked = 0;
+        for (int i = 0; i < variants.length; i++) {
+            StringBuilder label = new StringBuilder();
+            label.append(variants[i].label).append(" — ≈ ")
+                    .append(distro.approxDownloadMb(variants[i]))
+                    .append(" MiB de descarga");
+            if (variants[i] == DistroCatalog.Variant.MINIMA)
+                label.append(". Solo el rootfs; al ejecutar una "
+                        + "herramienta se instala solo lo necesario.");
+            else if (variants[i] == DistroCatalog.Variant.MAXIMA)
+                label.append(". Rootfs + conjunto de herramientas de "
+                        + "red/seguridad.");
+            else
+                label.append(". Suite completa"
+                        + (distro.ultraDirectUrl != null
+                                || distro.ultraListingPattern != null
+                                ? " (rootfs completo oficial)"
+                                : " de herramientas") + ".");
+            if (distro.id.equals(tool.recommendedDistroId)
+                    && variants[i] == tool.recommendedVariant) {
+                label.append(" ★ Recomendado para ").append(tool.name)
+                        .append(": ").append(tool.variantReason);
+                checked = i;
+            }
+            labels[i] = label.toString();
+        }
+        final int[] chosen = new int[]{checked};
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.ui_terminal_choose_size,
+                        distro.name))
+                .setSingleChoiceItems(labels, checked,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog,
+                                                int which) {
+                                chosen[0] = which;
+                            }
+                        })
+                .setPositiveButton(R.string.ui_terminal_install,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog,
+                                                int which) {
+                                confirmInstall(distro,
+                                        variants[chosen[0]]);
+                            }
+                        })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void confirmInstall(final DistroCatalog.Distro distro,
+                                final DistroCatalog.Variant variant) {
+        DistroManager.Installed existing =
+                distroManager.find(distro.id, variant);
+        if (existing != null) {
+            appendOutput("Se usará " + existing.label()
+                    + ", ya instalada, por ser compatible. No se "
+                    + "descarga nada.");
+            selectedDistro = existing;
+            refreshModeSpinner();
+            return;
+        }
+        String message = "Se descargará el rootfs ARM64 oficial de "
+                + distro.name + " (" + variant.label + ", ≈ "
+                + distro.approxDownloadMb(variant)
+                + " MiB; el tamaño real se comprueba al descargar) y "
+                + "se extraerá en "
+                + distroManager.rootfsDir(distro, variant).getPath()
+                + ". Ocupa en disco unas 2-3 veces la descarga. "
+                + "Mejor con Wi-Fi."
+                + (distro.extraPackages(variant).length > 0
+                        ? "\n\nLos paquetes del tamaño elegido se "
+                                + "instalan dentro con "
+                                + distro.family.manager
+                                + " cuando se pueda entrar en la "
+                                + "distribución (proot o root); si no, "
+                                + "quedan pendientes y se dice."
+                        : "");
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.ui_terminal_install_distro,
+                        distro.name))
+                .setMessage(message)
+                .setPositiveButton(R.string.ui_terminal_install,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog,
+                                                int which) {
+                                installDistro(distro, variant);
+                            }
+                        })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void installDistro(final DistroCatalog.Distro distro,
+                               final DistroCatalog.Variant variant) {
+        installCancelled.set(false);
+        installProgress.setVisibility(View.VISIBLE);
+        installProgress.setProgress(0);
+        installStatus.setVisibility(View.VISIBLE);
+        cancelInstallButton.setVisibility(View.VISIBLE);
+        installStatus.setText(getString(
+                R.string.ui_terminal_installing, distro.name));
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                File archive = new File(getCacheDir(),
+                        distro.id + "-" + variant.id + ".rootfs");
+                File partial = new File(distroManager.distrosDir(),
+                        distro.id + "-" + variant.id + ".partial");
+                File target = distroManager.rootfsDir(distro, variant);
+                try {
+                    String url = RootfsInstaller.resolveUrl(distro,
+                            variant, installCancelled);
+                    appendOutput("Descargando rootfs oficial: " + url);
+                    RootfsInstaller.Result result =
+                            RootfsInstaller.download(url, archive,
+                                    new RootfsInstaller.Progress() {
+                                        @Override
+                                        public void onProgress(
+                                                String phase, long done,
+                                                long total) {
+                                            updateInstallProgress(done,
+                                                    total);
+                                        }
+                                    }, installCancelled);
+                    appendOutput("Descarga verificada: "
+                            + result.downloadedBytes + " bytes, "
+                            + "SHA-256 " + result.sha256);
+                    RootfsInstaller.deleteRecursively(partial);
+                    RootfsInstaller.extract(archive, distro.archiveKind,
+                            partial, distroManager.symlinkCreator(),
+                            new RootfsInstaller.Progress() {
+                                @Override
+                                public void onProgress(String phase,
+                                                       long done,
+                                                       long total) {
+                                    updateInstallStatus("Extrayendo… "
+                                            + done + " archivos");
+                                }
+                            }, installCancelled, result);
+                    appendOutput("Extraídos " + result.filesExtracted
+                            + " archivos y " + result.symlinksCreated
+                            + " enlaces; omitidos "
+                            + result.skippedEntries + " (nodos de "
+                            + "dispositivo o rutas fuera del rootfs, "
+                            + "que sin root no se pueden crear).");
+                    if (!new File(partial, "etc").isDirectory())
+                        throw new java.io.IOException(
+                                "El rootfs extraído no contiene etc/: "
+                                        + "no se marca como instalado.");
+                    RootfsInstaller.deleteRecursively(target);
+                    if (!partial.renameTo(target))
+                        throw new java.io.IOException(
+                                "No se pudo mover el rootfs a su carpeta");
+                    DistroManager.Installed entry =
+                            distroManager.newInstalled(distro, variant,
+                                    target,
+                                    distro.extraPackages(variant),
+                                    result.sourceUrl, result.sha256);
+                    distroManager.writeMarker(entry);
+                    ensureAdbShim(entry);
+                    appendOutput(distro.name + " (" + variant.label
+                            + ") instalada en " + target.getPath());
+                    if (entry.pendingPackages.length > 0)
+                        appendOutput("Paquetes pendientes de instalar "
+                                + "dentro con " + distro.family.manager
+                                + ": " + join(entry.pendingPackages)
+                                + ". Se instalan al entrar en la "
+                                + "distribución (proot o root).");
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            selectedDistro = distroManager.find(
+                                    distro.id, variant);
+                            refreshAll();
+                        }
+                    });
+                } catch (Exception e) {
+                    RootfsInstaller.deleteRecursively(partial);
+                    appendOutput("Instalación de " + distro.name
+                            + " falló: " + e.getMessage());
+                } finally {
+                    archive.delete();
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            installProgress.setVisibility(View.GONE);
+                            installStatus.setVisibility(View.GONE);
+                            cancelInstallButton.setVisibility(View.GONE);
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    private void updateInstallProgress(final long done, final long total) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (total > 0)
+                    installProgress.setProgress(
+                            (int) (done * 100 / total));
+                installStatus.setText("Descargando… "
+                        + formatMb(done)
+                        + (total > 0 ? " de " + formatMb(total) : ""));
+            }
+        });
+    }
+
+    private void updateInstallStatus(final String text) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                installStatus.setText(text);
+            }
+        });
+    }
+
+    /**
+     * Shim informativo en el rootfs: el adb real es el puente de la
+     * terminal, no un binario dentro de la distribucion.
+     */
+    private void ensureAdbShim(DistroManager.Installed entry) {
+        try {
+            File binDir = new File(entry.rootfsDir, "usr/local/bin");
+            if (!binDir.exists())
+                binDir.mkdirs();
+            File shim = new File(binDir, "adb");
+            if (shim.exists())
+                return;
+            FileOutputStream out = new FileOutputStream(shim);
+            try {
+                out.write(("#!/bin/sh\n"
+                        + "echo \"adb en cSploit es un puente de la "
+                        + "Terminal (USB e inalámbrico autorizados), "
+                        + "no un binario dentro de la distribución. "
+                        + "Escribe el comando adb directamente en la "
+                        + "Terminal de cSploit: adb devices, adb "
+                        + "shell ..., adb push/pull.\"\n")
+                        .getBytes("UTF-8"));
+            } finally {
+                out.close();
+            }
+            shim.setExecutable(true, false);
+        } catch (Exception e) {
+            // El shim es informativo; si no se puede, el puente
+            // sigue atendiendo el comando adb en la terminal.
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Modo de ejecucion y consola
+    // ------------------------------------------------------------------
+
+    private void refreshModeSpinner() {
+        List<String> labels = new ArrayList<String>();
+        labels.add(getString(R.string.ui_terminal_mode_android));
+        for (DistroManager.Installed entry : installed)
+            labels.add(getString(R.string.ui_terminal_mode_inside,
+                    entry.label()));
+        modeSpinner.setAdapter(new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_dropdown_item, labels));
+        int selection = 0;
+        if (selectedDistro != null) {
+            for (int i = 0; i < installed.size(); i++)
+                if (installed.get(i).rootfsDir.equals(
+                        selectedDistro.rootfsDir))
+                    selection = i + 1;
+        }
+        modeSpinner.setSelection(selection);
+        modeSpinner.setOnItemSelectedListener(
+                new AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(AdapterView<?> parent,
+                                               View view, int position,
+                                               long id) {
+                        selectedDistro = position == 0
+                                ? null : installed.get(position - 1);
+                        userPickedInsideMode = position > 0;
+                        refreshModeInfo();
+                    }
+
+                    @Override
+                    public void onNothingSelected(AdapterView<?> parent) {
+                    }
+                });
+        refreshModeInfo();
+    }
+
+    /** Como se entra en la distribucion elegida, si se puede. */
+    private String entryMethod(DistroManager.Installed entry) {
+        if (entry == null)
+            return null;
+        if (distroManager.findProot(this) != null)
+            return "proot";
+        if (PrivilegeProvider.isRootActive())
+            return "chroot (root)";
+        return null;
+    }
+
+    private void refreshModeInfo() {
+        if (selectedDistro == null) {
+            modeInfo.setText(R.string.ui_terminal_mode_android_info);
+            return;
+        }
+        String method = entryMethod(selectedDistro);
+        if (method != null) {
+            modeInfo.setText(getString(
+                    R.string.ui_terminal_mode_inside_info,
+                    selectedDistro.label(), method,
+                    selectedDistro.distro.family.manager));
+        } else {
+            modeInfo.setText(getString(
+                    R.string.ui_terminal_mode_unavailable,
+                    selectedDistro.label()));
+        }
+    }
+
+    private void submitInput() {
+        String command = inputView.getText().toString().trim();
+        if (command.length() == 0)
+            return;
+        inputView.setText("");
+        if (commandRunning && currentStdin != null
+                && !AdbBridge.isAdbCommand(command)) {
+            // Proceso en marcha: la linea va a su entrada estandar.
+            try {
+                currentStdin.write((command + "\n").getBytes("UTF-8"));
+                currentStdin.flush();
+                appendOutput("> " + command);
+            } catch (Exception e) {
+                appendOutput("No se pudo enviar la entrada: "
+                        + e.getMessage());
+            }
+            return;
+        }
+        runCommand(command);
+    }
+
+    /**
+     * Ejecuta un comando real: puente adb, dentro de la distribucion
+     * (proot/chroot) o shell de Android, segun el modo elegido.
+     */
+    private void runCommand(String command) {
+        runCommand(command, null);
+    }
+
+    private void runCommand(final String command,
+                            final Runnable onDone) {
+        if (commandRunning) {
+            appendOutput("Ya hay un comando en marcha; deténlo con "
+                    + "el botón Detener o envíale entrada.");
+            return;
+        }
+        final DistroManager.Installed entry = selectedDistro;
+        appendOutput("$ " + command);
+        commandRunning = true;
+        stopButton.setEnabled(true);
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (AdbBridge.isAdbCommand(command)) {
+                        File base = entry != null ? entry.rootfsDir
+                                : getFilesDir();
+                        adbBridge.execute(command, base,
+                                new AdbBridge.Output() {
+                                    @Override
+                                    public void line(String text) {
+                                        appendOutput(text);
+                                    }
+                                });
+                        return;
+                    }
+                    List<String> argv = buildArgv(command, entry);
+                    if (argv == null)
+                        return;
+                    runProcess(argv, entry);
+                } catch (Exception e) {
+                    appendOutput("Error: " + e.getMessage());
+                } finally {
+                    commandRunning = false;
+                    currentProcess = null;
+                    currentStdin = null;
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            stopButton.setEnabled(false);
+                            if (onDone != null)
+                                onDone.run();
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    private List<String> buildArgv(String command,
+                                   DistroManager.Installed entry) {
+        List<String> argv = new ArrayList<String>();
+        if (entry == null) {
+            argv.add("/system/bin/sh");
+            argv.add("-c");
+            argv.add(command);
+            return argv;
+        }
+        String shell = distroManager.shellInside(entry);
+        if (shell == null) {
+            appendOutput("El rootfs de " + entry.label()
+                    + " no trae shell (/bin/sh): no se puede entrar.");
+            return null;
+        }
+        File proot = distroManager.findProot(this);
+        if (proot != null) {
+            argv.add(proot.getAbsolutePath());
+            argv.add("-r");
+            argv.add(entry.rootfsDir.getAbsolutePath());
+            argv.add("-b");
+            argv.add("/dev");
+            argv.add("-b");
+            argv.add("/proc");
+            argv.add("-b");
+            argv.add("/sys");
+            argv.add("-w");
+            argv.add("/root");
+            argv.add(shell);
+            argv.add("-c");
+            argv.add(command);
+            return argv;
+        }
+        if (PrivilegeProvider.isRootActive()) {
+            prepareChrootFiles(entry);
+            String rootfs = entry.rootfsDir.getAbsolutePath();
+            String script = "mount -t proc proc " + rootfs
+                    + "/proc 2>/dev/null; "
+                    + "mount --bind /dev " + rootfs + "/dev 2>/dev/null; "
+                    + "mount --bind /sys " + rootfs + "/sys 2>/dev/null; "
+                    + "chroot " + rootfs + " " + shell + " -c '"
+                    + command.replace("'", "'\\''") + "'; rc=$?; "
+                    + "umount " + rootfs + "/proc 2>/dev/null; "
+                    + "umount " + rootfs + "/dev 2>/dev/null; "
+                    + "umount " + rootfs + "/sys 2>/dev/null; "
+                    + "exit $rc";
+            argv.add("su");
+            argv.add("-c");
+            argv.add(script);
+            return argv;
+        }
+        appendOutput("No se puede entrar en " + entry.label()
+                + " todavía: el APK no incluye proot y no hay root "
+                + "activo para chroot. El comando NO se ejecutó "
+                + "dentro de la distribución; cambia al shell de "
+                + "Android o activa root en Ajustes.");
+        return null;
+    }
+
+    /** resolv.conf/hosts minimos para que el chroot tenga DNS. */
+    private void prepareChrootFiles(DistroManager.Installed entry) {
+        try {
+            File resolv = new File(entry.rootfsDir, "etc/resolv.conf");
+            if (!resolv.exists() || resolv.length() == 0)
+                writeText(resolv, "nameserver 1.1.1.1\n"
+                        + "nameserver 8.8.8.8\n");
+            File hosts = new File(entry.rootfsDir, "etc/hosts");
+            if (!hosts.exists() || hosts.length() == 0)
+                writeText(hosts, "127.0.0.1 localhost\n");
+        } catch (Exception e) {
+            // Si no se puede, el error de DNS saldra en la salida.
+        }
+    }
+
+    private void writeText(File file, String text) throws Exception {
+        File parent = file.getParentFile();
+        if (parent != null && !parent.exists())
+            parent.mkdirs();
+        FileOutputStream out = new FileOutputStream(file);
+        try {
+            out.write(text.getBytes("UTF-8"));
+        } finally {
+            out.close();
+        }
+    }
+
+    private void runProcess(List<String> argv,
+                            DistroManager.Installed entry)
+            throws Exception {
+        ProcessBuilder builder = new ProcessBuilder(argv);
+        builder.redirectErrorStream(true);
+        builder.directory(entry != null
+                ? entry.rootfsDir : getFilesDir());
+        builder.environment().put("TERM", "xterm");
+        builder.environment().put("HOME",
+                entry != null ? "/root" : getFilesDir().getPath());
+        if (entry != null)
+            builder.environment().put("PATH",
+                    "/usr/local/sbin:/usr/local/bin:/usr/sbin:"
+                            + "/usr/bin:/sbin:/bin");
+        Process process = builder.start();
+        currentProcess = process;
+        currentStdin = process.getOutputStream();
+        BufferedReader reader = new BufferedReader(
+                new InputStreamReader(process.getInputStream(),
+                        "UTF-8"));
+        String line;
+        while ((line = reader.readLine()) != null)
+            appendOutput(line);
+        int exit = process.waitFor();
+        appendOutput("[proceso terminado, código " + exit + "]");
+    }
+
+    private void stopCurrentProcess() {
+        Process process = currentProcess;
+        if (process == null)
+            return;
+        appendOutput("Deteniendo proceso…");
+        process.destroy();
+        if (Build.VERSION.SDK_INT >= 26) {
+            final Process target = process;
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Thread.sleep(2000);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    // Sin efecto si ya termino.
+                    target.destroyForcibly();
+                }
+            }).start();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Herramientas y gestor de paquetes
+    // ------------------------------------------------------------------
+
+    private void runSelectedTool() {
+        ToolCatalog.Tool tool = selectedTool();
+        if (!toolCompatibleWithPrivilege(tool)) {
+            appendOutput(tool.name + " no es compatible en modo "
+                    + privilegeLabel() + ": necesita root (red cruda, "
+                    + "CAP_NET_RAW/CAP_NET_ADMIN). Android no lo "
+                    + "permite sin root y Shizuku (shell) tampoco lo "
+                    + "da. Activa root en Ajustes o usa el módulo ya "
+                    + "existente de cSploit si lo hay.");
+            return;
+        }
+        DistroManager.Installed compatible =
+                distroManager.compatibleInstalledFor(tool);
+        if (compatible == null) {
+            DistroCatalog.Distro recommended =
+                    DistroCatalog.byId(tool.recommendedDistroId);
+            appendOutput("Ninguna distribución instalada es "
+                    + "compatible con " + tool.name + ". Recomendada: "
+                    + (recommended != null ? recommended.name : "-")
+                    + " en tamaño " + tool.recommendedVariant.label
+                    + " (" + tool.variantReason + ") Elígela en la "
+                    + "lista de distribuciones de abajo; la "
+                    + "recomendada va marcada con ★.");
+            if (recommended != null && recommended.installable)
+                chooseVariant(recommended);
+            return;
+        }
+        appendOutput("Se usará " + compatible.label()
+                + ", ya instalada, por ser compatible. No se descarga "
+                + "ninguna distribución.");
+        selectedDistro = compatible;
+        refreshModeSpinner();
+        if (entryMethod(compatible) == null) {
+            appendOutput("Pero no se puede entrar en "
+                    + compatible.label() + " todavía (sin proot en "
+                    + "el APK y sin root activo), así que "
+                    + tool.name + " no se ejecuta dentro. Activa "
+                    + "root en Ajustes para entrar por chroot.");
+            return;
+        }
+        if (distroManager.toolPresent(compatible, tool)) {
+            inputView.setText(tool.exampleCommand);
+            appendOutput(tool.name + " ya está dentro de "
+                    + compatible.label() + ". Comando de ejemplo "
+                    + "preparado en la entrada: edítalo y pulsa "
+                    + "Ejecutar.");
+            return;
+        }
+        String pkg = tool.packageFor(compatible.distro);
+        appendOutput("Falta " + tool.name + " dentro de "
+                + compatible.label()
+                + ": se instalará solo lo necesario (paquete "
+                + pkg + ") con " + compatible.distro.family.manager
+                + ".");
+        String prepare = DistroCatalog.prepareCommand(compatible.distro);
+        String install = DistroCatalog.installCommand(
+                compatible.distro.family, new String[]{pkg});
+        runCommand(prepare != null
+                ? prepare + "; " + install : install);
+        appendOutput("Cuando termine, ejecuta: "
+                + tool.exampleCommand);
+    }
+
+    private void installPendingPackages(
+            final DistroManager.Installed entry) {
+        if (entryMethod(entry) == null) {
+            appendOutput("No se puede entrar en " + entry.label()
+                    + " todavía (sin proot en el APK y sin root "
+                    + "activo): los paquetes siguen pendientes.");
+            return;
+        }
+        String prepare = DistroCatalog.prepareCommand(entry.distro);
+        String install = DistroCatalog.installCommand(
+                entry.distro.family, entry.pendingPackages);
+        appendOutput("Instalando paquetes del tamaño elegido en "
+                + entry.label() + " con "
+                + entry.distro.family.manager + ": "
+                + join(entry.pendingPackages));
+        // El marcador se limpia solo cuando el gestor termina y el
+        // usuario confirma que fue bien: la salida real manda.
+        runCommand(prepare != null
+                ? prepare + "; " + install : install, new Runnable() {
+            @Override
+            public void run() {
+                confirmPendingInstalled(entry);
+            }
+        });
+    }
+
+    private void confirmPendingInstalled(
+            final DistroManager.Installed entry) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ui_terminal_install_pending)
+                .setMessage(R.string.ui_terminal_pending_confirm)
+                .setPositiveButton(R.string.yes,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog,
+                                                int which) {
+                                try {
+                                    distroManager.clearPending(entry);
+                                } catch (Exception e) {
+                                    appendOutput("No se pudo "
+                                            + "actualizar el marcador: "
+                                            + e.getMessage());
+                                }
+                                refreshAll();
+                            }
+                        })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void packageManagerAction(boolean updateOnly) {
+        if (selectedDistro == null) {
+            appendOutput("El gestor de paquetes es de la "
+                    + "distribución: elige una instalada en el modo "
+                    + "de la consola. En el shell de Android puedes "
+                    + "escribir comandos libres, pero no hay "
+                    + "apt/apk/pacman/dnf/zypper/xbps/emerge.");
+            return;
+        }
+        if (entryMethod(selectedDistro) == null) {
+            appendOutput("No se puede entrar en "
+                    + selectedDistro.label() + " todavía (sin proot "
+                    + "en el APK y sin root activo), así que su "
+                    + "gestor " + selectedDistro.distro.family.manager
+                    + " aún no puede ejecutarse dentro. Activa root "
+                    + "en Ajustes para entrar por chroot.");
+            return;
+        }
+        if (updateOnly) {
+            runCommand(DistroCatalog.updateIndexCommand(
+                    selectedDistro.distro.family));
+            return;
+        }
+        final EditText input = new EditText(this);
+        input.setHint(R.string.ui_terminal_pkg_hint);
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.ui_terminal_pkg_install_in,
+                        selectedDistro.label(),
+                        selectedDistro.distro.family.manager))
+                .setView(input)
+                .setPositiveButton(R.string.ui_terminal_install,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog,
+                                                int which) {
+                                String text = input.getText()
+                                        .toString().trim();
+                                if (text.length() == 0)
+                                    return;
+                                runCommand(DistroCatalog.installCommand(
+                                        selectedDistro.distro.family,
+                                        text.split("\\s+")));
+                            }
+                        })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    // ------------------------------------------------------------------
+    // USB (permiso para el puente adb) y utilidades
+    // ------------------------------------------------------------------
+
+    private void registerUsbPermissionReceiver() {
+        usbPermissionReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (!ACTION_USB_PERMISSION.equals(intent.getAction()))
+                    return;
+                boolean granted = intent.getBooleanExtra(
+                        UsbManager.EXTRA_PERMISSION_GRANTED, false);
+                appendOutput(granted
+                        ? "Permiso USB concedido. Escribe: adb usb"
+                        : "Permiso USB denegado.");
+            }
+        };
+        ContextCompat.registerReceiver(this, usbPermissionReceiver,
+                new IntentFilter(ACTION_USB_PERMISSION),
+                ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
+
+    private void requestUsbPermission(UsbDevice device) {
+        UsbManager manager = (UsbManager) getSystemService(USB_SERVICE);
+        if (manager == null)
+            return;
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            flags |= PendingIntent.FLAG_MUTABLE;
+        PendingIntent intent = PendingIntent.getBroadcast(this, 0,
+                new Intent(ACTION_USB_PERMISSION), flags);
+        manager.requestPermission(device, intent);
+    }
+
+    private void appendOutput(final String text) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                CharSequence current = outputView.getText();
+                String next = current + text + "\n";
+                if (next.length() > MAX_OUTPUT_CHARS)
+                    next = next.substring(
+                            next.length() - MAX_OUTPUT_CHARS);
+                outputView.setText(next);
+                outputScroll.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        outputScroll.fullScroll(View.FOCUS_DOWN);
+                    }
+                });
+            }
+        });
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics()
+                .density);
+    }
+
+    private String formatMb(long bytes) {
+        return String.format(Locale.US, "%.1f MiB",
+                bytes / 1048576.0);
+    }
+
+    private String join(String[] values) {
+        StringBuilder builder = new StringBuilder();
+        for (String value : values) {
+            if (builder.length() > 0)
+                builder.append(' ');
+            builder.append(value);
+        }
+        return builder.toString();
+    }
+}
