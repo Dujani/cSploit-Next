@@ -2,9 +2,9 @@ package org.csploit.android.ai;
 
 import android.os.Build;
 
-import net.ladenthin.llama.InferenceParameters;
+import net.ladenthin.llama.parameters.InferenceParameters;
 import net.ladenthin.llama.LlamaModel;
-import net.ladenthin.llama.ModelParameters;
+import net.ladenthin.llama.parameters.ModelParameters;
 
 import java.io.File;
 import java.util.List;

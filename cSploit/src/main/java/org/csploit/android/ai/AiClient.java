@@ -28,7 +28,7 @@ public final class AiClient {
         public final String name;
         public final JSONObject arguments;
 
-        ToolCall(String id, String name, JSONObject arguments) {
+        public ToolCall(String id, String name, JSONObject arguments) {
             this.id = id;
             this.name = name;
             this.arguments = arguments;
@@ -39,7 +39,7 @@ public final class AiClient {
         public final String text;
         public final List<ToolCall> toolCalls;
 
-        Response(String text, List<ToolCall> toolCalls) {
+        public Response(String text, List<ToolCall> toolCalls) {
             this.text = text == null ? "" : text;
             this.toolCalls = toolCalls;
         }

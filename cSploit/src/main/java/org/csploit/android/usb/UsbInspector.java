@@ -70,15 +70,13 @@ public final class UsbInspector {
             case UsbConstants.USB_CLASS_MASS_STORAGE:
                 return "Almacenamiento masivo";
             case UsbConstants.USB_CLASS_STILL_IMAGE:
-                return "PTP imagen";
+                return "PTP/MTP imagen";
             case UsbConstants.USB_CLASS_PRINTER:
                 return "Impresora";
             case UsbConstants.USB_CLASS_HUB:
                 return "Hub";
             case UsbConstants.USB_CLASS_VENDOR_SPEC:
                 return "Especifico del fabricante";
-            case 6:
-                return "PTP/MTP imagen";
             default:
                 return "Clase " + usbClass;
         }

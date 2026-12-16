@@ -148,7 +148,7 @@ public final class AiTools {
                     + " (" + PrivilegeProvider.getRootState() + ")\n"
                     + "Shizuku activo: " + PrivilegeProvider.isShizukuActive()
                     + " (" + PrivilegeProvider.getShizukuState() + ")\n"
-                    + "Nivel en uso: " + PrivilegeProvider.currentLevel();
+                    + "Nivel en uso: " + PrivilegeProvider.getLevel();
         } else if ("usb_info".equals(tool)) {
             result = usbInfo(context);
         } else if ("adb_status".equals(tool)) {
