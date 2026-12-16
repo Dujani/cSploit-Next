@@ -790,7 +790,7 @@ public class MITM extends Plugin
               (
                 getString(R.string.video),
                 getString(R.string.enter_video_url),
-                "http://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                 true,
                 false,
                 MITM.this,

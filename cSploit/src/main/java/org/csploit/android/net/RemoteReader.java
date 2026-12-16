@@ -233,7 +233,9 @@ public class RemoteReader implements Runnable {
   private final Queue<Task> tasks = new LinkedList<Task>();
 
   static {
-    HttpURLConnection.setFollowRedirects(true);
+    // Fase 2: nada de seguimiento automático de redirecciones (podría
+    // bajar de https a http); se siguen a mano validando cada salto.
+    HttpURLConnection.setFollowRedirects(false);
   }
 
   private RemoteReader(String host) {
@@ -397,10 +399,43 @@ public class RemoteReader implements Runnable {
         continue;
       }
 
+      // Fase 2: la app solo descarga por https. El tráfico HTTP del
+      // objetivo en el MITM va por sockets crudos (proxy/servidores),
+      // no por aquí, así que esto no recorta la función pentest.
+      if (!"https".equalsIgnoreCase(url.getProtocol())) {
+        notifiers.execute(new Notifier(task,
+                ("Refusing non-https URL for host: " + url.getHost()).getBytes(),
+                true));
+        continue;
+      }
+
       Logger.info("fetching from host '" + url.getHost() + "'");
 
       try {
-        connection = url.openConnection();
+        URL current = url;
+        for (int redirect = 0; ; redirect++) {
+          connection = current.openConnection();
+          connection.setConnectTimeout(15000);
+          connection.setReadTimeout(30000);
+          if (connection instanceof HttpURLConnection) {
+            HttpURLConnection http = (HttpURLConnection) connection;
+            http.setInstanceFollowRedirects(false);
+            int code = http.getResponseCode();
+            if (code == 301 || code == 302 || code == 303
+                    || code == 307 || code == 308) {
+              String location = http.getHeaderField("Location");
+              http.disconnect();
+              if (location == null || redirect >= 5)
+                throw new IOException("too many redirects");
+              URL next = new URL(current, location);
+              if (!"https".equalsIgnoreCase(next.getProtocol()))
+                throw new IOException("redirect to non-https URL refused");
+              current = next;
+              continue;
+            }
+          }
+          break;
+        }
         stream = connection.getInputStream();
       } catch (IOException e) {
         if (connection != null && connection instanceof HttpURLConnection) {

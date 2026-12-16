@@ -166,7 +166,7 @@ public class ThomsonKeygen extends Keygen{
 				 */
         lenght = 2000;
       }
-      url = new URL("http://www.dsploit.net/files/RKDictionary.dic");
+      url = new URL("https://www.dsploit.net/files/RKDictionary.dic");
       URLConnection con = url.openConnection();
       con.setRequestProperty("Range", "bytes=" + totalOffset + "-");
       onlineFile = new DataInputStream(con.getInputStream());

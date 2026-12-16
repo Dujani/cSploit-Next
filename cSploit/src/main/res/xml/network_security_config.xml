@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fase 2: la app no usa cleartext para su propio tráfico
+  (actualizaciones, GitHub, fuentes de exploits: todo https, ver
+  RemoteReader y GitHubParser). El tráfico HTTP del objetivo en el
+  MITM va por sockets crudos (proxy/servidor/redirector), que no pasan
+  por esta configuración, así que la función pentest no se recorta.
+  Residual conocido: el WebView del hijacker no cargará páginas http
+  (solo https); las sesiones http se siguen capturando por el proxy.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

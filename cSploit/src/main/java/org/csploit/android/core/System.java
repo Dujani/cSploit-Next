@@ -486,7 +486,11 @@ public class System {
   public static synchronized void errorLogging(Throwable e) {
     String message = "Unknown error.",
             trace = "Unknown trace.",
-            filename = (new File(Environment.getExternalStorageDirectory().toString(), ERROR_LOG_FILENAME)).getAbsolutePath();
+            // Fase 2: el log de errores (puede llevar rutas/datos) va
+            // al directorio privado, no al almacenamiento compartido.
+            filename = (mContext != null
+                    ? new File(mContext.getFilesDir(), ERROR_LOG_FILENAME)
+                    : new File(ERROR_LOG_FILENAME)).getAbsolutePath();
 
     if (e != null) {
       if (e.getMessage() != null && !e.getMessage().isEmpty())
@@ -691,8 +695,42 @@ public class System {
     return mSessionName;
   }
 
+  /**
+   * Carpeta de EXPORTACIÓN elegida por el usuario (PREF_SAVE_PATH,
+   * almacenamiento compartido por defecto). Fase 2: ya no es donde se
+   * guardan los datos sensibles; solo es el destino cuando el usuario
+   * pide exportar explícitamente (ver exportSensitiveFile).
+   */
   public static String getStoragePath() {
     return mStoragePath;
+  }
+
+  /**
+   * Fase 2: directorio privado (filesDir/sensitive, solo propietario)
+   * para datos sensibles: sesiones (.dss/.dhs con cookies), pcap y
+   * contraseñas olfateadas. Nada de esto va ya al almacenamiento
+   * compartido por defecto.
+   */
+  public static File getSensitiveDir() throws IOException {
+    return PrivateFiles.ensurePrivateDir(
+            new File(mContext.getFilesDir(), "sensitive"));
+  }
+
+  public static String getSensitivePath() {
+    try {
+      return getSensitiveDir().getAbsolutePath();
+    } catch (IOException e) {
+      return new File(mContext.getFilesDir(), "sensitive").getAbsolutePath();
+    }
+  }
+
+  /**
+   * Fase 2 (exportación explícita): copia un fichero sensible privado
+   * a la carpeta de exportación del usuario, sin sobrescribir. Solo
+   * debe llamarse desde una acción explícita del usuario en la UI.
+   */
+  public static File exportSensitiveFile(File src) throws IOException {
+    return PrivateFiles.exportCopy(src, new File(mStoragePath));
   }
 
   public static SharedPreferences getSettings() {
@@ -818,20 +856,31 @@ public class System {
   }
 
   public static ArrayList<String> getAvailableSessionFiles() {
+    return listSessionFiles(".dss");
+  }
+
+  /**
+   * Fase 2: las sesiones viven en el directorio privado; se siguen
+   * listando las antiguas del almacenamiento compartido para poder
+   * cargarlas (lectura heredada), pero al guardar van siempre a privado.
+   */
+  private static ArrayList<String> listSessionFiles(String extension) {
     ArrayList<String> files = new ArrayList<String>();
-    File storage = new File(mStoragePath);
-
-    if (storage.exists()) {
-      String[] children = storage.list();
-
-      if (children != null && children.length > 0) {
-        for (String child : children) {
-          if (child.endsWith(".dss"))
-            files.add(child);
-        }
+    File[] dirs = new File[] {
+            new File(getSensitivePath()),
+            mStoragePath != null ? new File(mStoragePath) : null
+    };
+    for (File dir : dirs) {
+      if (dir == null || !dir.exists())
+        continue;
+      String[] children = dir.list();
+      if (children == null)
+        continue;
+      for (String child : children) {
+        if (child.endsWith(extension) && !files.contains(child))
+          files.add(child);
       }
     }
-
     return files;
   }
 
@@ -910,8 +959,30 @@ public class System {
    * canonical storage directory, which also defeats symlinks pointing out.
    */
   public static File resolveSessionFile(String name, String extension) throws IOException {
-    if (mStoragePath == null || mStoragePath.isEmpty())
-      throw new IOException("Storage path is not configured.");
+    // Fase 2: destino siempre en el directorio privado sensible.
+    return resolveSessionFileIn(getSensitiveDir(), name, extension);
+  }
+
+  /**
+   * Como resolveSessionFile pero para cargar: si el fichero no está en
+   * privado y existe uno heredado en la carpeta compartida antigua, se
+   * devuelve ese (solo lectura heredada; al guardar irá a privado).
+   */
+  public static File resolveExistingSessionFile(String name, String extension)
+          throws IOException {
+    File file = resolveSessionFile(name, extension);
+    if (file.isFile())
+      return file;
+    if (mStoragePath != null && !mStoragePath.isEmpty()) {
+      File legacy = resolveSessionFileIn(new File(mStoragePath), name, extension);
+      if (legacy.isFile())
+        return legacy;
+    }
+    return file;
+  }
+
+  private static File resolveSessionFileIn(File dir, String name, String extension)
+          throws IOException {
 
     if (name == null)
       throw new IOException("Invalid session name: name is missing.");
@@ -928,7 +999,7 @@ public class System {
       throw new IOException("Invalid session name: '" + name
         + "'. Use 1-64 letters, digits, '.', '_' or '-', without path separators.");
 
-    File storage = new File(mStoragePath).getCanonicalFile();
+    File storage = dir.getCanonicalFile();
     File file = new File(storage, base + suffix).getCanonicalFile();
 
     if (!storage.equals(file.getParentFile()))
@@ -966,6 +1037,7 @@ public class System {
            new GZIPOutputStream(new FileOutputStream(file))) {
       gzip.write(session.getBytes());
     }
+    PrivateFiles.setOwnerOnly(file);
 
     String filename = file.getPath();
     mSessionName = file.getName().substring(0,
@@ -975,25 +1047,11 @@ public class System {
   }
 
   public static ArrayList<String> getAvailableHijackerSessionFiles() {
-    ArrayList<String> files = new ArrayList<String>();
-    File storage = new File(mStoragePath);
-
-    if (storage.exists()) {
-      String[] children = storage.list();
-
-      if (children != null && children.length > 0) {
-        for (String child : children) {
-          if (child.endsWith(".dhs"))
-            files.add(child);
-        }
-      }
-    }
-
-    return files;
+    return listSessionFiles(".dhs");
   }
 
   public static void loadSession(String filename) throws Exception {
-    File file = resolveSessionFile(filename, ".dss");
+    File file = resolveExistingSessionFile(filename, ".dss");
 
     if (!file.isFile() || file.length() == 0)
       throw new Exception(filename + " does not exists or is empty.");

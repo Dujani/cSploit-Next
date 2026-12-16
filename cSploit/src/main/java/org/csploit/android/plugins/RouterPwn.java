@@ -58,7 +58,7 @@ public class RouterPwn extends Plugin{
   @Override
   public void onActionClick(Context context){
     try{
-      String uri = "http://routerpwn.com/";
+      String uri = "https://routerpwn.com/";
       Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
 
       context.startActivity(browser);

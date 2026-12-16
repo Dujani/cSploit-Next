@@ -219,7 +219,7 @@ public class Hijacker extends AppCompatActivity {
 						.get("xda_wikiUserName");
 
 				if (userid != null)
-					session.mPicture = getUserImage("http://media.xda-developers.com/customavatars/avatar"
+					session.mPicture = getUserImage("https://media.xda-developers.com/customavatars/avatar"
 							+ userid.getValue() + "_1.gif");
 
 				if (username != null)

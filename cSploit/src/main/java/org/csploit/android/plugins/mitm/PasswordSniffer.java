@@ -202,9 +202,14 @@ public class PasswordSniffer extends AppCompatActivity {
 		setContentView(R.layout.plugin_mitm_password_sniffer);
 		getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
-		mFileOutput = (new File(System.getStoragePath(), System.getSettings()
+		// Fase 2: contraseñas olfateadas al directorio privado (600),
+		// no al almacenamiento compartido. Solo el nombre base de la
+		// preferencia, sin rutas.
+		String passwordFilename = new File(System.getSettings()
 				.getString("PREF_PASSWORD_FILENAME",
-						"csploit-password-sniff.log"))).getAbsolutePath();
+						"csploit-password-sniff.log")).getName();
+		mFileOutput = (new File(System.getSensitivePath(),
+				passwordFilename)).getAbsolutePath();
 		mSniffToggleButton = (ToggleButton) findViewById(R.id.sniffToggleButton);
 		mSniffProgress = (ProgressBar) findViewById(R.id.sniffActivity);
 		mListView = (ExpandableListView) findViewById(R.id.listView);
@@ -275,7 +280,11 @@ public class PasswordSniffer extends AppCompatActivity {
 
 	private void setStartedState() {
 		try {
-			// open file in appending mode
+			// open file in appending mode, owner-only (600)
+			java.io.File outFile = new java.io.File(mFileOutput);
+			if (!outFile.exists())
+				outFile.createNewFile();
+			org.csploit.android.core.PrivateFiles.setOwnerOnly(outFile);
 			mFileWriter = new FileWriter(mFileOutput, true);
 			mBufferedWriter = new BufferedWriter(mFileWriter);
 		} catch (IOException e) {

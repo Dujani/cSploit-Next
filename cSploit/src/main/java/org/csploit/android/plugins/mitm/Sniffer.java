@@ -43,6 +43,7 @@ import org.apache.commons.compress.utils.IOUtils;
 import org.csploit.android.ActionActivity;
 import org.csploit.android.R;
 import org.csploit.android.core.Child;
+import org.csploit.android.core.Logger;
 import org.csploit.android.core.ChildManager;
 import org.csploit.android.core.System;
 import org.csploit.android.gui.dialogs.ConfirmDialog;
@@ -400,15 +401,27 @@ public class Sniffer extends AppCompatActivity implements AdapterView.OnItemClic
     }
   }
 
+  /**
+   * Fase 2: el pcap (tráfico completo del objetivo) se queda en el
+   * directorio privado sensible (600), no en el almacenamiento
+   * compartido. Sacarlo es exportación explícita del usuario
+   * (System.exportSensitiveFile / PrivateFiles.buildShareIntent).
+   */
   private void movePcapFileFromCacheToStorage() {
     File inputFile = new File(mPcapFileName);
     InputStream in = null;
     OutputStream out = null;
 
     try {
+      File dest = new File(System.getSensitiveDir(),
+              new File(mPcapFileName).getName());
       in = new FileInputStream(inputFile);
-      out = new FileOutputStream(new File(System.getStoragePath(),new File(mPcapFileName).getName()));
+      out = new FileOutputStream(dest);
       IOUtils.copy(in, out);
+      IOUtils.closeQuietly(out);
+      out = null;
+      org.csploit.android.core.PrivateFiles.setOwnerOnly(dest);
+      Logger.info("pcap saved to private storage: " + dest.getName());
     } catch (IOException e) {
       System.errorLogging(e);
     } finally {

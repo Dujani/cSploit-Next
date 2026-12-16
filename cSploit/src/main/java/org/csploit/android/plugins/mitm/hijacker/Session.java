@@ -73,6 +73,7 @@ public class Session
           new GZIPOutputStream(new FileOutputStream(file))){
       gzip.write(buffer.getBytes());
     }
+    org.csploit.android.core.PrivateFiles.setOwnerOnly(file);
 
     return file.getPath();
   }
@@ -114,7 +115,7 @@ public class Session
 
   public static Session load(String filename) throws Exception{
     Session session;
-    File file = System.resolveSessionFile(filename, ".dhs");
+    File file = System.resolveExistingSessionFile(filename, ".dhs");
 
     if(!file.isFile() || file.length() == 0)
       throw new Exception(filename + " does not exists or is empty.");
