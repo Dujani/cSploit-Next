@@ -25,13 +25,38 @@ public class MsfRpcd extends Msf {
   }
 
   /**
-   * start an MsfRpcd
-   * @param receiver  will be notified when the daemon it's ready to accept connections
+   * Start an MsfRpcd bound to loopback only.
+   *
+   * <p>Fase 2: la contraseña nunca va en argv (visible en /proc y en
+   * cualquier log del comando) ni en el entorno. Solo viaja la ruta de
+   * un fichero 600 en filesDir con la contraseña aleatoria por
+   * instalación (ver MsfCredentials).</p>
+   *
+   * <p>Contrato con el handler {@code msfrpcd} del core (frente
+   * nativo/scripts): debe aceptar {@code --password-file <ruta>}, leer
+   * la contraseña de ese fichero (una línea hex, sin registrarla en
+   * logs) y arrancar msfrpcd con ella sin exponerla en argv del
+   * proceso final si es posible (p. ej. cargando el framework en el
+   * propio proceso Ruby); si el wrapper termina ejecutando
+   * {@code msfrpcd -P ...}, la contraseña quedará visible en el argv de
+   * ese proceso para root y para el mismo uid: riesgo residual a
+   * cerrar en el frente del core. El bind debe seguir siendo
+   * 127.0.0.1 y SSL debe quedar activado (sin {@code -S}).</p>
+   *
+   * @param passwordFile ruta del fichero 600 con la contraseña
+   * @param receiver     notified when the daemon is ready
    */
-  public Child async(String user, String pswd, int port, boolean ssl, MsfRpcdReceiver receiver) throws ChildManager.ChildNotStartedException {
+  public Child async(String user, String passwordFile, int port, boolean ssl, MsfRpcdReceiver receiver) throws ChildManager.ChildNotStartedException {
+    if (user == null || !user.matches("[A-Za-z0-9._-]{1,64}"))
+      throw new IllegalArgumentException("invalid msfrpcd user");
+    if (passwordFile == null || passwordFile.contains("'")
+            || passwordFile.contains("\n") || passwordFile.contains("\r"))
+      throw new IllegalArgumentException("invalid msfrpcd password file path");
+    if (port <= 0 || port > 65535)
+      throw new IllegalArgumentException("invalid msfrpcd port");
     return async(
-            String.format("-P '%s' -U '%s' -p '%d' -a 127.0.0.1 -n %s -t Msg -f",
-            pswd, user, port, (ssl ? "" : "-S")),
+            String.format("--password-file '%s' -U '%s' -p '%d' -a 127.0.0.1 -n %s -t Msg -f",
+            passwordFile, user, port, (ssl ? "" : "-S")),
             receiver);
   }
 

@@ -6,6 +6,16 @@ import java.io.OutputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLConnection;
+import java.security.SecureRandom;
+import java.security.cert.CertificateException;
+import java.security.cert.X509Certificate;
+
+import javax.net.ssl.HostnameVerifier;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,9 +53,28 @@ public class RPCClient
   private static final Pattern 	GET_FILENAME 	= Pattern.compile("[^/]+$");
   private static final Pattern 	GET_FUNC 		= Pattern.compile("`([^']+)");
 
+  private final boolean mLoopback;
+
+  static boolean isLoopbackHost(String host) {
+    return "127.0.0.1".equals(host) || "::1".equals(host)
+            || "localhost".equalsIgnoreCase(host);
+  }
+
+  /**
+   * Fase 2: TLS obligatorio. En loopback se acepta el certificado
+   * autofirmado que msfrpcd genera por instalación (no hay CA que lo
+   * firme; el riesgo residual es un proceso local que ocupe el puerto
+   * antes que nuestro hijo, mitigado en MsfRpcdService conectando solo
+   * tras el Ready propio y con contraseña aleatoria desconocida para
+   * terceros). Fuera de loopback se usa la verificación por defecto de
+   * Android: cadena válida + hostname, sin trust managers permisivos.
+   */
   public RPCClient(final String host, final String username, final String password, final int port, final boolean ssl) throws IOException, MSFException
   {
-    u = new URL("http" + (ssl ? "s" : ""), host, port, "/api/");
+    if (!ssl)
+      throw new IOException("msfrpcd without TLS is not allowed");
+    mLoopback = isLoopbackHost(host);
+    u = new URL("https", host, port, "/api/");
 
     if(msgpack==null)
       msgpack = new MessagePack();
@@ -55,11 +84,59 @@ public class RPCClient
     mRemote = !(host.equals("127.0.0.1") || System.getNetwork().isInternal(host));
   }
 
+  private SSLSocketFactoryHolder mLoopbackTls = null;
+
+  // Holder perezoso para no crear el SSLContext en cada llamada.
+  private static class SSLSocketFactoryHolder {
+    final javax.net.ssl.SSLSocketFactory factory;
+    SSLSocketFactoryHolder() throws IOException {
+      try {
+        TrustManager[] trustManagers = new TrustManager[] {
+          new X509TrustManager() {
+            public void checkClientTrusted(X509Certificate[] chain, String authType)
+                    throws CertificateException {
+              throw new CertificateException("client certificates not accepted");
+            }
+            public void checkServerTrusted(X509Certificate[] chain, String authType)
+                    throws CertificateException {
+              // Solo loopback (ver constructor): msfrpcd local usa un
+              // certificado autofirmado generado en el dispositivo.
+              if (chain == null || chain.length == 0)
+                throw new CertificateException("empty certificate chain");
+            }
+            public X509Certificate[] getAcceptedIssuers() {
+              return new X509Certificate[0];
+            }
+          }
+        };
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(null, trustManagers, new SecureRandom());
+        factory = context.getSocketFactory();
+      } catch (Exception e) {
+        throw new IOException("cannot create loopback TLS context", e);
+      }
+    }
+  }
+
   protected void writeCall(String methodName, Object[] args) throws IOException {
     huc = u.openConnection();
+    if (huc instanceof HttpsURLConnection && mLoopback) {
+      HttpsURLConnection https = (HttpsURLConnection) huc;
+      if (mLoopbackTls == null)
+        mLoopbackTls = new SSLSocketFactoryHolder();
+      https.setSSLSocketFactory(mLoopbackTls.factory);
+      https.setHostnameVerifier(new HostnameVerifier() {
+        public boolean verify(String hostname, SSLSession session) {
+          return isLoopbackHost(hostname);
+        }
+      });
+    }
+    // Fuera de loopback: SSLSocketFactory y HostnameVerifier por
+    // defecto de Android (cadena + hostname), sin tocar.
     huc.setDoOutput(true);
     huc.setDoInput(true);
     huc.setUseCaches(false);
+    huc.setConnectTimeout(10000);
     huc.setRequestProperty("Content-Type", "binary/message-pack");
     huc.setReadTimeout(0);
     OutputStream os = huc.getOutputStream();
@@ -127,12 +204,21 @@ public class RPCClient
 			/* login to msf server */
       Map results = exec("auth.login",new Object[]{ username, password });
 
-			/* save the temp token (lasts for 5 minutes of inactivity) */
+      /* Fase 2: el token vive solo en memoria (campo de esta
+         instancia); nunca se guarda en disco ni se registra. */
+      String tempToken = results.get("token").toString();
+
+      /* generate a non-expiring token and use that */
+      results = exec("auth.token_generate", new Object[]{ tempToken });
       token = results.get("token").toString();
 
-			/* generate a non-expiring token and use that */
-      results = exec("auth.token_generate", new Object[]{ token });
-      token = results.get("token").toString();
+      /* invalidate the temporary login token right away */
+      try {
+        exec("auth.logout", new Object[]{ tempToken });
+      } catch (Exception ignored) {
+        // Si el servidor no soporta logout, el token temporal caduca
+        // solo por inactividad; el permanente sigue en memoria.
+      }
     }
     catch ( MsgpackException me)
     {
@@ -227,6 +313,23 @@ public class RPCClient
 
   public boolean isRemote() {
     return mRemote;
+  }
+
+  /**
+   * Fase 2: cierra la sesión RPC (auth.logout si el servidor lo
+   * soporta) y borra el token de memoria. Llamar al desconectar; el
+   * token no debe sobrevivir a la conexión ni copiarse a disco/logs.
+   */
+  public void close() {
+    String current = token;
+    token = null;
+    callCache.clear();
+    if (current != null) {
+      try {
+        exec("auth.logout", new Object[]{ current });
+      } catch (Exception ignored) {
+      }
+    }
   }
 
   public boolean isConnected() {

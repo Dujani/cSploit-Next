@@ -360,13 +360,13 @@
     <string name="pref_rpc_user">RPC username</string>
     <string name="pref_rpc_user_desc">Username for connect to Metasploit RPCD.</string>
     <string name="pref_rpc_pswd">RPC password</string>
-    <string name="pref_rpc_pswd_desc">Password for connect to Metasploit RPCD.</string>
+    <string name="pref_rpc_pswd_desc">Remote msfrpcd only. The local daemon uses a random per-install password; there is no default password.</string>
     <string name="pref_rpc_host">RPC host</string>
     <string name="pref_rpc_host_desc">host where the Metasploit RPC server is on</string>
     <string name="pref_rpc_port">RPC port</string>
     <string name="pref_rpc_port_desc">Port for connect to Metasploit RPCD.</string>
     <string name="pref_rpc_ssl">RPC use SSL</string>
-    <string name="pref_rpc_ssl_desc">Specify if Metasploit RPC use SSL</string>
+    <string name="pref_rpc_ssl_desc">TLS is always required: always on for the local daemon, mandatory for a remote one.</string>
     <string name="pref_msfdir">MSF directory</string>
     <string name="pref_msfdir_desc">Directory containing the Metasploit Framework.</string>
     <string name="pref_rubydir">Ruby directory</string>

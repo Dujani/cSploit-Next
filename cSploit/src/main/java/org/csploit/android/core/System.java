@@ -1067,7 +1067,11 @@ public class System {
   public static void setMsfRpc(RPCClient value) {
     if (value == mMsfRpc)
       return;
+    RPCClient old = mMsfRpc;
     mMsfRpc = value;
+    // Fase 2: al desconectar/sustituir, logout y token fuera de memoria.
+    if (old != null)
+      old.close();
     // refresh all exploits
     // NOTE: this method is usually called by the RPCServer Thread, which will not block the UI
     for (Target t : getTargets()) { // use a copy of the targets to avoid deadlocks.

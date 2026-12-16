@@ -198,7 +198,6 @@
             android:title="@string/pref_rpc_user" />
 
         <EditTextPreference
-            android:defaultValue="msf"
             android:key="MSF_RPC_PSWD"
             android:summary="@string/pref_rpc_pswd_desc"
             android:title="@string/pref_rpc_pswd" />
