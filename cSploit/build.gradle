@@ -15,6 +15,10 @@ dependencies {
     implementation 'com.googlecode.juniversalchardet:juniversalchardet:1.0.3'
     implementation 'org.tukaani:xz:1.10'
     // ACRA retirado en fase 1 (sin sender HTTP ni credenciales fijas).
+    // Shizuku API oficial (Apache-2.0), version fijada conocida buena:
+    // api + provider para el binder y el UserService de diagnostico.
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
     testImplementation 'junit:junit:4.13.2'
 }
 
@@ -38,6 +42,8 @@ android {
 
     buildFeatures {
         buildConfig true
+        // AIDL del UserService de Shizuku (IShizukuShellService).
+        aidl true
     }
 
     compileOptions {

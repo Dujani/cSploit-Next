@@ -28,6 +28,7 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 
 import org.csploit.android.core.Plugin;
+import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
 import org.csploit.android.gui.BottomNav;
 import org.csploit.android.gui.dialogs.FinishDialog;
@@ -939,6 +940,29 @@ public class ActionFragment extends Fragment {
             return;
         if (!System.checkNetworking(activity))
             return;
+
+        // MITM/PacketForger exigen root (CAP_NET_RAW/CAP_NET_ADMIN):
+        // con solo Shizuku (shell) o sin privilegios se avisa claro y
+        // no se abre el modulo fingiendo que puede funcionar.
+        if (PrivilegeProvider.requiresRoot(pluginClassName(plugin))
+                && !PrivilegeProvider.isRootActive()) {
+            new AlertDialog.Builder(activity)
+                    .setTitle(R.string.ui_requires_root_title)
+                    .setMessage(getString(R.string.ui_requires_root_msg,
+                            getString(plugin.getName())))
+                    .setPositiveButton(R.string.ui_go_settings,
+                            new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog,
+                                                    int which) {
+                                    startActivity(new Intent(activity,
+                                            SettingsUiActivity.class));
+                                }
+                            })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+            return;
+        }
 
         boolean safeMode = false;
         try {

@@ -69,6 +69,17 @@
                 android:minWidth="480dp" />
         </activity>
 
+        <!-- Shizuku (API oficial): entrega el binder del servicio
+             privilegiado a la app. El permiso INTERACT_ACROSS_USERS_FULL
+             protege el provider de apps normales, segun su guia. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <!-- suppress AndroidDomInspection -->
         <service
             android:name=".services.UpdateService"
