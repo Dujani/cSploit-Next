@@ -164,9 +164,11 @@ public final class DistroManager {
     }
 
     /**
-     * Binario proot utilizable si algun dia viene en el APK
-     * (nativeLibraryDir) o el usuario lo deja en filesDir/bin. Hoy el
-     * APK no lo incluye y esto devuelve null: se dice en la UI.
+     * Binario proot utilizable: viene en el APK como libproot.so
+     * (nativeLibraryDir, generado en compilacion desde el repo
+     * oficial de Termux; ver tools/fetch-proot.py) o el usuario lo
+     * deja en filesDir/bin. Si la compilacion no tuvo red, el APK
+     * sale sin proot y esto devuelve null: se dice en la UI.
      */
     public File findProot(Context context) {
         File nativeDir = new File(
@@ -180,6 +182,20 @@ public final class DistroManager {
         File userBin = new File(context.getFilesDir(), "bin/proot");
         if (userBin.isFile() && userBin.canExecute())
             return userBin;
+        return null;
+    }
+
+    /**
+     * Loader de proot empaquetado (libproot-loader.so). Sin el,
+     * proot no puede mapear binarios desde datos de la app (W^X,
+     * targetSdk 34); se pasa con PROOT_LOADER al lanzarlo.
+     */
+    public File findProotLoader(Context context) {
+        File nativeDir = new File(
+                context.getApplicationInfo().nativeLibraryDir);
+        File loader = new File(nativeDir, "libproot-loader.so");
+        if (loader.isFile() && loader.canExecute())
+            return loader;
         return null;
     }
 

@@ -66,6 +66,20 @@ android {
         resources {
             excludes += ['META-INF/LICENSE.txt', 'META-INF/NOTICE.txt']
         }
+        // proot y su loader viajan como librerias nativas para que
+        // Android los extraiga a nativeLibraryDir (ejecutable); con
+        // targetSdk 34 no se puede ejecutar desde filesDir (W^X).
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
+
+    sourceSets {
+        main {
+            // Generado por fetchProotArm64 desde el repo oficial de
+            // Termux (ver tools/fetch-proot.py); vacio sin red.
+            jniLibs.srcDirs += ["$buildDir/generated/prootJniLibs"]
+        }
     }
 
     lint {
@@ -108,6 +122,21 @@ android {
             }
         }
     }
+}
+
+// proot ARM64 dentro del APK (entrar en distribuciones sin root y
+// ejecutar paquetes Termux pese a W^X). Se descarga en compilacion
+// del repositorio oficial de Termux verificando SHA-256 contra su
+// indice; sin red avisa y el APK sale sin proot, sin fingirlo.
+tasks.register('fetchProotArm64', Exec) {
+    def outDir = file("$buildDir/generated/prootJniLibs/arm64-v8a")
+    outputs.dir(outDir)
+    commandLine 'python3',
+            rootProject.file('tools/fetch-proot.py').absolutePath,
+            outDir.absolutePath
+}
+tasks.named('preBuild') {
+    dependsOn 'fetchProotArm64'
 }
 
 // A release build without a keystore must fail loudly instead of silently

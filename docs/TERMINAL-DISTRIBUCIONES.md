@@ -38,21 +38,57 @@ pida). La app no descarga ni ejecuta scripts por su cuenta sin que
   modo normal/Shizuku con el motivo (CAP_NET_RAW/CAP_NET_ADMIN;
   Shizuku corre como shell y no lo da).
 
-## Entrar en la distribución: límite honesto
+## Entrar en la distribución: proot en el APK
 
-El APK **no incluye proot todavía**. Sin proot, entrar en una
-distribución exige root activo (chroot con montajes proc/dev/sys,
-resolv.conf mínimo y salida real). Si algún día el core trae proot
-en `nativeLibraryDir` (o el usuario deja uno en `filesDir/bin`), la
-terminal lo detecta y lo usa. Sin proot ni root, la UI lo dice y la
-terminal ejecuta en el shell de Android: no se finge que corre
-dentro de la distribución, y el gestor de paquetes queda pendiente
-hasta poder entrar (los paquetes del tamaño elegido se guardan como
-pendientes en el marcador de instalación).
+proot **viene dentro del APK** como librería nativa
+(`libproot.so` + `libproot-loader.so` en `nativeLibraryDir`): la
+tarea Gradle `fetchProotArm64` lo descarga en compilación del
+repositorio oficial de Termux (`packages.termux.dev`, termux-main
+aarch64), verificando el SHA-256 de cada .deb contra el índice
+Packages, y reescribe los DT_NEEDED versionados (p. ej.
+`libtalloc.so.2` -> `libtalloc.so`). Así se entra en las
+distribuciones **sin root**: proot finge ser root (ptrace) y su
+loader mapea los binarios sin execve sobre datos de la app.
 
 Nota W^X: con targetSdk 34 Android impide ejecutar binarios desde
-`filesDir`; por eso proot tiene que venir dentro del APK como
-librería nativa, no descargarse suelto.
+`filesDir`; por eso proot viaja en el APK y no se descarga suelto.
+Si la compilación no tuvo red, el APK sale sin proot, la UI lo
+dice y queda root activo (chroot) o el shell de Android: no se
+finge que corre dentro de la distribución.
+
+Qué es proot: una herramienta que usa ptrace para interceptar las
+llamadas al sistema de un proceso y hacerle creer que una carpeta
+es la raíz `/` (chroot sin root), con enlaces de /dev, /proc y
+/sys. No es una máquina virtual ni da privilegios reales: red
+cruda y modo monitor siguen necesitando root de verdad.
+
+## Repositorios de Termux
+
+La terminal es compatible con el repositorio oficial de Termux:
+`termux update` descarga el índice aarch64, `termux search`,
+`termux install <paquete>` (o `pkg install`) resuelve
+dependencias, verifica SHA-256 contra el índice y extrae el .deb
+en el prefijo propio `filesDir/termux/usr` (los paquetes vienen
+compilados para `/data/data/com.termux/files/usr`; los enlaces y
+shebangs se reescriben al prefijo propio). `termux run <comando>`
+ejecuta lo instalado enlazando con proot el prefijo propio sobre
+el oficial, para que rutas y librerías cuadren. Sin proot ni
+root, instalar funciona pero ejecutar puede fallar por W^X; el
+error real se muestra. Solo repositorio oficial termux-main
+estable; root/x11/game/science quedan fuera por ahora.
+
+## Idiomas de la aplicación
+
+Recursos `values-*` verificados el 2026-12-16: inglés base
+(821 cadenas) y 16 traducciones: árabe, checo, alemán, griego,
+español, finés, francés, croata, italiano, neerlandés, noruego,
+polaco, portugués, ruso, turco y chino simplificado. Ninguna
+está al 100 %: neerlandés/portugués/ruso/checo casi completas
+(faltan 8-14), español 689/821 (faltan 133, caen a inglés),
+griego y francés las más incompletas (531 y 539). Los textos
+nuevos de la Terminal están escritos en español en el código, no
+en recursos: esa pantalla se ve en español en cualquier idioma
+del sistema hasta que se extraigan a strings.xml.
 
 ## adb dentro de la Terminal
 
@@ -99,8 +135,9 @@ No instalables todavía (3), marcadas en la UI con el motivo:
 
 ## Pendiente
 
-- Empaquetar proot ARM64 en el APK (core moderno) para entrar sin
-  root.
+- Push y CI de la rama (sin credenciales en este frente): la CI
+  compila con red, así que ahí se verifica que fetchProotArm64
+  empaqueta proot y que todo compila.
 - Comprobación de Dujani en su RedMagic: instalar una distribución
   pequeña (Alpine/Ubuntu), entrar con root si lo tiene activo,
   gestor de paquetes, herramienta compatible reutilizando instalada

@@ -32,6 +32,7 @@ import org.csploit.android.terminal.AdbBridge;
 import org.csploit.android.terminal.DistroCatalog;
 import org.csploit.android.terminal.DistroManager;
 import org.csploit.android.terminal.RootfsInstaller;
+import org.csploit.android.terminal.TermuxRepo;
 import org.csploit.android.terminal.ToolCatalog;
 
 import java.io.BufferedReader;
@@ -71,6 +72,7 @@ public class TerminalActivity extends AppCompatActivity {
     private static final int MAX_OUTPUT_CHARS = 200000;
 
     private DistroManager distroManager;
+    private TermuxRepo termuxRepo;
     private AdbBridge adbBridge;
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
@@ -109,6 +111,7 @@ public class TerminalActivity extends AppCompatActivity {
         setTheme(R.style.DarkTheme);
         setContentView(R.layout.terminal);
         distroManager = new DistroManager(this);
+        termuxRepo = new TermuxRepo(this);
         adbBridge = new AdbBridge(this,
                 new AdbBridge.UsbPermissionRequester() {
                     @Override
@@ -128,7 +131,10 @@ public class TerminalActivity extends AppCompatActivity {
                 + "tú pidas). La app no descarga ni ejecuta scripts "
                 + "por su cuenta. «adb» atiende aparatos emparejados/"
                 + "autorizados por USB o inalámbrico: prueba "
-                + "«adb devices» o «adb help».");
+                + "«adb devices» o «adb help». Repositorios de "
+                + "Termux: «termux update», «termux install "
+                + "<paquete>» y «termux run <comando>» (o «pkg "
+                + "install <paquete>»).");
         if (installed.isEmpty())
             appendOutput("Aún no hay ninguna distribución instalada: "
                     + "elige una de la lista para instalarla. "
@@ -861,7 +867,8 @@ public class TerminalActivity extends AppCompatActivity {
             return;
         inputView.setText("");
         if (commandRunning && currentStdin != null
-                && !AdbBridge.isAdbCommand(command)) {
+                && !AdbBridge.isAdbCommand(command)
+                && !TermuxRepo.isTermuxCommand(command)) {
             // Proceso en marcha: la linea va a su entrada estandar.
             try {
                 currentStdin.write((command + "\n").getBytes("UTF-8"));
@@ -899,6 +906,10 @@ public class TerminalActivity extends AppCompatActivity {
             @Override
             public void run() {
                 try {
+                    if (TermuxRepo.isTermuxCommand(command)) {
+                        runTermuxCommand(command);
+                        return;
+                    }
                     if (AdbBridge.isAdbCommand(command)) {
                         File base = entry != null ? entry.rootfsDir
                                 : getFilesDir();
@@ -930,6 +941,74 @@ public class TerminalActivity extends AppCompatActivity {
                         }
                     });
                 }
+            }
+        });
+    }
+
+    /**
+     * Comandos termux/pkg: gestor de paquetes del repositorio
+     * oficial de Termux sobre el prefijo propio, y «termux run»
+     * para ejecutar lo instalado. Ejecutar binarios Termux exige
+     * proot empaquetado (enlaza el prefijo propio sobre
+     * /data/data/com.termux/files/usr y su loader mapea el binario
+     * pese a W^X) o root; sin eso se intenta directo y el error
+     * real de Android se muestra, sin fingir que corrio.
+     */
+    private void runTermuxCommand(String command)
+            throws Exception {
+        String trimmed = command.trim();
+        String[] parts = trimmed.split("\\s+", 3);
+        if (parts.length >= 2 && "run".equals(parts[1])) {
+            if (parts.length < 3) {
+                appendOutput("Uso: termux run <comando...>");
+                return;
+            }
+            String inner = parts[2];
+            File proot = distroManager.findProot(this);
+            List<String> argv = new ArrayList<String>();
+            if (proot != null) {
+                argv.add(proot.getAbsolutePath());
+                argv.add("-b");
+                argv.add(termuxRepo.prefixDir().getAbsolutePath()
+                        + ":" + TermuxRepo.TERMUX_PREFIX);
+                argv.add("-b");
+                argv.add("/dev");
+                argv.add("-b");
+                argv.add("/proc");
+                argv.add("-b");
+                argv.add("/sys");
+                argv.add("-w");
+                argv.add(getFilesDir().getAbsolutePath());
+                argv.add("/system/bin/sh");
+                argv.add("-c");
+                argv.add("export PATH=" + TermuxRepo.TERMUX_PREFIX
+                        + "/bin:$PATH; export LD_LIBRARY_PATH="
+                        + TermuxRepo.TERMUX_PREFIX + "/lib; "
+                        + "export PREFIX=" + TermuxRepo.TERMUX_PREFIX
+                        + "; " + inner);
+            } else {
+                appendOutput("Aviso: el APK no incluye proot y sin "
+                        + "root Android (W^X, targetSdk 34) puede "
+                        + "impedir ejecutar binarios desde datos de "
+                        + "la app; se intenta directo y el error, "
+                        + "si lo hay, es el real.");
+                argv.add("/system/bin/sh");
+                argv.add("-c");
+                argv.add("export PATH="
+                        + termuxRepo.binDir().getAbsolutePath()
+                        + ":$PATH; export LD_LIBRARY_PATH="
+                        + termuxRepo.prefixDir().getAbsolutePath()
+                        + "/lib; export PREFIX="
+                        + termuxRepo.prefixDir().getAbsolutePath()
+                        + "; " + inner);
+            }
+            runProcess(argv, null);
+            return;
+        }
+        termuxRepo.execute(command, new TermuxRepo.Output() {
+            @Override
+            public void line(String text) {
+                appendOutput(text);
             }
         });
     }
@@ -1034,6 +1113,14 @@ public class TerminalActivity extends AppCompatActivity {
             builder.environment().put("PATH",
                     "/usr/local/sbin:/usr/local/bin:/usr/sbin:"
                             + "/usr/bin:/sbin:/bin");
+        else
+            builder.environment().put("PATH",
+                    termuxRepo.binDir().getAbsolutePath()
+                            + ":/system/bin:/system/xbin");
+        File loader = distroManager.findProotLoader(this);
+        if (loader != null)
+            builder.environment().put("PROOT_LOADER",
+                    loader.getAbsolutePath());
         Process process = builder.start();
         currentProcess = process;
         currentStdin = process.getOutputStream();

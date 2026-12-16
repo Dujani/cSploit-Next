@@ -69,3 +69,4 @@ cSploit/build/
 *.key
 .env
 local.properties
+__pycache__/
