@@ -619,4 +619,24 @@
     <string name="ui_stop_scan">Stop</string>
     <string name="ui_devices_found">%1$d devices found</string>
     <string name="ui_elapsed">Elapsed: %1$s</string>
+    <string name="ui_selected_visible_hidden">%1$d visible · %2$d hidden excluded</string>
+    <string name="ui_no_visible_selected">No visible targets selected. Clear the filter or search to see the hidden selection.</string>
+    <string name="ui_no_common_actions">No common actions found</string>
+    <string name="ui_os_not_detected_sessions">Operating system not detected, so the event-log option is unavailable</string>
+    <string name="ui_msf_rpc_not_connected">MSF RPC not connected</string>
+    <string name="ui_command_returned">Command returned %1$d</string>
+    <string name="ui_rpc_channel_closed">RPC channel has been closed</string>
+    <string name="ui_command_timed_out">Command timed out</string>
+    <string name="ui_component_apk">Application (APK)</string>
+    <string name="ui_component_core">Full core</string>
+    <string name="ui_component_daemon">cSploitd daemon</string>
+    <string name="ui_component_gems">Ruby/MSF gems</string>
+    <string name="ui_component_network_radar">Network radar</string>
+    <string name="ui_component_handler">%1$s handler</string>
+    <string name="ui_component_data">%1$s data</string>
+    <string name="ui_component_data_nmap">Nmap data (services/MAC/scripts)</string>
+    <string name="ui_component_wifi_keygens">WiFi key generator data</string>
+    <string name="ui_not_installed">not installed</string>
+    <string name="ui_filter_5ghz">5 GHz</string>
+    <string name="ui_no_action_selected">No action selected</string>
 </resources>

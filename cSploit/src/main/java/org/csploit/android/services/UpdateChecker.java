@@ -24,6 +24,7 @@ import android.content.SharedPreferences;
 
 import com.github.zafarkhaja.semver.Version;
 
+import org.csploit.android.R;
 import org.csploit.android.core.*;
 import org.csploit.android.core.System;
 import org.csploit.android.net.GitHubParser;
@@ -34,6 +35,7 @@ import org.csploit.android.update.MsfUpdate;
 import org.csploit.android.update.RubyUpdate;
 import org.csploit.android.update.CompatibilityChecker;
 import org.csploit.android.update.ComponentInstaller;
+import org.csploit.android.update.ComponentNames;
 import org.csploit.android.update.ComponentRegistry;
 import org.csploit.android.update.ComponentUpdate;
 import org.csploit.android.update.ReleaseManifest;
@@ -332,17 +334,28 @@ public class UpdateChecker extends Thread
     return null;
   }
 
-  private static String summarize(
+  private String summarize(
           List<CompatibilityChecker.Decision> decisions,
           boolean withReason) {
     StringBuilder sb = new StringBuilder();
     for (CompatibilityChecker.Decision decision : decisions) {
       if (sb.length() > 0)
         sb.append('\n');
-      sb.append(withReason ? "[NO COMPATIBLE] " : "[COMPATIBLE] ")
-              .append(decision.componentId).append(": ")
+      // Nombre visible localizado + (id) entre paréntesis: el id
+      // sigue siendo la clave que parsea UpdatesSettingsActivity.
+      ComponentRegistry.Info info =
+              ComponentRegistry.get(decision.componentId);
+      String name = info != null
+              ? ComponentNames.displayName(mContext, info)
+              : decision.componentId;
+      sb.append('[').append(mContext.getString(withReason
+                      ? R.string.update_mark_incompatible
+                      : R.string.update_mark_compatible)).append("] ")
+              .append(name).append(" (").append(decision.componentId)
+              .append("): ")
               .append(decision.currentVersion == null
-                      ? "no instalado" : decision.currentVersion)
+                      ? mContext.getString(R.string.ui_not_installed)
+                      : decision.currentVersion)
               .append(" -> ").append(decision.offeredVersion);
       if (withReason && decision.reason != null)
         sb.append(" (").append(decision.reason).append(')');
