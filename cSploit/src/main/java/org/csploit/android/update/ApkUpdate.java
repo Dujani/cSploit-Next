@@ -30,7 +30,8 @@ public class ApkUpdate extends Update {
     this.version = version;
     this.mContext = context;
     name = String.format("cSploit-%s.apk", version);
-    path = String.format("%s/%s", System.getStoragePath(), name);
+    path = privateDownloadPath(context, name);
+    manifestUrl = manifestUrlFor(url);
     prompt = String.format(context.getString(R.string.new_apk_found), version);
   }
 

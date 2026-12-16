@@ -13,7 +13,8 @@ public class CoreUpdate extends Update {
     this.url = url;
     this.version = version;
     name = "core.tar.xz";
-    path = String.format("%s/%s", System.getStoragePath(), name);
+    path = privateDownloadPath(context, name);
+    manifestUrl = manifestUrlFor(url);
     archiver = Update.archiveAlgorithm.tar;
     compression = Update.compressionAlgorithm.xz;
     executableOutputDir = outputDir = System.getCorePath();

@@ -29,7 +29,7 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLServerSocketFactory;
-import javax.net.ssl.X509ExtendedKeyManager;
+import javax.net.ssl.X509KeyManager;
 import javax.security.auth.x500.X500Principal;
 
 /**
@@ -178,7 +178,7 @@ public final class DeviceTls {
     return HOST_ALIAS_PREFIX + host;
   }
 
-  private static class DeviceKeyManager extends X509ExtendedKeyManager {
+  private static class DeviceKeyManager implements X509KeyManager {
     @Override
     public String chooseServerAlias(String keyType, Principal[] issuers,
                                     java.net.Socket socket) {
@@ -191,12 +191,6 @@ public final class DeviceTls {
         return null;
       }
       return alias;
-    }
-
-    @Override
-    public String chooseEngineServerAlias(String keyType, Principal[] issuers,
-                                          javax.net.ssl.SSLEngine engine) {
-      return chooseServerAlias(keyType, issuers, null);
     }
 
     @Override

@@ -15,7 +15,8 @@ public class MsfUpdate extends Update {
     this.version =  version;
 
     name = "msf.tar.xz";
-    path = String.format("%s/%s", System.getStoragePath(), name);
+    path = privateDownloadPath(context, name);
+    manifestUrl = manifestUrlFor(url);
     outputDir = System.getMsfPath();
     executableOutputDir = ExecChecker.msf().getRoot();
     archiver = Update.archiveAlgorithm.tar;

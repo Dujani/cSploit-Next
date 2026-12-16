@@ -34,7 +34,6 @@ import org.csploit.android.update.MsfUpdate;
 import org.csploit.android.update.RubyUpdate;
 import org.csploit.android.update.Update;
 
-import java.io.File;
 
 public class UpdateChecker extends Thread
 {
@@ -204,12 +203,10 @@ public class UpdateChecker extends Thread
 
       update = new MsfUpdate(mContext, remoteUrl, remoteVerison);
 
-      File local = new File(update.path);
-
-      if (local.exists() && local.isFile() && local.canRead()) {
-        update.url = null;
-        update.version = "LOCAL_UPDATE";
-      }
+      // Fase 2: nada de reutilizar un msf.tar.xz ya presente en
+      // almacenamiento compartido (podía estar pre-plantado por otra
+      // app). Toda actualización se descarga a privado y se verifica
+      // contra su manifiesto firmado Ed25519.
 
       return update.version.equals(localVersion) ? null : update;
     } catch (Exception e) {

@@ -14,7 +14,8 @@ public class RubyUpdate extends Update {
     this.url = url;
     this.version = version;
     name = "ruby.tar.xz";
-    path = String.format("%s/%s", System.getStoragePath(), name);
+    path = privateDownloadPath(context, name);
+    manifestUrl = manifestUrlFor(url);
     archiver = Update.archiveAlgorithm.tar;
     compression = Update.compressionAlgorithm.xz;
 

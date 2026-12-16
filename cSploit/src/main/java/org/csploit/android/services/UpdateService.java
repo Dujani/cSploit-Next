@@ -45,6 +45,7 @@ import org.csploit.android.net.GitHubParser;
 import org.csploit.android.update.CoreUpdate;
 import org.csploit.android.update.MsfUpdate;
 import org.csploit.android.update.Update;
+import org.csploit.android.update.UpdateManifest;
 import org.csploit.android.update.Update.archiveAlgorithm;
 import org.csploit.android.core.System;
 import org.csploit.android.tools.Raw;
@@ -308,17 +309,15 @@ public class UpdateService extends IntentService
   }
 
   /**
-   * Fase 1: Update.path lo construyen las subclases de Update como
-   * System.getStoragePath() + "/" + nombre (nombre fijo salvo en
-   * ApkUpdate, donde interpola la versión). Aun así se exige que la ruta
-   * canonicalizada quede bajo storagePath o bajo filesDir/cacheDir
-   * propios, para que una versión/nombre con ".." o un symlink
-   * preexistente no desvíe la lectura/escritura fuera de esas raíces.
+   * Fase 2: Update.path es una ruta privada aleatoria bajo
+   * filesDir/updates (ver Update.privateDownloadPath). Se exige que la
+   * ruta canonicalizada quede bajo filesDir/cacheDir propios; el
+   * almacenamiento compartido ya no es raíz válida, para que nada
+   * pre-plantado por otra app pueda colarse como actualización.
    */
   private boolean isAllowedLocalPath(File file) throws IOException {
     String canonicalPath = file.getCanonicalPath();
     String[] roots = new String[] {
-            System.getStoragePath(),
             getFilesDir() != null ? getFilesDir().getAbsolutePath() : null,
             getCacheDir() != null ? getCacheDir().getAbsolutePath() : null
     };
@@ -644,137 +643,116 @@ public class UpdateService extends IntentService
   }
 
   /**
-   * check if mLocalFile exists.
+   * Fase 2: nunca se reutiliza un archivo ya presente. Antes, sin
+   * checksum, un archivo pre-plantado en almacenamiento compartido se
+   * aceptaba como actualización; ahora cada actualización se descarga
+   * de nuevo a una ruta privada aleatoria y se verifica contra el
+   * manifiesto firmado (SHA-256). Si quedara un archivo en la ruta de
+   * esta tarea, se borra sin leerlo.
    *
-   * @return true if file exists and match md5sum and sha1sum.
-   * @throws java.util.concurrent.CancellationException when check is cancelled by user
-   * @throws SecurityException bad file permissions
-   * @throws IOException when IOException occurs
-   * @throws java.security.NoSuchAlgorithmException when digests cannot be created
-   * @throws java.security.KeyException when file checksum fails
+   * @return siempre false (hay que descargar)
    */
-  private boolean haveLocalFile() throws CancellationException, SecurityException, IOException, NoSuchAlgorithmException, KeyException {
-
-    File file = null;
-    InputStream reader = null;
-    boolean exitForError = true;
-    // Fase 1: solo se borra en el finally un archivo cuya ruta ya se
-    // validó como propia; rechazar una ruta ajena no debe borrarla.
-    boolean mayDeleteLocalFile = false;
-
-    if(mCurrentTask.path==null)
+  private boolean haveLocalFile() throws IOException {
+    if (mCurrentTask.path == null)
       return false;
+    File file = new File(mCurrentTask.path);
+    if (!isAllowedLocalPath(file))
+      throw new SecurityException(String.format(
+              "local update file outside private directories: '%s'",
+              mCurrentTask.path));
+    if ((file.exists() || isSymbolicLink(file)) && !file.delete())
+      throw new IOException(String.format(
+              "cannot delete stale local file '%s'", mCurrentTask.path));
+    return false;
+  }
 
+  /**
+   * Fase 2: descarga y verifica el manifiesto firmado Ed25519
+   * (mCurrentTask.manifestUrl, https GitHub como la descarga) y
+   * comprueba que nombre/versión coinciden con la actualización
+   * pedida. Sin manifiesto válido no hay descarga ni instalación.
+   */
+  private UpdateManifest fetchVerifiedManifest()
+          throws IOException, KeyException {
+    if (mCurrentTask.manifestUrl == null)
+      throw new KeyException("update without signed manifest URL");
+    if (!UpdateManifest.isPublicKeyConfigured())
+      throw new KeyException(
+              "update public key not configured (TODO-DUJANI): "
+                      + "refusing unsigned updates");
+
+    URL url;
     try {
-      MessageDigest md5, sha1;
-      byte[] buffer;
+      url = new URL(mCurrentTask.manifestUrl);
+    } catch (IOException e) {
+      throw new IOException("invalid manifest URL");
+    }
+    if (!GitHubParser.isAllowedDownloadUrl(url))
+      throw new IOException("manifest URL not allowed (host: "
+              + url.getHost() + ")");
+
+    HttpURLConnection connection = null;
+    InputStream reader = null;
+    try {
+      int responseCode = -1;
+      for (int redirect = 0; ; redirect++) {
+        connection = (HttpURLConnection) url.openConnection();
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        connection.setReadTimeout(READ_TIMEOUT_MS);
+        responseCode = connection.getResponseCode();
+        if (responseCode == 301 || responseCode == 302 || responseCode == 303
+                || responseCode == 307 || responseCode == 308) {
+          if (redirect >= MAX_REDIRECTS)
+            throw new IOException("too many redirects downloading manifest");
+          String location = connection.getHeaderField("Location");
+          connection.disconnect();
+          connection = null;
+          if (location == null || location.length() == 0)
+            throw new IOException("redirect without Location downloading manifest");
+          URL next = new URL(url, location);
+          if (!GitHubParser.isAllowedDownloadUrl(next))
+            throw new IOException("manifest redirect to not allowed URL (host: "
+                    + next.getHost() + ")");
+          url = next;
+          continue;
+        }
+        break;
+      }
+      if (responseCode != 200)
+        throw new IOException("cannot download update manifest: responseCode: "
+                + responseCode);
+
+      reader = connection.getInputStream();
+      ByteArrayOutputStream content = new ByteArrayOutputStream();
+      byte[] buffer = new byte[4096];
       int read;
-      short percentage,previous_percentage;
-      long read_counter,total;
-
-      file = new File(mCurrentTask.path);
-
-      // Fase 1: la ruta canonicalizada debe quedar bajo storagePath o
-      // bajo filesDir/cacheDir; fuera de ahí se rechaza sin tocarla.
-      if(!isAllowedLocalPath(file)) {
-        exitForError = false;
-        throw new SecurityException(String.format(
-                "local update file outside allowed directories: '%s'", mCurrentTask.path));
-      }
-      mayDeleteLocalFile = true;
-
-      buffer = new byte[4096];
-      total= file.length();
-      read_counter=0;
-      previous_percentage=-1;
-
-      if(!file.exists() || !file.isFile())
-        return false;
-
-      // Fase 1: no reutilizar un enlace simbólico preexistente; la
-      // descarga legítima crea siempre un archivo regular.
-      if(isSymbolicLink(file))
-        throw new SecurityException(String.format(
-                "local update file is a symbolic link: '%s'", mCurrentTask.path));
-
-      if(!file.canWrite() || !file.canRead()) {
-        // Fase 1: nada de "chmod 777" vía shell root. Solo se intenta
-        // dar lectura/escritura al propietario; si no basta, se falla.
-        //noinspection ResultOfMethodCallIgnored
-        file.setReadable(true, true);
-        //noinspection ResultOfMethodCallIgnored
-        file.setWritable(true, true);
-        if(!file.canWrite() || !file.canRead())
-          throw new SecurityException(String.format(
-                  "bad file permissions for '%s'", mCurrentTask.path));
+      while ((read = reader.read(buffer)) != -1) {
+        content.write(buffer, 0, read);
+        if (content.size() > 8192)
+          throw new IOException("update manifest too large");
       }
 
-      if(mCurrentTask.md5!=null || mCurrentTask.sha1!=null) {
-        mBuilder.setContentTitle(getString(R.string.checking))
-                .setSmallIcon(android.R.drawable.ic_popup_sync)
-                .setContentText("")
-                .setProgress(100, 0, false)
-                .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-        mNotificationManager.notify(NOTIFICATION_ID,mBuilder.build());
+      UpdateManifest manifest =
+              UpdateManifest.parseAndVerify(content.toByteArray());
+      if (manifest == null)
+        throw new KeyException("update manifest signature verification failed");
+      if (!manifest.name.equals(mCurrentTask.name))
+        throw new KeyException("update manifest name mismatch");
+      if (mCurrentTask.version != null
+              && !manifest.version.equals(mCurrentTask.version))
+        throw new KeyException("update manifest version mismatch");
 
-        md5 = (mCurrentTask.md5!=null ? MessageDigest.getInstance("MD5") : null);
-        sha1 = (mCurrentTask.sha1!=null ? MessageDigest.getInstance("SHA-1") : null);
-
-        reader = new FileInputStream(file);
-        while (mRunning && (read = reader.read(buffer)) != -1) {
-          if(md5!=null)
-            md5.update(buffer, 0, read);
-          if(sha1!=null)
-            sha1.update(buffer, 0, read);
-
-          read_counter += read;
-
-          percentage = (short) (((double) read_counter / total) * 100);
-          if (percentage != previous_percentage) {
-            mBuilder.setProgress(100, percentage, false)
-                    .setContentInfo(percentage + "%")
-                    .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-            mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
-            previous_percentage = percentage;
-          }
-        }
-        reader.close();
-        reader = null;
-        if (!mRunning) {
-          exitForError = false;
-          throw new CancellationException("local file check cancelled");
-        }
-        if (md5!=null && !mCurrentTask.md5.equals(digest2string(md5.digest())))
-          throw new KeyException("wrong MD5");
-        if (sha1!=null && !mCurrentTask.sha1.equals(digest2string(sha1.digest())))
-          throw new KeyException("wrong SHA-1");
-        Logger.info(String.format("checksum ok: '%s'", mCurrentTask.path));
-      } else if (mCurrentTask.archiver != null) {
-        verifyArchiveIntegrity();
-      }
-      // Fase 1 (riesgo residual asumido, no romper la actualización):
-      // sin checksum se sigue reutilizando un archivo ya presente, que
-      // por defecto vive en el almacenamiento externo compartido
-      // (storagePath), donde otra app podría haberlo pre-plantado. La
-      // validación de integridad/extracción limita el daño de un archivo
-      // peligroso, pero no autentica su origen (en el caso APK ni
-      // siquiera hay archivo que validar). La corrección completa es de
-      // una fase posterior: descargar a filesDir/cacheDir privados o
-      // exigir checksum/firma antes de reutilizar.
-      Logger.info(String.format("file already exists: '%s'", mCurrentTask.path));
-      mBuilder.setSmallIcon(android.R.drawable.stat_sys_download_done)
-              .setContentTitle(getString(R.string.update_available))
-              .setContentText(getString(R.string.click_here_to_upgrade))
-              .setProgress(0, 0, false) // remove progress bar
-              .setAutoCancel(true);
-      exitForError=false;
-      return true;
+      mCurrentTask.sha256 = manifest.sha256;
+      Logger.info("update manifest verified for '" + manifest.name
+              + "' version " + manifest.version);
+      return manifest;
     } finally {
-      if(exitForError&&mayDeleteLocalFile&&file!=null&&file.exists()&&!file.delete())
-        Logger.error(String.format("cannot delete local file '%s'", mCurrentTask.path));
       try {
-        if(reader!=null)
+        if (reader != null)
           reader.close();
+        if (connection != null)
+          connection.disconnect();
       } catch (IOException e) {
         System.errorLogging(e);
       }
@@ -792,7 +770,7 @@ public class UpdateService extends IntentService
    * archivo destino. En los logs solo van host y nombre de archivo,
    * nunca la URL completa (puede llevar tokens de descarga firmados).
    *
-   * @throws KeyException when MD5 or SHA1 sum fails
+   * @throws KeyException when the signed manifest or SHA-256 fails
    * @throws IOException when IOError occurs or the URL/redirect is not allowed
    * @throws NoSuchAlgorithmException when required digest algorithm is not available
    * @throws CancellationException when user cancelled the download via notification
@@ -811,7 +789,8 @@ public class UpdateService extends IntentService
 
     try
     {
-      MessageDigest md5, sha1;
+      MessageDigest sha256;
+      UpdateManifest manifest;
       URL url;
       byte[] buffer;
       int read;
@@ -826,13 +805,15 @@ public class UpdateService extends IntentService
               .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
       mNotificationManager.notify(NOTIFICATION_ID,mBuilder.build());
 
-      md5 = (mCurrentTask.md5!=null  ? MessageDigest.getInstance("MD5") : null);
-      sha1= (mCurrentTask.sha1!=null ? MessageDigest.getInstance("SHA-1") : null);
+      // Fase 2: primero el manifiesto firmado; sin firma válida ni
+      // se descarga el archivo. El SHA-256 esperado sale de ahí.
+      manifest = fetchVerifiedManifest();
+      sha256 = MessageDigest.getInstance("SHA-256");
       buffer = new byte[4096];
       file = new File(mCurrentTask.path);
 
-      // Fase 1: el destino canonicalizado debe quedar bajo storagePath
-      // o bajo filesDir/cacheDir, igual que en haveLocalFile().
+      // Fase 2: el destino canonicalizado debe quedar bajo
+      // filesDir/cacheDir privados, igual que en haveLocalFile().
       if(!isAllowedLocalPath(file)) {
         exitForError = false;
         throw new SecurityException(String.format(
@@ -927,10 +908,7 @@ public class UpdateService extends IntentService
           throw new IOException("download of '" + file.getName() + "' exceeds "
                   + MAX_DOWNLOAD_BYTES + " bytes");
         writer.write(buffer, 0, read);
-        if(md5!=null)
-          md5.update(buffer, 0, read);
-        if(sha1!=null)
-          sha1.update(buffer, 0, read);
+        sha256.update(buffer, 0, read);
 
         if(total>0) {
           percentage = (short) (((double) downloaded / total) * 100);
@@ -954,13 +932,15 @@ public class UpdateService extends IntentService
 
       Logger.info("download finished successfully");
 
-      if( md5 != null || sha1 != null ) {
-        if (md5 != null && !mCurrentTask.md5.equals(digest2string(md5.digest()))) {
-          throw new KeyException("wrong MD5");
-        } else if (sha1 != null && !mCurrentTask.sha1.equals(digest2string(sha1.digest()))) {
-          throw new KeyException("wrong SHA-1");
-        }
-      } else if(mCurrentTask.archiver != null) {
+      // Fase 2: tamaño y SHA-256 deben coincidir con el manifiesto
+      // firmado; si no, el archivo se borra en el finally.
+      if (downloaded != manifest.size)
+        throw new KeyException("update size does not match signed manifest");
+      if (!manifest.sha256.equals(digest2string(sha256.digest())))
+        throw new KeyException("wrong SHA-256 (signed manifest mismatch)");
+      Logger.info("SHA-256 ok against signed manifest: '" + file.getName() + "'");
+
+      if(mCurrentTask.archiver != null) {
         verifyArchiveIntegrity();
       }
 
@@ -1391,6 +1371,10 @@ public class UpdateService extends IntentService
       setupNotification();
 
       mCurrentTask.errorOccurred = true;
+      if (mCurrentTask.url == null)
+        throw new KeyException(
+                "update without download URL (local pre-planted files "
+                        + "are not accepted)");
       if (!haveLocalFile())
         downloadFile();
 
