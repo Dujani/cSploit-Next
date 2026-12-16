@@ -38,6 +38,24 @@ pida). La app no descarga ni ejecuta scripts por su cuenta sin que
   modo normal/Shizuku con el motivo (CAP_NET_RAW/CAP_NET_ADMIN;
   Shizuku corre como shell y no lo da).
 
+## Detección automática del modo al abrir Terminal
+
+Al abrir Terminal se detecta el mejor modo disponible y se avisa
+en pantalla; el usuario no elige el modo de entrada:
+
+- **Root activo** → «Root detectado: se entrará con chroot,
+  privilegios reales.» chroot ya viene en el sistema, no se
+  descarga; es el único modo compatible con herramientas de red
+  cruda.
+- **Solo Shizuku** → «Sin root, con Shizuku: se entrará con proot
+  y privilegios de shell.»
+- **Normal** → «Modo normal: se entrará con proot, sin
+  privilegios.»
+
+La distribución se descarga igual en los tres modos; proot va
+dentro del APK. Si el APK salió sin proot y no hay root, se dice
+y la terminal ejecuta en el shell de Android.
+
 ## Entrar en la distribución: proot en el APK
 
 proot **viene dentro del APK** como librería nativa

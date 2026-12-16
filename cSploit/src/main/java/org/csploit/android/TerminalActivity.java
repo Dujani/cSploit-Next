@@ -31,6 +31,7 @@ import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.terminal.AdbBridge;
 import org.csploit.android.terminal.DistroCatalog;
 import org.csploit.android.terminal.DistroManager;
+import org.csploit.android.terminal.EntryMode;
 import org.csploit.android.terminal.RootfsInstaller;
 import org.csploit.android.terminal.TermuxRepo;
 import org.csploit.android.terminal.ToolCatalog;
@@ -58,10 +59,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * scripts por su cuenta sin que el lo pida: solo ejecuta lo que el
  * escribe y las instalaciones que el confirma.
  *
- * Entrar en una distribucion necesita proot (hoy el APK no lo
- * incluye) o root activo con chroot. Sin ninguna de las dos cosas se
- * dice en pantalla y la terminal ejecuta en el shell de Android, sin
- * fingir que corre dentro de la distribucion. El comando adb lo
+ * Al abrir se detecta el mejor modo disponible: root entra con
+ * chroot y privilegios reales; solo Shizuku o modo normal entran
+ * con proot, que va dentro del APK. La distribucion se descarga
+ * igual en los tres modos. Sin proot ni root se dice en pantalla
+ * y la terminal ejecuta en el shell de Android, sin fingir que
+ * corre dentro de la distribucion. El comando adb lo
  * atiende AdbBridge sobre la infraestructura ADB existente
  * (inalambrico emparejado/autorizado y USB), en cualquier modo.
  */
@@ -123,6 +126,8 @@ public class TerminalActivity extends AppCompatActivity {
         registerUsbPermissionReceiver();
         setupToolSpinner();
         refreshAll();
+        appendOutput(EntryMode.notice(privilege(),
+                distroManager.findProot(this) != null));
         appendOutput("Terminal de cSploit. Escribe comandos libres; "
                 + "con una distribución instalada puedes entrar en "
                 + "ella (proot o root) y usar su gestor de paquetes, "
@@ -268,11 +273,21 @@ public class TerminalActivity extends AppCompatActivity {
         refreshModeSpinner();
     }
 
-    private String privilegeLabel() {
+    /** Mejor modo disponible: Root > Shizuku > normal. */
+    private EntryMode.Privilege privilege() {
         PrivilegeProvider.Level level = PrivilegeProvider.getLevel();
         if (level == PrivilegeProvider.Level.ROOT)
-            return "Root activo";
+            return EntryMode.Privilege.ROOT;
         if (level == PrivilegeProvider.Level.SHIZUKU)
+            return EntryMode.Privilege.SHIZUKU;
+        return EntryMode.Privilege.NORMAL;
+    }
+
+    private String privilegeLabel() {
+        EntryMode.Privilege privilege = privilege();
+        if (privilege == EntryMode.Privilege.ROOT)
+            return "Root activo";
+        if (privilege == EntryMode.Privilege.SHIZUKU)
             return "Shizuku (shell, sin red cruda)";
         return "Normal (sin privilegios)";
     }
@@ -281,12 +296,8 @@ public class TerminalActivity extends AppCompatActivity {
         File proot = distroManager.findProot(this);
         StringBuilder builder = new StringBuilder();
         builder.append("Modo: ").append(privilegeLabel()).append(". ");
-        builder.append(proot != null
-                ? "proot disponible: " + proot.getPath() + ". "
-                : "El APK no incluye proot todavía: entrar en una "
-                        + "distribución exige root activo (chroot); "
-                        + "sin root la terminal ejecuta en el shell "
-                        + "de Android y no se finge otra cosa. ");
+        builder.append(EntryMode.notice(privilege(),
+                proot != null)).append(" ");
         builder.append(installed.isEmpty()
                 ? "Sin distribuciones instaladas."
                 : installed.size() + " distribución(es) instalada(s), "
@@ -432,8 +443,9 @@ public class TerminalActivity extends AppCompatActivity {
     }
 
     private boolean toolCompatibleWithPrivilege(ToolCatalog.Tool tool) {
+        // Red cruda solo con root; Shizuku (shell) no lo da.
         return tool.privilege != ToolCatalog.Privilege.ROOT_RAW
-                || PrivilegeProvider.isRootActive();
+                || EntryMode.rawNetworkCompatible(privilege());
     }
 
     private void refreshToolInfo() {
@@ -832,15 +844,15 @@ public class TerminalActivity extends AppCompatActivity {
         refreshModeInfo();
     }
 
-    /** Como se entra en la distribucion elegida, si se puede. */
+    /**
+     * Como se entra en la distribucion elegida, si se puede:
+     * deteccion automatica del mejor modo, root con chroot primero.
+     */
     private String entryMethod(DistroManager.Installed entry) {
         if (entry == null)
             return null;
-        if (distroManager.findProot(this) != null)
-            return "proot";
-        if (PrivilegeProvider.isRootActive())
-            return "chroot (root)";
-        return null;
+        return EntryMode.label(EntryMode.method(privilege(),
+                distroManager.findProot(this) != null));
     }
 
     private void refreshModeInfo() {
@@ -1028,25 +1040,9 @@ public class TerminalActivity extends AppCompatActivity {
                     + " no trae shell (/bin/sh): no se puede entrar.");
             return null;
         }
-        File proot = distroManager.findProot(this);
-        if (proot != null) {
-            argv.add(proot.getAbsolutePath());
-            argv.add("-r");
-            argv.add(entry.rootfsDir.getAbsolutePath());
-            argv.add("-b");
-            argv.add("/dev");
-            argv.add("-b");
-            argv.add("/proc");
-            argv.add("-b");
-            argv.add("/sys");
-            argv.add("-w");
-            argv.add("/root");
-            argv.add(shell);
-            argv.add("-c");
-            argv.add(command);
-            return argv;
-        }
-        if (PrivilegeProvider.isRootActive()) {
+        if (EntryMode.method(privilege(),
+                distroManager.findProot(this) != null)
+                == EntryMode.Method.CHROOT) {
             prepareChrootFiles(entry);
             String rootfs = entry.rootfsDir.getAbsolutePath();
             String script = "mount -t proc proc " + rootfs
@@ -1062,6 +1058,25 @@ public class TerminalActivity extends AppCompatActivity {
             argv.add("su");
             argv.add("-c");
             argv.add(script);
+            return argv;
+        }
+        File proot = distroManager.findProot(this);
+        if (proot != null && EntryMode.method(privilege(), true)
+                == EntryMode.Method.PROOT) {
+            argv.add(proot.getAbsolutePath());
+            argv.add("-r");
+            argv.add(entry.rootfsDir.getAbsolutePath());
+            argv.add("-b");
+            argv.add("/dev");
+            argv.add("-b");
+            argv.add("/proc");
+            argv.add("-b");
+            argv.add("/sys");
+            argv.add("-w");
+            argv.add("/root");
+            argv.add(shell);
+            argv.add("-c");
+            argv.add(command);
             return argv;
         }
         appendOutput("No se puede entrar en " + entry.label()
