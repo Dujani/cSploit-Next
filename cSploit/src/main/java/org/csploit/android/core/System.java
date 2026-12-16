@@ -539,7 +539,7 @@ public class System {
 
   public static String getPlatform() {
     int api = Build.VERSION.SDK_INT;
-    String abi = Build.CPU_ABI;
+    String abi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown";
 
     return String.format("android%d.%s", api, abi);
   }
@@ -547,17 +547,17 @@ public class System {
   public static String getCompatiblePlatform() {
     int api = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN ?
             Build.VERSION_CODES.JELLY_BEAN : Build.VERSION_CODES.GINGERBREAD);
-    String abi = Build.CPU_ABI;
+    String abi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown";
 
     return String.format("android%d.%s", api, abi);
   }
 
   public static boolean isARM() {
-    String abi = Build.CPU_ABI;
+    String abi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown";
 
-    Logger.debug("Build.CPU_ABI = " + abi);
+    Logger.debug("primary ABI = " + abi);
 
-    return Build.CPU_ABI.toLowerCase().startsWith("armeabi");
+    return abi.startsWith("arm64") || abi.startsWith("armeabi");
   }
 
   public static synchronized void setCustomData(Object data) {

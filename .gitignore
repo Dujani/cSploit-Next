@@ -60,3 +60,12 @@ cSploit/build/
 # PDT-specific
 .buildpath
 /obj
+
+# Secrets / signing material
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+.env
+local.properties
