@@ -43,7 +43,21 @@ public final class AiActionParser {
                 actions.add(new Action(tool,
                         arguments == null ? new JSONObject() : arguments));
             } catch (Exception ignored) {
-                // Bloque invalido: no se ejecuta nada.
+                // Respaldo: extraer solo el nombre de herramienta
+                // conocida; argumentos vacios, nunca inventados.
+                Matcher toolMatcher = Pattern.compile(
+                        "\"tool\"\\s*:\\s*\"([^\"]+)\"")
+                        .matcher(matcher.group(1));
+                if (toolMatcher.find()
+                        && AiTools.isKnownTool(toolMatcher.group(1).trim())) {
+                    try {
+                        actions.add(new Action(
+                                toolMatcher.group(1).trim(),
+                                new JSONObject()));
+                    } catch (Exception ignoredAgain) {
+                        // Sin JSON usable no se ejecuta nada.
+                    }
+                }
             }
         }
         return actions;
