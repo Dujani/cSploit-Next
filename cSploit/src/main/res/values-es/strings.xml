@@ -567,7 +567,6 @@
     <string name="ui_module_mitm">MitM</string>
     <string name="ui_module_mitm_desc">ARP Spoofing</string>
 
-    <string name="ui_theme">Tema</string>
     <string name="ui_theme_dark_value">Oscuro · Material 3</string>
     <string name="ui_theme_light_value">Claro · Material 3</string>
     <string name="ui_shizuku">Shizuku</string>
