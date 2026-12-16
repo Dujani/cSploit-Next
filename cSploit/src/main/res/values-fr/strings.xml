@@ -337,4 +337,15 @@
     <string name="ui_stop_scan">Stop</string>
     <string name="ui_devices_found">%1$d devices found</string>
     <string name="ui_elapsed">Elapsed: %1$s</string>
+    <string name="ui_not_checked_yet">Not checked yet</string>
+    <string name="ui_no_signing_key">Signing key not configured yet</string>
+    <string name="ui_install_blocked_title">Cannot install yet</string>
+    <string name="ui_install_blocked_no_key">The update signing key (Ed25519) is not configured in the app yet, so no update can be verified or installed. Nothing is installed unsigned.</string>
+    <string name="ui_install_blocked_no_manifest">No signed update manifest is available yet, so this update cannot be verified or installed. Nothing is installed unsigned.</string>
+    <string name="ui_not_consumable">Not consumed by the app yet: needs a new APK/core</string>
+    <string name="ui_no_changelog">No change notes in the signed manifest for this component.</string>
+    <string name="ui_history_empty">No update history recorded yet.</string>
+    <string name="pref_release_manifest_url">Release manifest URL</string>
+    <string name="pref_release_manifest_url_desc">Signed release manifest checked for compatible updates (empty = default)</string>
+    <string name="pref_release_manifest_url_invalid">Invalid manifest URL: only https GitHub URLs are allowed</string>
 </resources>

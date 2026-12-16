@@ -99,12 +99,10 @@ import org.csploit.android.plugins.Traceroute;
 import org.csploit.android.plugins.mitm.MITM;
 import org.csploit.android.services.Services;
 import org.csploit.android.services.UpdateChecker;
+import org.csploit.android.services.UpdateFlow;
 import org.csploit.android.services.UpdateService;
 import org.csploit.android.services.receivers.MsfRpcdServiceReceiver;
 import org.csploit.android.services.receivers.NetworkRadarReceiver;
-import org.csploit.android.update.ComponentInstaller;
-import org.csploit.android.update.ComponentRegistry;
-import org.csploit.android.update.ComponentUpdate;
 import org.csploit.android.update.CoreUpdate;
 import org.csploit.android.update.MsfUpdate;
 import org.csploit.android.update.RubyUpdate;
@@ -2006,18 +2004,34 @@ public class MainFragment extends Fragment {
         }
 
         private void startUpdateDownload(Update update) {
-            StopRPCServer();
-            Intent i = new Intent(getActivity(), UpdateService.class);
-            i.setAction(UpdateService.START);
-            i.putExtra(UpdateService.UPDATE, update);
-            getActivity().startService(i);
+            // Único camino de descarga (para RPC, historial y
+            // arranque del servicio): UpdateFlow.
+            UpdateFlow.startDownload(getActivity(), update);
             mIsUpdateDownloading = true;
         }
 
         private void onUpdateAvailable(final Update update,
                                        final boolean mandatory,
                                        final String compatibleSummary,
-                                       final String incompatibleSummary) {
+                                       final String incompatibleSummary,
+                                       final String status) {
+            if (status != null) {
+                // Hay versión nueva pero no se puede instalar aún
+                // (sin clave de firma configurada o sin manifiesto
+                // firmado): se informa sin prometer instalación ni
+                // auto-descargar nada que UpdateService rechazaría.
+                mIsUpdateDownloading = false;
+                getActivity().runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        new ErrorDialog(getString(
+                                R.string.ui_install_blocked_title),
+                                status + "\n\n" + update.prompt,
+                                getActivity()).show();
+                    }
+                });
+                return;
+            }
             // Auto-descarga solo si el usuario la activó en ajustes;
             // el paquete sigue exigiendo firma verificada.
             if (!mandatory && System.getSettings().getBoolean(
@@ -2098,7 +2112,9 @@ public class MainFragment extends Fragment {
                     intent.getStringExtra(
                             UpdateChecker.EXTRA_COMPATIBLE_SUMMARY),
                     intent.getStringExtra(
-                            UpdateChecker.EXTRA_INCOMPATIBLE_SUMMARY));
+                            UpdateChecker.EXTRA_INCOMPATIBLE_SUMMARY),
+                    intent.getStringExtra(
+                            UpdateChecker.EXTRA_STATUS));
         }
 
         private void onUpdateIncompatible(final String summary) {
@@ -2128,46 +2144,10 @@ public class MainFragment extends Fragment {
 
             mIsUpdateDownloading = false;
 
-            // Componente del registro: activación atómica desde
-            // staging con rollback si la salud (daemon/handshake)
-            // falla tras el intercambio.
-            if (update instanceof ComponentUpdate) {
-                final ComponentUpdate componentUpdate =
-                        (ComponentUpdate) update;
-                try {
-                    ComponentInstaller installer =
-                            new ComponentInstaller(new java.io.File(
-                                    getActivity().getFilesDir(),
-                                    "components"));
-                    ComponentRegistry.Info info = ComponentRegistry
-                            .get(componentUpdate.componentId);
-                    boolean activated = installer.activate(
-                            componentUpdate.componentId,
-                            componentUpdate.version,
-                            new java.io.File(componentUpdate.outputDir),
-                            info != null && info.needsHealthCheck
-                                    ? new ComponentInstaller.HealthCheck() {
-                                        @Override
-                                        public boolean check(String id,
-                                                String version,
-                                                java.io.File dir) {
-                                            // Salud básica: paquete
-                                            // presente y, si el daemon
-                                            // estaba vivo, sigue vivo.
-                                            return dir.isDirectory()
-                                                    && (!mIsDaemonBeating
-                                                            || System.isCoreInitialized());
-                                        }
-                                    } : null);
-                    if (!activated) {
-                        Logger.warning("Componente "
-                                + componentUpdate.componentId
-                                + " revertido por fallo de salud");
-                    }
-                } catch (Exception e) {
-                    System.errorLogging(e);
-                }
-            }
+            // La activación del componente (puntero + overlay +
+            // salud/rollback) ya la hizo UpdateService vía
+            // UpdateFlow antes de anunciar DONE: aquí solo queda
+            // refrescar la ejecución.
 
             System.reloadTools();
 

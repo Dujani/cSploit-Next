@@ -98,6 +98,14 @@
             android:summary="@string/pref_updates_msf_desc"
             android:title="@string/pref_updates_msf" />
 
+        <EditTextPreference
+            android:defaultValue="https://github.com/Dujani/cSploit-Next/releases/latest/download/release-manifest.txt"
+            android:dependency="PREF_CHECK_UPDATES"
+            android:inputType="textUri"
+            android:key="PREF_RELEASE_MANIFEST_URL"
+            android:summary="@string/pref_release_manifest_url_desc"
+            android:title="@string/pref_release_manifest_url" />
+
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/pref_modules">
@@ -154,14 +162,6 @@
 
         <ListPreference
             android:defaultValue="BOTH"
-            android:entries="@array/pref_performance_vuln"
-            android:entryValues="@array/pref_performance_vuln_values"
-            android:key="SEARCH_OSVDB"
-            android:summary="@string/choose_method"
-            android:title="@string/pref_performance_vuln_desc" />
-
-        <ListPreference
-            android:defaultValue="BOTH"
             android:entries="@array/pref_performance_exploit"
             android:entryValues="@array/pref_performance_exploit_values"
             android:key="SEARCH_EXDB"
@@ -189,12 +189,6 @@
             android:summary="@string/pref_msf_notifications_desc"
             android:title="@string/pref_msf_notifications" />
 
-        <ListPreference
-            android:dialogTitle="@string/choose_branch"
-            android:key="MSF_BRANCH"
-            android:summary="@string/pref_msf_branch_desc"
-            android:title="@string/pref_msf_branch_title" />
-
         <Preference
             android:key="MSF_DIR"
             android:summary="@string/pref_msfdir_desc"
@@ -221,12 +215,6 @@
             android:key="MSF_RPC_HOST"
             android:summary="@string/pref_rpc_host_desc"
             android:title="@string/pref_rpc_host" />
-
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="MSF_RPC_SSL"
-            android:summary="@string/pref_rpc_ssl_desc"
-            android:title="@string/pref_rpc_ssl" />
 
         <EditTextPreference
             android:defaultValue="55553"

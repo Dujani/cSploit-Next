@@ -58,6 +58,7 @@ import org.csploit.android.net.metasploit.RPCClient;
 import org.csploit.android.net.metasploit.Session;
 import org.csploit.android.services.Services;
 import org.csploit.android.tools.ToolBox;
+import org.csploit.android.update.ComponentOverlay;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -207,6 +208,7 @@ public class System {
         } catch (IOException e) {
           Logger.error("cannot prepare daemon secret: " + e.getMessage());
         }
+        reapplyComponentOverlays();
         beginLoadServicesAndVendors();
       }
     } catch (Exception e) {
@@ -214,6 +216,23 @@ public class System {
         errorLogging(e);
 
       throw e;
+    }
+  }
+
+  /**
+   * Reaplica los componentes activados (overlay sobre tools/) si
+   * el core los sobrescribió o es el primer arranque tras
+   * activarlos: la ejecución consume la versión activada, con el
+   * core como fallback si el overlay falla.
+   */
+  private static void reapplyComponentOverlays() {
+    try {
+      int reapplied = ComponentOverlay.reapplyAll(
+              mContext.getFilesDir());
+      if (reapplied > 0)
+        Logger.debug("component overlays reapplied: " + reapplied);
+    } catch (Exception e) {
+      errorLogging(e);
     }
   }
 
@@ -236,6 +255,9 @@ public class System {
     } catch (IOException e) {
       Logger.error("cannot prepare daemon secret: " + e.getMessage());
     }
+    // El core nuevo sobrescribe tools/: reaplicar encima los
+    // componentes activados antes de leer datos de nmap.
+    reapplyComponentOverlays();
     beginLoadServicesAndVendors();
   }
 

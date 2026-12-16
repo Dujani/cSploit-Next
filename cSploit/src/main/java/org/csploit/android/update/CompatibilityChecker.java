@@ -143,6 +143,13 @@ public final class CompatibilityChecker {
       for (ReleaseManifest.Component candidate
               : candidates.values()) {
         String reason = deviceIncompatibility(candidate, device);
+        if (reason == null && !isConsumable(candidate.id))
+          // Activarlo no cambiaría la ejecución (ver
+          // ComponentRegistry.Info.consumable): se informa como
+          // no compatible con el motivo, no se instala fingiendo.
+          reason = candidate.id + " " + candidate.version
+                  + " aún no lo consume la app"
+                  + " (requiere APK/core nuevo)";
         if (reason == null)
           reason = firstUnmetRequirement(candidate,
                   currentVersions, candidates);
@@ -193,6 +200,11 @@ public final class CompatibilityChecker {
       }
     }
     return decisions;
+  }
+
+  private static boolean isConsumable(String id) {
+    ComponentRegistry.Info info = ComponentRegistry.get(id);
+    return info != null && info.consumable;
   }
 
   private static String firstUnmetRequirement(

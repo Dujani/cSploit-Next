@@ -23,15 +23,13 @@ import androidx.core.content.ContextCompat;
 import org.csploit.android.core.ManagedReceiver;
 import org.csploit.android.core.System;
 import org.csploit.android.services.UpdateChecker;
+import org.csploit.android.services.UpdateFlow;
 import org.csploit.android.services.UpdateService;
-import org.csploit.android.update.ApkUpdate;
-import org.csploit.android.update.ComponentInstaller;
 import org.csploit.android.update.ComponentRegistry;
-import org.csploit.android.update.ComponentUpdate;
-import org.csploit.android.update.CoreUpdate;
-import org.csploit.android.update.MsfUpdate;
-import org.csploit.android.update.RubyUpdate;
+import org.csploit.android.update.InstalledVersions;
 import org.csploit.android.update.Update;
+import org.csploit.android.update.UpdateHistory;
+import org.csploit.android.update.UpdateManifest;
 
 import java.io.File;
 import java.text.DateFormat;
@@ -48,12 +46,15 @@ import java.util.Set;
  * menú/pantalla independiente (Ajustes es un apartado propio,
  * {@link SettingsUiActivity}, desde el que se accede aquí).
  *
- * Todo es real: el banner y los chips salen de los broadcasts del
- * comprobador existente ({@link UpdateChecker}), las tarjetas del
- * {@link ComponentRegistry} con la versión instalada de cada
- * componente y «Actualizar» arranca {@link UpdateService} con el
- * {@link Update} recibido (como hace MainFragment) o relanza el
- * comprobador forzado si ese componente aún no tiene Update propio.
+ * Todo es real: el banner y los chips salen del último resultado
+ * persistido del comprobador ({@link UpdateChecker}/
+ * {@link UpdateHistory}) y de sus broadcasts, las tarjetas del
+ * {@link ComponentRegistry} con la versión instalada leída de
+ * disco ({@link InstalledVersions}) y «Actualizar» pide la
+ * instalación por el único camino ({@link UpdateFlow}); sin clave
+ * de firma o sin manifiesto firmado lo dice y no promete nada.
+ * Los diálogos de aviso/auto-descarga son solo de MainFragment:
+ * esta pantalla observa, no duplica el manejo.
  */
 public class UpdatesSettingsActivity extends AppCompatActivity {
 
@@ -81,6 +82,8 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     private final Map<String, String> mDetailById =
             new HashMap<String, String>();
     private final Map<String, String> mReasonById =
+            new HashMap<String, String>();
+    private Map<String, String> mChangelogs =
             new HashMap<String, String>();
 
     private final UpdateReceiver mReceiver = new UpdateReceiver();
@@ -135,6 +138,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                     }
                 });
 
+        loadPersistedState();
         buildComponentCards();
         applyState();
         refreshBanner();
@@ -145,7 +149,13 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        // Puede haber habido una comprobación/instalación con la
+        // pantalla en segundo plano: se relee el estado persistido.
+        loadPersistedState();
+        applyState();
+        refreshInstalledVersions();
         refreshBanner();
+        refreshComponents();
     }
 
     @Override
@@ -217,51 +227,38 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
             } else if (UpdateChecker.UPDATE_AVAILABLE.equals(action)) {
                 mChecking = false;
                 mInstalling = false;
-                mHasResult = true;
-                mCompatibleSummary = intent.getStringExtra(
-                        UpdateChecker.EXTRA_COMPATIBLE_SUMMARY);
-                mIncompatibleSummary = intent.getStringExtra(
-                        UpdateChecker.EXTRA_INCOMPATIBLE_SUMMARY);
-                mStatus = intent.getStringExtra(
-                        UpdateChecker.EXTRA_STATUS);
+                // El comprobador persistió el resultado antes de
+                // anunciar: se lee de ahí (única fuente).
+                loadPersistedState();
                 Object extra = intent.getSerializableExtra(
                         UpdateService.UPDATE);
                 mPendingUpdate = extra instanceof Update
                         ? (Update) extra : null;
-            } else if (UpdateChecker.UPDATE_INCOMPATIBLE.equals(action)) {
+                if (mPendingUpdate != null
+                        && mPendingUpdate.changelog != null) {
+                    String id = componentIdOf(mPendingUpdate);
+                    if (id != null)
+                        mChangelogs.put(id, mPendingUpdate.changelog);
+                }
+            } else if (UpdateChecker.UPDATE_INCOMPATIBLE.equals(action)
+                    || UpdateChecker.UPDATE_NOT_AVAILABLE
+                            .equals(action)) {
                 mChecking = false;
-                mHasResult = true;
-                mCompatibleSummary = null;
                 mPendingUpdate = null;
-                mIncompatibleSummary = intent.getStringExtra(
-                        UpdateChecker.EXTRA_INCOMPATIBLE_SUMMARY);
-                mStatus = intent.getStringExtra(
-                        UpdateChecker.EXTRA_STATUS);
-            } else if (UpdateChecker.UPDATE_NOT_AVAILABLE.equals(action)) {
-                mChecking = false;
-                mHasResult = true;
-                mCompatibleSummary = null;
-                mIncompatibleSummary = null;
-                mPendingUpdate = null;
-                mStatus = intent.getStringExtra(
-                        UpdateChecker.EXTRA_STATUS);
+                loadPersistedState();
             } else if (UpdateService.DONE.equals(action)) {
-                // La activación del componente la hace MainFragment en
-                // su receptor (flujo existente) y relanza el
-                // comprobador; aquí solo se refresca lo visible.
+                // La activación (puntero + overlay + salud) ya la
+                // hizo UpdateService vía UpdateFlow antes de DONE;
+                // MainFragment relanza el comprobador y su resultado
+                // actualizará el banner. Aquí solo se refresca.
                 mInstalling = false;
                 mPendingUpdate = null;
-                mCompatibleSummary = null;
-                mIncompatibleSummary = null;
-                mStatus = null;
-                mHasResult = true;
                 refreshInstalledVersions();
             } else if (UpdateService.ERROR.equals(action)) {
+                // Sin diálogo propio: el aviso de error es solo de
+                // MainFragment (un único manejo); el fallo queda en
+                // el historial persistente.
                 mInstalling = false;
-                int message = intent.getIntExtra(UpdateService.MESSAGE,
-                        R.string.error_occured);
-                Toast.makeText(UpdatesSettingsActivity.this, message,
-                        Toast.LENGTH_LONG).show();
             } else {
                 return;
             }
@@ -269,6 +266,20 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
             refreshBanner();
             refreshComponents();
         }
+    }
+
+    /** Último resultado real persistido por el comprobador. */
+    private void loadPersistedState() {
+        SharedPreferences prefs = System.getSettings();
+        mCompatibleSummary = prefs.getString(
+                UpdateHistory.PREF_LAST_COMPATIBLE, null);
+        mIncompatibleSummary = prefs.getString(
+                UpdateHistory.PREF_LAST_INCOMPATIBLE, null);
+        mStatus = prefs.getString(UpdateHistory.PREF_LAST_STATUS,
+                null);
+        mChangelogs = UpdateHistory.changelogs(prefs);
+        mHasResult = prefs.getLong(UpdateHistory.PREF_LAST_RESULT_AT,
+                0) > 0;
     }
 
     /**
@@ -323,17 +334,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     }
 
     private static String componentIdOf(Update update) {
-        if (update instanceof ComponentUpdate)
-            return ((ComponentUpdate) update).componentId;
-        if (update instanceof ApkUpdate)
-            return "apk";
-        if (update instanceof CoreUpdate)
-            return "core";
-        if (update instanceof RubyUpdate)
-            return "ruby";
-        if (update instanceof MsfUpdate)
-            return "msf";
-        return null;
+        return UpdateFlow.componentIdOf(update);
     }
 
     private String lastCheckText() {
@@ -359,11 +360,16 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         else if (!mIncompatibleIds.isEmpty())
             mBannerTitle.setText(R.string.ui_not_compatible);
         else if (mStatus != null)
-            mBannerTitle.setText(R.string.ui_no_manifest);
+            mBannerTitle.setText(UpdateManifest
+                    .isPublicKeyConfigured()
+                    ? R.string.ui_no_manifest
+                    : R.string.ui_no_signing_key);
         else if (mHasResult)
             mBannerTitle.setText(R.string.ui_up_to_date);
         else
-            mBannerTitle.setText(R.string.ui_no_manifest);
+            // Aún no se ha comprobado: no se afirma que falte el
+            // manifiesto ni que todo esté actualizado.
+            mBannerTitle.setText(R.string.ui_not_checked_yet);
         boolean reviewEnabled = !mChecking && !mInstalling;
         mReviewButton.setEnabled(reviewEnabled);
         mReviewButton.setAlpha(reviewEnabled ? 1f : 0.5f);
@@ -371,17 +377,23 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
 
     private void showHistory() {
         StringBuilder message = new StringBuilder(lastCheckText());
-        if (mCompatibleSummary != null)
+        List<String[]> entries =
+                UpdateHistory.entries(System.getSettings());
+        if (entries.isEmpty()) {
             message.append("\n\n")
-                    .append(getString(R.string.compatible_update_list))
-                    .append("\n").append(mCompatibleSummary);
-        if (mIncompatibleSummary != null)
-            message.append("\n\n")
-                    .append(getString(R.string.incompatible_update_info))
-                    .append("\n").append(mIncompatibleSummary);
-        if (mCompatibleSummary == null && mIncompatibleSummary == null)
-            message.append("\n\n").append(mStatus != null
-                    ? mStatus : getString(R.string.ui_no_manifest));
+                    .append(getString(R.string.ui_history_empty));
+        } else {
+            DateFormat format = DateFormat.getDateTimeInstance(
+                    DateFormat.MEDIUM, DateFormat.SHORT);
+            for (String[] entry : entries) {
+                message.append("\n\n")
+                        .append(format.format(new Date(
+                                Long.parseLong(entry[0]))))
+                        .append(" · ").append(entry[1]);
+                if (entry[2].length() > 0)
+                    message.append("\n").append(entry[2]);
+            }
+        }
         showDialog(getString(R.string.ui_view_history),
                 message.toString());
     }
@@ -400,9 +412,15 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     // Tarjetas de componentes
     // ---------------------------------------------------------------
 
+    private Map<String, String> readInstalledVersions() {
+        return InstalledVersions.readAll(getFilesDir(),
+                new File(System.getRubyPath()),
+                new File(System.getMsfPath()),
+                System.getAppVersionName());
+    }
+
     private void buildComponentCards() {
-        ComponentInstaller installer = new ComponentInstaller(
-                new File(getFilesDir(), "components"));
+        Map<String, String> installed = readInstalledVersions();
         List<ComponentRegistry.Info> ordered =
                 new ArrayList<ComponentRegistry.Info>();
         Set<String> priority = new HashSet<String>();
@@ -423,7 +441,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                     mComponentsContainer, false);
             final Holder holder = new Holder();
             holder.info = info;
-            holder.installed = installedVersionFor(info, installer);
+            holder.installed = installed.get(info.id);
             holder.icon = (ImageView) card.findViewById(
                     R.id.usComponentIcon);
             holder.version = (TextView) card.findViewById(
@@ -461,29 +479,10 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         }
     }
 
-    private String installedVersionFor(ComponentRegistry.Info info,
-                                       ComponentInstaller installer) {
-        String version;
-        if ("apk".equals(info.id))
-            version = System.getAppVersionName();
-        else if ("core".equals(info.id))
-            version = System.getCoreVersion();
-        else if ("ruby".equals(info.id))
-            version = System.getLocalRubyVersion();
-        else if ("msf".equals(info.id))
-            version = System.getLocalMsfVersion();
-        else
-            version = installer.installedVersion(info.id);
-        return version != null && version.trim().length() > 0
-                ? version.trim() : null;
-    }
-
     private void refreshInstalledVersions() {
-        ComponentInstaller installer = new ComponentInstaller(
-                new File(getFilesDir(), "components"));
+        Map<String, String> installed = readInstalledVersions();
         for (Holder holder : mHolderList)
-            holder.installed = installedVersionFor(holder.info,
-                    installer);
+            holder.installed = installed.get(holder.info.id);
     }
 
     private void styleComponentIcon(Holder holder) {
@@ -577,6 +576,10 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
 
             String reason = incompatible
                     ? mReasonById.get(holder.info.id) : null;
+            if (reason == null && !holder.info.consumable)
+                // Explícito en la tarjeta: activarlo no cambiaría
+                // la ejecución todavía.
+                reason = getString(R.string.ui_not_consumable);
             if (reason != null && reason.length() > 0) {
                 holder.reason.setText(reason);
                 holder.reason.setVisibility(View.VISIBLE);
@@ -615,14 +618,25 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     private void onUpdateClicked(ComponentRegistry.Info info) {
         if (mInstalling || mChecking)
             return;
+        if (!UpdateManifest.isPublicKeyConfigured()
+                || mStatus != null) {
+            // Sin firma verificable no se promete instalación:
+            // se dice exactamente qué falta.
+            String message = getString(UpdateManifest
+                    .isPublicKeyConfigured()
+                    ? R.string.ui_install_blocked_no_manifest
+                    : R.string.ui_install_blocked_no_key);
+            if (mStatus != null)
+                message = message + "\n\n" + mStatus;
+            showDialog(getString(R.string.ui_install_blocked_title),
+                    message);
+            return;
+        }
         if (mPendingUpdate != null
                 && info.id.equals(componentIdOf(mPendingUpdate))) {
-            // Instalación existente: UpdateService con el Update del
-            // broadcast, igual que MainFragment.
-            Intent intent = new Intent(this, UpdateService.class);
-            intent.setAction(UpdateService.START);
-            intent.putExtra(UpdateService.UPDATE, mPendingUpdate);
-            startService(intent);
+            // Único camino de instalación (para RPC, historial y
+            // activación con overlay/salud en UpdateService).
+            UpdateFlow.startDownload(this, mPendingUpdate);
             mInstalling = true;
             Toast.makeText(this,
                     getString(R.string.ui_update) + ": "
@@ -641,11 +655,17 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     }
 
     private void onChangesClicked(Holder holder) {
-        String detail = mDetailById.get(holder.info.id);
         StringBuilder message = new StringBuilder(versionText(holder));
-        message.append("\n\n").append(detail != null ? detail
-                : mStatus != null ? mStatus
-                        : getString(R.string.ui_no_manifest));
+        String detail = mDetailById.get(holder.info.id);
+        if (detail != null)
+            message.append("\n\n").append(detail);
+        String changelog = mChangelogs.get(holder.info.id);
+        message.append("\n\n").append(changelog != null
+                ? changelog
+                : getString(R.string.ui_no_changelog));
+        if (!holder.info.consumable)
+            message.append("\n\n")
+                    .append(getString(R.string.ui_not_consumable));
         showDialog(holder.info.displayName, message.toString());
     }
 

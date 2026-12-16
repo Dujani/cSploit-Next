@@ -39,7 +39,6 @@ import org.csploit.android.gui.dialogs.ConfirmDialog;
 import org.csploit.android.net.GitHubParser;
 import org.csploit.android.services.Services;
 import org.csploit.android.tools.Raw;
-import org.json.JSONException;
 
 import java.io.File;
 import java.io.IOException;
@@ -48,7 +47,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.preference.EditTextPreference;
-import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.TwoStatePreference;
@@ -61,7 +59,6 @@ public class SettingsFragment extends Fragment {
     public static final String SETTINGS_WIPE_DIR = "SettingsActivity.data.WIPE_DIR";
     public static final String SETTINGS_WIPE_DONE = "SettingsActivity.WIPE_DONE";
     public static final String SETTINGS_MSF_CHANGED = "SettingsActivity.MSF_CHANGED";
-    public static final String SETTINGS_MSF_BRANCHES_AVAILABLE = "SettingsActivity.MSF_MSF_BRANCHES_AVAILABLE";
 
     @SuppressWarnings("ConstantConditions")
     @Override
@@ -94,10 +91,8 @@ public class SettingsFragment extends Fragment {
         private EditTextPreference mPasswordFilename = null;
         private TwoStatePreference mThemeChooser = null;
         private TwoStatePreference mMsfEnabled = null;
-        private ListPreference mMsfBranch = null;
         private int mMsfSize = 0;
         private BroadcastReceiver mReceiver = null;
-        private Thread mBranchesWaiter = null;
 
             @Override
             public void onViewCreated(View v, Bundle savedInstanceState) {
@@ -135,8 +130,38 @@ public class SettingsFragment extends Fragment {
             mHttpBufferSize = (EditTextPreference) getPreferenceScreen().findPreference("PREF_HTTP_MAX_BUFFER_SIZE");
             mPasswordFilename = (EditTextPreference) getPreferenceScreen().findPreference("PREF_PASSWORD_FILENAME");
             mThemeChooser = (TwoStatePreference) getPreferenceScreen().findPreference("PREF_DARK_THEME");
-            mMsfBranch = (ListPreference) getPreferenceScreen().findPreference("MSF_BRANCH");
             mMsfEnabled = (TwoStatePreference) getPreferenceScreen().findPreference("MSF_ENABLED");
+
+            // URL del manifiesto de release firmado: interfaz real
+            // para PREF_RELEASE_MANIFEST_URL (antes se leía sin
+            // poder cambiarla). Solo https de GitHub permitido, la
+            // misma allowlist que usa el comprobador; vacío =
+            // URL por defecto.
+            EditTextPreference manifestUrl = (EditTextPreference)
+                    getPreferenceScreen().findPreference(
+                            "PREF_RELEASE_MANIFEST_URL");
+            if (manifestUrl != null) {
+                manifestUrl.setOnPreferenceChangeListener(
+                        new Preference.OnPreferenceChangeListener() {
+                            @Override
+                            public boolean onPreferenceChange(
+                                    Preference preference,
+                                    Object newValue) {
+                                String url = newValue == null ? ""
+                                        : newValue.toString().trim();
+                                if (url.length() == 0
+                                        || GitHubParser
+                                                .isAllowedDownloadUrl(
+                                                        url))
+                                    return true;
+                                Toast.makeText(getActivity(),
+                                        R.string
+                                                .pref_release_manifest_url_invalid,
+                                        Toast.LENGTH_LONG).show();
+                                return false;
+                            }
+                        });
+            }
 
             mThemeChooser.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
 
@@ -497,50 +522,17 @@ public class SettingsFragment extends Fragment {
                 }
             });
 
-            getMsfBranches();
-
             mReceiver = new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context context, Intent intent) {
                     if (intent.getAction().equals(SETTINGS_WIPE_DONE)) {
                         onMsfPathChanged();
-                    } else if (intent.getAction().equals(SETTINGS_MSF_BRANCHES_AVAILABLE)) {
-                        onMsfBranchesAvailable();
                     }
                 }
             };
             IntentFilter filter = new IntentFilter();
             filter.addAction(SETTINGS_WIPE_DONE);
-            filter.addAction(SETTINGS_MSF_BRANCHES_AVAILABLE);
             InternalBroadcasts.register(getActivity(), mReceiver, filter);
-        }
-
-        private void getMsfBranches() {
-            if (mBranchesWaiter != null) { // run it once per settings activity
-                if (mBranchesWaiter.getState() == Thread.State.TERMINATED)
-                    try {
-                        mBranchesWaiter.join();
-                    } catch (InterruptedException e) {
-                        Logger.error(e.getMessage());
-                    }
-                return;
-            }
-
-            mMsfBranch.setEnabled(false);
-            mBranchesWaiter = new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        GitHubParser.getMsfRepo().getBranches();
-                        InternalBroadcasts.send(getActivity(), new Intent(SETTINGS_MSF_BRANCHES_AVAILABLE));
-                    } catch (JSONException e) {
-                        System.errorLogging(e);
-                    } catch (IOException e) {
-                        Logger.error(e.getMessage());
-                    }
-                }
-            });
-            mBranchesWaiter.start();
         }
 
         private void onMsfPathChanged() {
@@ -556,26 +548,6 @@ public class SettingsFragment extends Fragment {
             }
 
             mWipeMSF.setEnabled(haveMsf);
-        }
-
-        private void onMsfBranchesAvailable() {
-            String[] branches;
-            boolean hasRelease = false;
-
-            try {
-                branches = GitHubParser.getMsfRepo().getBranches();
-                mMsfBranch.setEntryValues(branches);
-                mMsfBranch.setEntries(branches);
-                for (int i = 0; !hasRelease && i < branches.length; i++) {
-                    hasRelease = branches[i].equals("release");
-                }
-                mMsfBranch.setDefaultValue((hasRelease ? "release" : "master"));
-                mMsfBranch.setEnabled(true);
-            } catch (JSONException e) {
-                System.errorLogging(e);
-            } catch (IOException e) {
-                Logger.error(e.getMessage());
-            }
         }
 
         @Override

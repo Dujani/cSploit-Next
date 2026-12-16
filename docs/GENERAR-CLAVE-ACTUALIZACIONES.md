@@ -183,24 +183,45 @@ librerías (`openssl`, `libpcap`, ...) y fuentes de datos
 `version`, `url`, `sha256`, `size` y opcionalmente `abi`,
 `min_api`, `max_api`, `handler_abi`, `requires.<otro>`,
 `compatible_<otro>`, `latest_version`, `latest_compatible`,
-`latest_reason`.
+`latest_reason` y `changelog` (notas de cambios que muestra
+«Ver cambios»).
 
 La app lista cada actualización marcando **COMPATIBLE**
 (instalable) o **NO COMPATIBLE** (solo aviso, con motivo: abi,
 API de Android, interfaz de handler o dependencia, incluido
 «requiere APK nueva»).
 
-Instalación sin recompilar el APK: cada componente se descarga
-verificado por firma y SHA-256 a staging, se activa en
-`components/<id>/<versión>` intercambiando el puntero `current`
-atómicamente y, si la comprobación de salud (arranque/handshake
-en daemon/handlers/ruby/msf) falla, se revierte a la versión
-anterior conservada.
+Instalación sin recompilar el APK, solo de lo que la ejecución
+consume de verdad (`consumable` en `ComponentRegistry`):
+`apk`/`core`/`ruby`/`msf` se instalan en su ruta real; las
+herramientas (`nmap`, `hydra`, ...) y los datos de nmap/ettercap
+se descargan verificados por firma y SHA-256 a staging, se
+activan en `components/<id>/<versión>` intercambiando el puntero
+`current` atómicamente y se aplican como overlay archivo a
+archivo sobre `tools/<herramienta>` (con backup de los archivos
+del core reemplazados). Si la aplicación del overlay o la salud
+falla, se revierte overlay y puntero a la versión anterior o al
+core original. Al actualizar el core, los overlays activados se
+reaplican al arrancar.
 
-Handlers actualizables: el paquete `handler-<herramienta>`
-incluye `handler.conf` con `handler_abi`, `tool`,
-`tool_version` y patrones `pattern.<nombre>=<regex>` de parseo;
-una herramienta nueva se adapta actualizando su handler y su
-configuración, sin tocar código de la app. Si el handler exige
-una `handler_abi` que la app no soporta, se marca NO COMPATIBLE
-y se indica que requiere APK nueva.
+El resto del registro (daemon, handlers, librerías, gemas y
+demás fuentes de datos) aún **no** puede consumirse: el daemon
+carga handlers y librerías desde el core con una disposición que
+no está en este repo y esas fuentes se consultan en línea. Se
+marcan NO COMPATIBLE con el motivo «aún no lo consume la app
+(requiere APK/core nuevo)» y no se descargan ni activan fingiendo
+una actualización. Cuando el core/daemon exponga esa disposición,
+se marcan consumibles en el registro y pasan a instalarse igual.
+
+Versiones instaladas: la app lee `VERSION` de core/ruby/msf, el
+puntero `current`, el marcador del overlay, el `VERSION` de cada
+herramienta en `tools/<herramienta>` y, si el core lo trae, un
+manifiesto local `VERSIONS` (o `components-versions.txt` /
+`tools/VERSIONS`) con líneas `id=versión` para daemon, handlers,
+librerías y datos. Sin ese archivo, esos componentes muestran
+«Desconocido» de verdad.
+
+Handlers: el formato `handler.conf` (`handler_abi`, `tool`,
+`tool_version`, patrones `pattern.<nombre>=<regex>`) sigue
+definido y validado en código, pero hasta que el daemon consuma
+handlers actualizados no se ofrece su instalación.

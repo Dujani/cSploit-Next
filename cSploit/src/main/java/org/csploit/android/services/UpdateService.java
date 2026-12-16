@@ -43,7 +43,9 @@ import org.csploit.android.R;
 import org.csploit.android.core.Notifications;
 import org.csploit.android.core.*;
 import org.csploit.android.net.GitHubParser;
+import org.csploit.android.update.ComponentUpdate;
 import org.csploit.android.update.CoreUpdate;
+import org.csploit.android.update.UpdateHistory;
 import org.csploit.android.update.MsfUpdate;
 import org.csploit.android.update.Update;
 import org.csploit.android.update.UpdateManifest;
@@ -153,6 +155,11 @@ public class UpdateService extends IntentService
    * @param message an error message
    */
   private void sendError(int message) {
+    if (mCurrentTask != null)
+      UpdateHistory.record(System.getSettings(), "error",
+              UpdateFlow.componentIdOf(mCurrentTask) + " "
+                      + mCurrentTask.version + ": "
+                      + getString(message));
     Intent i = new Intent(ERROR);
     i.putExtra(MESSAGE, message);
     // Fase 1: broadcast solo para esta app y solo para quien tenga el
@@ -165,6 +172,11 @@ public class UpdateService extends IntentService
    * notify activities that we finished our job
    */
   private void sendDone() {
+    if (mCurrentTask != null
+            && !(mCurrentTask instanceof ComponentUpdate))
+      UpdateHistory.record(System.getSettings(), "instalado",
+              UpdateFlow.componentIdOf(mCurrentTask) + " "
+                      + mCurrentTask.version);
     Intent i = new Intent(DONE);
     i.putExtra(UPDATE, mCurrentTask);
     i.setPackage(getPackageName());
@@ -1389,6 +1401,13 @@ public class UpdateService extends IntentService
 
       deleteTemporaryFiles();
       createVersionFile();
+
+      // Único camino de activación: el componente queda activo y
+      // aplicado (overlay) antes de anunciar DONE; si la salud
+      // falla, UpdateFlow revierte y esto salta como error.
+      if (mCurrentTask instanceof ComponentUpdate)
+        UpdateFlow.activateComponent(this,
+                (ComponentUpdate) mCurrentTask);
 
       mCurrentTask.errorOccurred = exitForError = false;
 

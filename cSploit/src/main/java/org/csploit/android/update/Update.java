@@ -34,7 +34,10 @@ public abstract class Update implements Serializable {
           errorOccurred,
           wipeOnFail;
   public String
-          prompt;
+          prompt,
+          // Notas de cambios reales (manifiesto firmado o release
+          // de GitHub); null si la fuente no las trae.
+          changelog;
 
   public Update() {
     reset();
@@ -43,7 +46,7 @@ public abstract class Update implements Serializable {
   public void reset() {
     synchronized (this) {
       url = name = sha256 = manifestUrl = version = path =
-              outputDir = executableOutputDir = null;
+              outputDir = executableOutputDir = changelog = null;
       version = null;
       compression = null;
       archiver = null;

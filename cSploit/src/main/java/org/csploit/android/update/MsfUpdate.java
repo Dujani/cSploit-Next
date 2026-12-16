@@ -17,6 +17,15 @@ public class MsfUpdate extends Update {
     name = "msf.tar.xz";
     path = privateDownloadPath(context, name);
     manifestUrl = manifestUrlFor(url);
+    // MSF_MANIFEST_URL tenía interfaz sin efecto: si el usuario
+    // puso una URL https, es el manifiesto firmado que se pedirá
+    // (UpdateService sigue exigiendo host GitHub permitido y
+    // firma Ed25519 válida; "NONE"/vacío = manifiesto hermano).
+    String customManifest = System.getSettings()
+            .getString("MSF_MANIFEST_URL", null);
+    if (customManifest != null
+            && customManifest.trim().startsWith("https://"))
+      manifestUrl = customManifest.trim();
     outputDir = System.getMsfPath();
     executableOutputDir = ExecChecker.msf().getRoot();
     archiver = Update.archiveAlgorithm.tar;

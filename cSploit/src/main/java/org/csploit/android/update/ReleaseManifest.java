@@ -79,12 +79,14 @@ public final class ReleaseManifest {
     public final int maxApi;
     /** ABI de interfaz de handler exigida, si aplica. */
     public final String handlerAbi;
+    /** Notas de cambios firmadas (<id>.changelog) o null. */
+    public final String changelog;
 
     Component(String id, String version, String url, String sha256,
               long size, Map<String, String> requires,
               String latestVersion, boolean latestCompatible,
               String latestReason, String abi, int minApi, int maxApi,
-              String handlerAbi) {
+              String handlerAbi, String changelog) {
       this.id = id;
       this.version = version;
       this.url = url;
@@ -98,6 +100,7 @@ public final class ReleaseManifest {
       this.minApi = minApi;
       this.maxApi = maxApi;
       this.handlerAbi = handlerAbi;
+      this.changelog = changelog;
     }
   }
 
@@ -252,10 +255,11 @@ public final class ReleaseManifest {
       if (minApi < 0 || maxApi < minApi)
         return null;
       String handlerAbi = fields.get(id + ".handler_abi");
+      String changelog = fields.get(id + ".changelog");
       result.put(id, new Component(id, version, url,
               sha256.toLowerCase(java.util.Locale.US), size, requires,
               latestVersion, latestCompatible, latestReason,
-              abi, minApi, maxApi, handlerAbi));
+              abi, minApi, maxApi, handlerAbi, changelog));
     }
     if (result.isEmpty())
       return null;

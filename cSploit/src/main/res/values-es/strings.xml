@@ -445,4 +445,15 @@
     <string name="ui_stop_scan">Detener</string>
     <string name="ui_devices_found">%1$d dispositivos encontrados</string>
     <string name="ui_elapsed">Tiempo: %1$s</string>
+    <string name="ui_not_checked_yet">Sin comprobar todavía</string>
+    <string name="ui_no_signing_key">Clave de firma aún sin configurar</string>
+    <string name="ui_install_blocked_title">Aún no se puede instalar</string>
+    <string name="ui_install_blocked_no_key">La clave de firma de actualizaciones (Ed25519) aún no está configurada en la app, así que ninguna actualización puede verificarse ni instalarse. Nada se instala sin firma.</string>
+    <string name="ui_install_blocked_no_manifest">Aún no hay manifiesto de actualizaciones firmado disponible, así que esta actualización no puede verificarse ni instalarse. Nada se instala sin firma.</string>
+    <string name="ui_not_consumable">Aún no lo consume la app: requiere APK/core nuevo</string>
+    <string name="ui_no_changelog">Sin notas de cambios en el manifiesto firmado para este componente.</string>
+    <string name="ui_history_empty">Aún no hay historial de actualizaciones registrado.</string>
+    <string name="pref_release_manifest_url">URL del manifiesto de release</string>
+    <string name="pref_release_manifest_url_desc">Manifiesto de release firmado que se consulta para actualizaciones compatibles (vacío = por defecto)</string>
+    <string name="pref_release_manifest_url_invalid">URL de manifiesto no válida: solo se permiten URLs https de GitHub</string>
 </resources>

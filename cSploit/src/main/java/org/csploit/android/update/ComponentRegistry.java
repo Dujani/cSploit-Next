@@ -33,15 +33,37 @@ public final class ComponentRegistry {
     public final boolean needsHealthCheck;
     /** Interfaz/ABI de handler que la app sabe cargar (handlers). */
     public final String handlerAbi;
+    /**
+     * true si la ejecución consume de verdad la versión activada:
+     * apk/core/ruby/msf se instalan en su ruta real y las
+     * herramientas (y datos nmap/ettercap) se aplican como overlay
+     * sobre {@code tools/<herramienta>} (ver ComponentOverlay).
+     * El resto (daemon, handlers, librerías, gemas y demás fuentes
+     * de datos) aún no puede consumirse: el daemon carga handlers y
+     * librerías desde el core con una disposición que no está en
+     * este repo y las fuentes de datos se consultan en línea.
+     * Esos componentes se marcan no compatibles con ese motivo:
+     * no se descargan ni se activan fingiendo una actualización.
+     */
+    public final boolean consumable;
+    /**
+     * Directorio relativo a filesDir sobre el que se aplica el
+     * overlay del componente activado, o null si se instala
+     * directamente en su ruta real o si no es consumible.
+     */
+    public final String overlayTarget;
 
     Info(String id, String displayName, Kind kind, String installDir,
-         boolean needsHealthCheck, String handlerAbi) {
+         boolean needsHealthCheck, String handlerAbi,
+         boolean consumable, String overlayTarget) {
       this.id = id;
       this.displayName = displayName;
       this.kind = kind;
       this.installDir = installDir;
       this.needsHealthCheck = needsHealthCheck;
       this.handlerAbi = handlerAbi;
+      this.consumable = consumable;
+      this.overlayTarget = overlayTarget;
     }
   }
 
@@ -53,14 +75,27 @@ public final class ComponentRegistry {
 
   private static void add(String id, String name, Kind kind,
                           boolean healthCheck) {
+    add(id, name, kind, healthCheck, false, null);
+  }
+
+  private static void add(String id, String name, Kind kind,
+                          boolean healthCheck, boolean consumable,
+                          String overlayTarget) {
     REGISTRY.put(id, new Info(id, name, kind, "components/" + id,
             healthCheck, kind == Kind.HANDLER
-                    ? SUPPORTED_HANDLER_ABI : null));
+                    ? SUPPORTED_HANDLER_ABI : null,
+            consumable, overlayTarget));
+  }
+
+  /** Herramienta del core: se consume como overlay en tools/<id>. */
+  private static void addTool(String id, String name, Kind kind,
+                              boolean healthCheck) {
+    add(id, name, kind, healthCheck, true, "tools/" + id);
   }
 
   static {
-    add("apk", "Aplicación (APK)", Kind.APK, false);
-    add("core", "Core completo", Kind.CORE, true);
+    add("apk", "Aplicación (APK)", Kind.APK, false, true, null);
+    add("core", "Core completo", Kind.CORE, true, true, null);
     add("daemon", "Daemon cSploitd", Kind.DAEMON, true);
     // Handlers: uno por herramienta, con su configuración de
     // parseo en el paquete (handler.json) e interfaz versionada.
@@ -70,16 +105,16 @@ public final class ComponentRegistry {
     for (String tool : tools)
       add("handler-" + tool, "Handler " + tool, Kind.HANDLER, true);
     // Herramientas dentro del core.
-    add("nmap", "Nmap", Kind.TOOL, false);
-    add("hydra", "Hydra", Kind.TOOL, false);
-    add("ettercap", "Ettercap", Kind.TOOL, false);
-    add("tcpdump", "Tcpdump", Kind.TOOL, false);
-    add("arpspoof", "Arpspoof", Kind.TOOL, false);
-    add("network-radar", "Network Radar", Kind.TOOL, true);
-    add("fusemounts", "Fusemounts", Kind.TOOL, false);
+    addTool("nmap", "Nmap", Kind.TOOL, false);
+    addTool("hydra", "Hydra", Kind.TOOL, false);
+    addTool("ettercap", "Ettercap", Kind.TOOL, false);
+    addTool("tcpdump", "Tcpdump", Kind.TOOL, false);
+    addTool("arpspoof", "Arpspoof", Kind.TOOL, false);
+    addTool("network-radar", "Network Radar", Kind.TOOL, true);
+    addTool("fusemounts", "Fusemounts", Kind.TOOL, false);
     // Runtime y framework.
-    add("ruby", "Ruby", Kind.RUNTIME, true);
-    add("msf", "Metasploit Framework", Kind.RUNTIME, true);
+    add("ruby", "Ruby", Kind.RUNTIME, true, true, null);
+    add("msf", "Metasploit Framework", Kind.RUNTIME, true, true, null);
     add("gems", "Gemas de Ruby/MSF", Kind.RUNTIME, true);
     // Librerías del core.
     String[] libraries = new String[]{"openssl", "libpcap", "libnet",
@@ -95,9 +130,12 @@ public final class ComponentRegistry {
     add("data-cve", "Datos CVE", Kind.DATA_SOURCE, false);
     add("data-rapid7", "Datos Rapid7", Kind.DATA_SOURCE, false);
     add("data-routerpwn", "Datos RouterPwn", Kind.DATA_SOURCE, false);
+    // Datos que la app/daemon leen de disco: overlay sobre la
+    // carpeta real de la herramienta.
     add("data-nmap", "Datos Nmap (servicios/MAC/scripts)",
-            Kind.DATA_SOURCE, false);
-    add("data-ettercap", "Datos Ettercap", Kind.DATA_SOURCE, false);
+            Kind.DATA_SOURCE, false, true, "tools/nmap");
+    add("data-ettercap", "Datos Ettercap", Kind.DATA_SOURCE, false,
+            true, "tools/ettercap/share");
     add("data-wifi-keygens", "Datos keygens WiFi",
             Kind.DATA_SOURCE, false);
   }

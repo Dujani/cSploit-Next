@@ -33,11 +33,12 @@ import org.csploit.android.update.CoreUpdate;
 import org.csploit.android.update.MsfUpdate;
 import org.csploit.android.update.RubyUpdate;
 import org.csploit.android.update.CompatibilityChecker;
-import org.csploit.android.update.ComponentInstaller;
 import org.csploit.android.update.ComponentRegistry;
 import org.csploit.android.update.ComponentUpdate;
 import org.csploit.android.update.ReleaseManifest;
 import org.csploit.android.update.Update;
+import org.csploit.android.update.InstalledVersions;
+import org.csploit.android.update.UpdateHistory;
 import org.csploit.android.update.UpdateManifest;
 
 import java.io.ByteArrayOutputStream;
@@ -64,6 +65,8 @@ public class UpdateChecker extends Thread
   public static final String EXTRA_INCOMPATIBLE_SUMMARY = "incompatible_summary";
   /** Estado cuando no hay manifiesto/clave: texto claro para la UI. */
   public static final String EXTRA_STATUS = "update_status";
+  /** Notas de cambios firmadas por componente (HashMap id->texto). */
+  public static final String EXTRA_CHANGELOGS = "changelogs";
 
   /** Manifiesto de release firmado publicado junto a los assets. */
   public static final String DEFAULT_RELEASE_MANIFEST_URL =
@@ -101,17 +104,37 @@ public class UpdateChecker extends Thread
     send(msg, null);
   }
 
-  private void send(String msg, Update update, String compatibleSummary,
-                    String incompatibleSummary, String status) {
+  /**
+   * Resultado terminal de una comprobación real: se persiste
+   * (último resultado + historial) antes de anunciar, para que la
+   * pantalla de Actualizaciones muestre lo último comprobado al
+   * abrir sin fingir un estado nuevo.
+   */
+  private void sendResult(String msg, Update update,
+                          String compatibleSummary,
+                          String incompatibleSummary, String status,
+                          HashMap<String, String> changelogs) {
+    UpdateHistory.saveLastResult(System.getSettings(),
+            compatibleSummary, incompatibleSummary, status,
+            changelogs);
+    String detail = status != null ? status
+            : compatibleSummary != null ? compatibleSummary
+            : incompatibleSummary != null ? incompatibleSummary
+            : "sin actualizaciones";
+    UpdateHistory.record(System.getSettings(), "comprobacion",
+            detail.replace('\n', ';'));
     Intent intent = new Intent(msg);
-    if(update != null)
+    if (update != null)
       intent.putExtra(UpdateService.UPDATE, update);
-    if(compatibleSummary != null)
+    if (compatibleSummary != null)
       intent.putExtra(EXTRA_COMPATIBLE_SUMMARY, compatibleSummary);
-    if(incompatibleSummary != null)
-      intent.putExtra(EXTRA_INCOMPATIBLE_SUMMARY, incompatibleSummary);
-    if(status != null)
+    if (incompatibleSummary != null)
+      intent.putExtra(EXTRA_INCOMPATIBLE_SUMMARY,
+              incompatibleSummary);
+    if (status != null)
       intent.putExtra(EXTRA_STATUS, status);
+    if (changelogs != null && !changelogs.isEmpty())
+      intent.putExtra(EXTRA_CHANGELOGS, changelogs);
     InternalBroadcasts.send(mContext, intent);
   }
 
@@ -120,6 +143,17 @@ public class UpdateChecker extends Thread
    */
   private boolean isNewerThan(String a, String b) {
     return Version.valueOf(a).compareTo(Version.valueOf(b)) > 0;
+  }
+
+  /** Notas de la release de GitHub, o null si no se pueden leer. */
+  private String releaseChangelog(GitHubParser repo, String version) {
+    try {
+      String body = repo.getReleaseBody(version);
+      return body != null && body.trim().length() > 0
+              ? body.trim() : null;
+    } catch (Exception e) {
+      return null;
+    }
   }
 
   private Update getApkUpdate() {
@@ -143,6 +177,8 @@ public class UpdateChecker extends Thread
       Logger.debug(String.format("remoteVersion  = %s", remoteVersion));
 
       update = new ApkUpdate(mContext, remoteURL, remoteVersion);
+      update.changelog = releaseChangelog(
+              GitHubParser.getcSploitRepo(), remoteVersion);
 
       if(isNewerThan(remoteVersion, localVersion ))
         return update;
@@ -184,6 +220,8 @@ public class UpdateChecker extends Thread
       }
 
       update = new CoreUpdate(mContext, remoteURL, remoteVersion);
+      update.changelog = releaseChangelog(
+              GitHubParser.getCoreRepo(), remoteVersion);
 
       if(localVersion == null)
         return update;
@@ -229,6 +267,8 @@ public class UpdateChecker extends Thread
       }
 
       update = new RubyUpdate(mContext, remoteURL, remoteVersion);
+      update.changelog = releaseChangelog(
+              GitHubParser.getRubyRepo(), remoteVersion);
 
       if(localVersion == null)
         return update;
@@ -255,6 +295,7 @@ public class UpdateChecker extends Thread
         return null;
 
       update = new MsfUpdate(mContext, remoteUrl, remoteVerison);
+      update.changelog = releaseChangelog(msfRepo, remoteVerison);
 
       // Fase 2: nada de reutilizar un msf.tar.xz ya presente en
       // almacenamiento compartido (podía estar pre-plantado por otra
@@ -316,20 +357,24 @@ public class UpdateChecker extends Thread
 
   private Update buildUpdate(CompatibilityChecker.Decision decision) {
     ReleaseManifest.Component component = decision.component;
+    Update update = null;
     if ("apk".equals(component.id))
-      return new ApkUpdate(mContext, component.url, component.version);
-    if ("core".equals(component.id))
-      return new CoreUpdate(mContext, component.url, component.version);
-    if ("ruby".equals(component.id))
-      return new RubyUpdate(mContext, component.url, component.version);
-    if ("msf".equals(component.id))
-      return new MsfUpdate(mContext, component.url, component.version);
-    // Cualquier otra pieza del registro: daemon, handlers,
-    // herramientas, librerías y fuentes de datos.
-    if (ComponentRegistry.isKnown(component.id))
-      return new ComponentUpdate(mContext, component.id,
+      update = new ApkUpdate(mContext, component.url, component.version);
+    else if ("core".equals(component.id))
+      update = new CoreUpdate(mContext, component.url, component.version);
+    else if ("ruby".equals(component.id))
+      update = new RubyUpdate(mContext, component.url, component.version);
+    else if ("msf".equals(component.id))
+      update = new MsfUpdate(mContext, component.url, component.version);
+    // Cualquier otra pieza consumible del registro (herramientas
+    // y datos con overlay); las no consumibles ya vienen marcadas
+    // no compatibles y nunca llegan aquí.
+    else if (ComponentRegistry.isKnown(component.id))
+      update = new ComponentUpdate(mContext, component.id,
               component.url, component.version);
-    return null;
+    if (update != null)
+      update.changelog = component.changelog;
+    return update;
   }
 
   private static String summarize(
@@ -366,6 +411,8 @@ public class UpdateChecker extends Thread
     }
     String manifestUrl = prefs.getString("PREF_RELEASE_MANIFEST_URL",
             DEFAULT_RELEASE_MANIFEST_URL);
+    if (manifestUrl == null || manifestUrl.trim().length() == 0)
+      manifestUrl = DEFAULT_RELEASE_MANIFEST_URL;
     ReleaseManifest manifest;
     try {
       byte[] bytes = fetchManifest(manifestUrl);
@@ -382,17 +429,14 @@ public class UpdateChecker extends Thread
       return false;
     }
 
-    Map<String, String> current = new HashMap<String, String>();
-    current.put("apk", System.getAppVersionName());
-    current.put("core", System.getCoreVersion());
-    current.put("ruby", System.getLocalRubyVersion());
-    current.put("msf", System.getLocalMsfVersion());
-    // Resto del registro: versión activa en components/<id>.
-    ComponentInstaller installer = new ComponentInstaller(
-            new java.io.File(mContext.getFilesDir(), "components"));
-    for (String id : ComponentRegistry.ids())
-      if (!current.containsKey(id))
-        current.put(id, installer.installedVersion(id));
+    // Versiones instaladas reales: VERSION de core/ruby/msf,
+    // puntero current, overlay aplicado, VERSION de cada
+    // herramienta y manifiesto local del core si existe.
+    Map<String, String> current = InstalledVersions.readAll(
+            mContext.getFilesDir(),
+            new java.io.File(System.getRubyPath()),
+            new java.io.File(System.getMsfPath()),
+            System.getAppVersionName());
 
     String abi = android.os.Build.SUPPORTED_ABIS.length > 0
             ? android.os.Build.SUPPORTED_ABIS[0] : null;
@@ -411,21 +455,29 @@ public class UpdateChecker extends Thread
     String compatibleSummary = summarize(compatible, false);
     String incompatibleSummary = summarize(incompatible, true);
 
+    HashMap<String, String> changelogs =
+            new HashMap<String, String>();
+    for (CompatibilityChecker.Decision decision : decisions)
+      if (decision.component.changelog != null)
+        changelogs.put(decision.componentId,
+                decision.component.changelog);
     if (!compatible.isEmpty()) {
       // Se instala de uno en uno: al terminar, MainFragment
       // relanza el comprobador y ofrece el siguiente.
       Update update = buildUpdate(compatible.get(0));
       if (update != null) {
-        send(UPDATE_AVAILABLE, update, compatibleSummary,
-                incompatibleSummary, null);
+        sendResult(UPDATE_AVAILABLE, update, compatibleSummary,
+                incompatibleSummary, null, changelogs);
         return true;
       }
     }
     if (!incompatible.isEmpty()) {
-      send(UPDATE_INCOMPATIBLE, null, null, incompatibleSummary, null);
+      sendResult(UPDATE_INCOMPATIBLE, null, null,
+              incompatibleSummary, null, changelogs);
       return true;
     }
-    send(UPDATE_NOT_AVAILABLE, null, null, null, null);
+    sendResult(UPDATE_NOT_AVAILABLE, null, null, null, null,
+            changelogs);
     return true;
   }
 
@@ -470,6 +522,11 @@ public class UpdateChecker extends Thread
       enabled.remove("ruby");
     if (!checkMsf)
       enabled.remove("msf");
+    // PREF_UPDATES_GEMS tenía interfaz sin efecto: ahora excluye
+    // el componente gems de la comprobación (viene marcado no
+    // consumible, pero el ajuste manda sobre si se informa).
+    if (!prefs.getBoolean("PREF_UPDATES_GEMS", true))
+      enabled.remove("gems");
 
     if (checkSignedReleaseManifest(prefs, enabled)) {
       Logger.debug("Service stopped.");
@@ -498,10 +555,19 @@ public class UpdateChecker extends Thread
     if(update == null && checkMsf)
       update = getMsfUpdate();
 
+    HashMap<String, String> changelogs =
+            new HashMap<String, String>();
+    if (update != null && update.changelog != null) {
+      String id = UpdateFlow.componentIdOf(update);
+      if (id != null)
+        changelogs.put(id, update.changelog);
+    }
     if(update != null) {
-      send(UPDATE_AVAILABLE, update, null, null, status);
+      sendResult(UPDATE_AVAILABLE, update, null, null, status,
+              changelogs);
     } else {
-      send(UPDATE_NOT_AVAILABLE, null, null, null, status);
+      sendResult(UPDATE_NOT_AVAILABLE, null, null, null, status,
+              changelogs);
     }
 
     Logger.debug("Service stopped.");
