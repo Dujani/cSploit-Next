@@ -45,4 +45,6 @@ jobs:
           path: |
             cSploit/build/outputs/apk/debug/*.apk
             cSploit/build/reports/lint-results-debug.html
+            cSploit/build/reports/lint-results-debug.xml
+            cSploit/build/reports/lint-results-debug.txt
           if-no-files-found: ignore

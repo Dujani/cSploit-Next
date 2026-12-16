@@ -140,11 +140,12 @@ public class Inspector extends Plugin{
   public void onCreate(Bundle savedInstanceState){
 	  SharedPreferences themePrefs = getSharedPreferences("THEME", 0);
 		Boolean isDark = themePrefs.getBoolean("isDark", false);
-		if (isDark)
+		if (isDark) {
 			setTheme(R.style.DarkTheme);
-		else
+		} else {
 			setTheme(R.style.AppTheme);
-    super.onCreate(savedInstanceState);
+		}
+		super.onCreate(savedInstanceState);
 
     mStartButton = (FloatingActionButton) findViewById(R.id.inspectToggleButton);
     mActivity = (ProgressBar) findViewById(R.id.inspectActivity);

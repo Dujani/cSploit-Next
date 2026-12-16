@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.csploit.android.R;
+import org.csploit.android.core.Notifications;
 import org.csploit.android.core.ManagedReceiver;
 import org.csploit.android.core.System;
 import org.csploit.android.services.MsfRpcdService;
@@ -80,6 +81,6 @@ public class MsfRpcdServiceReceiver extends ManagedReceiver {
 
     NotificationManager mNotificationManager =
             (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-    mNotificationManager.notify(MSF_NOTIFICATION, mBuilder.build());
+    Notifications.post(context, mNotificationManager, MSF_NOTIFICATION, mBuilder.build());
   }
 }

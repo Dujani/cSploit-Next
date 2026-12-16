@@ -5,13 +5,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 
+import androidx.core.content.ContextCompat;
+
 import java.util.Iterator;
 
 /**
  * Broadcasts internos de la app.
  *
- * Con compileSdk/targetSdk 28 no existe RECEIVER_NOT_EXPORTED, asi que los
- * receivers dinamicos internos se registran exigiendo un permiso signature
+ * Los receivers dinamicos internos se registran con RECEIVER_NOT_EXPORTED
+ * y exigiendo un permiso signature
  * propio (declarado en el manifiesto): solo esta app (misma firma) puede
  * enviarles broadcasts. Los broadcasts protegidos del sistema
  * (android.*: CONNECTIVITY, SCAN_RESULTS, SUPPLICANT, ...) solo los puede
@@ -50,8 +52,11 @@ public final class InternalBroadcasts {
    */
   public static Intent register(Context context, BroadcastReceiver receiver, IntentFilter filter) {
     if (isInternalFilter(filter))
-      return context.registerReceiver(receiver, filter, PERMISSION, null);
-    return context.registerReceiver(receiver, filter);
+      return ContextCompat.registerReceiver(context, receiver, filter, PERMISSION, null,
+          ContextCompat.RECEIVER_NOT_EXPORTED);
+    // Broadcasts protegidos del sistema: solo el sistema puede enviarlos.
+    return ContextCompat.registerReceiver(context, receiver, filter,
+        ContextCompat.RECEIVER_EXPORTED);
   }
 
   /**

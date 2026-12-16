@@ -89,7 +89,7 @@ public class MultiAttackService extends IntentService {
           mBuilder.setContentInfo(String.format(Locale.getDefault(), "%d/%d",
                   completedTargets, totalTargets))
                   .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-          mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
+          Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
         }
 
       } catch (InterruptedException e) {
@@ -252,7 +252,7 @@ public class MultiAttackService extends IntentService {
                       new Intent(this, MainActivity.class),
                       PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
               .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-      mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
+      Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
     }
     if(mReceiver!=null)
       unregisterReceiver(mReceiver);

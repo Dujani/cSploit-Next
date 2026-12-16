@@ -25,6 +25,7 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -66,22 +67,32 @@ public class MainActivity extends AppCompatActivity {
   }
 
   public void verifyPerms() {
-        if (ContextCompat.checkSelfPermission(this,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(this,
-              Manifest.permission.WAKE_LOCK)
-              != PackageManager.PERMISSION_GRANTED)
-      {
-          ActivityCompat.requestPermissions(this,
-                  new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                  Manifest.permission.WAKE_LOCK},
-                  MY_PERMISSIONS_WANTED);
+        java.util.List<String> wanted = new java.util.ArrayList<>();
+        String[] perms = Build.VERSION.SDK_INT >= 33
+                ? new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                        Manifest.permission.WAKE_LOCK,
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.POST_NOTIFICATIONS}
+                : new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                        Manifest.permission.WAKE_LOCK,
+                        Manifest.permission.ACCESS_FINE_LOCATION};
+        for (String perm : perms) {
+            if (ContextCompat.checkSelfPermission(this, perm)
+                    != PackageManager.PERMISSION_GRANTED) {
+                wanted.add(perm);
+            }
+        }
+        if (!wanted.isEmpty()) {
+            ActivityCompat.requestPermissions(this,
+                    wanted.toArray(new String[0]),
+                    MY_PERMISSIONS_WANTED);
         }
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode,
                                            String permissions[], int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         switch (requestCode) {
             case MY_PERMISSIONS_WANTED: {
                 // If request is cancelled, the result arrays are empty.

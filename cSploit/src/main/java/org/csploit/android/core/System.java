@@ -177,7 +177,7 @@ public class System {
         PowerManager powerManager = (PowerManager) mContext.getSystemService(Context.POWER_SERVICE);
 
         if (mWakeLock == null)
-          mWakeLock = powerManager.newWakeLock(PowerManager.FULL_WAKE_LOCK, "wakeLock");
+          mWakeLock = powerManager.newWakeLock(PowerManager.FULL_WAKE_LOCK, "csploit:wakeLock");
 
         if (!mWakeLock.isHeld())
           mWakeLock.acquire();

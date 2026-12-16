@@ -18,6 +18,8 @@
  */
 package org.csploit.android;
 
+import android.annotation.SuppressLint;
+
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import androidx.appcompat.app.AppCompatActivity;
@@ -46,6 +48,7 @@ public class ActionActivity extends AppCompatActivity {
   }
 
   @Override
+  @SuppressLint("MissingSuperCall") // el fragmento decide; super cerraría la actividad
   public void onBackPressed() {
     f.onBackPressed();
   }

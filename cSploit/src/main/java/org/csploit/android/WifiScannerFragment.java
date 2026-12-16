@@ -90,7 +90,7 @@ public class WifiScannerFragment extends ListFragment
     private WifiConfiguration mPreviousConfig = null;
 
     private void onEnd() {
-        List<WifiConfiguration> configurations = mWifiManager.getConfiguredNetworks();
+        List<WifiConfiguration> configurations = NetworkManager.configuredNetworks(getActivity(), mWifiManager);
         boolean restore = false;
 
         if(configurations != null) {
@@ -107,7 +107,7 @@ public class WifiScannerFragment extends ListFragment
     }
 
     private void restorePreviousConfig() {
-        WifiConfiguration config = NetworkManager.getWifiConfiguration(mWifiManager, mPreviousConfig);
+        WifiConfiguration config = NetworkManager.getWifiConfiguration(getActivity(), mWifiManager, mPreviousConfig);
 
         if(config != null) {
             mWifiManager.removeNetwork(config.networkId);
@@ -144,7 +144,7 @@ public class WifiScannerFragment extends ListFragment
 
         mStatusText.setText(Html.fromHtml(getString(R.string.connection_to) + mCurrentAp.SSID + getString(R.string.connection_to2)));
 
-        List<WifiConfiguration> configurations = mWifiManager.getConfiguredNetworks();
+        List<WifiConfiguration> configurations = NetworkManager.configuredNetworks(getActivity(), mWifiManager);
         if(configurations != null){
             for(WifiConfiguration config : configurations){
                 mWifiManager.enableNetwork(config.networkId, false);
@@ -258,17 +258,17 @@ public class WifiScannerFragment extends ListFragment
         network = mWifiManager.addNetwork(config);
         if(network != -1){
             if(mWifiManager.saveConfiguration()){
-                config = NetworkManager.getWifiConfiguration(mWifiManager, config);
+                config = NetworkManager.getWifiConfiguration(getActivity(), mWifiManager, config);
 
                 // Make it the highest priority.
                 network = config.networkId;
 
                 int old_priority = config.priority,
-                        max_priority = NetworkManager.getMaxPriority(mWifiManager) + 1;
+                        max_priority = NetworkManager.getMaxPriority(getActivity(), mWifiManager) + 1;
 
                 if(max_priority > 9999){
-                    NetworkManager.shiftPriorityAndSave(mWifiManager);
-                    config = NetworkManager.getWifiConfiguration(mWifiManager, config);
+                    NetworkManager.shiftPriorityAndSave(getActivity(), mWifiManager);
+                    config = NetworkManager.getWifiConfiguration(getActivity(), mWifiManager, config);
                 }
 
                 // Set highest priority to this configured network
@@ -280,7 +280,7 @@ public class WifiScannerFragment extends ListFragment
                     if(mWifiManager.enableNetwork(network, false)){
                         if(mWifiManager.saveConfiguration()){
                             // We have to retrieve the WifiConfiguration after save.
-                            config = NetworkManager.getWifiConfiguration(mWifiManager, config);
+                            config = NetworkManager.getWifiConfiguration(getActivity(), mWifiManager, config);
                             if(config != null){
                                 // Disable others, but do not save.
                                 // Just to force the WifiManager to connect to it.
@@ -359,7 +359,7 @@ public class WifiScannerFragment extends ListFragment
         if(result != null){
             final Keygen keygen = mWifiMatcher.getKeygen(result);
 
-            mPreviousConfig = NetworkManager.getWifiConfiguration(mWifiManager, result);
+            mPreviousConfig = NetworkManager.getWifiConfiguration(getActivity(), mWifiManager, result);
 
             if(mPreviousConfig != null ) {
                 mWifiManager.removeNetwork(mPreviousConfig.networkId);
@@ -629,7 +629,7 @@ public class WifiScannerFragment extends ListFragment
                         MenuItemCompat.setActionView(menuScan, null);
                     }
 
-                    List<ScanResult> results = mWifiManager.getScanResults();
+                    List<ScanResult> results = NetworkManager.scanResults(context, mWifiManager);
 
                     for(ScanResult result : results){
                         mAdapter.addResult(result);

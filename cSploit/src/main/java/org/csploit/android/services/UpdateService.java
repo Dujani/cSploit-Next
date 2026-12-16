@@ -40,6 +40,7 @@ import org.apache.commons.compress.utils.CountingInputStream;
 import org.apache.commons.compress.utils.IOUtils;
 import org.csploit.android.MainActivity;
 import org.csploit.android.R;
+import org.csploit.android.core.Notifications;
 import org.csploit.android.core.*;
 import org.csploit.android.net.GitHubParser;
 import org.csploit.android.update.CoreUpdate;
@@ -469,7 +470,7 @@ public class UpdateService extends IntentService
        mBuilder.setContentIntent(PendingIntent.getActivity(this, DOWNLOAD_COMPLETE_CODE, contentIntent,
                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
                .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-       mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
+       Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
      }
     }
     if(mReceiver!=null)
@@ -539,7 +540,7 @@ public class UpdateService extends IntentService
               .setContentInfo("")
               .setProgress(100, 0, true)
               .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-      mNotificationManager.notify(NOTIFICATION_ID,mBuilder.build());
+      Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
     }
 
     f = new File(mCurrentTask.path);
@@ -618,7 +619,7 @@ public class UpdateService extends IntentService
               mBuilder.setProgress(100, percentage, false)
                       .setContentInfo(percentage + "%")
                       .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-              mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
+              Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
               old_percentage = percentage;
             }
           }
@@ -803,7 +804,7 @@ public class UpdateService extends IntentService
               .setSmallIcon(android.R.drawable.stat_sys_download)
               .setProgress(100, 0, true)
               .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-      mNotificationManager.notify(NOTIFICATION_ID,mBuilder.build());
+      Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
 
       // Fase 2: primero el manifiesto firmado; sin firma válida ni
       // se descarga el archivo. El SHA-256 esperado sale de ahí.
@@ -897,7 +898,7 @@ public class UpdateService extends IntentService
 
       mBuilder.setContentText(file.getName())
               .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-      mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
+      Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
 
       Logger.info(String.format("downloading '%s' from %s to '%s'",
               file.getName(), url.getHost(), mCurrentTask.path));
@@ -917,7 +918,7 @@ public class UpdateService extends IntentService
             mBuilder.setProgress(100, percentage, false)
                     .setContentInfo(percentage + "%")
                     .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-            mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
+            Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
             previous_percentage = percentage;
           }
         }
@@ -1007,7 +1008,7 @@ public class UpdateService extends IntentService
             .setSmallIcon(android.R.drawable.ic_popup_sync)
             .setProgress(100, 0, false)
             .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-    mNotificationManager.notify(NOTIFICATION_ID,mBuilder.build());
+    Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
 
     Logger.info(String.format("extracting '%s' to '%s'", mCurrentTask.path, mCurrentTask.outputDir));
 
@@ -1203,7 +1204,7 @@ public class UpdateService extends IntentService
               mBuilder.setProgress(100, percentage, false)
                       .setContentInfo(percentage + "%")
                       .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-              mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
+              Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
               old_percentage = percentage;
             }
           }
@@ -1250,7 +1251,7 @@ public class UpdateService extends IntentService
       mBuilder.setContentInfo("")
               .setProgress(100, 100, true)
               .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-      mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
+      Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
     } finally {
       if(is != null)
         is.close();
@@ -1271,7 +1272,7 @@ public class UpdateService extends IntentService
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setProgress(100, 0, true)
             .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-    mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
+    Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
     Child bundleInstallTask;
 
     bundleInstallTask = null;
@@ -1284,7 +1285,7 @@ public class UpdateService extends IntentService
 
       mBuilder.setContentText(getString(R.string.installing_msf_gems))
               .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-      mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
+      Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
 
       // remove cache version file
       new File(msfPath, "Gemfile.lock").delete();

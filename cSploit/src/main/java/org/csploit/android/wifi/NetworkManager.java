@@ -18,17 +18,48 @@
  */
 package org.csploit.android.wifi;
 
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiManager;
 
+import androidx.core.content.ContextCompat;
+
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
 public class NetworkManager
 {
-  public static int getMaxPriority(WifiManager wifiManager){
+  /**
+   * Redes configuradas solo con ACCESS_FINE_LOCATION concedido (Android 10+);
+   * sin permiso devuelve lista vacía en vez de lanzar SecurityException.
+   */
+  public static List<WifiConfiguration> configuredNetworks(Context context, WifiManager wifiManager){
+    if(context == null || wifiManager == null
+        || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+            != PackageManager.PERMISSION_GRANTED){
+      return Collections.emptyList();
+    }
     List<WifiConfiguration> configurations = wifiManager.getConfiguredNetworks();
+    return configurations != null ? configurations : Collections.<WifiConfiguration>emptyList();
+  }
+
+  /** Resultados de escaneo con la misma comprobación de permiso. */
+  public static List<ScanResult> scanResults(Context context, WifiManager wifiManager){
+    if(context == null || wifiManager == null
+        || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+            != PackageManager.PERMISSION_GRANTED){
+      return Collections.emptyList();
+    }
+    List<ScanResult> results = wifiManager.getScanResults();
+    return results != null ? results : Collections.<ScanResult>emptyList();
+  }
+
+  public static int getMaxPriority(Context context, WifiManager wifiManager){
+    List<WifiConfiguration> configurations = configuredNetworks(context, wifiManager);
     int pri = 0;
     for(WifiConfiguration config : configurations){
       if(config.priority > pri){
@@ -48,9 +79,8 @@ public class NetworkManager
     );
   }
 
-  public static int shiftPriorityAndSave(final WifiManager wifiMgr){
-    final List<WifiConfiguration> configurations = wifiMgr
-      .getConfiguredNetworks();
+  public static int shiftPriorityAndSave(Context context, final WifiManager wifiMgr){
+    final List<WifiConfiguration> configurations = configuredNetworks(context, wifiMgr);
     sortByPriority(configurations);
     final int size = configurations.size();
     for(int i = 0; i < size; i++){
@@ -62,12 +92,12 @@ public class NetworkManager
     return size;
   }
 
-  public static WifiConfiguration getWifiConfiguration(WifiManager wifiMgr, WifiConfiguration configToFind){
-    return getWifiConfiguration(wifiMgr, configToFind.SSID, configToFind.BSSID);
+  public static WifiConfiguration getWifiConfiguration(Context context, WifiManager wifiMgr, WifiConfiguration configToFind){
+    return getWifiConfiguration(context, wifiMgr, configToFind.SSID, configToFind.BSSID);
   }
 
-  public static WifiConfiguration getWifiConfiguration(WifiManager wifiMgr, ScanResult result) {
-    return getWifiConfiguration(wifiMgr, result.SSID, null);
+  public static WifiConfiguration getWifiConfiguration(Context context, WifiManager wifiMgr, ScanResult result) {
+    return getWifiConfiguration(context, wifiMgr, result.SSID, null);
   }
 
   /**
@@ -77,12 +107,12 @@ public class NetworkManager
    * @param bssid an optional BSSID, it can be null
    * @return the found WifiConfiguration on success, null otherwise
    */
-  public static WifiConfiguration getWifiConfiguration(WifiManager wifiMgr, String ssid, String bssid) {
+  public static WifiConfiguration getWifiConfiguration(Context context, WifiManager wifiMgr, String ssid, String bssid) {
     if(wifiMgr == null || ssid == null || ssid.isEmpty()) {
       return null;
     }
 
-    List<WifiConfiguration> configurations = wifiMgr.getConfiguredNetworks();
+    List<WifiConfiguration> configurations = configuredNetworks(context, wifiMgr);
 
     for(WifiConfiguration config : configurations) {
       if(ssid.equals(config.SSID) && ( bssid == null || config.BSSID == null || bssid.equals(config.BSSID))) {

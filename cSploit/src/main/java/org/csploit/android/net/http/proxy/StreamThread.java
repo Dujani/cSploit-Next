@@ -156,8 +156,9 @@ public class StreamThread implements Runnable
 
         // remove explicit content length, just in case the body changed after filtering
         for(String header : headers.split("\n")){
-          if(header.toLowerCase().contains("content-length") == false)
-          patchedBuilder.append(header).append("\n");
+          if(header.toLowerCase().contains("content-length") == false) {
+            patchedBuilder.append(header).append("\n");
+          }
         }
 
         headers = patchedBuilder.toString();

@@ -212,11 +212,11 @@ public class Traceroute extends Plugin {
             addr = address;
           }
 
-					if (usec > 0)
+					if (usec > 0) {
 						mListAdapter.add(addr + " ( " + formatTime(usec) + " )");
-
-					else
+					} else {
 						mListAdapter.add(addr + getString(R.string.untraced_hops));
+					}
 
 					mListAdapter.notifyDataSetChanged();
 				}

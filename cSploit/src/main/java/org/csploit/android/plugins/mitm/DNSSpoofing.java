@@ -69,14 +69,14 @@ public class DNSSpoofing extends AppCompatActivity {
 		getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
 		mTextDnsList = (TextView) findViewById(R.id.textViewDNSList);
-        mCmdSave = (Button) findViewById(R.id.cmd_save);
+		mCmdSave = (Button) findViewById(R.id.cmd_save);
 		mSniffToggleButton = (ToggleButton) findViewById(R.id.sniffToggleButton);
 		mSniffProgress = (ProgressBar) findViewById(R.id.sniffActivity);
-        mTextDnsList.setHorizontallyScrolling(true);
+		mTextDnsList.setHorizontallyScrolling(true);
 
 		mSpoofSession = new SpoofSession(false, false, null, null);
 
-        readDNSlist();
+		readDNSlist();
 
 		mSniffToggleButton.setOnClickListener(new View.OnClickListener() {
 			@Override

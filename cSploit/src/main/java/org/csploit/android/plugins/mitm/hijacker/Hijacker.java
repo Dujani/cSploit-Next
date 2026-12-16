@@ -513,10 +513,11 @@ public class Hijacker extends AppCompatActivity {
 
 	private void setStartedState() {
 
-		if (System.getProxy() != null)
+		if (System.getProxy() != null) {
 			System.getProxy().setOnRequestListener(mRequestListener);
+		}
 
-    try {
+		try {
       mSpoof.start(new OnSessionReadyListener() {
         @Override
         public void onSessionReady() {
