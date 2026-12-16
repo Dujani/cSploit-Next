@@ -50,6 +50,9 @@
     <string name="send">Enviar</string>
     <string name="update_available">Actualización disponible</string>
     <string name="compatible_update_available">Actualización compatible disponible</string>
+    <string name="new_component_found">%1$s versión %2$s disponible, ¿quieres actualizar ?</string>
+    <string name="update_mark_compatible">COMPATIBLE</string>
+    <string name="update_mark_incompatible">NO COMPATIBLE</string>
     <string name="compatible_update_list">Actualizaciones compatibles (actual -&gt; nueva):</string>
     <string name="incompatible_update_title">Versión más nueva aún no compatible</string>
     <string name="incompatible_update_info">Hay una versión más nueva pero aún no es compatible con el resto de componentes, así que no se instalará:</string>

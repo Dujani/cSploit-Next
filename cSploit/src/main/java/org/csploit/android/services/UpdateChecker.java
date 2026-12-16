@@ -33,6 +33,9 @@ import org.csploit.android.update.CoreUpdate;
 import org.csploit.android.update.MsfUpdate;
 import org.csploit.android.update.RubyUpdate;
 import org.csploit.android.update.CompatibilityChecker;
+import org.csploit.android.update.ComponentInstaller;
+import org.csploit.android.update.ComponentRegistry;
+import org.csploit.android.update.ComponentUpdate;
 import org.csploit.android.update.ReleaseManifest;
 import org.csploit.android.update.Update;
 import org.csploit.android.update.UpdateManifest;
@@ -321,6 +324,11 @@ public class UpdateChecker extends Thread
       return new RubyUpdate(mContext, component.url, component.version);
     if ("msf".equals(component.id))
       return new MsfUpdate(mContext, component.url, component.version);
+    // Cualquier otra pieza del registro: daemon, handlers,
+    // herramientas, librerías y fuentes de datos.
+    if (ComponentRegistry.isKnown(component.id))
+      return new ComponentUpdate(mContext, component.id,
+              component.url, component.version);
     return null;
   }
 
@@ -331,7 +339,8 @@ public class UpdateChecker extends Thread
     for (CompatibilityChecker.Decision decision : decisions) {
       if (sb.length() > 0)
         sb.append('\n');
-      sb.append(decision.componentId).append(": ")
+      sb.append(withReason ? "[NO COMPATIBLE] " : "[COMPATIBLE] ")
+              .append(decision.componentId).append(": ")
               .append(decision.currentVersion == null
                       ? "no instalado" : decision.currentVersion)
               .append(" -> ").append(decision.offeredVersion);
@@ -378,9 +387,23 @@ public class UpdateChecker extends Thread
     current.put("core", System.getCoreVersion());
     current.put("ruby", System.getLocalRubyVersion());
     current.put("msf", System.getLocalMsfVersion());
+    // Resto del registro: versión activa en components/<id>.
+    ComponentInstaller installer = new ComponentInstaller(
+            new java.io.File(mContext.getFilesDir(), "components"));
+    for (String id : ComponentRegistry.ids())
+      if (!current.containsKey(id))
+        current.put(id, installer.installedVersion(id));
+
+    String abi = android.os.Build.SUPPORTED_ABIS.length > 0
+            ? android.os.Build.SUPPORTED_ABIS[0] : null;
+    CompatibilityChecker.DeviceProfile device =
+            new CompatibilityChecker.DeviceProfile(abi,
+                    android.os.Build.VERSION.SDK_INT,
+                    System.getAppVersionName());
 
     List<CompatibilityChecker.Decision> decisions =
-            CompatibilityChecker.evaluate(current, manifest, enabled);
+            CompatibilityChecker.evaluate(current, manifest, enabled,
+                    device);
     List<CompatibilityChecker.Decision> compatible =
             CompatibilityChecker.compatible(decisions);
     List<CompatibilityChecker.Decision> incompatible =
@@ -437,15 +460,16 @@ public class UpdateChecker extends Thread
     boolean checkMsf = canCheckMsf && prefs.getBoolean("PREF_UPDATES_MSF", true) &&
             System.getLocalRubyVersion() != null;
 
-    Set<String> enabled = new HashSet<String>();
-    if (checkApp)
-      enabled.add("apk");
-    if (checkCore)
-      enabled.add("core");
-    if (checkRuby)
-      enabled.add("ruby");
-    if (checkMsf)
-      enabled.add("msf");
+    Set<String> enabled = new HashSet<String>(
+            ComponentRegistry.ids());
+    if (!checkApp)
+      enabled.remove("apk");
+    if (!checkCore)
+      enabled.remove("core");
+    if (!checkRuby)
+      enabled.remove("ruby");
+    if (!checkMsf)
+      enabled.remove("msf");
 
     if (checkSignedReleaseManifest(prefs, enabled)) {
       Logger.debug("Service stopped.");

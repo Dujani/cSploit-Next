@@ -171,3 +171,36 @@ signature=<128 hex>
 - En ajustes: aviso de incompatibles y auto-descarga de
   compatibles (desactivada por defecto) se pueden activar o
   desactivar.
+
+## 5. Registro completo de componentes
+
+El manifiesto puede declarar cualquier componente del registro
+(`ComponentRegistry`): `apk`, `core`, `daemon`, handlers
+(`handler-nmap`, `handler-hydra`, ...), herramientas (`nmap`,
+`hydra`, `ettercap`, `tcpdump`, ...), `ruby`, `msf`, `gems`,
+librerías (`openssl`, `libpcap`, ...) y fuentes de datos
+(`data-exploitdb`, `data-cve`, `data-nmap`, ...). Por componente:
+`version`, `url`, `sha256`, `size` y opcionalmente `abi`,
+`min_api`, `max_api`, `handler_abi`, `requires.<otro>`,
+`compatible_<otro>`, `latest_version`, `latest_compatible`,
+`latest_reason`.
+
+La app lista cada actualización marcando **COMPATIBLE**
+(instalable) o **NO COMPATIBLE** (solo aviso, con motivo: abi,
+API de Android, interfaz de handler o dependencia, incluido
+«requiere APK nueva»).
+
+Instalación sin recompilar el APK: cada componente se descarga
+verificado por firma y SHA-256 a staging, se activa en
+`components/<id>/<versión>` intercambiando el puntero `current`
+atómicamente y, si la comprobación de salud (arranque/handshake
+en daemon/handlers/ruby/msf) falla, se revierte a la versión
+anterior conservada.
+
+Handlers actualizables: el paquete `handler-<herramienta>`
+incluye `handler.conf` con `handler_abi`, `tool`,
+`tool_version` y patrones `pattern.<nombre>=<regex>` de parseo;
+una herramienta nueva se adapta actualizando su handler y su
+configuración, sin tocar código de la app. Si el handler exige
+una `handler_abi` que la app no soporta, se marca NO COMPATIBLE
+y se indica que requiere APK nueva.

@@ -60,6 +60,9 @@
     <string name="send">Send</string>
     <string name="update_available">Update Available</string>
     <string name="compatible_update_available">Compatible update available</string>
+    <string name="new_component_found">%1$s version %2$s is available, do you want to upgrade ?</string>
+    <string name="update_mark_compatible">COMPATIBLE</string>
+    <string name="update_mark_incompatible">NOT COMPATIBLE</string>
     <string name="compatible_update_list">Compatible updates (current -&gt; new):</string>
     <string name="incompatible_update_title">Newer version not yet compatible</string>
     <string name="incompatible_update_info">A newer version exists but is not yet compatible with the rest of the components, so it will not be installed:</string>

@@ -57,8 +57,9 @@ public final class ReleaseManifest {
   public static final String HEADER = "csploit-release-manifest-v1";
   private static final int MAX_MANIFEST_BYTES = 65536;
 
+  /** Componentes conocidos: todo el registro actualizable. */
   public static final String[] COMPONENTS =
-          new String[]{"apk", "core", "ruby", "msf"};
+          ComponentRegistry.ids().toArray(new String[0]);
 
   public static final class Component {
     public final String id;
@@ -72,11 +73,18 @@ public final class ReleaseManifest {
     public final String latestVersion;
     public final boolean latestCompatible;
     public final String latestReason;
+    /** ABI exigida (arm64-v8a...) o null si vale cualquiera. */
+    public final String abi;
+    public final int minApi;
+    public final int maxApi;
+    /** ABI de interfaz de handler exigida, si aplica. */
+    public final String handlerAbi;
 
     Component(String id, String version, String url, String sha256,
               long size, Map<String, String> requires,
               String latestVersion, boolean latestCompatible,
-              String latestReason) {
+              String latestReason, String abi, int minApi, int maxApi,
+              String handlerAbi) {
       this.id = id;
       this.version = version;
       this.url = url;
@@ -86,6 +94,10 @@ public final class ReleaseManifest {
       this.latestVersion = latestVersion;
       this.latestCompatible = latestCompatible;
       this.latestReason = latestReason;
+      this.abi = abi;
+      this.minApi = minApi;
+      this.maxApi = maxApi;
+      this.handlerAbi = handlerAbi;
     }
   }
 
@@ -104,10 +116,7 @@ public final class ReleaseManifest {
   }
 
   public static boolean isKnownComponent(String id) {
-    for (String known : COMPONENTS)
-      if (known.equals(id))
-        return true;
-    return false;
+    return ComponentRegistry.isKnown(id);
   }
 
   /**
@@ -175,7 +184,7 @@ public final class ReleaseManifest {
         return null;
       String key = line.substring(0, equals).trim();
       String value = line.substring(equals + 1).trim();
-      if (!key.matches("[a-z0-9_.]{1,64}") || value.length() > 512)
+      if (!key.matches("[a-z0-9_.-]{1,96}") || value.length() > 512)
         return null;
       if (fields.put(key, value) != null)
         return null;
@@ -234,12 +243,33 @@ public final class ReleaseManifest {
               || "true".equalsIgnoreCase(latestCompatibleText);
       String latestReason = fields.get(id + ".latest_reason");
 
+      String abi = fields.get(id + ".abi");
+      if (abi != null && !abi.matches("[A-Za-z0-9_-]{1,32}"))
+        return null;
+      int minApi = parseApi(fields.get(id + ".min_api"), 0);
+      int maxApi = parseApi(fields.get(id + ".max_api"),
+              Integer.MAX_VALUE);
+      if (minApi < 0 || maxApi < minApi)
+        return null;
+      String handlerAbi = fields.get(id + ".handler_abi");
       result.put(id, new Component(id, version, url,
               sha256.toLowerCase(java.util.Locale.US), size, requires,
-              latestVersion, latestCompatible, latestReason));
+              latestVersion, latestCompatible, latestReason,
+              abi, minApi, maxApi, handlerAbi));
     }
     if (result.isEmpty())
       return null;
     return new ReleaseManifest(result);
+  }
+
+  private static int parseApi(String text, int fallback) {
+    if (text == null)
+      return fallback;
+    try {
+      int value = Integer.parseInt(text);
+      return value >= 0 ? value : -1;
+    } catch (NumberFormatException e) {
+      return -1;
+    }
   }
 }

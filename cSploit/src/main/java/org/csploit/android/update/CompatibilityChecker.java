@@ -55,7 +55,48 @@ public final class CompatibilityChecker {
     }
   }
 
+  /** Perfil del dispositivo para compatibilidad abi/api/app. */
+  public static final class DeviceProfile {
+    public final String abi;
+    public final int apiLevel;
+    public final String apkVersion;
+
+    public DeviceProfile(String abi, int apiLevel, String apkVersion) {
+      this.abi = abi;
+      this.apiLevel = apiLevel;
+      this.apkVersion = apkVersion;
+    }
+  }
+
   private CompatibilityChecker() {
+  }
+
+  /** Motivo de incompatibilidad con el dispositivo, o null. */
+  static String deviceIncompatibility(
+          ReleaseManifest.Component component, DeviceProfile device) {
+    if (device == null)
+      return null;
+    if (component.abi != null && device.abi != null
+            && !component.abi.equals(device.abi))
+      return component.id + " " + component.version + " es para "
+              + component.abi + " y el dispositivo es " + device.abi;
+    if (device.apiLevel < component.minApi)
+      return component.id + " " + component.version
+              + " exige Android API >= " + component.minApi
+              + " (dispositivo: " + device.apiLevel + ")";
+    if (device.apiLevel > component.maxApi)
+      return component.id + " " + component.version
+              + " exige Android API <= " + component.maxApi
+              + " (dispositivo: " + device.apiLevel + ")";
+    if (component.handlerAbi != null
+            && !ComponentRegistry.SUPPORTED_HANDLER_ABI
+                    .equals(component.handlerAbi))
+      return component.id + " " + component.version
+              + " usa interfaz de handler " + component.handlerAbi
+              + " y esta app soporta "
+              + ComponentRegistry.SUPPORTED_HANDLER_ABI
+              + ": requiere APK nueva";
+    return null;
   }
 
   /**
@@ -67,6 +108,13 @@ public final class CompatibilityChecker {
   public static List<Decision> evaluate(
           Map<String, String> currentVersions,
           ReleaseManifest manifest, Set<String> enabled) {
+    return evaluate(currentVersions, manifest, enabled, null);
+  }
+
+  public static List<Decision> evaluate(
+          Map<String, String> currentVersions,
+          ReleaseManifest manifest, Set<String> enabled,
+          DeviceProfile device) {
     List<Decision> decisions = new ArrayList<Decision>();
     if (manifest == null)
       return decisions;
@@ -94,8 +142,10 @@ public final class CompatibilityChecker {
       List<String> toRemove = new ArrayList<String>();
       for (ReleaseManifest.Component candidate
               : candidates.values()) {
-        String reason = firstUnmetRequirement(candidate,
-                currentVersions, candidates);
+        String reason = deviceIncompatibility(candidate, device);
+        if (reason == null)
+          reason = firstUnmetRequirement(candidate,
+                  currentVersions, candidates);
         if (reason != null) {
           toRemove.add(candidate.id);
           incompatibleReasons.put(candidate.id, reason);
@@ -163,11 +213,14 @@ public final class CompatibilityChecker {
                 ? null : currentVersions.get(otherId);
       if (effective == null
               || !VersionCompare.satisfies(effective, constraint)) {
-        return candidate.id + " " + candidate.version
+        String reason = candidate.id + " " + candidate.version
                 + " requiere " + otherId + " " + constraint
                 + " (efectivo: "
                 + (effective == null ? "no instalado" : effective)
                 + ")";
+        if ("apk".equals(otherId))
+          reason += ": requiere APK nueva";
+        return reason;
       }
     }
     return null;

@@ -417,4 +417,8 @@
     <string name="pref_updates_auto_download_desc">Download and install signed compatible updates without asking first.</string>
     <string name="pref_updates_notify_incompatible">Notify incompatible versions</string>
     <string name="pref_updates_notify_incompatible_desc">Show a notice when a newer version exists but is not yet compatible.</string>
+
+    <string name="new_component_found">%1$s version %2$s is available, do you want to upgrade ?</string>
+    <string name="update_mark_compatible">COMPATIBLE</string>
+    <string name="update_mark_incompatible">NOT COMPATIBLE</string>
 </resources>

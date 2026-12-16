@@ -88,6 +88,9 @@ import org.csploit.android.services.UpdateChecker;
 import org.csploit.android.services.UpdateService;
 import org.csploit.android.services.receivers.MsfRpcdServiceReceiver;
 import org.csploit.android.services.receivers.NetworkRadarReceiver;
+import org.csploit.android.update.ComponentInstaller;
+import org.csploit.android.update.ComponentRegistry;
+import org.csploit.android.update.ComponentUpdate;
 import org.csploit.android.update.CoreUpdate;
 import org.csploit.android.update.MsfUpdate;
 import org.csploit.android.update.RubyUpdate;
@@ -1358,6 +1361,47 @@ public class MainFragment extends Fragment {
         private void onUpdateDone(Update update) {
 
             mIsUpdateDownloading = false;
+
+            // Componente del registro: activación atómica desde
+            // staging con rollback si la salud (daemon/handshake)
+            // falla tras el intercambio.
+            if (update instanceof ComponentUpdate) {
+                final ComponentUpdate componentUpdate =
+                        (ComponentUpdate) update;
+                try {
+                    ComponentInstaller installer =
+                            new ComponentInstaller(new java.io.File(
+                                    getActivity().getFilesDir(),
+                                    "components"));
+                    ComponentRegistry.Info info = ComponentRegistry
+                            .get(componentUpdate.componentId);
+                    boolean activated = installer.activate(
+                            componentUpdate.componentId,
+                            componentUpdate.version,
+                            new java.io.File(componentUpdate.outputDir),
+                            info != null && info.needsHealthCheck
+                                    ? new ComponentInstaller.HealthCheck() {
+                                        @Override
+                                        public boolean check(String id,
+                                                String version,
+                                                java.io.File dir) {
+                                            // Salud básica: paquete
+                                            // presente y, si el daemon
+                                            // estaba vivo, sigue vivo.
+                                            return dir.isDirectory()
+                                                    && (!mIsDaemonBeating
+                                                            || System.isCoreInitialized());
+                                        }
+                                    } : null);
+                    if (!activated) {
+                        Logger.warning("Componente "
+                                + componentUpdate.componentId
+                                + " revertido por fallo de salud");
+                    }
+                } catch (Exception e) {
+                    System.errorLogging(e);
+                }
+            }
 
             System.reloadTools();
 
