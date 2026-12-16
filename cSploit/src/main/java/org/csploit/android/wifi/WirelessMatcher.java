@@ -47,7 +47,6 @@ import org.csploit.android.wifi.algorithms.PirelliKeygen;
 import org.csploit.android.wifi.algorithms.SkyV1Keygen;
 import org.csploit.android.wifi.algorithms.TecomKeygen;
 import org.csploit.android.wifi.algorithms.TelseyKeygen;
-import org.csploit.android.wifi.algorithms.ThomsonKeygen;
 import org.csploit.android.wifi.algorithms.VerizonKeygen;
 import org.csploit.android.wifi.algorithms.Wlan2Keygen;
 import org.csploit.android.wifi.algorithms.Wlan6Keygen;
@@ -104,8 +103,7 @@ public class WirelessMatcher
     }
 
 		/*
-         * This test MUST be done before the Thomson one because some SSID are
-		 * common and this test checks for the MAC addresses
+         * This test checks the MAC addresses because some SSID are common
 		 */
     if(ssid.matches("(Arcor|EasyBox|Vodafone)(-| )[0-9a-fA-F]{6}")
       && (mac.startsWith("00:12:BF") || mac.startsWith("00:1A:2A")
@@ -118,10 +116,6 @@ public class WirelessMatcher
       || mac.startsWith("7C:4F:B5") || mac
       .startsWith("88:25:2C")))
       return new EasyBoxKeygen(ssid, mac, level, enc);
-
-    if(ssid.matches("(Thomson|Blink|SpeedTouch|O2Wireless|Orange-|INFINITUM|"
-      + "BigPond|Otenet|Bbox-|DMAX|privat|TN_private_|CYTA|Vodafone-|Optimus|OptimusFibra|MEO-)[0-9a-fA-F]{6}"))
-      return new ThomsonKeygen(ssid, mac, level, enc);
 
     if(ssid.matches("DLink-[0-9a-fA-F]{6}"))
       return new DlinkKeygen(ssid, mac, level, enc);
