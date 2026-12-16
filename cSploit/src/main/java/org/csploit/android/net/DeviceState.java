@@ -3,6 +3,7 @@ package org.csploit.android.net;
 import android.content.SharedPreferences;
 import android.os.SystemClock;
 
+import org.csploit.android.core.ActivityLog;
 import org.csploit.android.core.System;
 
 import java.net.InetAddress;
@@ -169,7 +170,18 @@ public final class DeviceState {
               .putLong(PORTSCAN_DONE_PREFIX + key,
                       java.lang.System.currentTimeMillis())
               .apply();
+    ActivityLog.record(ActivityLog.Type.SCAN, key,
+            target.getOpenPorts().size());
     System.notifyTargetListChanged(target);
+  }
+
+  /** Cuando termino el ultimo escaneo de puertos guardado, o 0. */
+  public static long lastPortScanTimestamp(Target target) {
+    String key = keyOf(target);
+    SharedPreferences prefs = settings();
+    if (key == null || prefs == null)
+      return 0L;
+    return prefs.getLong(PORTSCAN_DONE_PREFIX + key, 0L);
   }
 
   /**

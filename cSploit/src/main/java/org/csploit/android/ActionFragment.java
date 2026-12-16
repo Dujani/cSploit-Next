@@ -27,9 +27,11 @@ import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 
+import org.csploit.android.core.ActivityLog;
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
+import org.csploit.android.gui.ActivityChartView;
 import org.csploit.android.gui.BottomNav;
 import org.csploit.android.gui.dialogs.FinishDialog;
 import org.csploit.android.net.DeviceState;
@@ -223,25 +225,30 @@ public class ActionFragment extends Fragment {
                 selectTab(TAB_TOOLS);
             }
         });
-        v.findViewById(R.id.scanNowButton).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                scanNow();
-            }
-        });
-        v.findViewById(R.id.exportReportButton).setOnClickListener(new View.OnClickListener() {
+        // Sin boton «Escanear ahora»: el escaneo de puertos sigue
+        // en su tarjeta y en el boton central. Orden pedido:
+        // herramientas -> registro de actividad -> exportar informe.
+        View.OnClickListener exportListener = new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 exportReport();
             }
-        });
-        // El chevron del registro lleva al detalle real de puertos.
-        v.findViewById(R.id.activityLogCard).setOnClickListener(new View.OnClickListener() {
+        };
+        v.findViewById(R.id.exportReportButton)
+                .setOnClickListener(exportListener);
+        v.findViewById(R.id.toolsExportReportButton)
+                .setOnClickListener(exportListener);
+        // El chevron del registro abre el detalle real de eventos.
+        View.OnClickListener activityListener = new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                selectTab(TAB_SERVICES);
+                showActivityDetail();
             }
-        });
+        };
+        v.findViewById(R.id.activityLogCard)
+                .setOnClickListener(activityListener);
+        v.findViewById(R.id.toolsActivityLogCard)
+                .setOnClickListener(activityListener);
 
         selectTab(TAB_SUMMARY);
         refreshDynamic();
@@ -662,25 +669,124 @@ public class ActionFragment extends Fragment {
     }
 
     private void refreshActivityLog() {
-        TextView lastScan = (TextView) mRoot.findViewById(R.id.detailLastScan);
-        TextView openPorts = (TextView) mRoot.findViewById(R.id.detailOpenPorts);
-
-        long timestamp = lastScanTimestamp();
+        String targetKey = DeviceState.keyOf(mTarget);
+        long timestamp = Math.max(lastScanTimestamp(),
+                Math.max(ActivityLog.lastScanTimestamp(targetKey),
+                        DeviceState.lastPortScanTimestamp(mTarget)));
+        String lastScanText;
         if (timestamp > 0) {
-            String when = DateFormat.getDateTimeInstance(
-                    DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(timestamp));
-            lastScan.setText(getString(R.string.ui_last_scan, when));
+            lastScanText = getString(R.string.ui_last_scan_ago,
+                    relativeTime(timestamp));
         } else {
-            lastScan.setText(R.string.ui_no_activity);
+            lastScanText = getString(R.string.ui_no_activity);
         }
 
         int count = mTarget.getOpenPorts().size();
+        String openPortsText;
         if (count > 0)
-            openPorts.setText(getString(R.string.ui_open_ports, count));
+            openPortsText = getString(R.string.ui_open_ports, count);
         else if (DeviceState.hasCompletedPortScan(mTarget))
-            openPorts.setText(getString(R.string.ui_ports_count, 0));
+            openPortsText = getString(R.string.ui_ports_count, 0);
         else
-            openPorts.setText(R.string.ui_not_scanned);
+            openPortsText = getString(R.string.ui_not_scanned);
+
+        int[] daily = ActivityLog.dailyCounts(targetKey, 7);
+        updateActivityViews(R.id.detailLastScan, R.id.detailOpenPorts,
+                R.id.activityChart, R.id.activityChartEmpty,
+                lastScanText, openPortsText, daily);
+        updateActivityViews(R.id.toolsDetailLastScan,
+                R.id.toolsDetailOpenPorts, R.id.toolsActivityChart,
+                R.id.toolsActivityChartEmpty,
+                lastScanText, openPortsText, daily);
+    }
+
+    private void updateActivityViews(int lastScanId, int openPortsId,
+                                     int chartId, int emptyId,
+                                     String lastScanText,
+                                     String openPortsText, int[] daily) {
+        TextView lastScan = (TextView) mRoot.findViewById(lastScanId);
+        TextView openPorts = (TextView) mRoot.findViewById(openPortsId);
+        ActivityChartView chart =
+                (ActivityChartView) mRoot.findViewById(chartId);
+        TextView empty = (TextView) mRoot.findViewById(emptyId);
+        if (lastScan != null)
+            lastScan.setText(lastScanText);
+        if (openPorts != null)
+            openPorts.setText(openPortsText);
+        if (chart != null) {
+            chart.setValues(daily);
+            if (empty != null)
+                empty.setVisibility(chart.hasActivity()
+                        ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    /** «hace X» con el tiempo real desde el ultimo escaneo. */
+    private String relativeTime(long timestamp) {
+        long diffMs = Math.max(0L,
+                java.lang.System.currentTimeMillis() - timestamp);
+        long minutes = diffMs / 60000L;
+        if (minutes < 1)
+            return getString(R.string.ui_time_just_now);
+        if (minutes < 60)
+            return getString(R.string.ui_time_minutes, minutes);
+        long hours = minutes / 60L;
+        if (hours < 24)
+            return getString(R.string.ui_time_hours, hours);
+        return getString(R.string.ui_time_days, hours / 24L);
+    }
+
+    /** Detalle real del registro: ultimos eventos guardados. */
+    private void showActivityDetail() {
+        Activity activity = getActivity();
+        if (activity == null || mTarget == null)
+            return;
+        List<ActivityLog.Event> events =
+                ActivityLog.eventsFor(DeviceState.keyOf(mTarget));
+        StringBuilder message = new StringBuilder();
+        if (events.isEmpty()) {
+            message.append(getString(R.string.ui_activity_empty_chart));
+        } else {
+            int shown = 0;
+            for (int i = events.size() - 1; i >= 0 && shown < 20; i--, shown++) {
+                ActivityLog.Event event = events.get(i);
+                if (message.length() > 0)
+                    message.append("\n");
+                message.append(DateFormat.getDateTimeInstance(
+                                DateFormat.MEDIUM, DateFormat.SHORT)
+                        .format(new Date(event.timestamp)))
+                        .append(" · ")
+                        .append(getString(activityEventLabel(event.type)));
+                if (event.type == ActivityLog.Type.SCAN)
+                    message.append(" · ")
+                            .append(getString(R.string.ui_ports_count,
+                                    event.value));
+            }
+        }
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.ui_activity_log)
+                .setMessage(message.toString())
+                .setPositiveButton(R.string.ui_close, null)
+                .show();
+    }
+
+    private int activityEventLabel(ActivityLog.Type type) {
+        switch (type) {
+            case SCAN:
+                return R.string.ui_activity_event_scan;
+            case MODULE:
+                return R.string.ui_activity_event_module;
+            case EXPORT:
+                return R.string.ui_activity_event_export;
+            case ADB:
+                return R.string.ui_activity_event_adb;
+            case ROOT:
+                return R.string.ui_activity_event_root;
+            case SHIZUKU:
+                return R.string.ui_activity_event_shizuku;
+            default:
+                return R.string.ui_activity_log;
+        }
     }
 
     // ------------------------------------------------------------------
@@ -935,7 +1041,7 @@ public class ActionFragment extends Fragment {
     }
 
     // ------------------------------------------------------------------
-    // Acciones: ejecutar módulo, escanear ahora, exportar informe
+    // Acciones: ejecutar módulo, botón central, exportar informe
     // ------------------------------------------------------------------
 
     /**
@@ -1047,6 +1153,8 @@ public class ActionFragment extends Fragment {
             return;
         if (beforeRun != null)
             beforeRun.run();
+        ActivityLog.record(ActivityLog.Type.MODULE,
+                DeviceState.keyOf(mTarget), 0);
         System.setCurrentPlugin(plugin);
         if (plugin.hasLayoutToShow()) {
             Toast.makeText(activity,
@@ -1068,7 +1176,7 @@ public class ActionFragment extends Fragment {
     }
 
     /**
-     * «Escanear ahora»: abre el escáner de puertos real y lo arranca
+     * Botón central de escaneo: abre el escáner de puertos real y lo arranca
      * de verdad (extra de autoarranque que PortScanner consume), no
      * solo la pantalla. En objetivo de red o sin escáner disponible
      * avisa con un error claro y no finge un escaneo.
@@ -1183,6 +1291,9 @@ public class ActionFragment extends Fragment {
         try {
             startActivity(Intent.createChooser(send,
                     getString(R.string.ui_export_report)));
+            ActivityLog.record(ActivityLog.Type.EXPORT,
+                    DeviceState.keyOf(mTarget), 0);
+            refreshActivityLog();
         } catch (ActivityNotFoundException e) {
             Toast.makeText(activity, R.string.something_went_wrong,
                     Toast.LENGTH_SHORT).show();

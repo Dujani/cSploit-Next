@@ -43,6 +43,7 @@ import androidx.core.content.ContextCompat;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
 import org.csploit.android.core.PrivilegeProvider;
+import org.csploit.android.core.ActivityLog;
 import org.csploit.android.core.System;
 import org.csploit.android.helpers.ThreadHelper;
 import org.csploit.android.gui.BottomNav;
@@ -529,6 +530,12 @@ public class SettingsUiActivity extends AppCompatActivity {
                 && shizuku == PrivilegeProvider.ShizukuState.DENIED)
             showPrivilegeMessage(R.string.ui_shizuku,
                     R.string.ui_shizuku_denied_msg);
+        if (mPrevRootState == PrivilegeProvider.RootState.CHECKING
+                && root == PrivilegeProvider.RootState.ACTIVE)
+            ActivityLog.record(ActivityLog.Type.ROOT, null, 0);
+        if (mPrevShizukuState == PrivilegeProvider.ShizukuState.CHECKING
+                && shizuku == PrivilegeProvider.ShizukuState.ACTIVE)
+            ActivityLog.record(ActivityLog.Type.SHIZUKU, null, 0);
         mPrevRootState = root;
         mPrevShizukuState = shizuku;
 

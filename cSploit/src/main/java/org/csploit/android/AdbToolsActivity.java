@@ -20,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
 import org.csploit.android.adb.AdbUsbClient;
+import org.csploit.android.core.ActivityLog;
 import org.csploit.android.adb.AdbWirelessManager;
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.System;
@@ -305,6 +306,7 @@ public class AdbToolsActivity extends AppCompatActivity {
                                 AdbToolsActivity.this);
                 manager.connectDevice(host, port);
                 mConnectedHost = host;
+                ActivityLog.record(ActivityLog.Type.ADB, null, 0);
                 return getString(R.string.ui_adb_connected_ok);
             }
         }, 30, false);
@@ -400,6 +402,7 @@ public class AdbToolsActivity extends AppCompatActivity {
             @Override
             public String call() throws Exception {
                 mUsbClient.connect(device);
+                ActivityLog.record(ActivityLog.Type.ADB, null, 0);
                 String name = Build.VERSION.SDK_INT >= 21
                         ? device.getProductName() : null;
                 mConnectedHost = null;

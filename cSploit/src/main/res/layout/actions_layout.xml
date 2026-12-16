@@ -2,7 +2,8 @@
 <!-- Pantalla 02: detalle del dispositivo y módulos.
      Cabecera degradada con datos reales del objetivo, pestañas
      Resumen / Servicios / Herramientas, rejilla de módulos de
-     2 columnas, acciones rápidas, registro de actividad y
+     2 columnas, registro de actividad con gráfica de
+     datos reales y botón de exportar informe debajo, y
      navegación inferior compartida. Los datos los rellena
      ActionFragment; aquí no hay valores de ejemplo. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -407,81 +408,7 @@
                     android:layout_marginTop="12dp"
                     android:orientation="vertical" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:text="@string/ui_quick_actions"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="@dimen/ui_section_size"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:orientation="horizontal">
-
-                    <LinearLayout
-                        android:id="@+id/scanNowButton"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:layout_width="0dp"
-                        android:layout_height="@dimen/ui_button_height"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_button_primary_ui"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:gravity="center"
-                        android:orientation="horizontal">
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:contentDescription="@null"
-                            app:srcCompat="@drawable/ic_ui_radar"
-                            app:tint="@color/md_on_primary_dark" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:text="@string/ui_scan_now"
-                            android:textColor="@color/md_on_primary_dark"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/exportReportButton"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:layout_width="0dp"
-                        android:layout_height="@dimen/ui_button_height"
-                        android:layout_marginStart="@dimen/ui_card_gap"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_button_outline_ui"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:gravity="center"
-                        android:orientation="horizontal">
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:contentDescription="@null"
-                            app:srcCompat="@drawable/ic_ui_export"
-                            app:tint="?attr/colorOnSurface" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:text="@string/ui_export_report"
-                            android:textColor="?attr/colorOnSurface"
-                            android:textSize="14sp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- Registro de actividad -->
+                <!-- Registro de actividad con grafica de datos reales -->
                 <LinearLayout
                     android:id="@+id/activityLogCard"
                     android:clickable="true"
@@ -535,6 +462,64 @@
                         android:text="@string/ui_no_open_ports"
                         android:textColor="?attr/colorSecondary"
                         android:textSize="12sp" />
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp">
+
+                        <org.csploit.android.gui.ActivityChartView
+                            android:id="@+id/activityChart"
+                            android:layout_width="match_parent"
+                            android:layout_height="72dp"
+                            android:contentDescription="@string/ui_activity_chart_desc" />
+
+                        <TextView
+                            android:id="@+id/activityChartEmpty"
+                            android:layout_width="match_parent"
+                            android:layout_height="72dp"
+                            android:gravity="center"
+                            android:text="@string/ui_activity_empty_chart"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="12sp" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/ui_activity_last_7_days"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <!-- Exportar informe, debajo del registro -->
+                <LinearLayout
+                    android:id="@+id/exportReportButton"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/ui_button_height"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_button_outline_ui"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        app:srcCompat="@drawable/ic_ui_export"
+                        app:tint="?attr/colorOnSurface" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="@string/ui_export_report"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="14sp" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -599,6 +584,120 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:orientation="vertical" />
+
+                <!-- Registro de actividad con grafica de datos reales -->
+                <LinearLayout
+                    android:id="@+id/toolsActivityLogCard"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:background="@drawable/bg_card_ui"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/ui_activity_log"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:contentDescription="@null"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/ic_ui_chevron"
+                            app:tint="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/toolsDetailLastScan"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/ui_no_activity"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/toolsDetailOpenPorts"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/ui_no_open_ports"
+                        android:textColor="?attr/colorSecondary"
+                        android:textSize="12sp" />
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp">
+
+                        <org.csploit.android.gui.ActivityChartView
+                            android:id="@+id/toolsActivityChart"
+                            android:layout_width="match_parent"
+                            android:layout_height="72dp"
+                            android:contentDescription="@string/ui_activity_chart_desc" />
+
+                        <TextView
+                            android:id="@+id/toolsActivityChartEmpty"
+                            android:layout_width="match_parent"
+                            android:layout_height="72dp"
+                            android:gravity="center"
+                            android:text="@string/ui_activity_empty_chart"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="12sp" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/ui_activity_last_7_days"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <!-- Exportar informe, debajo del registro -->
+                <LinearLayout
+                    android:id="@+id/toolsExportReportButton"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/ui_button_height"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_button_outline_ui"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        app:srcCompat="@drawable/ic_ui_export"
+                        app:tint="?attr/colorOnSurface" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="@string/ui_export_report"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="14sp" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </ScrollView>
