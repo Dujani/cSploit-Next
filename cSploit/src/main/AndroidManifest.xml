@@ -19,9 +19,18 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="18" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Requerido desde Android 10 para redes WiFi configuradas/resultados de escaneo. -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Escaneo WiFi: ubicación precisa solo hasta Android 12; desde
+         Android 13 se usa NEARBY_WIFI_DEVICES sin derivar ubicación. -->
+    <uses-permission
+        android:name="android.permission.ACCESS_COARSE_LOCATION"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="33" />
     <!-- Requerido desde Android 13 para publicar notificaciones. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

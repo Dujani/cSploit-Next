@@ -67,22 +67,22 @@ public class MainActivity extends AppCompatActivity {
   }
 
   public void verifyPerms() {
+        // El permiso WiFi (NEARBY_WIFI_DEVICES en Android 13+ o ubicación
+        // precisa antes) se pide en la pantalla Red, con explicación.
+        // Al arrancar solo se piden notificaciones, y denegarlas no cierra
+        // la app: la app funciona sin ellas.
         java.util.List<String> wanted = new java.util.ArrayList<>();
-        String[] perms = Build.VERSION.SDK_INT >= 33
-                ? new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                        Manifest.permission.WAKE_LOCK,
-                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.POST_NOTIFICATIONS}
-                : new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                        Manifest.permission.WAKE_LOCK,
-                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                        Manifest.permission.ACCESS_FINE_LOCATION};
-        for (String perm : perms) {
-            if (ContextCompat.checkSelfPermission(this, perm)
+        if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(this,
+                        Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
-                wanted.add(perm);
-            }
+            wanted.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (Build.VERSION.SDK_INT <= 28
+                && ContextCompat.checkSelfPermission(this,
+                        Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+            wanted.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
         }
         if (!wanted.isEmpty()) {
             ActivityCompat.requestPermissions(this,
@@ -97,13 +97,16 @@ public class MainActivity extends AppCompatActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         switch (requestCode) {
             case MY_PERMISSIONS_WANTED: {
-                // If request is cancelled, the result arrays are empty.
-                if (grantResults.length > 0
-                        && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                    Toast.makeText(this, R.string.permissions_succeed, Toast.LENGTH_LONG).show();
-                } else {
-                    Toast.makeText(this, R.string.permissions_fail, Toast.LENGTH_LONG).show();
-                    finish();
+                // Revisar todos los resultados, no solo el primero, y no
+                // cerrar nunca la app por un permiso denegado.
+                boolean allGranted = grantResults.length > 0;
+                for (int result : grantResults) {
+                    if (result != PackageManager.PERMISSION_GRANTED)
+                        allGranted = false;
+                }
+                if (!allGranted && grantResults.length > 0) {
+                    Toast.makeText(this, R.string.notifications_denied,
+                            Toast.LENGTH_LONG).show();
                 }
             }
         }

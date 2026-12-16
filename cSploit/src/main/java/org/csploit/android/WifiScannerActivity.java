@@ -37,6 +37,10 @@ public class WifiScannerActivity extends AppCompatActivity {
     else
       setTheme(R.style.AppTheme);
     setContentView(R.layout.main);
+    // La pantalla Red ya incluye su cabecera (logo + título); ocultar la
+    // ActionBar del tema para no duplicarla.
+    if (getSupportActionBar() != null)
+      getSupportActionBar().hide();
     if (findViewById(R.id.mainframe) != null) {
       if (savedInstanceState != null) {
         return;
@@ -49,6 +53,9 @@ public class WifiScannerActivity extends AppCompatActivity {
 
   @SuppressLint("MissingSuperCall") // el fragmento decide; super cerraría la actividad
   public void onBackPressed() {
-    f.onBackPressed();
+    if (f != null)
+      f.onBackPressed();
+    else
+      finish();
   }
 }

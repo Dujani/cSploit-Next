@@ -24,6 +24,7 @@ import android.content.pm.PackageManager;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiManager;
+import android.os.Build;
 
 import androidx.core.content.ContextCompat;
 
@@ -33,14 +34,42 @@ import java.util.List;
 
 public class NetworkManager
 {
+  private static boolean granted(Context context, String permission){
+    return ContextCompat.checkSelfPermission(context, permission)
+        == PackageManager.PERMISSION_GRANTED;
+  }
+
   /**
-   * Redes configuradas solo con ACCESS_FINE_LOCATION concedido (Android 10+);
-   * sin permiso devuelve lista vacía en vez de lanzar SecurityException.
+   * Permiso válido para escanear WiFi según la versión:
+   * Android 13+ NEARBY_WIFI_DEVICES (o ubicación precisa heredada),
+   * Android 10-12 ubicación precisa, antes precisa o aproximada.
+   */
+  public static boolean hasWifiScanPermission(Context context){
+    if(context == null)
+      return false;
+    if(Build.VERSION.SDK_INT >= 33)
+      return granted(context, Manifest.permission.NEARBY_WIFI_DEVICES)
+          || granted(context, Manifest.permission.ACCESS_FINE_LOCATION);
+    if(Build.VERSION.SDK_INT >= 29)
+      return granted(context, Manifest.permission.ACCESS_FINE_LOCATION);
+    return granted(context, Manifest.permission.ACCESS_FINE_LOCATION)
+        || granted(context, Manifest.permission.ACCESS_COARSE_LOCATION);
+  }
+
+  /** Permiso a solicitar para escanear en esta versión de Android. */
+  public static String wifiScanPermission(){
+    return Build.VERSION.SDK_INT >= 33
+        ? Manifest.permission.NEARBY_WIFI_DEVICES
+        : Manifest.permission.ACCESS_FINE_LOCATION;
+  }
+
+  /**
+   * Redes configuradas con el permiso WiFi concedido; sin permiso devuelve
+   * lista vacía en vez de lanzar SecurityException. Desde Android 10 el
+   * sistema solo devuelve las redes creadas por la propia app.
    */
   public static List<WifiConfiguration> configuredNetworks(Context context, WifiManager wifiManager){
-    if(context == null || wifiManager == null
-        || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-            != PackageManager.PERMISSION_GRANTED){
+    if(context == null || wifiManager == null || !hasWifiScanPermission(context)){
       return Collections.emptyList();
     }
     List<WifiConfiguration> configurations = wifiManager.getConfiguredNetworks();
@@ -49,9 +78,7 @@ public class NetworkManager
 
   /** Resultados de escaneo con la misma comprobación de permiso. */
   public static List<ScanResult> scanResults(Context context, WifiManager wifiManager){
-    if(context == null || wifiManager == null
-        || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-            != PackageManager.PERMISSION_GRANTED){
+    if(context == null || wifiManager == null || !hasWifiScanPermission(context)){
       return Collections.emptyList();
     }
     List<ScanResult> results = wifiManager.getScanResults();
