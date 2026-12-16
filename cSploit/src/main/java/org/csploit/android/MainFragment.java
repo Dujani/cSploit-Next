@@ -353,6 +353,24 @@ public class MainFragment extends Fragment {
         // real; si el radar paro mientras tanto, no se finge.
         restoreScanPanelIfActive();
         startRefreshTicker();
+        // Botón central desde otro apartado: escaneo de red
+        // automático con panel, una sola vez por pulsación.
+        if (getActivity() != null && getActivity().getIntent() != null
+                && getActivity().getIntent().getBooleanExtra(
+                        MainActivity.EXTRA_START_NETWORK_SCAN, false)) {
+            getActivity().getIntent().removeExtra(
+                    MainActivity.EXTRA_START_NETWORK_SCAN);
+            if (getView() != null) {
+                getView().post(new Runnable() {
+                    @Override
+                    public void run() {
+                        startScanWithState();
+                    }
+                });
+            } else {
+                startScanWithState();
+            }
+        }
     }
 
     @Override
@@ -477,15 +495,8 @@ public class MainFragment extends Fragment {
             });
         }
 
-        View scanAction = v.findViewById(R.id.scanAction);
-        if (scanAction != null) {
-            scanAction.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View view) {
-                    startScanWithState();
-                }
-            });
-        }
+        // Sin botón «Escanear» duplicado en la cabecera: el
+        // escaneo de red lo lanza el botón central.
 
         BottomNav.setup(getActivity(), v, BottomNav.DEVICES,
                 new Runnable() {

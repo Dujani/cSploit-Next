@@ -60,7 +60,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class PortScanner extends Plugin {
-  /** «Escanear ahora» de Herramientas: arrancar al abrir. */
+  /** Tarjeta de Herramientas: arrancar al abrir. */
   public static final String EXTRA_AUTO_START_SCAN =
           "PortScanner.EXTRA_AUTO_START_SCAN";
   /**
@@ -328,7 +328,7 @@ public class PortScanner extends Plugin {
   @Override
   protected void onResume() {
     super.onResume();
-    // «Escanear ahora» / «Descubrir servicios»: arrancar de verdad
+    // Tarjeta de puertos / «Descubrir servicios»: arrancar de verdad
     // al abrir, una sola vez. Con preset inválido no se escanea
     // otra cosa en su lugar: se avisa y queda el botón de arranque.
     if (!mRunning && getIntent() != null

@@ -183,12 +183,9 @@ public class ActionFragment extends Fragment {
             }
         }
 
-        BottomNav.setup(activity, v, BottomNav.TOOLS, new Runnable() {
-            @Override
-            public void run() {
-                scanNow();
-            }
-        });
+        // Botón central: escaneo de red en Dispositivos, no el
+        // escáner de puertos (ese queda en su tarjeta).
+        BottomNav.setup(activity, v, BottomNav.TOOLS, null);
 
         mTarget = System.getCurrentTarget();
         if (mTarget == null) {
@@ -226,7 +223,7 @@ public class ActionFragment extends Fragment {
             }
         });
         // Sin boton «Escanear ahora»: el escaneo de puertos sigue
-        // en su tarjeta y en el boton central. Orden pedido:
+        // en su tarjeta; el boton central escanea la red. Orden:
         // herramientas -> registro de actividad -> exportar informe.
         View.OnClickListener exportListener = new View.OnClickListener() {
             @Override
@@ -1173,51 +1170,6 @@ public class ActionFragment extends Fragment {
             // FLAG_ACTIVITY_NEW_TASK cierra la app (RouterPwn).
             plugin.onActionClick(activity);
         }
-    }
-
-    /**
-     * Botón central de escaneo: abre el escáner de puertos real y lo arranca
-     * de verdad (extra de autoarranque que PortScanner consume), no
-     * solo la pantalla. En objetivo de red o sin escáner disponible
-     * avisa con un error claro y no finge un escaneo.
-     */
-    private void scanNow() {
-        if (mTarget == null || getActivity() == null)
-            return;
-        if (mTarget.getType() == Target.Type.NETWORK) {
-            Toast.makeText(getActivity(),
-                    R.string.ui_scan_network_target_error,
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
-        Plugin portScanner = null;
-        if (mAvailable != null) {
-            for (Plugin plugin : mAvailable) {
-                if (plugin instanceof PortScanner) {
-                    portScanner = plugin;
-                    break;
-                }
-            }
-        }
-        if (portScanner == null) {
-            Toast.makeText(getActivity(), R.string.ui_scan_unavailable,
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
-        launchPlugin(portScanner, new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    System.getSettings().edit()
-                            .putLong(lastScanKey(), java.lang.System.currentTimeMillis())
-                            .apply();
-                } catch (Exception e) {
-                    // Sin registro si las preferencias no están disponibles.
-                }
-                if (mRoot != null)
-                    refreshActivityLog();
-            }
-        }, true);
     }
 
     private String buildReport() {

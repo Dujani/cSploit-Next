@@ -134,7 +134,6 @@ public class WifiScannerFragment extends ListFragment
     private TextView mEmptyTitle = null;
     private TextView mEmptyMessage = null;
     private TextView mEmptyButton = null;
-    private TextView mScanButtonText = null;
     private int mEmptyAction = EMPTY_NONE;
     private int mBlockedCause = EMPTY_NONE;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
@@ -309,7 +308,6 @@ public class WifiScannerFragment extends ListFragment
         mEmptyTitle = (TextView) v.findViewById(R.id.wifiEmptyTitle);
         mEmptyMessage = (TextView) v.findViewById(R.id.wifiEmptyMessage);
         mEmptyButton = (TextView) v.findViewById(R.id.wifiEmptyButton);
-        mScanButtonText = (TextView) v.findViewById(R.id.scanButtonText);
         mFilterChips = new TextView[]{
                 (TextView) v.findViewById(R.id.chipAll),
                 (TextView) v.findViewById(R.id.chipOpen),
@@ -526,23 +524,27 @@ public class WifiScannerFragment extends ListFragment
 
     /** Cableado de la pantalla RED: buscador, filtros, botones y navegación. */
     private void setupNetworkUi(View v) {
+        // Botón central: escaneo de red automático en
+        // Dispositivos con su panel; de paso se lanza también el
+        // escaneo WiFi para que Redes cercanas se actualice.
+        // Sin botón grande «Escanear redes» duplicado: el WiFi
+        // queda en refresh y menú.
         final Runnable scanAction = new Runnable() {
             @Override
             public void run() {
-                toggleWifiScan();
+                startWifiScan();
+                Intent intent = new Intent(getActivity(),
+                        MainActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                intent.putExtra(
+                        MainActivity.EXTRA_START_NETWORK_SCAN, true);
+                startActivity(intent);
             }
         };
 
         BottomNav.setup(getActivity(), v, BottomNav.NETWORK, scanAction);
 
-        View scanButton = v.findViewById(R.id.scanButton);
-        if(scanButton != null)
-            scanButton.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View view) {
-                    toggleWifiScan();
-                }
-            });
 
         View refreshButton = v.findViewById(R.id.refreshButton);
         if(refreshButton != null)
@@ -871,9 +873,6 @@ public class WifiScannerFragment extends ListFragment
     }
 
     private void setScanningUi(boolean scanning) {
-        if(mScanButtonText != null)
-            mScanButtonText.setText(scanning
-                    ? R.string.ui_stop_scan : R.string.ui_scan_networks);
         if(mMenu != null) {
             MenuItem menuScan = mMenu.findItem(R.id.scan);
             if(menuScan != null)

@@ -21,6 +21,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
 import org.csploit.android.core.ManagedReceiver;
+import org.csploit.android.gui.BottomNav;
 import org.csploit.android.core.System;
 import org.csploit.android.services.UpdateChecker;
 import org.csploit.android.services.UpdateFlow;
@@ -111,6 +112,10 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         else
             setTheme(R.style.AppTheme);
         setContentView(R.layout.updates_settings);
+        // Barra inferior también en Actualizaciones: el botón
+        // central escanea la red en Dispositivos.
+        BottomNav.setup(this, findViewById(R.id.updatesRoot),
+                BottomNav.SETTINGS, null);
 
         ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {

@@ -637,36 +637,7 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp" />
 
-        <!-- Botón principal de escaneo -->
-        <LinearLayout
-            android:id="@+id/scanButton"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_button_primary_ui"
-            android:clickable="true"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackground"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:contentDescription="@string/ui_scan_networks"
-                app:srcCompat="@drawable/ic_ui_radar"
-                app:tint="@color/md_on_primary_dark" />
-
-            <TextView
-                android:id="@+id/scanButtonText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="@string/ui_scan_networks"
-                android:textColor="@color/md_on_primary_dark"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+        <!-- Sin botón «Escanear redes» duplicado: botón central + refresh/menú -->
     </LinearLayout>
 
     <include layout="@layout/bottom_nav_ui" />

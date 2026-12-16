@@ -32,9 +32,11 @@ public final class BottomNav {
     }
 
     /**
-     * @param scanAction acción real de escaneo de la pantalla actual;
-     *                   si es null, el botón central lleva a la
-     *                   pantalla principal.
+     * @param scanAction acción de escaneo de red de la pantalla
+     *                   actual (solo Dispositivos, que ya muestra el
+     *                   panel); si es null, el botón central lleva a
+     *                   Dispositivos y arranca el escaneo de red
+     *                   automáticamente allí.
      */
     public static void setup(final Activity activity, View root,
                              final int selected, final Runnable scanAction) {
@@ -100,6 +102,8 @@ public final class BottomNav {
                         Intent intent = new Intent(activity, MainActivity.class);
                         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
                                 | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        intent.putExtra(
+                                MainActivity.EXTRA_START_NETWORK_SCAN, true);
                         activity.startActivity(intent);
                     }
                 }

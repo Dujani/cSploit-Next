@@ -23,6 +23,7 @@ import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -33,6 +34,10 @@ import androidx.appcompat.app.AppCompatActivity;
 import android.widget.Toast;
 
 public class MainActivity extends AppCompatActivity {
+
+  /** Botón central: abrir Dispositivos escaneando la red. */
+  public static final String EXTRA_START_NETWORK_SCAN =
+          "org.csploit.android.extra.START_NETWORK_SCAN";
 
   MainFragment f;
   final static int MY_PERMISSIONS_WANTED = 1;
@@ -64,6 +69,14 @@ public class MainActivity extends AppCompatActivity {
               .add(R.id.mainframe, f).commit();
     }
     verifyPerms();
+  }
+
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    // MainFragment consume el extra en onResume y arranca el
+    // escaneo de red con su panel.
+    setIntent(intent);
   }
 
   public void verifyPerms() {
