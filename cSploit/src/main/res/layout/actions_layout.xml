@@ -272,6 +272,8 @@
 
                 <LinearLayout
                     android:id="@+id/tabSummary"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -299,6 +301,8 @@
 
                 <LinearLayout
                     android:id="@+id/tabServices"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -325,6 +329,8 @@
 
                 <LinearLayout
                     android:id="@+id/tabTools"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -380,6 +386,8 @@
 
                     <TextView
                         android:id="@+id/viewAllModules"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:foreground="?attr/selectableItemBackgroundBorderless"
@@ -416,6 +424,8 @@
 
                     <LinearLayout
                         android:id="@+id/scanNowButton"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:layout_width="0dp"
                         android:layout_height="@dimen/ui_button_height"
                         android:layout_weight="1"
@@ -443,6 +453,8 @@
 
                     <LinearLayout
                         android:id="@+id/exportReportButton"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:layout_width="0dp"
                         android:layout_height="@dimen/ui_button_height"
                         android:layout_marginStart="@dimen/ui_card_gap"
@@ -472,6 +484,8 @@
                 <!-- Registro de actividad -->
                 <LinearLayout
                     android:id="@+id/activityLogCard"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
@@ -499,6 +513,7 @@
                             android:layout_width="20dp"
                             android:layout_height="20dp"
                             android:contentDescription="@null"
+                            android:importantForAccessibility="no"
                             app:srcCompat="@drawable/ic_ui_chevron"
                             app:tint="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>

@@ -652,10 +652,19 @@ public class WifiScannerFragment extends ListFragment
     private void updateFilterChips() {
         if(mFilterChips == null || getActivity() == null)
             return;
+        int[] chipLabels = new int[]{R.string.ui_filter_all,
+                R.string.ui_filter_open, R.string.ui_filter_secure,
+                R.string.ui_filter_5ghz};
         for(int i = 0; i < mFilterChips.length; i++) {
             TextView chip = mFilterChips[i];
             if(chip == null)
                 continue;
+            // Conteo real de cada filtro con la búsqueda activa:
+            // lo que se vería al tocar ese chip.
+            if(i < chipLabels.length)
+                chip.setText(getString(chipLabels[i]) + " "
+                        + (mAdapter == null ? 0
+                        : mAdapter.countForFilter(i)));
             if(i == mFilterMode) {
                 chip.setBackgroundResource(R.drawable.bg_chip_selected_ui);
                 chip.setTextColor(ContextCompat.getColor(getActivity(), R.color.md_on_primary_dark));
@@ -675,6 +684,7 @@ public class WifiScannerFragment extends ListFragment
         }
         updateFoundCount();
         refreshEmptyState();
+        updateFilterChips();
     }
 
     private void updateFoundCount() {
@@ -1620,13 +1630,27 @@ public class WifiScannerFragment extends ListFragment
             }
         }
 
+        /** Resultados que mostraría un chip con la búsqueda activa. */
+        public int countForFilter(int mode){
+            int count = 0;
+            for(ScanResult result : mResults){
+                if(matchesFilter(result, mode))
+                    count++;
+            }
+            return count;
+        }
+
         private boolean matchesFilter(ScanResult result){
-            if(mFilterMode == FILTER_OPEN && needsPassword(result))
+            return matchesFilter(result, mFilterMode);
+        }
+
+        private boolean matchesFilter(ScanResult result, int mode){
+            if(mode == FILTER_OPEN && isSecure(result))
                 return false;
-            if(mFilterMode == FILTER_SECURE && !needsPassword(result))
+            if(mode == FILTER_SECURE && !isSecure(result))
                 return false;
             // Chip «5/6 GHz»: bandas de 5 y 6 GHz, sin mezclarlas bajo «5 GHz».
-            if(mFilterMode == FILTER_5GHZ && result.frequency < 4900)
+            if(mode == FILTER_5GHZ && result.frequency < 4900)
                 return false;
             if(mSearchQuery != null && !mSearchQuery.isEmpty()){
                 String ssid = result.SSID == null ? "" : result.SSID.toLowerCase(Locale.ROOT);
@@ -1830,6 +1854,7 @@ public class WifiScannerFragment extends ListFragment
                     for(ScanResult result : results){
                         mAdapter.addResult(result);
                     }
+
                 }
                 mStatusText.setText(getString(R.string.wifi_scan_failed));
                 Toast.makeText(context, R.string.wifi_scan_failed,
@@ -1839,6 +1864,7 @@ public class WifiScannerFragment extends ListFragment
             updateCurrentNetworkCard();
             updateFoundCount();
             refreshEmptyState();
+            updateFilterChips();
         }
     }
 

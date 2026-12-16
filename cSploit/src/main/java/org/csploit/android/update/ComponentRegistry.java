@@ -94,49 +94,63 @@ public final class ComponentRegistry {
   }
 
   static {
-    add("apk", "Aplicación (APK)", Kind.APK, false, true, null);
-    add("core", "Core completo", Kind.CORE, true, true, null);
-    add("daemon", "Daemon cSploitd", Kind.DAEMON, true);
+    // displayName es solo el nombre propio/de reserva: el texto
+    // visible localizado lo resuelve ComponentNames por id/kind,
+    // sin tocar ids ni claves del manifiesto.
+    add("apk", "Application (APK)", Kind.APK, false, true, null);
+    add("core", "Full core", Kind.CORE, true, true, null);
+    add("daemon", "cSploitd daemon", Kind.DAEMON, true);
     // Handlers: uno por herramienta, con su configuración de
     // parseo en el paquete (handler.json) e interfaz versionada.
     String[] tools = new String[]{"nmap", "hydra", "ettercap",
             "tcpdump", "arpspoof", "network-radar", "fusemounts",
             "msfrpcd"};
     for (String tool : tools)
-      add("handler-" + tool, "Handler " + tool, Kind.HANDLER, true);
+      add("handler-" + tool, tool + " handler", Kind.HANDLER, true);
     // Herramientas dentro del core.
     addTool("nmap", "Nmap", Kind.TOOL, false);
     addTool("hydra", "Hydra", Kind.TOOL, false);
     addTool("ettercap", "Ettercap", Kind.TOOL, false);
     addTool("tcpdump", "Tcpdump", Kind.TOOL, false);
     addTool("arpspoof", "Arpspoof", Kind.TOOL, false);
-    addTool("network-radar", "Network Radar", Kind.TOOL, true);
+    addTool("network-radar", "Network radar", Kind.TOOL, true);
     addTool("fusemounts", "Fusemounts", Kind.TOOL, false);
     // Runtime y framework.
     add("ruby", "Ruby", Kind.RUNTIME, true, true, null);
     add("msf", "Metasploit Framework", Kind.RUNTIME, true, true, null);
-    add("gems", "Gemas de Ruby/MSF", Kind.RUNTIME, true);
+    add("gems", "Ruby/MSF gems", Kind.RUNTIME, true);
     // Librerías del core.
-    String[] libraries = new String[]{"openssl", "libpcap", "libnet",
-            "libssh", "curl", "pcre2", "libxml2", "sqlite", "zlib",
-            "expat", "c-ares", "libyaml", "ncurses", "readline",
-            "libidn2", "mariadb-connector", "freetds", "neon",
-            "libedit", "libtommath", "apr", "apr-util", "openldap",
-            "libpq", "unixodbc", "subversion", "libxslt"};
-    for (String library : libraries)
-      add(library, library, Kind.LIBRARY, false);
+    // id -> nombre propio visible (el id no cambia).
+    String[][] libraries = new String[][]{
+            {"openssl", "OpenSSL"}, {"libpcap", "libpcap"},
+            {"libnet", "libnet"}, {"libssh", "libssh"},
+            {"curl", "curl"}, {"pcre2", "PCRE2"},
+            {"libxml2", "libxml2"}, {"sqlite", "SQLite"},
+            {"zlib", "zlib"}, {"expat", "Expat"},
+            {"c-ares", "c-ares"}, {"libyaml", "libyaml"},
+            {"ncurses", "ncurses"}, {"readline", "Readline"},
+            {"libidn2", "libidn2"},
+            {"mariadb-connector", "MariaDB Connector"},
+            {"freetds", "FreeTDS"}, {"neon", "neon"},
+            {"libedit", "libedit"}, {"libtommath", "libtommath"},
+            {"apr", "APR"}, {"apr-util", "APR-util"},
+            {"openldap", "OpenLDAP"}, {"libpq", "libpq"},
+            {"unixodbc", "unixODBC"}, {"subversion", "Subversion"},
+            {"libxslt", "libxslt"}};
+    for (String[] library : libraries)
+      add(library[0], library[1], Kind.LIBRARY, false);
     // Fuentes de datos descargables.
-    add("data-exploitdb", "Datos Exploit-DB", Kind.DATA_SOURCE, false);
-    add("data-cve", "Datos CVE", Kind.DATA_SOURCE, false);
-    add("data-rapid7", "Datos Rapid7", Kind.DATA_SOURCE, false);
-    add("data-routerpwn", "Datos RouterPwn", Kind.DATA_SOURCE, false);
+    add("data-exploitdb", "Exploit-DB data", Kind.DATA_SOURCE, false);
+    add("data-cve", "CVE data", Kind.DATA_SOURCE, false);
+    add("data-rapid7", "Rapid7 data", Kind.DATA_SOURCE, false);
+    add("data-routerpwn", "RouterPwn data", Kind.DATA_SOURCE, false);
     // Datos que la app/daemon leen de disco: overlay sobre la
     // carpeta real de la herramienta.
-    add("data-nmap", "Datos Nmap (servicios/MAC/scripts)",
+    add("data-nmap", "Nmap data (services/MAC/scripts)",
             Kind.DATA_SOURCE, false, true, "tools/nmap");
-    add("data-ettercap", "Datos Ettercap", Kind.DATA_SOURCE, false,
+    add("data-ettercap", "Ettercap data", Kind.DATA_SOURCE, false,
             true, "tools/ettercap/share");
-    add("data-wifi-keygens", "Datos keygens WiFi",
+    add("data-wifi-keygens", "WiFi key generator data",
             Kind.DATA_SOURCE, false);
   }
 

@@ -540,26 +540,28 @@ public class MainFragment extends Fragment {
         mStatDevices.setText(String.valueOf(realDevices));
 
         if (mChips != null) {
-            int[] counts = new int[mChips.length];
-            for (Target t : all) {
-                if (DeviceState.isRealDevice(t))
-                    counts[FILTER_ALL]++;
-                if (matchesFilter(t, FILTER_ONLINE))
-                    counts[FILTER_ONLINE]++;
-                if (matchesFilter(t, FILTER_ROUTERS))
-                    counts[FILTER_ROUTERS]++;
-                if (matchesFilter(t, FILTER_MOBILES))
-                    counts[FILTER_MOBILES]++;
-                if (matchesFilter(t, FILTER_EQUIPMENT))
-                    counts[FILTER_EQUIPMENT]++;
+            int[] chipLabels = new int[]{R.string.ui_all,
+                    R.string.ui_online, R.string.ui_routers,
+                    R.string.ui_mobiles, R.string.ui_equipment};
+            for (int filter = 0; filter < mChips.length
+                    && filter < chipLabels.length; filter++) {
+                if (mChips[filter] == null)
+                    continue;
+                int count = 0;
+                for (Target target : all) {
+                    // Conteo con la busqueda activa (lo que se
+                    // veria al tocar el chip), pero «Todos» sigue
+                    // contando solo dispositivos reales: ni la
+                    // red, ni la puerta, ni este telefono.
+                    boolean inFilter = filter == FILTER_ALL
+                            ? DeviceState.isRealDevice(target)
+                            : matchesFilter(target, filter);
+                    if (inFilter && matchesSearch(target))
+                        count++;
+                }
+                mChips[filter].setText(getString(chipLabels[filter])
+                        + " " + count);
             }
-            int[] labels = new int[]{R.string.ui_all, R.string.ui_online,
-                    R.string.ui_routers, R.string.ui_mobiles,
-                    R.string.ui_equipment};
-            for (int i = 0; i < mChips.length && i < labels.length; i++)
-                if (mChips[i] != null)
-                    mChips[i].setText(getString(labels[i])
-                            + " " + counts[i]);
         }
 
         String subnet = getString(R.string.ui_unknown);
@@ -1153,6 +1155,8 @@ public class MainFragment extends Fragment {
     }
 
     private void targetAliasPrompt(final Target target) {
+        if (target == null || getActivity() == null)
+            return;
 
         new InputDialog(getString(R.string.target_alias),
                 getString(R.string.set_alias),
@@ -1178,66 +1182,143 @@ public class MainFragment extends Fragment {
         }
 
         public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
-            int i = mTargetAdapter.getSelectedCount();
-            mode.setTitle(i + " " + getString((i > 1 ? R.string.targets_selected : R.string.target_selected)));
+            // Título, plugins comunes y objetivos del multi-ataque
+            // cuentan solo la selección VISIBLE (filtro/búsqueda
+            // activos). La selección oculta se conserva, se anuncia
+            // en el título y nunca entra en la acción.
+            int visible = mTargetAdapter.getSelectedCount();
+            int hidden = mTargetAdapter.getHiddenSelectedCount();
+            if (hidden > 0)
+                mode.setTitle(getString(
+                        R.string.ui_selected_visible_hidden,
+                        visible, hidden));
+            else
+                mode.setTitle(visible + " " + getString((visible > 1
+                        ? R.string.targets_selected
+                        : R.string.target_selected)));
             MenuItem item = menu.findItem(R.id.multi_action);
-            if (item != null)
-                item.setIcon((i > 1 ? android.R.drawable.ic_dialog_dialer : android.R.drawable.ic_menu_edit));
+            if (item != null) {
+                item.setIcon((visible > 1
+                        ? android.R.drawable.ic_dialog_dialer
+                        : android.R.drawable.ic_menu_edit));
+                item.setEnabled(visible > 0);
+            }
             return false;
         }
 
         public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
-            ArrayList<Plugin> commonPlugins = null;
-
             switch (item.getItemId()) {
-                case R.id.multi_action:
-                    final int[] selected = mTargetAdapter.getSelectedPositions();
-                    if (selected.length > 1) {
-                        Target target = (Target) mTargetAdapter.getItem(selected[0]);
-                        commonPlugins = System.getPluginsForTarget(target);
-                        for (int i = 1; i < selected.length; i++) {
-                            target = (Target) mTargetAdapter.getItem(selected[i]);
-                            ArrayList<Plugin> targetPlugins = System.getPluginsForTarget(target);
-                            ArrayList<Plugin> removeThem = new ArrayList<Plugin>();
-                            for (Plugin p : commonPlugins) {
-                                if (!targetPlugins.contains(p))
-                                    removeThem.add(p);
-                            }
-                            for (Plugin p : removeThem) {
-                                commonPlugins.remove(p);
-                            }
+                case R.id.multi_action: {
+                    // Solo visibles: la misma selección que anuncia el
+                    // título y sobre la que se calculan los plugins
+                    // comunes y los objetivos enviados al servicio.
+                    final ArrayList<Target> selected =
+                            mTargetAdapter.getSelected();
+                    if (selected.isEmpty()) {
+                        // Sin visibles (p. ej. todo lo seleccionado
+                        // quedó oculto por el filtro): estado claro,
+                        // sin selected[0] y sin cerrar el modo, para
+                        // que se pueda limpiar el filtro/búsqueda.
+                        Toast.makeText(getActivity(),
+                                R.string.ui_no_visible_selected,
+                                Toast.LENGTH_LONG).show();
+                        return true;
+                    }
+                    if (selected.size() == 1) {
+                        targetAliasPrompt(selected.get(0));
+                        mode.finish();
+                        return true;
+                    }
+                    ArrayList<Plugin> commonPlugins =
+                            System.getPluginsForTarget(selected.get(0));
+                    for (int i = 1; i < selected.size(); i++) {
+                        ArrayList<Plugin> targetPlugins = System
+                                .getPluginsForTarget(selected.get(i));
+                        ArrayList<Plugin> removeThem =
+                                new ArrayList<Plugin>();
+                        for (Plugin plugin : commonPlugins) {
+                            if (!targetPlugins.contains(plugin))
+                                removeThem.add(plugin);
                         }
-                        if (commonPlugins.size() > 0) {
-                            final int[] actions = new int[commonPlugins.size()];
-                            for (int i = 0; i < actions.length; i++)
-                                actions[i] = commonPlugins.get(i).getName();
-
-                            (new MultipleChoiceDialog(R.string.choose_method, actions, getActivity(), new MultipleChoiceDialog.MultipleChoiceDialogListener() {
+                        for (Plugin plugin : removeThem)
+                            commonPlugins.remove(plugin);
+                    }
+                    // Solo acciones con trabajador real en
+                    // MultiAttackService (escaneo de puertos,
+                    // inspector y buscador de exploits): Trace y
+                    // Login cracker estan «not implemented yet» en
+                    // el servicio y el resto de plugins no tiene
+                    // trabajador alli; ofrecerlos seria un boton
+                    // que no hace nada.
+                    ArrayList<Plugin> noWorker =
+                            new ArrayList<Plugin>();
+                    for (Plugin plugin : commonPlugins) {
+                        int name = plugin.getName();
+                        if (name != R.string.port_scanner
+                                && name != R.string.inspector
+                                && name != R.string.exploit_finder)
+                            noWorker.add(plugin);
+                    }
+                    for (Plugin plugin : noWorker)
+                        commonPlugins.remove(plugin);
+                    if (commonPlugins.isEmpty()) {
+                        new ErrorDialog(getString(R.string.error),
+                                getString(R.string.ui_no_common_actions),
+                                getActivity()).show();
+                        return true;
+                    }
+                    final int[] actions =
+                            new int[commonPlugins.size()];
+                    for (int i = 0; i < actions.length; i++)
+                        actions[i] = commonPlugins.get(i).getName();
+                    // Índices globales de los visibles seleccionados,
+                    // capturados ahora: mode.finish() limpia la
+                    // selección y el diálogo responde después.
+                    final int[] globalPositions = mTargetAdapter
+                            .getSelectedGlobalPositions();
+                    new MultipleChoiceDialog(R.string.choose_method,
+                            actions, getActivity(),
+                            new MultipleChoiceDialog
+                                    .MultipleChoiceDialogListener() {
                                 @Override
                                 public void onChoice(int[] choices) {
-                                    Intent intent = new Intent(getActivity(), MultiAttackService.class);
-                                    int[] selectedActions = new int[choices.length];
-
-                                    for (int i = 0; i < selectedActions.length; i++)
-                                        selectedActions[i] = actions[choices[i]];
-
-                                    // MultiAttackService indexa System.getTargets():
-                                    // hay que mapear la selección filtrada a índices globales.
-                                    intent.putExtra(MultiAttackService.MULTI_TARGETS,
-                                            mTargetAdapter.getSelectedGlobalPositions());
-                                    intent.putExtra(MultiAttackService.MULTI_ACTIONS, selectedActions);
-
+                                    if (getActivity() == null)
+                                        return;
+                                    if (choices == null
+                                            || choices.length == 0
+                                            || globalPositions.length == 0) {
+                                        Toast.makeText(getActivity(),
+                                                R.string.ui_no_action_selected,
+                                                Toast.LENGTH_SHORT).show();
+                                        return;
+                                    }
+                                    int[] selectedActions =
+                                            new int[choices.length];
+                                    for (int i = 0;
+                                            i < selectedActions.length;
+                                            i++) {
+                                        if (choices[i] < 0
+                                                || choices[i]
+                                                >= actions.length)
+                                            return;
+                                        selectedActions[i] =
+                                                actions[choices[i]];
+                                    }
+                                    Intent intent = new Intent(
+                                            getActivity(),
+                                            MultiAttackService.class);
+                                    intent.putExtra(
+                                            MultiAttackService.MULTI_TARGETS,
+                                            globalPositions);
+                                    intent.putExtra(
+                                            MultiAttackService.MULTI_ACTIONS,
+                                            selectedActions);
                                     getActivity().startService(intent);
                                 }
-                            })).show();
-                        } else {
-                            (new ErrorDialog(getString(R.string.error), "no common actions found", getActivity())).show();
-                        }
-                    } else {
-                        targetAliasPrompt((Target) mTargetAdapter.getItem(selected[0]));
-                    }
+                            }).show();
                     mode.finish(); // Action picked, so close the CAB
                     return true;
+                }
                 default:
                     return false;
             }
@@ -1945,6 +2026,10 @@ public class MainFragment extends Fragment {
             }
             notifyDataSetChanged();
             refreshHeader(all);
+            // Si el filtro/búsqueda oculta parte de la selección, el
+            // título del modo de selección debe reflejarlo al momento.
+            if (mActionMode != null)
+                mActionMode.invalidate();
         }
 
         @Override
@@ -2142,27 +2227,46 @@ public class MainFragment extends Fragment {
             }
             notifyDataSetChanged();
             if (mActionMode != null) {
-                if (getSelectedCount() > 0)
+                // Solo se cierra sin ninguna selección (visible u
+                // oculta); con solo ocultos queda el estado claro.
+                if (getSelectedCount() + getHiddenSelectedCount() > 0)
                     mActionMode.invalidate();
                 else
                     mActionMode.finish();
             }
         }
 
+        /** Seleccionados visibles con el filtro/búsqueda activos. */
         public int getSelectedCount() {
             int i = 0;
             synchronized (this) {
-                for (Target t : allTargets)
+                for (Target t : list)
                     if (t.isSelected())
                         i++;
             }
             return i;
         }
 
+        /**
+         * Seleccionados que el filtro/búsqueda oculta. Se conservan
+         * al cambiar el filtro, pero no entran en título, plugins
+         * comunes ni objetivos del multi-ataque.
+         */
+        public int getHiddenSelectedCount() {
+            int i = 0;
+            synchronized (this) {
+                for (Target t : allTargets)
+                    if (t.isSelected() && !list.contains(t))
+                        i++;
+            }
+            return i;
+        }
+
+        /** Objetivos seleccionados visibles, en orden de lista. */
         public ArrayList<Target> getSelected() {
             ArrayList<Target> result = new ArrayList<Target>();
             synchronized (this) {
-                for (Target t : allTargets)
+                for (Target t : list)
                     if (t.isSelected())
                         result.add(t);
             }
@@ -2188,14 +2292,17 @@ public class MainFragment extends Fragment {
         }
 
         /**
-         * Índices de los seleccionados en System.getTargets(), que es
-         * lo que espera MultiAttackService en MULTI_TARGETS.
+         * Índices de los seleccionados VISIBLES en
+         * System.getTargets(), que es lo que espera
+         * MultiAttackService en MULTI_TARGETS. Los ocultos por el
+         * filtro/búsqueda quedan fuera, igual que en el título y en
+         * los plugins comunes.
          */
         public int[] getSelectedGlobalPositions() {
             List<Target> global = System.getTargets();
             ArrayList<Integer> positions = new ArrayList<Integer>();
             synchronized (this) {
-                for (Target t : allTargets) {
+                for (Target t : list) {
                     if (!t.isSelected())
                         continue;
                     for (int i = 0; i < global.size(); i++) {

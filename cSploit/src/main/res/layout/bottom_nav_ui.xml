@@ -16,6 +16,8 @@
 
     <LinearLayout
         android:id="@+id/navDevices"
+        android:clickable="true"
+        android:focusable="true"
         android:layout_width="0dp"
         android:layout_height="56dp"
         android:layout_weight="1"
@@ -39,6 +41,8 @@
 
     <LinearLayout
         android:id="@+id/navNetwork"
+        android:clickable="true"
+        android:focusable="true"
         android:layout_width="0dp"
         android:layout_height="56dp"
         android:layout_weight="1"
@@ -62,6 +66,8 @@
 
     <ImageView
         android:id="@+id/navScanCenter"
+        android:clickable="true"
+        android:focusable="true"
         android:layout_width="@dimen/ui_center_button"
         android:layout_height="@dimen/ui_center_button"
         android:layout_marginStart="4dp"
@@ -69,12 +75,15 @@
         android:background="@drawable/bg_center_button_ui"
         android:contentDescription="@string/ui_scan"
         android:elevation="6dp"
+        android:foreground="?attr/selectableItemBackgroundBorderless"
         android:padding="15dp"
         app:srcCompat="@drawable/ic_ui_radar"
         app:tint="@color/md_on_primary_dark" />
 
     <LinearLayout
         android:id="@+id/navTools"
+        android:clickable="true"
+        android:focusable="true"
         android:layout_width="0dp"
         android:layout_height="56dp"
         android:layout_weight="1"
@@ -98,6 +107,8 @@
 
     <LinearLayout
         android:id="@+id/navSettings"
+        android:clickable="true"
+        android:focusable="true"
         android:layout_width="0dp"
         android:layout_height="56dp"
         android:layout_weight="1"

@@ -100,7 +100,8 @@
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:layout_gravity="end"
-                android:contentDescription="@string/image"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
                 app:srcCompat="@drawable/ic_ui_chevron"
                 app:tint="?attr/colorOnSurfaceVariant" />
 

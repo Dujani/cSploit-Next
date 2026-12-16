@@ -59,13 +59,28 @@ public class Sessions extends Plugin {
   private AdapterView.OnItemLongClickListener longClickListener = new AdapterView.OnItemLongClickListener() {
     @Override
     public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
-      final Session s = mAdapter.getItem(position);
+      final Session s = mAdapter == null || position < 0
+              || position >= mAdapter.getCount() ? null
+              : mAdapter.getItem(position);
+      if(s == null)
+        return true;
       final ArrayList<Integer> availableChoices = new ArrayList<Integer>();
       availableChoices.add(R.string.show_full_description);
       if(s.haveShell())
         availableChoices.add(R.string.open_shell);
       if(s.isMeterpreter()) {
-        if(System.getCurrentTarget().getDeviceOS().toLowerCase().contains("windows"))
+        // Sin sistema operativo detectado getDeviceOS() es null:
+        // no se ofrece «borrar registro» (solo Windows) y se dice
+        // por qué, en vez de cerrar con NullPointerException.
+        Target currentTarget = System.getCurrentTarget();
+        String deviceOs = currentTarget == null ? null
+                : currentTarget.getDeviceOS();
+        if(deviceOs == null || deviceOs.trim().isEmpty())
+          Toast.makeText(Sessions.this,
+                  R.string.ui_os_not_detected_sessions,
+                  Toast.LENGTH_LONG).show();
+        else if(deviceOs.toLowerCase(java.util.Locale.ROOT)
+                .contains("windows"))
           availableChoices.add(R.string.clear_event_log);
       }
       availableChoices.add(R.string.delete);
@@ -73,6 +88,8 @@ public class Sessions extends Plugin {
       new ListChoiceDialog(R.string.choose_an_option,availableChoices.toArray(new Integer[availableChoices.size()]),Sessions.this, new ChoiceDialog.ChoiceDialogListener() {
         @Override
         public void onChoice(int choice) {
+          if(choice < 0 || choice >= availableChoices.size())
+            return;
           switch (availableChoices.get(choice)) {
             case R.string.open_shell:
               System.setCurrentSession(s);
@@ -80,8 +97,9 @@ public class Sessions extends Plugin {
               overridePendingTransition(R.anim.fadeout, R.anim.fadein);
               break;
             case R.string.show_full_description:
-              String message = s.getDescription();
-              if(s.getInfo().length()>0)
+              String message = s.getDescription() == null ? ""
+                      : s.getDescription();
+              if(s.getInfo() != null && s.getInfo().length()>0)
                 message+= "\n\nInfo:\n"+s.getInfo();
               new ErrorDialog(s.getName(),message,Sessions.this).show();
               break;
@@ -93,24 +111,30 @@ public class Sessions extends Plugin {
 
                 @Override
                 public void onEnd(int exitValue) {
-                  Toast.makeText(Sessions.this,"command returned "+exitValue,Toast.LENGTH_LONG).show();
+                  Toast.makeText(Sessions.this,getString(R.string.ui_command_returned,exitValue),Toast.LENGTH_LONG).show();
                 }
 
                 @Override
                 public void onRpcClosed() {
-                  Toast.makeText(Sessions.this,"RPC channel has been closed",Toast.LENGTH_LONG).show();
+                  Toast.makeText(Sessions.this,R.string.ui_rpc_channel_closed,Toast.LENGTH_LONG).show();
                 }
 
                 @Override
                 public void onTimedOut() {
-                  Toast.makeText(Sessions.this,"command timed out",Toast.LENGTH_LONG).show();
+                  Toast.makeText(Sessions.this,R.string.ui_command_timed_out,Toast.LENGTH_LONG).show();
                 }
               });
               break;
             case R.string.delete:
               s.stopSession();
-              System.getCurrentTarget().getSessions().remove(s);
-              mAdapter.notifyDataSetChanged();
+              Target currentTarget = System.getCurrentTarget();
+              if(currentTarget != null
+                      && currentTarget.getSessions() != null)
+                currentTarget.getSessions().remove(s);
+              if(mResults != null)
+                mResults.remove(s);
+              if(mAdapter != null)
+                mAdapter.notifyDataSetChanged();
               break;
           }
         }
@@ -122,7 +146,11 @@ public class Sessions extends Plugin {
   private AdapterView.OnItemClickListener clickListener = new AdapterView.OnItemClickListener() {
     @Override
     public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-      Session s = mAdapter.getItem(position);
+      Session s = mAdapter == null || position < 0
+              || position >= mAdapter.getCount() ? null
+              : mAdapter.getItem(position);
+      if(s == null)
+        return;
       if(s.haveShell()) {
         System.setCurrentSession(s);
         startActivity(new Intent(Sessions.this,Console.class));
@@ -146,11 +174,22 @@ public class Sessions extends Plugin {
     UIThread = this;
 
     if(System.getMsfRpc()==null) {
-      new FinishDialog(getString(R.string.error),"MSF RPC not connected",Sessions.this).show();
+      new FinishDialog(getString(R.string.error),
+              getString(R.string.ui_msf_rpc_not_connected),
+              Sessions.this).show();
       return;
 		}
 
-    mResults = System.getCurrentTarget().getSessions();
+    Target currentTarget = System.getCurrentTarget();
+    if(currentTarget == null) {
+      new FinishDialog(getString(R.string.error),
+              getString(R.string.something_went_wrong),
+              Sessions.this).show();
+      return;
+    }
+    mResults = currentTarget.getSessions();
+    if(mResults == null)
+      mResults = new ArrayList<Session>();
 
     mListView = (ListView) findViewById(android.R.id.list);
     mAdapter  = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, mResults);
@@ -164,11 +203,14 @@ public class Sessions extends Plugin {
     new Thread(new Runnable() {
       @Override
       public void run() {
-        System.getMsfRpc().updateSessions();
+        if(System.getMsfRpc() != null)
+          System.getMsfRpc().updateSessions();
         runOnUiThread(new Runnable() {
           @Override
           public void run() {
-            if(mResults.isEmpty()) {
+            if(isFinishing() || isDestroyed())
+              return;
+            if(mResults == null || mResults.isEmpty()) {
               new FinishDialog(getString(R.string.warning),getString(R.string.no_opened_sessions),Sessions.this).show();
             } else {
               mAdapter.notifyDataSetChanged();

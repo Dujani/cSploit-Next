@@ -677,8 +677,10 @@ public class ActionFragment extends Fragment {
     private View moduleCard(LayoutInflater inflater, ViewGroup parent,
                             final Plugin plugin, boolean firstColumn) {
         View card = inflater.inflate(R.layout.actions_list_item, parent, false);
+        // Altura de la fila: nombres largos (2 líneas) no dejan la
+        // tarjeta vecina más baja que la suya.
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         if (!firstColumn)
             params.setMarginStart(dp(10));
         card.setLayoutParams(params);
@@ -822,7 +824,10 @@ public class ActionFragment extends Fragment {
             startActivity(intent);
             activity.overridePendingTransition(R.anim.fadeout, R.anim.fadein);
         } else {
-            plugin.onActionClick(activity.getApplicationContext());
+            // Actividad real, no el contexto de aplicación:
+            // startActivity desde aplicación sin
+            // FLAG_ACTIVITY_NEW_TASK cierra la app (RouterPwn).
+            plugin.onActionClick(activity);
         }
     }
 

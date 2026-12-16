@@ -32,6 +32,8 @@ public class ComponentUpdate extends Update {
     ComponentRegistry.Info info = ComponentRegistry.get(componentId);
     prompt = String.format(context.getString(
             R.string.new_component_found),
-            info != null ? info.displayName : componentId, version);
+            info != null
+                    ? ComponentNames.displayName(context, info)
+                    : componentId, version);
   }
 }

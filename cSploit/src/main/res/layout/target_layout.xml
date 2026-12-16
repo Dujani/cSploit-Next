@@ -52,6 +52,8 @@
 
             <ImageView
                 android:id="@+id/searchFilter"
+                android:clickable="true"
+                android:focusable="true"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:background="@drawable/bg_chip_ui"
@@ -249,6 +251,8 @@
 
                 <TextView
                     android:id="@+id/chipAll"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:layout_width="wrap_content"
                     android:layout_height="@dimen/ui_chip_height"
                     android:layout_marginEnd="8dp"
@@ -264,6 +268,8 @@
 
                 <TextView
                     android:id="@+id/chipOnline"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:layout_width="wrap_content"
                     android:layout_height="@dimen/ui_chip_height"
                     android:layout_marginEnd="8dp"
@@ -278,6 +284,8 @@
 
                 <TextView
                     android:id="@+id/chipRouters"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:layout_width="wrap_content"
                     android:layout_height="@dimen/ui_chip_height"
                     android:layout_marginEnd="8dp"
@@ -292,6 +300,8 @@
 
                 <TextView
                     android:id="@+id/chipMobiles"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:layout_width="wrap_content"
                     android:layout_height="@dimen/ui_chip_height"
                     android:layout_marginEnd="8dp"
@@ -306,6 +316,8 @@
 
                 <TextView
                     android:id="@+id/chipEquipment"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:layout_width="wrap_content"
                     android:layout_height="@dimen/ui_chip_height"
                     android:background="@drawable/bg_chip_ui"
@@ -339,6 +351,8 @@
 
             <LinearLayout
                 android:id="@+id/scanAction"
+                android:clickable="true"
+                android:focusable="true"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:foreground="?attr/selectableItemBackgroundBorderless"

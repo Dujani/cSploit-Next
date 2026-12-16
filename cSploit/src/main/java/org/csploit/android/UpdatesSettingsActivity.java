@@ -25,6 +25,7 @@ import org.csploit.android.core.System;
 import org.csploit.android.services.UpdateChecker;
 import org.csploit.android.services.UpdateFlow;
 import org.csploit.android.services.UpdateService;
+import org.csploit.android.update.ComponentNames;
 import org.csploit.android.update.ComponentRegistry;
 import org.csploit.android.update.InstalledVersions;
 import org.csploit.android.update.Update;
@@ -285,8 +286,9 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     /**
      * Deriva los conjuntos compatible/no compatible y el detalle por
      * componente de los resúmenes reales del comprobador, con el
-     * formato "[COMPATIBLE] id: actual -> nueva" /
-     * "[NO COMPATIBLE] id: actual -> nueva (motivo)".
+     * formato "[COMPATIBLE] Nombre visible (id): actual -> nueva" /
+     * "[NO COMPATIBLE] Nombre visible (id): actual -> nueva (motivo)".
+     * También acepta el formato antiguo "[COMPATIBLE] id: ...".
      */
     private void applyState() {
         mCompatibleIds.clear();
@@ -315,7 +317,12 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
             int colon = bracket < 0 ? -1 : line.indexOf(':', bracket);
             if (bracket < 0 || colon < 0)
                 continue;
-            String id = line.substring(bracket + 2, colon).trim();
+            String head = line.substring(bracket + 2, colon).trim();
+            String id = head;
+            int openId = head.lastIndexOf(" (");
+            if (openId >= 0 && head.endsWith(")"))
+                id = head.substring(openId + 2, head.length() - 1)
+                        .trim();
             if (id.length() == 0)
                 continue;
             if (compatible)
@@ -324,7 +331,10 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                 mIncompatibleIds.add(id);
             mDetailById.put(id, line.trim());
             if (!compatible) {
-                int open = line.lastIndexOf('(');
+                // Motivo: paréntesis tras la flecha, no el (id) de
+                // la cabecera ni el de nombres como «Aplicación (APK)».
+                int arrow = line.indexOf(" -> ");
+                int open = arrow < 0 ? -1 : line.indexOf('(', arrow);
                 int close = line.lastIndexOf(')');
                 if (open >= 0 && close > open)
                     mReasonById.put(id,
@@ -458,7 +468,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
             holder.reason = (TextView) card.findViewById(
                     R.id.usComponentReason);
             ((TextView) card.findViewById(R.id.usComponentName))
-                    .setText(info.displayName);
+                    .setText(ComponentNames.displayName(this, info));
             styleComponentIcon(holder);
             holder.updateButton.setOnClickListener(
                     new View.OnClickListener() {
@@ -640,7 +650,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
             mInstalling = true;
             Toast.makeText(this,
                     getString(R.string.ui_update) + ": "
-                            + info.displayName,
+                            + ComponentNames.displayName(this, info),
                     Toast.LENGTH_SHORT).show();
             refreshBanner();
             refreshComponents();
@@ -657,8 +667,9 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     private void onChangesClicked(Holder holder) {
         StringBuilder message = new StringBuilder(versionText(holder));
         String detail = mDetailById.get(holder.info.id);
-        if (detail != null)
-            message.append("\n\n").append(detail);
+        message.append("\n\n").append(detail != null ? detail
+                : mStatus != null ? mStatus
+                        : getString(R.string.ui_no_manifest));
         String changelog = mChangelogs.get(holder.info.id);
         message.append("\n\n").append(changelog != null
                 ? changelog
@@ -666,7 +677,8 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         if (!holder.info.consumable)
             message.append("\n\n")
                     .append(getString(R.string.ui_not_consumable));
-        showDialog(holder.info.displayName, message.toString());
+        showDialog(ComponentNames.displayName(this, holder.info),
+                message.toString());
     }
 
     private int dp(int value) {
