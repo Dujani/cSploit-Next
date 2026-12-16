@@ -39,6 +39,7 @@
             android:layout_width="18dp"
             android:layout_height="18dp"
             android:contentDescription="@null"
+            android:importantForAccessibility="no"
             app:srcCompat="@drawable/ic_ui_chevron"
             app:tint="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
@@ -49,7 +50,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:ellipsize="end"
-        android:maxLines="1"
+        android:maxLines="2"
         android:textColor="?attr/colorOnSurface"
         android:textSize="15sp"
         android:textStyle="bold" />

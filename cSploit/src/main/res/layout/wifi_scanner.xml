@@ -275,6 +275,8 @@
             <!-- Dispositivos en la red + Ver detalle -->
             <LinearLayout
                 android:id="@+id/devicesRow"
+                android:clickable="true"
+                android:focusable="true"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="?attr/selectableItemBackgroundBorderless"
@@ -300,7 +302,8 @@
                 <ImageView
                     android:layout_width="18dp"
                     android:layout_height="18dp"
-                    android:contentDescription="@string/ui_view_detail"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
                     app:srcCompat="@drawable/ic_ui_chevron"
                     app:tint="@color/md_secondary_dark" />
 
@@ -361,17 +364,29 @@
                 android:layout_height="@dimen/ui_search_height"
                 android:layout_marginStart="10dp"
                 android:background="@drawable/bg_search_ui"
+                android:clickable="true"
                 android:contentDescription="@string/custom_filter"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:padding="14dp"
                 app:srcCompat="@drawable/ic_ui_filter"
                 app:tint="@color/md_primary_dark" />
         </LinearLayout>
 
-        <!-- Chips de filtro -->
-        <LinearLayout
+        <!-- Chips de filtro con conteo; scroll horizontal como en
+             Dispositivos para que los conteos quepan sin romper
+             el diseño en pantallas estrechas -->
+        <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:orientation="horizontal">
 
             <TextView
@@ -379,6 +394,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="@dimen/ui_chip_height"
                 android:background="@drawable/bg_chip_selected_ui"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
@@ -393,6 +411,9 @@
                 android:layout_height="@dimen/ui_chip_height"
                 android:layout_marginStart="8dp"
                 android:background="@drawable/bg_chip_ui"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
@@ -406,6 +427,9 @@
                 android:layout_height="@dimen/ui_chip_height"
                 android:layout_marginStart="8dp"
                 android:background="@drawable/bg_chip_ui"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
@@ -419,13 +443,17 @@
                 android:layout_height="@dimen/ui_chip_height"
                 android:layout_marginStart="8dp"
                 android:background="@drawable/bg_chip_ui"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:text="5 GHz"
+                android:text="@string/ui_filter_5ghz"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="13sp" />
         </LinearLayout>
+        </HorizontalScrollView>
 
         <!-- Cabecera de redes cercanas -->
         <LinearLayout
@@ -453,6 +481,8 @@
 
             <ImageView
                 android:id="@+id/refreshButton"
+                android:clickable="true"
+                android:focusable="true"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:layout_marginStart="4dp"
@@ -493,6 +523,9 @@
             android:layout_height="48dp"
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_button_primary_ui"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
             android:gravity="center"
             android:orientation="horizontal">
 
