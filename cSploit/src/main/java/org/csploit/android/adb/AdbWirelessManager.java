@@ -1,6 +1,7 @@
 package org.csploit.android.adb;
 
 import android.content.Context;
+import android.os.Build;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -8,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
 import java.security.cert.Certificate;
 
-import io.github.muntashirakon.adb.AdbConnectionManager;
+import io.github.muntashirakon.adb.AbsAdbConnectionManager;
 import io.github.muntashirakon.adb.AdbStream;
 
 /**
@@ -23,7 +24,7 @@ import io.github.muntashirakon.adb.AdbStream;
  * La clave es la de AdbKeyStore (privada, por instalación). Todos
  * los métodos bloquean: llamarlos fuera del hilo principal.
  */
-public final class AdbWirelessManager extends AdbConnectionManager {
+public final class AdbWirelessManager extends AbsAdbConnectionManager {
 
     private static AdbWirelessManager sInstance;
 
@@ -32,8 +33,8 @@ public final class AdbWirelessManager extends AdbConnectionManager {
     private int mPort;
 
     private AdbWirelessManager(Context context) {
-        super(context);
         mContext = context.getApplicationContext();
+        setApi(Build.VERSION.SDK_INT);
     }
 
     public static synchronized AdbWirelessManager getInstance(
@@ -74,12 +75,14 @@ public final class AdbWirelessManager extends AdbConnectionManager {
     /** Empareja con el puerto y código de 6 dígitos del diálogo. */
     public void pairDevice(String host, int pairingPort, String code)
             throws Exception {
-        pair(host, pairingPort, code);
+        if (!pair(host, pairingPort, code))
+            throw new IllegalStateException("ADB pairing failed");
     }
 
     /** Conecta al puerto de conexión (TLS) o al 5555 clásico. */
     public void connectDevice(String host, int port) throws Exception {
-        connect(host, port);
+        if (!connect(host, port))
+            throw new IllegalStateException("ADB connection failed");
         mHost = host;
         mPort = port;
     }
@@ -117,7 +120,7 @@ public final class AdbWirelessManager extends AdbConnectionManager {
     public String shell(String command) throws Exception {
         AdbStream stream = openStream("shell:" + command);
         try {
-            InputStream in = stream.getInputStream();
+            InputStream in = stream.openInputStream();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[8192];
             int read;
