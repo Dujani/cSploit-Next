@@ -1,0 +1,921 @@
+<?xml version='1.0' encoding='utf-8'?>
+<issues format="6" by="lint 8.7.3" type="baseline" client="gradle" dependencies="false" name="AGP (8.7.3)" variant="all" version="8.7.3">
+    <issue id="MissingTranslation" message="&quot;ports&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;ports&quot;&gt;Ports&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="12" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;stopped_dots&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;stopped_dots&quot;&gt;Stopped &amp;#8230;&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="48" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;starting_dots&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;starting_dots&quot;&gt;Starting &amp;#8230;&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="49" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;new_msf_update_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;new_msf_update_desc&quot;&gt;A MetasploitFramework update&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="66" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;start_msfrpcd&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;start_msfrpcd&quot;&gt;Start Metasploit RPCD&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="81" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;stop_msfrpcd&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;stop_msfrpcd&quot;&gt;Stop Metasploit RPCD&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="82" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;no_exploits_found&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;no_exploits_found&quot;&gt;No exploits found.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="135" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;no_open_ports_focused_scan&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;no_open_ports_focused_scan&quot;&gt;No open ports found, run the port scanner before selecting a focused scan.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="136" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;no_open_ports_exploitfinder&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;no_open_ports_exploitfinder&quot;&gt;No exploits found on this target, run the ExploitFinder first.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="137" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;no_exploit_started&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;no_exploit_started&quot;&gt;No exploit has been started.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="138" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;no_vulnerabilities_found&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;no_vulnerabilities_found&quot;&gt;No vulnerabilities found about this target. run the Vulnerability Finder first.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="139" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;missing_core_update&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;missing_core_update&quot;&gt;Core is not installed, the application will just check" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="168" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;heart_attack_update&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;heart_attack_update&quot;&gt;Heart attack occurred, the application will just check" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="171" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;untraced_hops&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;untraced_hops&quot;&gt;untraced hops&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="220" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;add_username&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;add_username&quot;&gt;Add username&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="221" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;enter_username&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;enter_username&quot;&gt;Enter the username you want to use:&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="222" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;select_wordlist&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;select_wordlist&quot;&gt;Select Wordlist&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="223" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_filepath&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_filepath&quot;&gt;Could not determine file path, please use a different file" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="224" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;trying&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;trying&quot;&gt;Trying&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="227" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;left&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;left&quot;&gt;left&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="228" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_filepath2&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_filepath2&quot;&gt;Could not determine file path.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="229" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;tap_again&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;tap_again&quot;&gt;Tap again to stop.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="230" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;unexpected_file_error&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;unexpected_file_error&quot;&gt;Unexpected error while reading the file : &lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="231" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;the_port&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;the_port&quot;&gt;The port&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="232" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_proxy_port&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_proxy_port&quot;&gt; which is needed by the transparent proxy is taken from another process, open application settings?&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="233" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_mitm_port&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_mitm_port&quot;&gt; which is needed by the mitm server is taken from another process, open application settings?&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="234" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_https_port&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_https_port&quot;&gt; which is needed by the mitm https redirector is taken from another process, open application settings?&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="235" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_mitm_ports&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_mitm_ports&quot;&gt;MITM modules need all ports available.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="236" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_rpc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_rpc&quot;&gt;RPC error&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="239" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_rpcd_inval&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_rpcd_inval&quot;&gt;bad settings&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="240" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_rpcd_shell&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_rpcd_shell&quot;&gt;cannot execute shell&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="241" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;rpcd_starting&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;rpcd_starting&quot;&gt;Starting Metasploit RPCD.  Standby&amp;#8230;&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="242" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;rpcd_started&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;rpcd_started&quot;&gt;Metasploit RPCD started&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="243" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;rpcd_stopped&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;rpcd_stopped&quot;&gt;Metasploit RPCD stopped&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="244" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;rpcd_running&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;rpcd_running&quot;&gt;Metasploit RPCD is already running&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="245" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;rpcd_timedout&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;rpcd_timedout&quot;&gt;Metasploit RPCD does not respond&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="246" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_simple_sniff&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_simple_sniff&quot;&gt;Simple sniff&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="249" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_simple_sniff_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_simple_sniff_desc&quot;&gt;Redirect target\'s traffic through this device and show some stats while dumping it to a pcap file.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="250" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_password_sniff&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_password_sniff&quot;&gt;Password sniffer&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="251" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_password_sniff_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_password_sniff_desc&quot;&gt;Sniff passwords of many protocols such as http, ftp, imap, imaps, irc, msn, etc from the target.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="252" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_password_sniff_menu_fields&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;cs&quot; (Czech), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;mitm_password_sniff_menu_fields&quot;&gt;Users/pass fields&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="253" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_session_hijack&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_session_hijack&quot;&gt;Session hijacker&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="254" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_session_hijack_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_session_hijack_desc&quot;&gt;Listen for cookies on the network and hijack sessions.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="255" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_connection_kill&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_connection_kill&quot;&gt;Kill connections&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="256" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_connection_kill_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_connection_kill_desc&quot;&gt;Kill connections preventing the target to reach any website or server.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="257" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_connection_kill_error&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_connection_kill_error&quot;&gt;Connection killer can be used only against single endpoints.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="258" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_redirect&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_redirect&quot;&gt;Redirect&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="259" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_redirect_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_redirect_desc&quot;&gt;Redirect all the http traffic to another address.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="260" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_redirection&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_redirection&quot;&gt;Redirection&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="261" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_port_outofrange&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_port_outofrange&quot;&gt;Port out of range.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="262" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_invalid_address_or_port&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_invalid_address_or_port&quot;&gt;Invalid address and/or port specified.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="263" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_image_replace&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_image_replace&quot;&gt;Replace images&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="264" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_image_replace_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_image_replace_desc&quot;&gt;Replace all images on webpages with the specified one.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="265" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;choose_source&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;choose_source&quot;&gt;Choose a source:&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="266" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;local_images&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;local_images&quot;&gt;Local Images&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="267" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_image_intent&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_image_intent&quot;&gt;This is weird, seems like you have no application to handle image browsing.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="268" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;image&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;image&quot;&gt;Image&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="269" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;enter_image_url&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;enter_image_url&quot;&gt;Enter the url of the image :&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="270" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_image_url&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_image_url&quot;&gt;Invalid image url.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="271" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_video_replace&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_video_replace&quot;&gt;Replace videos&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="272" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_video_replace_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_video_replace_desc&quot;&gt;Replace all youtube videos on webpages with the specified one.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="273" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;video&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;video&quot;&gt;Video&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="274" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;enter_video_url&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;enter_video_url&quot;&gt;Enter the url of the video :&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="275" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_video_url&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_video_url&quot;&gt;Invalid youtube video.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="276" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_script_injection&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_script_injection&quot;&gt;Script injection&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="277" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_script_injection_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_script_injection_desc&quot;&gt;Inject a Javascript in every visited web page.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="278" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;choose_method&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;choose_method&quot;&gt;Choose a method:&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="279" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;choose_branch&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;choose_branch&quot;&gt;Choose a branch:&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="280" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;local_files&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;local_files&quot;&gt;Local files&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="281" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;custom_code&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;custom_code&quot;&gt;Custom code&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="282" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_file_intent&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_file_intent&quot;&gt;Seems like you have no file manager capable of browsing files.  Please install one.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="283" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;enter_js_code&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;enter_js_code&quot;&gt;Enter the Javascript code to inject :&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="284" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_js_code&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_js_code&quot;&gt;&lt;![CDATA[Invalid javascript code, remember to use &lt;script&gt;&lt;/script&gt; enclosing tags.]]&gt;&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="285" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_custom&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_custom&quot;&gt;Custom filter&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="286" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_custom_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;mitm_custom_desc&quot;&gt;Replace custom text on webpages with the specified one.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="287" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;custom_filter&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;custom_filter&quot;&gt;Custom filter&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="288" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_filter&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_filter&quot;&gt;Invalid regular expression&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="289" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;file_output&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;file_output&quot;&gt;File output&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="290" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;question_save_to_pcap&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;question_save_to_pcap&quot;&gt;Do you want to save sniffed traffic to a PCAP file?&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="291" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;dumping_traffic_to&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;dumping_traffic_to&quot;&gt;Dumping traffic to &lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="292" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_mitm_proxy&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_mitm_proxy&quot;&gt;Unable to create the proxy, please check your connection and port availability.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="294" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_mitm_https_redirector&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_mitm_https_redirector&quot;&gt;Unable to create the HTTPS redirector, please check your connection and port availability.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="295" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_mitm_resource_server&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;error_mitm_resource_server&quot;&gt;Unable to create the resource server, please check your connection and port availability.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="296" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;hijacker_load_from_file&quot; is not translated in &quot;el&quot; (Greek)" errorLine1="    &lt;string name=&quot;hijacker_load_from_file&quot;&gt;Load from file&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="298" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;login_user_wordlist&quot; is not translated in &quot;el&quot; (Greek)" errorLine1="    &lt;string name=&quot;login_user_wordlist&quot;&gt;User word list&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="299" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;login_pass_wordlist&quot; is not translated in &quot;el&quot; (Greek)" errorLine1="    &lt;string name=&quot;login_pass_wordlist&quot;&gt;Password word list&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="300" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;menu_new_session&quot; is not translated in &quot;el&quot; (Greek)" errorLine1="    &lt;string name=&quot;menu_new_session&quot;&gt;New session&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="302" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;menu_save_session&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;menu_save_session&quot;&gt;Save session&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="303" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;menu_restore_session&quot; is not translated in &quot;el&quot; (Greek)" errorLine1="    &lt;string name=&quot;menu_restore_session&quot;&gt;Restore session&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="304" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;menu_stop_monitor&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;menu_stop_monitor&quot;&gt;Stop network monitor&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="305" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;menu_submit_issue&quot; is not translated in &quot;el&quot; (Greek)" errorLine1="    &lt;string name=&quot;menu_submit_issue&quot;&gt;Submit issue&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="306" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;menu_about&quot; is not translated in &quot;el&quot; (Greek)" errorLine1="    &lt;string name=&quot;menu_about&quot;&gt;About cSploit&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="307" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;iface_dialog_title&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;ru&quot; (Russian), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;iface_dialog_title&quot;&gt;Choose a network interface&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="309" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;iface_error_no_available&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;ru&quot; (Russian), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;iface_error_no_available&quot;&gt;There\'re no network interfaces available&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="310" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;scanner_select_ports&quot; is not translated in &quot;el&quot; (Greek)" errorLine1="    &lt;string name=&quot;scanner_select_ports&quot;&gt;Select Custom Ports&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="312" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;scanner_custom_parameters&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;cs&quot; (Czech), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;scanner_custom_parameters&quot;&gt;Custom parameters&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="313" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;wifi_initializing&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;wifi_initializing&quot;&gt;Initializing &amp;#8230;&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="315" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;wifi_activating_iface&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;wifi_activating_iface&quot;&gt;Activating WiFi interface &amp;#8230;&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="316" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;wifi_activated&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;wifi_activated&quot;&gt;WiFi activated.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="317" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;wifi_scanning&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;wifi_scanning&quot;&gt;Scanning &amp;#8230;&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="318" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;wifi_attempting_to&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;wifi_attempting_to&quot;&gt;Attempting connection to&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="319" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;wifi_with_key&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;wifi_with_key&quot;&gt;with key&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="320" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;wifi_connecting_to&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;wifi_connecting_to&quot;&gt;Connecting to&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="321" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;wifi_error_keys&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;wifi_error_keys&quot;&gt;Could not generate keys.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="322" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;wifi_scan_finished&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;wifi_scan_finished&quot;&gt;Scanning finished.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="323" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_dns_spoofing&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;cs&quot; (Czech), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;mitm_dns_spoofing&quot;&gt;DNS spoofing&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="325" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_dns_spoofing_desc&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;cs&quot; (Czech), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;mitm_dns_spoofing_desc&quot;&gt;Redirect domains to a different web/IP.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="326" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_dns_spoofing_list_saved&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;cs&quot; (Czech), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;mitm_dns_spoofing_list_saved&quot;&gt;Saved&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="327" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_general&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_general&quot;&gt;General&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="330" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_modules&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_modules&quot;&gt;Modules&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="331" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_msf&quot;&gt;Metasploit framework&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="332" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_performance&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_performance&quot;&gt;Performance&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="333" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_check_updates&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_check_updates&quot;&gt;Check for updates&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="334" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_wake_lock&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_wake_lock&quot;&gt;Wake lock&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="335" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_save_path&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_save_path&quot;&gt;Save path&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="336" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_debug_error_logging&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_debug_error_logging&quot;&gt;Debug error logging&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="337" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_enable_profiler&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_enable_profiler&quot;&gt;Code profiler&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="338" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_sniffer_sample_time&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_sniffer_sample_time&quot;&gt;Sniffer sample time&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="339" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_http_proxy_port&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_http_proxy_port&quot;&gt;HTTP proxy port&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="340" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_http_server_port&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_http_server_port&quot;&gt;HTTP server port&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="341" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_https_redirect&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_https_redirect&quot;&gt;SSL stripping&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="342" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_https_redirector_port&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_https_redirector_port&quot;&gt;HTTPS redirector port&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="343" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_http_max_buffer_size&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_http_max_buffer_size&quot;&gt;HTTP max buffer size&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="344" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_password_filename&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_password_filename&quot;&gt;Password sniffer file&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="345" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_check_updates_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_check_updates_desc&quot;&gt;Check for updates every time the application is started.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="346" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_wake_lock_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_wake_lock_desc&quot;&gt;Prevents the device going in sleep mode while the application is running.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="347" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_save_path_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_save_path_desc&quot;&gt;Global save path to put every log file.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="348" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_debug_error_logging_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_debug_error_logging_desc&quot;&gt;Enable or disable error logging on a debug file.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="349" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_enable_profiler_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_enable_profiler_desc&quot;&gt;Enable or disable network code profiler logging.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="350" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_sniffer_sample_time_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_sniffer_sample_time_desc&quot;&gt;Sample time in seconds of the sniffer module network statistics.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="351" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_http_proxy_port_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_http_proxy_port_desc&quot;&gt;MITM transparent proxy port to listen on, change this if you have problems starting the proxy.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="352" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_http_server_port_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_http_server_port_desc&quot;&gt;MITM http server port to listen on, change this if you have problems starting the server.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="353" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_https_redirect_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_https_redirect_desc&quot;&gt;Redirect traffic from HTTPS to HTTP.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="354" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_https_redirector_port_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_https_redirector_port_desc&quot;&gt;MITM https redirection server port to listen on.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="355" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_http_max_buffer_size_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_http_max_buffer_size_desc&quot;&gt;Max buffer size of HTTP requests handled by the transparent proxy.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="356" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_password_filename_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_password_filename_desc&quot;&gt;Name of the file to use to log passwords and cookies.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="357" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf_check_updates&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;pref_msf_check_updates&quot;&gt;Check for MSF updates&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="358" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf_check_updates_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;pref_msf_check_updates_desc&quot;&gt;Check for MSF updates every time the application is started.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="359" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_rpc_user&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_rpc_user&quot;&gt;RPC username&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="360" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_rpc_user_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_rpc_user_desc&quot;&gt;Username for connect to Metasploit RPCD.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="361" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_rpc_pswd&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_rpc_pswd&quot;&gt;RPC password&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="362" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_rpc_pswd_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_rpc_pswd_desc&quot;&gt;Remote msfrpcd only. The local daemon uses a random per-install password; there is no default password.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="363" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_rpc_host&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_rpc_host&quot;&gt;RPC host&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="364" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_rpc_host_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_rpc_host_desc&quot;&gt;host where the Metasploit RPC server is on&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="365" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_rpc_port&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_rpc_port&quot;&gt;RPC port&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="366" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_rpc_port_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_rpc_port_desc&quot;&gt;Port for connect to Metasploit RPCD.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="367" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_rpc_ssl&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_rpc_ssl&quot;&gt;RPC use SSL&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="368" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_rpc_ssl_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_rpc_ssl_desc&quot;&gt;TLS is always required: always on for the local daemon, mandatory for a remote one.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="369" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msfdir&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;pref_msfdir&quot;&gt;MSF directory&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="370" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msfdir_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;pref_msfdir_desc&quot;&gt;Directory containing the Metasploit Framework.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="371" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_rubydir&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;pref_rubydir&quot;&gt;Ruby directory&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="372" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_rubydir_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;pref_rubydir_desc&quot;&gt;Directory containing the Ruby interpreter.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="373" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf_branch_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;pref_msf_branch_desc&quot;&gt;The Metasploit Framework branch to use&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="374" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf_branch_title&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;pref_msf_branch_title&quot;&gt;MSF branch&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="375" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_performance_vuln_title&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;pref_performance_vuln_title&quot;&gt;Search preferences&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="376" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_performance_vuln_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_performance_vuln_desc&quot;&gt;Search for vulnerability using&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="377" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_performance_exploit_desc&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_performance_exploit_desc&quot;&gt;Search exploits&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="388" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_performance_widescan&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_performance_widescan&quot;&gt;Wide host scan&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="399" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_performance_widescan_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_performance_widescan_desc&quot;&gt;scan for hosts outside the network mask&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="400" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_advanced&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_advanced&quot;&gt;Advanced&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="401" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_folder&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_folder&quot;&gt;Folder&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="402" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf_enable&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_msf_enable&quot;&gt;Enable MSF&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="403" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf_enable_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_msf_enable_desc&quot;&gt;Enable the Metasploit Framework&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="404" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf_notifications&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_msf_notifications&quot;&gt;MSF status notifications&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="405" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf_notifications_desc&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_msf_notifications_desc&quot;&gt;View MSF RPC connection status&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="406" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf_delete&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_msf_delete&quot;&gt;Delete MSF&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="407" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf_delete_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_msf_delete_desc&quot;&gt;Delete the Metasploit Framework from your device&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="408" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msfwipe_message&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_msfwipe_message&quot;&gt;Do you really want to delete the Metasploit Framework?&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="409" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msfwipe_size&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_msfwipe_size&quot;&gt;About %d MB will be freed.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="410" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_err_exists&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_err_exists&quot;&gt;does not exists.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="411" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_err_writable&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_err_writable&quot;&gt;is not writable.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="412" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_err_executable&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;pref_err_executable&quot;&gt;does not allow creation of executable contents.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="413" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_err_sample_time&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_err_sample_time&quot;&gt;Sample time must be between 0.4 and 1.0.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="414" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_err_invalid_number&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_err_invalid_number&quot;&gt;Invalid number.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="415" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_err_port_range&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_err_port_range&quot;&gt;Port must be between 1024 and 65535.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="416" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_err_busy_port&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_err_busy_port&quot;&gt;Another process is listening on this port, please use another one.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="417" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_err_buffer_size&quot; is not translated in &quot;el&quot; (Greek) or &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;pref_err_buffer_size&quot;&gt;Buffer size must be between 1024 and 104857600.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="418" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_persistent_network_monitor&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_persistent_network_monitor&quot;&gt;persistent network monitor&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="419" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_persistent_network_monitor_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_persistent_network_monitor_desc&quot;&gt;keep network monitor watching the network&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="420" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_auto_portscan&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_auto_portscan&quot;&gt;Auto port-scan&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="421" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_auto_portscan_desc&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_auto_portscan_desc&quot;&gt;Always SYN scan for open ports when new host is discovered&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="422" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;exploit_finder&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;exploit_finder&quot;&gt;Exploit finder&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="424" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;exploit_finder_desc&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;exploit_finder_desc&quot;&gt;Search for exploit that matches found vulnerabilities.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="425" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;exploit_launch_all&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;exploit_launch_all&quot;&gt;Launch all&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="426" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;sessions&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;sessions&quot;&gt;Sessions&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="427" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;sessions_desc&quot; is not translated in &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French)" errorLine1="    &lt;string name=&quot;sessions_desc&quot;&gt;Sessions on pwned target.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="428" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;exploit_launch&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;exploit_launch&quot;&gt;Launch&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="429" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;exploit_edit_options&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;exploit_edit_options&quot;&gt;Edit options&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="430" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;payload_edit_settings&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;payload_edit_settings&quot;&gt;Edit payload settings&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="431" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;exploit_choose_payload&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;exploit_choose_payload&quot;&gt;Choose payload&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="432" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;exploit_choose_target&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;exploit_choose_target&quot;&gt;Choose target&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="433" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;open_url&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;open_url&quot;&gt;Open URL&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="434" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;show_full_description&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;show_full_description&quot;&gt;Show full description&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="435" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;choose_an_option&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;choose_an_option&quot;&gt;Choose an option&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="436" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;required&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;required&quot;&gt;Required&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="437" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;menu_ifaces&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;ru&quot; (Russian), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;cs&quot; (Czech), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;menu_ifaces&quot;&gt;Net interfaces&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="441" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_theme&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_theme&quot;&gt;Dark theme&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="445" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_choose_theme&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;pref_choose_theme&quot;&gt;Enable the dark theme, which is easier on the eyes&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="446" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;please_restart&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;please_restart&quot;&gt;The new theme will not be applied until you restart the app&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="447" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;evasion&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;evasion&quot;&gt;Evasion&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="448" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;search_exact_version&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;search_exact_version&quot;&gt;Exact version matching&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="449" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;sessions_title&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;sessions_title&quot;&gt;Open a shell by clicking on a session, or see more options by long press on it.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="450" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;open_shell&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;open_shell&quot;&gt;Open shell&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="451" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;clear_event_log&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;clear_event_log&quot;&gt;Clear event log&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="452" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;run&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;run&quot;&gt;&amp;#9166;&lt;/string&gt;" errorLine2="            ~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="453" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;command&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;command&quot;&gt;Command&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="454" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;clear&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;clear&quot;&gt;Clear&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="455" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;save&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;cs&quot; (Czech), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;save&quot;&gt;Save&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="456" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;saved&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;cs&quot; (Czech), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;saved&quot;&gt;Saved&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="457" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msfrpc_disconnected&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;msfrpc_disconnected&quot;&gt;MSF RPC disconnected&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="458" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;no_opened_sessions&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;no_opened_sessions&quot;&gt;there is no opened sessions for this target&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="459" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;delete&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;delete&quot;&gt;Delete&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="460" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;checksum_failed&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;checksum_failed&quot;&gt;File is corrupted&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="461" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;extraction_failed&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;extraction_failed&quot;&gt;Extraction failed&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="462" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;extracting&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;extracting&quot;&gt;Extracting&amp;#8230;&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="463" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;click_here_to_upgrade&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;click_here_to_upgrade&quot;&gt;Click here to upgrade&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="464" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;bad_permissions&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;bad_permissions&quot;&gt;The local file that you put on your storage have bad permissions, i can not read and/or write it!&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="465" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;restore_default_path&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;restore_default_path&quot;&gt;Restore default path&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="466" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;choose_a_custom_path&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;choose_a_custom_path&quot;&gt;Choose a custom path&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="467" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_symlink&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;error_symlink&quot;&gt;Destination device does not support symlinks, please select a decent filesystem.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="468" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;target_selected&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;target_selected&quot;&gt;Target selected&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="469" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;targets_selected&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;targets_selected&quot;&gt;Targets selected&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="470" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;multiple_attack&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;multiple_attack&quot;&gt;Multiple attack&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="471" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;connect_msf&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;connect_msf&quot;&gt;Connect to Metasploit&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="472" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;disconnect_msf&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;disconnect_msf&quot;&gt;Disconnect from Metasploit&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="473" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;connected_msf&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;connected_msf&quot;&gt;Connected to Metasploit&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="474" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;connection_failed&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;connection_failed&quot;&gt;Connection FAILED!&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="475" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;new_ruby_update_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;new_ruby_update_desc&quot;&gt;An update for ruby is available&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="476" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;delete_previous_location&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;delete_previous_location&quot;&gt;Delete previous location?&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="477" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;setting_file_modes&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;setting_file_modes&quot;&gt;Setting file permissions…&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="478" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;updating_rubygem&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;updating_rubygem&quot;&gt;Updating RubyGems&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="479" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;installing_gems&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;installing_gems&quot;&gt;Installing gems…&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="480" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;patching_shebang&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;patching_shebang&quot;&gt;Patching shebang&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="481" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;installing_msf_gems&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;installing_msf_gems&quot;&gt;Installing gems for MSF&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="482" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;installing_bundle&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;installing_bundle&quot;&gt;Installing bundle&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="483" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;new_gems_update_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;pl&quot; (Polish)" errorLine1="    &lt;string name=&quot;new_gems_update_desc&quot;&gt;An update for ruby gems&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="484" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;heart_attack&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;heart_attack&quot;&gt;heart attack&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="485" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;cannot_download_core&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;cannot_download_core&quot;&gt;cannot download the core for your device&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="486" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;unable_to_start_updateservice&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;unable_to_start_updateservice&quot;&gt;unable to start update service&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="487" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;no_core_no_connectivity&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;no_core_no_connectivity&quot;&gt;core is not installed, a network connection is needed for first initialization&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="488" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;no_core_found&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;no_core_found&quot;&gt;cannot find a core for this device&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="489" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mandatory_update&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;mandatory_update&quot;&gt;this update is required&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="490" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;new_core_found&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;new_core_found&quot;&gt;Core version %s is available, do you want to upgrade ?&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="491" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_updates&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_updates&quot;&gt;Updates&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="492" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_updates_app&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_updates_app&quot;&gt;App&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="493" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_updates_app_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_updates_app_desc&quot;&gt;Check for app updates&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="494" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_updates_core&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_updates_core&quot;&gt;Core&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="495" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_updates_core_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_updates_core_desc&quot;&gt;Check for core updates&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="496" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_updates_ruby&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_updates_ruby&quot;&gt;Ruby&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="497" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_updates_ruby_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_updates_ruby_desc&quot;&gt;Check for Ruby updates&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="498" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_updates_msf&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_updates_msf&quot;&gt;MSF&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="499" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_updates_msf_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_updates_msf_desc&quot;&gt;Check for MSF updates&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="500" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_updates_gems&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_updates_gems&quot;&gt;RubyGems&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="501" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_updates_gems_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_updates_gems_desc&quot;&gt;Check for RubyGems updates&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="502" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf_manifest&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_msf_manifest&quot;&gt;Custom manifest&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="503" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;pref_msf_manifest_desc&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;pref_msf_manifest_desc&quot;&gt;Custom MSF manifest URL&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="504" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;buildinfo&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;buildinfo&quot;&gt;Build info&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="505" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;menu_multiaction&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;menu_multiaction&quot;&gt;Multi action&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="506" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;menu_focusedscan&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;menu_focusedscan&quot;&gt;focused scan&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="507" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;menu_resolve_names&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;cs&quot; (Czech), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;menu_resolve_names&quot;&gt;resolve hostnames&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="508" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;crash_dialog_title&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;crash_dialog_title&quot;&gt;cSploit has crashed.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="510" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;crash_dialog_text&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;crash_dialog_text&quot;&gt;An unexpected error occurred, forcing the application or a component to stop. You can help us identify and fix the issue by sending crash-related runtime data.  To do so, click \'OK\'.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="511" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;crash_dialog_comment&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;crash_dialog_comment&quot;&gt;Please add a comment explaining what lead to the crash below.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="512" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;JNI_crash_detected&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;JNI_crash_detected&quot;&gt;The JNI library has crashed previously.  Reporting the circumstances leading to the crash would be appreciated.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="513" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;update_cancelled&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;update_cancelled&quot;&gt;Update cancelled&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="514" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;child_not_started&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;child_not_started&quot;&gt;Cannot start process&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="515" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msfrpcd_killed&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;msfrpcd_killed&quot;&gt;MSF RPC daemon killed&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="516" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msfrcd_start_failed&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;msfrcd_start_failed&quot;&gt;MSF RPC daemon failed to start&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="517" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msf_connection_failed&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;msf_connection_failed&quot;&gt;Connection to the MSF RPC daemon FAILED!&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="518" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;net_discovery_start_failed&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;net_discovery_start_failed&quot;&gt;Network discovery FAILED to start!&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="519" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;new_apk_found&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;new_apk_found&quot;&gt;App version %s is available, do you want to upgrade ?&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="520" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;new_ruby_found&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;new_ruby_found&quot;&gt;A new version of Ruby is available, do you want to upgrade ?&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="521" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;new_msf_found&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;new_msf_found&quot;&gt;A new MSF version is available, do you want to upgrade ?&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="522" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msf_status&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;msf_status&quot;&gt;Metasploit Status&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="523" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msf_exploit_ranking&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;msf_exploit_ranking&quot;&gt;Ranking: %s&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="524" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msf_rank_manual&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;msf_rank_manual&quot;&gt;Manual&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="525" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msf_rank_low&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;msf_rank_low&quot;&gt;Low&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="526" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msf_rank_average&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;msf_rank_average&quot;&gt;Average&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="527" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msf_rank_normal&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;msf_rank_normal&quot;&gt;Normal&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="528" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msf_rank_good&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;msf_rank_good&quot;&gt;Good&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="529" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msf_rank_great&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;msf_rank_great&quot;&gt;Great&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="530" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;msf_rank_excellent&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;msf_rank_excellent&quot;&gt;Excellent&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="531" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_ss_select_target_title&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;mitm_ss_select_target_title&quot;&gt;Select target&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="532" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;mitm_ss_select_target_prompt&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;mitm_ss_select_target_prompt&quot;&gt;Select %s ?&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="533" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;issue_message&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;pt&quot; (Portuguese), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;issue_message&quot;&gt;&lt;![CDATA[&lt;p&gt;Before opening a new issue, please, take the time to read the already &lt;a href=&quot;%1$s&quot;&gt;open issues&lt;/a&gt;, probably it\' s already open. If it\' s not open we\'ll need as much information as you can get, so please, read &lt;a href=&quot;%2$s&quot;&gt;this guide&lt;/a&gt; in order to know how to report a bug properly.&lt;/p&gt;]]&gt;&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="535" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;connection_lost&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;connection_lost&quot;&gt;connection lost&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="536" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;connection_lost_prompt&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;connection_lost_prompt&quot;&gt;delete current session and start another?&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="537" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;any_interface&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;any_interface&quot;&gt;any interface&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="538" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;error_initializing_interface&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;error_initializing_interface&quot;&gt;Error initializing %s&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="539" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;cSploitChannelDescription&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;ru&quot; (Russian), &quot;pt&quot; (Portuguese), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;cs&quot; (Czech), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;nl&quot; (Dutch), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;cSploitChannelDescription&quot; &gt;cSploit-related messages&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="543" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;permissions_fail&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;ru&quot; (Russian), &quot;pt&quot; (Portuguese), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;cs&quot; (Czech), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;nl&quot; (Dutch), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;permissions_fail&quot;&gt;Sorry, you need to approve all permission requests.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="546" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;permissions_succeed&quot; is not translated in &quot;de&quot; (German), &quot;no&quot; (Norwegian), &quot;fi&quot; (Finnish), &quot;ru&quot; (Russian), &quot;pt&quot; (Portuguese), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;zh&quot; (Chinese), &quot;cs&quot; (Czech), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;nl&quot; (Dutch), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;permissions_succeed&quot;&gt;Thanks!&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="547" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;Er is een fatale fout opgetreden.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-nl/strings.xml" line="92" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;Ha ocurrido un error fatal. Estoy buscando ese error para enviarlo a mis desarrolladores. Si no es posible salir, por favor ciérrame desde Preferencias-&gt;Aplicaciones y ALERTE A MIS DESARROLLADORES.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-es/strings.xml" line="197" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;Ocorreu um erro fatal, Estou procurando esse bug para enviá-lo aos meus colaboradores." errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-pt/strings.xml" line="213" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="&lt;string name=&quot;error_rcpd_fatal&quot;&gt;发生致命错误，正在准备发送错误报告给我的开发者。" errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-zh-rCN/strings.xml" line="216" column="9" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;Произошла критическая ошибка, пожалуйста отправьте отчет об ошибке моим разработчикам. Если я не хочу закрываться, пожалуйста, закройте меня через системные настройки (Настройки -&amp;gt; Приложения) и СООБЩИТЕ ОБ ЭТОМ РАЗРАБОТЧИКАМ.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-ru/strings.xml" line="220" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;hata oluştu, tespit edilip geliştirice yollamak için tarıyorum." errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-tr/strings.xml" line="224" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;wystąpił fatalny błąd, szukam tego buga, żeby wysłać go do moich twórców." errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-pl/strings.xml" line="225" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;fatální chyba, hledám chybu pro poslání logu vývojářovi" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-cs/strings.xml" line="232" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;fatal error occurred, i\'m searching that bug for send it to my developers." errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-ar/strings.xml" line="233" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;Fatalna greška se pojavila, upravo pretražujem grešku da je pošaljem mojem razvijatelju," errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-hr/strings.xml" line="236" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;Tappava virhe tapahtui!, Etsin tätä virhettä, joten lähetä se kehittäjilleni." errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-fi/strings.xml" line="239" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;errore fatale, sto cercando il problema per inviarlo ai miei sviluppatori." errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-it/strings.xml" line="242" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;fatal error occurred, i\'m searching that bug for send it to my developers." errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-no/strings.xml" line="242" column="13" />
+    </issue>
+    <issue id="ExtraTranslation" message="&quot;error_rcpd_fatal&quot; is translated here but not found in default locale" errorLine1="    &lt;string name=&quot;error_rcpd_fatal&quot;&gt;Fataler Fehler aufgetreten. Ich suche nach dem Fehler und sende einen Bericht an meine Entwickler.&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values-de/strings.xml" line="304" column="13" />
+    </issue>
+</issues>

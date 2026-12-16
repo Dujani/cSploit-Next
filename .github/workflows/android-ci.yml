@@ -36,7 +36,7 @@ jobs:
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;34.0.0'
       - name: Unit tests, lint and debug build
-        run: ./gradlew --no-daemon :cSploit:updateLintBaseline :cSploit:testDebugUnitTest :cSploit:lintDebug :cSploit:assembleDebug
+        run: ./gradlew --no-daemon :cSploit:testDebugUnitTest :cSploit:lintDebug :cSploit:assembleDebug
       - name: Upload debug APK and lint report
         if: always()
         uses: actions/upload-artifact@v4
@@ -47,5 +47,4 @@ jobs:
             cSploit/build/reports/lint-results-debug.html
             cSploit/build/reports/lint-results-debug.xml
             cSploit/build/reports/lint-results-debug.txt
-            cSploit/lint-baseline.xml
           if-no-files-found: ignore
