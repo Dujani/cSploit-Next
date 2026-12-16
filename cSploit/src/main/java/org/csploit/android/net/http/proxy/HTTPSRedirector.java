@@ -22,6 +22,7 @@ import android.content.Context;
 
 import org.csploit.android.core.Logger;
 import org.csploit.android.core.System;
+import org.csploit.android.net.http.ClientAllowlist;
 import org.csploit.android.net.http.RequestParser;
 
 import java.io.BufferedOutputStream;
@@ -31,12 +32,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.InetAddress;
-import java.security.KeyManagementException;
-import java.security.KeyStore;
-import java.security.KeyStoreException;
-import java.security.NoSuchAlgorithmException;
-import java.security.UnrecoverableKeyException;
-import java.security.cert.CertificateException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -44,10 +39,7 @@ import java.util.concurrent.RejectedExecutionHandler;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-import javax.net.ssl.KeyManagerFactory;
-import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
-import javax.net.ssl.SSLServerSocketFactory;
 import javax.net.ssl.SSLSocket;
 
 public class HTTPSRedirector implements Runnable
@@ -55,8 +47,8 @@ public class HTTPSRedirector implements Runnable
   private static final int BACKLOG = 50;
   private static final int CLIENT_TIMEOUT_MS = 30000;
 
-  private static final String KEYSTORE_FILE = "csploit.p12";
-  private static final String KEYSTORE_PASS = "1234";
+  // Fase 2: ya no hay csploit.p12 compartido ni contraseña fija; el
+  // certificado es por dispositivo (AndroidKeyStore, ver DeviceTls).
 
   private Context mContext = null;
   private InetAddress mAddress = null;
@@ -103,26 +95,16 @@ public class HTTPSRedirector implements Runnable
     return pool;
   }
 
-  public HTTPSRedirector(Context context, InetAddress address, int port) throws IOException, KeyStoreException, CertificateException, NoSuchAlgorithmException, UnrecoverableKeyException, KeyManagementException{
+  public HTTPSRedirector(Context context, InetAddress address, int port) throws IOException{
     mContext = context;
     mAddress = address;
     mPort = port;
     mSocket = getSSLSocket();
   }
 
-  private SSLServerSocket getSSLSocket() throws IOException, KeyStoreException, CertificateException, NoSuchAlgorithmException, UnrecoverableKeyException, KeyManagementException{
-    KeyStore keyStore = KeyStore.getInstance("PKCS12");
-    keyStore.load(mContext.getAssets().open(KEYSTORE_FILE), KEYSTORE_PASS.toCharArray());
-
-    KeyManagerFactory keyMan = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-    keyMan.init(keyStore, KEYSTORE_PASS.toCharArray());
-
-    SSLContext sslContext = SSLContext.getInstance("TLS");
-    sslContext.init(keyMan.getKeyManagers(), null, null);
-
-    SSLServerSocketFactory sslFactory = sslContext.getServerSocketFactory();
-
-    return (SSLServerSocket) sslFactory.createServerSocket(mPort, BACKLOG, mAddress);
+  private SSLServerSocket getSSLSocket() throws IOException{
+    // Certificado por dispositivo + captura de SNI (DeviceTls).
+    return DeviceTls.createServerSocket(mContext, mPort, BACKLOG, mAddress);
   }
 
   public void stop(){
@@ -157,6 +139,12 @@ public class HTTPSRedirector implements Runnable
       String clientAddress = client.getInetAddress().getHostAddress();
 
       Logger.debug("Incoming connection from " + clientAddress);
+
+      // Fase 2: handshake explícito para capturar el SNI que el
+      // cliente pidió y contrastarlo luego con la cabecera Host.
+      DeviceTls.clearLastSni();
+      client.startHandshake();
+      String sniHostname = DeviceTls.lastSni();
 
       InputStream reader = client.getInputStream();
 
@@ -200,6 +188,30 @@ public class HTTPSRedirector implements Runnable
           builder.append(line + "\n");
         }
 
+
+        // Fase 2: validar el hostname destino. Host puede traer
+        // puerto; se compara sin puerto contra el SNI (si lo hubo).
+        // Un Host inválido o que no coincide con el SNI se rechaza:
+        // redirigir a otro sitio del pedido sería suplantación extra.
+        String hostOnly = serverName;
+        if(hostOnly != null){
+          int colon = hostOnly.indexOf(':');
+          if(colon != -1)
+            hostOnly = hostOnly.substring(0, colon);
+          hostOnly = hostOnly.trim().toLowerCase(java.util.Locale.US);
+        }
+        if(serverName != null && !DeviceTls.isValidHostname(hostOnly)){
+          Logger.warning("HTTPS redirector: invalid Host from " + clientAddress);
+          serverName = null;
+        } else if(serverName != null && sniHostname != null
+                && !sniHostname.equals(hostOnly)){
+          Logger.warning("HTTPS redirector: Host/SNI mismatch from "
+                  + clientAddress);
+          serverName = null;
+        } else if(serverName == null && sniHostname != null){
+          // Sin Host (HTTP/1.0): el SNI es el destino pedido.
+          serverName = sniHostname;
+        }
 
         if(serverName != null){
           BufferedOutputStream writer = new BufferedOutputStream(client.getOutputStream());
@@ -254,6 +266,13 @@ public class HTTPSRedirector implements Runnable
         SSLSocket client = null;
         try{
           client = (SSLSocket) mSocket.accept();
+          // Fase 2: solo objetivo/IP propia/loopback, antes del
+          // handshake TLS y de leer nada.
+          if(!ClientAllowlist.check("HTTPS redirector", client.getInetAddress())){
+            client.close();
+            client = null;
+            continue;
+          }
           client.setSoTimeout(CLIENT_TIMEOUT_MS);
 
           pool.execute(new ClientTask(client));

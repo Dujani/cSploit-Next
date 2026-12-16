@@ -32,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.csploit.android.core.System;
 import org.csploit.android.core.Logger;
+import org.csploit.android.net.http.ClientAllowlist;
 
 public class Server implements Runnable
 {
@@ -213,6 +214,12 @@ public class Server implements Runnable
         Socket client = null;
         try{
           client = mSocket.accept();
+          // Fase 2: solo objetivo/IP propia/loopback.
+          if(!ClientAllowlist.check("HTTP server", client.getInetAddress())){
+            client.close();
+            client = null;
+            continue;
+          }
           client.setSoTimeout(CLIENT_TIMEOUT_MS);
 
           pool.execute(new ClientTask(client));

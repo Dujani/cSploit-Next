@@ -32,6 +32,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 import org.csploit.android.core.Profiler;
+import org.csploit.android.net.http.ClientAllowlist;
 import org.csploit.android.core.System;
 
 public class Proxy implements Runnable{
@@ -183,6 +184,13 @@ public class Proxy implements Runnable{
           Profiler.instance().profile("client spawn");
 
           client = mSocket.accept();
+          // Fase 2: solo objetivo/IP propia/loopback; el resto se
+          // cierra sin leer nada (nada de proxy abierto en la LAN).
+          if(!ClientAllowlist.check("HTTP proxy", client.getInetAddress())){
+            client.close();
+            client = null;
+            continue;
+          }
           client.setSoTimeout(CLIENT_TIMEOUT_MS);
 
           pool.execute(new ClientTask(client));
