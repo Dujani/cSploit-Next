@@ -273,18 +273,28 @@ public class MultiAttackService extends IntentService {
     actions = intent.getIntArrayExtra(MULTI_ACTIONS);
     targetsIndex = intent.getIntArrayExtra(MULTI_TARGETS);
 
-    if(actions == null || targetsIndex == null)
+    if(actions == null || targetsIndex == null
+        || actions.length == 0 || targetsIndex.length == 0)
       return;
-
-    mRunning = true;
 
     //fetch targets
     // TODO: rewrite this service since target index may change
     List<Target> list = System.getTargets();
-    Target[] targets = new Target[targetsIndex.length];
+    java.util.ArrayList<Target> validTargets =
+        new java.util.ArrayList<Target>();
+    for(i =0; i< targetsIndex.length;i++) {
+      int index = targetsIndex[i];
+      if(index >= 0 && index < list.size()
+          && list.get(index) != null
+          && !validTargets.contains(list.get(index)))
+        validTargets.add(list.get(index));
+    }
+    if(validTargets.isEmpty())
+      return;
+    Target[] targets = validTargets.toArray(
+        new Target[validTargets.size()]);
 
-    for(i =0; i< targetsIndex.length;i++)
-      targets[i] = list.get(targetsIndex[i]);
+    mRunning = true;
 
     //fetch tasks
     for(int stringId : actions) {

@@ -18,10 +18,12 @@
  */
 package org.csploit.android.plugins;
 
+import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.widget.Toast;
 
 import org.csploit.android.R;
 import org.csploit.android.core.Plugin;
@@ -57,15 +59,31 @@ public class RouterPwn extends Plugin{
 
   @Override
   public void onActionClick(Context context){
+    if(context == null)
+      return;
     try{
       String uri = "https://routerpwn.com/";
       Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
+      // Desde un contexto que no es actividad (p. ej. aplicación)
+      // startActivity sin esta flag lanza AndroidRuntimeException
+      // y cierra la app; con actividad se abre sobre la tarea actual
+      // y al volver se regresa a cSploit.
+      if(!(context instanceof Activity))
+        browser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
       context.startActivity(browser);
     }
-    catch(ActivityNotFoundException e){
+    catch(ActivityNotFoundException | SecurityException e){
       System.errorLogging(e);
-      new ErrorDialog(getString(R.string.error), getString(R.string.no_activities_for_url), (FragmentActivity) context).show();
+      // Sin cast ciego: el diálogo exige FragmentActivity; con otro
+      // contexto se avisa con Toast en vez de cerrar por ClassCast.
+      if(context instanceof FragmentActivity)
+        new ErrorDialog(context.getString(R.string.error),
+            context.getString(R.string.no_activities_for_url),
+            (FragmentActivity) context).show();
+      else
+        Toast.makeText(context, R.string.no_activities_for_url,
+            Toast.LENGTH_LONG).show();
     }
   }
 }
