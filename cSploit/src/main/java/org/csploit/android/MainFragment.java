@@ -86,6 +86,7 @@ import org.csploit.android.gui.dialogs.MultipleChoiceDialog;
 import org.csploit.android.gui.dialogs.SpinnerDialog;
 import org.csploit.android.gui.dialogs.SpinnerDialog.SpinnerDialogListener;
 import org.csploit.android.helpers.ThreadHelper;
+import org.csploit.android.net.DeviceState;
 import org.csploit.android.net.Network;
 import org.csploit.android.net.Target;
 import org.csploit.android.plugins.ExploitFinder;
@@ -97,6 +98,7 @@ import org.csploit.android.plugins.RouterPwn;
 import org.csploit.android.plugins.Sessions;
 import org.csploit.android.plugins.Traceroute;
 import org.csploit.android.plugins.mitm.MITM;
+import org.csploit.android.services.NetworkRadar;
 import org.csploit.android.services.Services;
 import org.csploit.android.services.UpdateChecker;
 import org.csploit.android.services.UpdateFlow;
@@ -151,6 +153,7 @@ public class MainFragment extends Fragment {
     private static final int KIND_TV = 3;
     private static final int KIND_COMPUTER = 4;
     private static final int KIND_REMOTE = 5;
+    private static final int KIND_UNKNOWN = 6;
     private View mRootView = null;
     private boolean mIsDark = true;
     private int mActiveFilter = FILTER_ALL;
@@ -165,8 +168,22 @@ public class MainFragment extends Fragment {
     // Estado de escaneo en curso (botón central / «Escanear»).
     private View mScanPanel = null;
     private ImageView mScanRadarIcon = null;
+    private TextView mScanTitle = null;
+    private TextView mScanSubtitle = null;
     private TextView mScanDevicesFound = null;
     private TextView mScanElapsed = null;
+    private View mScanProgress = null;
+    private TextView mScanStopButton = null;
+    private boolean mScanFailedState = false;
+    private String mScanFailureReason = null;
+    private boolean mScanStopRequested = false;
+    private final ScanStateReceiver mScanStateReceiver =
+            new ScanStateReceiver();
+    // Refresco periodico de estados («En linea», conteos) mientras
+    // la pantalla esta visible.
+    private final Handler mRefreshHandler =
+            new Handler(Looper.getMainLooper());
+    private Runnable mRefreshTicker = null;
     private ObjectAnimator mScanAnimator = null;
     private final Handler mScanHandler =
             new Handler(Looper.getMainLooper());
@@ -314,6 +331,7 @@ public class MainFragment extends Fragment {
         setupHomeUi(v);
 
         mRadarReceiver.register(getActivity());
+        mScanStateReceiver.register(getActivity());
         mUpdateReceiver.register(getActivity());
         mWipeReceiver.register(getActivity());
         mMsfReceiver.register(getActivity());
@@ -329,11 +347,11 @@ public class MainFragment extends Fragment {
         super.onResume();
         if (mTargetAdapter != null)
             mTargetAdapter.applyFilter();
-        // El panel seguía visible (p. ej. tras abrir un detalle):
-        // se reanudan radar girando y cronómetro, sin tocar el
-        // radar de red ni la selección múltiple.
-        if (mScanPanelVisible)
-            resumeScanUi();
+        // Si la sesion de escaneo sigue activa (p. ej. tras abrir un
+        // detalle o volver de Red) el panel vuelve con su estado
+        // real; si el radar paro mientras tanto, no se finge.
+        restoreScanPanelIfActive();
+        startRefreshTicker();
     }
 
     @Override
@@ -341,7 +359,29 @@ public class MainFragment extends Fragment {
         // Al salir de la pantalla se detienen animación y
         // cronómetro; el radar de red sigue como estaba.
         pauseScanUi();
+        stopRefreshTicker();
         super.onPause();
+    }
+
+    /** Refresco de estados cada 5 s mientras la pantalla se ve. */
+    private void startRefreshTicker() {
+        stopRefreshTicker();
+        mRefreshTicker = new Runnable() {
+            @Override
+            public void run() {
+                if (mTargetAdapter != null && getActivity() != null)
+                    mTargetAdapter.applyFilter();
+                mRefreshHandler.postDelayed(this, 5000L);
+            }
+        };
+        mRefreshHandler.postDelayed(mRefreshTicker, 5000L);
+    }
+
+    private void stopRefreshTicker() {
+        if (mRefreshTicker != null) {
+            mRefreshHandler.removeCallbacks(mRefreshTicker);
+            mRefreshTicker = null;
+        }
     }
 
     @Override
@@ -361,10 +401,14 @@ public class MainFragment extends Fragment {
         mStatMask = (TextView) v.findViewById(R.id.statMask);
         mScanPanel = v.findViewById(R.id.scanPanel);
         mScanRadarIcon = (ImageView) v.findViewById(R.id.scanRadarIcon);
+        mScanTitle = (TextView) v.findViewById(R.id.scanTitle);
+        mScanSubtitle = (TextView) v.findViewById(R.id.scanSubtitle);
         mScanDevicesFound = (TextView) v.findViewById(
                 R.id.scanDevicesFound);
         mScanElapsed = (TextView) v.findViewById(R.id.scanElapsed);
-        View scanStopButton = v.findViewById(R.id.scanStopButton);
+        mScanProgress = v.findViewById(R.id.scanProgress);
+        mScanStopButton = (TextView) v.findViewById(R.id.scanStopButton);
+        View scanStopButton = mScanStopButton;
         if (scanStopButton != null) {
             scanStopButton.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -481,21 +525,42 @@ public class MainFragment extends Fragment {
         refreshHeader(System.getTargets());
     }
 
-    /** Tarjeta «Mi red local» y contador Todos con datos reales. */
+    /**
+     * Tarjeta «Mi red local» y conteos con datos reales: solo
+     * dispositivos reales conectados (sin la red, sin la puerta de
+     * enlace, sin este teléfono y sin perdidos) en la tarjeta, en
+     * «Todos N», en el panel de escaneo y en los chips.
+     */
     private void refreshHeader(List<Target> all) {
-        updateScanDevicesFound(all.size());
+        int realDevices = DeviceState.countRealDevices(all);
+        updateScanDevicesFound(realDevices);
         if (getActivity() == null || mStatDevices == null)
             return;
 
-        int connectedDevices = 0;
-        for (Target t : all)
-            if (t.getType() == Target.Type.ENDPOINT && t.isConnected())
-                connectedDevices++;
-        mStatDevices.setText(String.valueOf(connectedDevices));
+        mStatDevices.setText(String.valueOf(realDevices));
 
-        if (mChips != null && mChips[FILTER_ALL] != null)
-            mChips[FILTER_ALL].setText(
-                    getString(R.string.ui_all) + " " + all.size());
+        if (mChips != null) {
+            int[] counts = new int[mChips.length];
+            for (Target t : all) {
+                if (DeviceState.isRealDevice(t))
+                    counts[FILTER_ALL]++;
+                if (matchesFilter(t, FILTER_ONLINE))
+                    counts[FILTER_ONLINE]++;
+                if (matchesFilter(t, FILTER_ROUTERS))
+                    counts[FILTER_ROUTERS]++;
+                if (matchesFilter(t, FILTER_MOBILES))
+                    counts[FILTER_MOBILES]++;
+                if (matchesFilter(t, FILTER_EQUIPMENT))
+                    counts[FILTER_EQUIPMENT]++;
+            }
+            int[] labels = new int[]{R.string.ui_all, R.string.ui_online,
+                    R.string.ui_routers, R.string.ui_mobiles,
+                    R.string.ui_equipment};
+            for (int i = 0; i < mChips.length && i < labels.length; i++)
+                if (mChips[i] != null)
+                    mChips[i].setText(getString(labels[i])
+                            + " " + counts[i]);
+        }
 
         String subnet = getString(R.string.ui_unknown);
         String gateway = getString(R.string.ui_unknown);
@@ -577,16 +642,39 @@ public class MainFragment extends Fragment {
     private static final String[] TV_KEYWORDS = new String[]{
             "lg electronics", "vizio", "tcl", "hisense", "philips",
             "panasonic", "sharp", "toshiba", "roku", "bravia",
-            "smart tv", "fire tv", "chromecast", "oled", "qled", " tv"};
+            "smart tv", "fire tv", "chromecast", "oled", "qled", " tv",
+            "television", "android tv", "apple tv", "shield tv"};
 
-    private static final String[] MOBILE_KEYWORDS = new String[]{
-            "samsung", "xiaomi", "redmi", "poco", "apple", "iphone",
-            "huawei", "honor", "oppo", "vivo", "realme", "oneplus",
-            "google", "pixel", "motorola", "nokia", "sony", "xperia",
-            "zte", "alcatel", "infinix", "tecno", "nothing", "fairphone",
-            "htc", "galaxy", "asus", "lenovo", "meizu", "blackberry",
-            "wiko", "ulefone", "doogee", "cubot", "oukitel", "itel",
-            "coolpad", "nubia", "iqoo"};
+    // Fabricantes cuyo OUI apunta a movil/tablet con razonable
+    // seguridad. Se evitan marcas ambiguas (p. ej. Sony: moviles y
+    // TV; Asus/Lenovo: moviles y portatiles) para no inventar el
+    // tipo: sin mas datos quedan «Desconocido».
+    private static final String[] MOBILE_VENDOR_KEYWORDS = new String[]{
+            "xiaomi", "redmi", "poco", "huawei", "honor", "oppo",
+            "vivo", "realme", "oneplus", "motorola", "nokia", "zte",
+            "alcatel", "infinix", "tecno", "nothing", "fairphone",
+            "meizu", "wiko", "ulefone", "doogee", "cubot", "oukitel",
+            "itel", "coolpad", "nubia", "iqoo", "samsung"};
+
+    private static final String[] MOBILE_ALIAS_KEYWORDS = new String[]{
+            "iphone", "ipad", "galaxy", "pixel", "redmi", "poco",
+            "oneplus", "xperia", "android", "movil", "mobile",
+            "phone", "telefono", "tablet"};
+
+    private static final String[] ROUTER_VENDOR_KEYWORDS = new String[]{
+            "ubiquiti", "mikrotik", "netgear", "tp-link", "tplink",
+            "d-link", "linksys", "aruba", "ruckus", "zyxel", "fritz",
+            "avm", "mercusys", "tenda", "edimax", "cudy", "gl.inet"};
+
+    private static final String[] ROUTER_ALIAS_KEYWORDS = new String[]{
+            "router", "gateway", "puerta de enlace", "access point",
+            "punto de acceso", "repetidor", "extender"};
+
+    private static final String[] COMPUTER_KEYWORDS = new String[]{
+            "computer", "laptop", "desktop", "workstation", "notebook",
+            "macbook", "imac", "thinkpad", "windows", "linux",
+            "mac os", "macos", "ordenador", "computadora", "portatil",
+            "pc-"};
 
     private static boolean containsAny(String haystack, String[] keywords) {
         for (String keyword : keywords)
@@ -596,9 +684,11 @@ public class MainFragment extends Fragment {
     }
 
     /**
-     * Tipo visual/filtro de un objetivo a partir de datos reales:
-     * router si es la puerta de enlace; TV/móvil según fabricante MAC
-     * conocido o alias; el resto de endpoints, computadora/equipo.
+     * Tipo visual/filtro de un objetivo a partir de datos reales, en
+     * orden de fiabilidad: red/remoto, puerta de enlace, tipo y SO
+     * detectados por el Inspector, alias y fabricante MAC. Sin
+     * evidencia suficiente es «Desconocido», nunca «Computadora»
+     * por defecto.
      */
     private int classifyTarget(Target target) {
         if (target.getType() == Target.Type.NETWORK)
@@ -607,23 +697,70 @@ public class MainFragment extends Fragment {
             return KIND_REMOTE;
         if (target.isRouter())
             return KIND_ROUTER;
+
+        String deviceType = target.getDeviceType() == null ? ""
+                : target.getDeviceType().toLowerCase(Locale.ROOT);
+        String deviceOs = target.getDeviceOS() == null ? ""
+                : target.getDeviceOS().toLowerCase(Locale.ROOT);
+        String alias = target.hasAlias()
+                ? target.getAlias().toLowerCase(Locale.ROOT) : "";
         String vendor = vendorOf(target);
-        String haystack = ((vendor == null ? "" : vendor) + " "
-                + (target.hasAlias() ? target.getAlias() : ""))
-                .toLowerCase(Locale.ROOT);
-        if (containsAny(haystack, TV_KEYWORDS))
+        String vendorLower = vendor == null ? ""
+                : vendor.toLowerCase(Locale.ROOT);
+
+        // Datos detectados por el Inspector: los mas fiables.
+        if (deviceType.contains("router")
+                || deviceType.contains("gateway")
+                || deviceType.contains("access point"))
+            return KIND_ROUTER;
+        if (deviceType.contains("tv")
+                || deviceType.contains("television"))
             return KIND_TV;
-        if (containsAny(haystack, MOBILE_KEYWORDS))
+        if (deviceType.contains("phone")
+                || deviceType.contains("mobile")
+                || deviceType.contains("smartphone")
+                || deviceType.contains("tablet")
+                || deviceOs.contains("android")
+                || deviceOs.contains("ios"))
             return KIND_MOBILE;
-        return KIND_COMPUTER;
+        if (containsAny(deviceType, COMPUTER_KEYWORDS)
+                || containsAny(deviceOs, COMPUTER_KEYWORDS))
+            return KIND_COMPUTER;
+
+        // Alias que puso el usuario o anuncia la red.
+        if (containsAny(alias, ROUTER_ALIAS_KEYWORDS))
+            return KIND_ROUTER;
+        if (containsAny(alias, TV_KEYWORDS))
+            return KIND_TV;
+        if (containsAny(alias, MOBILE_ALIAS_KEYWORDS))
+            return KIND_MOBILE;
+        if (containsAny(alias, COMPUTER_KEYWORDS))
+            return KIND_COMPUTER;
+
+        // Fabricante MAC (OUI), solo marcas poco ambiguas.
+        if (containsAny(vendorLower, ROUTER_VENDOR_KEYWORDS))
+            return KIND_ROUTER;
+        if (containsAny(vendorLower, TV_KEYWORDS))
+            return KIND_TV;
+        if (containsAny(vendorLower, MOBILE_VENDOR_KEYWORDS))
+            return KIND_MOBILE;
+
+        return KIND_UNKNOWN;
     }
 
     private boolean matchesActiveFilter(Target target) {
-        switch (mActiveFilter) {
+        return matchesFilter(target, mActiveFilter);
+    }
+
+    private boolean matchesFilter(Target target, int filter) {
+        switch (filter) {
             case FILTER_ONLINE:
-                return target.isConnected();
+                // Solo dispositivos reales en linea: ni la red, ni
+                // la puerta, ni este telefono, ni perdidos, ni
+                // remotos (su estado no se comprueba).
+                return DeviceState.isRealDevice(target);
             case FILTER_ROUTERS:
-                return target.isRouter();
+                return classifyTarget(target) == KIND_ROUTER;
             case FILTER_MOBILES:
                 return classifyTarget(target) == KIND_MOBILE;
             case FILTER_EQUIPMENT:
@@ -651,6 +788,10 @@ public class MainFragment extends Fragment {
         String vendor = vendorOf(target);
         if (vendor != null)
             haystack.append(vendor).append(' ');
+        if (target.getDeviceType() != null)
+            haystack.append(target.getDeviceType()).append(' ');
+        if (target.getDeviceOS() != null)
+            haystack.append(target.getDeviceOS()).append(' ');
         if (isAdded()) {
             switch (classifyTarget(target)) {
                 case KIND_NETWORK:
@@ -667,9 +808,13 @@ public class MainFragment extends Fragment {
                     break;
                 case KIND_TV:
                     haystack.append(getString(R.string.ui_equipment));
+                    haystack.append(" tv television");
+                    break;
+                case KIND_COMPUTER:
+                    haystack.append(getString(R.string.ui_computer));
                     break;
                 default:
-                    haystack.append(getString(R.string.ui_computer));
+                    haystack.append(getString(R.string.ui_unknown));
                     break;
             }
         }
@@ -689,8 +834,8 @@ public class MainFragment extends Fragment {
             String address = target.getAddress() != null
                     ? target.getAddress().getHostAddress()
                     : target.getHostname();
-            return address + " · "
-                    + context.getString(R.string.ui_remote);
+            return address == null
+                    ? context.getString(R.string.ui_unknown) : address;
         }
         String vendor = vendorOf(target);
         String mac = target.getEndpoint() != null
@@ -1016,6 +1161,9 @@ public class MainFragment extends Fragment {
             @Override
             public void onInputEntered(String input) {
                 target.setAlias(input);
+                // Fuera de sesion: por MAC/host en preferencias, para
+                // que el alias sobreviva a sesiones y reinicios.
+                DeviceState.savePersistentAlias(target, input);
                 mTargetAdapter.applyFilter();
             }
         }).show();
@@ -1152,32 +1300,197 @@ public class MainFragment extends Fragment {
 
     /**
      * Escaneo lanzado por el usuario (botón central, «Escanear» o
-     * menú): arranca el radar existente y muestra su estado con
-     * conteo y tiempo reales. El arranque automático de
+     * menú). El radar es un monitor continuo: el panel muestra
+     * «Iniciando» hasta que el proceso confirma el arranque
+     * (NRDR_STARTED), «Escaneando» con la explicación de monitor
+     * continuo y conteo solo de dispositivos reales, o el fallo con
+     * su causa si no puede arrancar. Nunca gira como si escaneara
+     * sin confirmación. El arranque automático de
      * startAllServices() no pasa por aquí y no muestra el panel.
-     * Si el radar no puede arrancar (sin interfaz o sin daemon,
-     * la misma guarda de startNetworkRadar) no se muestra un
-     * estado que no sería real.
      */
     public void startScanWithState() {
-        if (!isAnyNetInterfaceAvailable || !mIsDaemonBeating
-                || mScanPanel == null) {
-            startNetworkRadar();
+        if (mScanPanel == null || getActivity() == null)
+            return;
+        NetworkRadar radar = Services.getNetworkRadar();
+        if (radar.isUserScanActive()) {
+            // Ya hay una sesión: mostrar su estado real, no reiniciar.
+            showScanPanel();
             return;
         }
-        startNetworkRadar();
+        mScanFailedState = false;
+        mScanFailureReason = null;
+        mScanStopRequested = false;
+
+        String failure = scanStartFailureReason();
+        if (failure != null) {
+            mScanStartElapsed = SystemClock.elapsedRealtime();
+            showScanPanel();
+            showScanFailed(failure);
+            return;
+        }
+
+        final int generation = radar.beginUserScan();
+        mScanStartElapsed = radar.getUserScanStartElapsed();
+        showScanPanel();
+        if (!radar.isRunning()) {
+            ThreadHelper.getSharedExecutor().execute(new Runnable() {
+                @Override
+                public void run() {
+                    Services.getNetworkRadar().startUserScan(generation);
+                }
+            });
+        }
+        updateScanPanelState();
+    }
+
+    /** Causa por la que el radar no puede arrancar, o null si puede. */
+    private String scanStartFailureReason() {
+        if (!isAnyNetInterfaceAvailable || System.getNetwork() == null)
+            return getString(R.string.ui_scan_no_interface);
+        if (!mIsDaemonBeating)
+            return getString(R.string.ui_scan_daemon_unavailable);
+        try {
+            if (!System.getTools().networkRadar.isEnabled())
+                return getString(R.string.ui_scan_daemon_unavailable);
+        } catch (Exception e) {
+            System.errorLogging(e);
+            return getString(R.string.ui_scan_daemon_unavailable);
+        }
+        return null;
+    }
+
+    private void showScanPanel() {
         mScanPanelVisible = true;
-        mScanStartElapsed = SystemClock.elapsedRealtime();
-        mScanPanel.setVisibility(View.VISIBLE);
-        updateScanDevicesFound(System.getTargets().size());
+        if (mScanPanel != null)
+            mScanPanel.setVisibility(View.VISIBLE);
+        updateScanDevicesFound(
+                DeviceState.countRealDevices(System.getTargets()));
         updateScanElapsed();
+        updateScanPanelState();
         resumeScanUi();
     }
 
-    /** «Detener»: para el radar existente y oculta el panel. */
+    /** Vuelve a mostrar el panel si la sesión sigue activa. */
+    private void restoreScanPanelIfActive() {
+        NetworkRadar radar = Services.getNetworkRadar();
+        if (radar.isUserScanActive()) {
+            mScanFailedState = false;
+            mScanFailureReason = null;
+            mScanStartElapsed = radar.getUserScanStartElapsed();
+            showScanPanel();
+        } else if (mScanPanelVisible && !mScanFailedState) {
+            // La sesión terminó mientras no se veía la pantalla.
+            hideScanPanel();
+        } else if (mScanPanelVisible) {
+            resumeScanUi();
+        }
+    }
+
+    /** Título, subtítulo, progreso y giro según el estado real. */
+    private void updateScanPanelState() {
+        if (!mScanPanelVisible || getActivity() == null)
+            return;
+        NetworkRadar radar = Services.getNetworkRadar();
+        if (mScanFailedState) {
+            if (mScanTitle != null)
+                mScanTitle.setText(R.string.ui_scan_failed);
+            if (mScanSubtitle != null)
+                mScanSubtitle.setText(mScanFailureReason == null
+                        ? getString(R.string.net_discovery_start_failed)
+                        : mScanFailureReason);
+            if (mScanProgress != null)
+                mScanProgress.setVisibility(View.GONE);
+            if (mScanStopButton != null)
+                mScanStopButton.setText(R.string.ui_close);
+            pauseScanAnimator();
+            return;
+        }
+        boolean confirmed = radar.isUserScanConfirmed();
+        if (mScanTitle != null)
+            mScanTitle.setText(confirmed
+                    ? R.string.ui_scanning : R.string.ui_scan_starting);
+        if (mScanSubtitle != null)
+            mScanSubtitle.setText(R.string.ui_scan_monitor_continuous);
+        if (mScanProgress != null)
+            mScanProgress.setVisibility(View.VISIBLE);
+        if (mScanStopButton != null)
+            mScanStopButton.setText(R.string.ui_stop_scan);
+        // El icono solo gira con el arranque confirmado.
+        if (confirmed)
+            resumeScanAnimator();
+        else
+            pauseScanAnimator();
+    }
+
+    private void showScanFailed(String reason) {
+        mScanFailedState = true;
+        mScanFailureReason = reason;
+        updateScanDevicesFound(
+                DeviceState.countRealDevices(System.getTargets()));
+        updateScanElapsed();
+        updateScanPanelState();
+    }
+
+    /**
+     * «Detener»: cierra la sesión con resumen. Si el descubrimiento
+     * ya corría de fondo antes de la sesión, sigue activo; si lo
+     * arrancó la sesión, se detiene. En estado de fallo solo cierra
+     * el panel.
+     */
     public void stopScanWithState() {
-        stopNetworkRadar();
+        if (mScanFailedState) {
+            mScanFailedState = false;
+            mScanFailureReason = null;
+            hideScanPanel();
+            return;
+        }
+        mScanStopRequested = true;
+        final int found = DeviceState.countRealDevices(
+                System.getTargets());
+        final long elapsedMillis = Math.max(0L,
+                SystemClock.elapsedRealtime() - mScanStartElapsed);
         hideScanPanel();
+        ThreadHelper.getSharedExecutor().execute(new Runnable() {
+            @Override
+            public void run() {
+                final boolean keepBackground = Services
+                        .getNetworkRadar().endUserScan();
+                if (getActivity() == null)
+                    return;
+                getActivity().runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        showScanSummary(found, elapsedMillis,
+                                keepBackground);
+                    }
+                });
+            }
+        });
+    }
+
+    /** Resumen al detener: dispositivos reales y tiempo real. */
+    private void showScanSummary(int found, long elapsedMillis,
+                                 boolean keepBackground) {
+        if (getActivity() == null)
+            return;
+        String summary = getString(R.string.ui_devices_found, found)
+                + " · " + getString(R.string.ui_elapsed,
+                formatElapsed(elapsedMillis / 1000L));
+        if (keepBackground)
+            summary += " · " + getString(
+                    R.string.ui_scan_background_kept);
+        Toast.makeText(getActivity(), summary,
+                Toast.LENGTH_LONG).show();
+    }
+
+    private static String formatElapsed(long seconds) {
+        seconds = Math.max(0L, seconds);
+        if (seconds >= 3600L)
+            return String.format(Locale.US, "%d:%02d:%02d",
+                    seconds / 3600L, (seconds % 3600L) / 60L,
+                    seconds % 60L);
+        return String.format(Locale.US, "%02d:%02d",
+                seconds / 60L, seconds % 60L);
     }
 
     private void hideScanPanel() {
@@ -1191,38 +1504,52 @@ public class MainFragment extends Fragment {
 
     /** Detiene animación y cronómetro sin ocultar el panel. */
     private void pauseScanUi() {
-        if (mScanAnimator != null) {
-            mScanAnimator.cancel();
-            mScanAnimator = null;
-        }
+        pauseScanAnimator();
         if (mScanTicker != null) {
             mScanHandler.removeCallbacks(mScanTicker);
             mScanTicker = null;
         }
     }
 
-    /** (Re)arranca el radar girando y el cronómetro del panel. */
+    private void pauseScanAnimator() {
+        if (mScanAnimator != null) {
+            mScanAnimator.cancel();
+            mScanAnimator = null;
+        }
+        if (mScanRadarIcon != null)
+            mScanRadarIcon.setRotation(0f);
+    }
+
+    private void resumeScanAnimator() {
+        if (!mScanPanelVisible || mScanFailedState
+                || mScanAnimator != null || mScanRadarIcon == null)
+            return;
+        mScanAnimator = ObjectAnimator.ofFloat(mScanRadarIcon,
+                "rotation", mScanRadarIcon.getRotation(),
+                mScanRadarIcon.getRotation() + 360f);
+        mScanAnimator.setDuration(1400L);
+        mScanAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        mScanAnimator.setInterpolator(new LinearInterpolator());
+        mScanAnimator.start();
+    }
+
+    /** (Re)arranca el cronómetro del panel y vigila el arranque. */
     private void resumeScanUi() {
         if (!mScanPanelVisible || mScanPanel == null)
             return;
-        if (mScanAnimator == null && mScanRadarIcon != null) {
-            mScanAnimator = ObjectAnimator.ofFloat(mScanRadarIcon,
-                    "rotation", mScanRadarIcon.getRotation(),
-                    mScanRadarIcon.getRotation() + 360f);
-            mScanAnimator.setDuration(1400L);
-            mScanAnimator.setRepeatCount(ValueAnimator.INFINITE);
-            mScanAnimator.setInterpolator(new LinearInterpolator());
-            mScanAnimator.start();
-        }
+        updateScanPanelState();
         if (mScanTicker == null) {
             mScanTicker = new Runnable() {
                 @Override
                 public void run() {
                     if (!mScanPanelVisible)
                         return;
-                    updateScanDevicesFound(
-                            System.getTargets().size());
-                    updateScanElapsed();
+                    updateScanDevicesFound(DeviceState
+                            .countRealDevices(System.getTargets()));
+                    if (!mScanFailedState)
+                        updateScanElapsed();
+                    checkScanStartTimeout();
+                    updateScanPanelState();
                     mScanHandler.postDelayed(this, 500L);
                 }
             };
@@ -1230,7 +1557,25 @@ public class MainFragment extends Fragment {
         }
     }
 
-    /** Conteo real de objetivos actuales, sin inventar ninguno. */
+    /**
+     * Si en 10 s el radar ni confirmó ni anunció el fallo, se
+     * muestra el fallo en vez de seguir «iniciando» para siempre.
+     */
+    private void checkScanStartTimeout() {
+        if (mScanFailedState)
+            return;
+        NetworkRadar radar = Services.getNetworkRadar();
+        if (!radar.isUserScanActive() || radar.isUserScanConfirmed())
+            return;
+        if (SystemClock.elapsedRealtime() - mScanStartElapsed
+                < 10000L)
+            return;
+        radar.cancelUserScan();
+        showScanFailed(getString(
+                R.string.ui_scan_daemon_unavailable));
+    }
+
+    /** Conteo de dispositivos reales, sin inventar ninguno. */
     private void updateScanDevicesFound(int count) {
         if (!mScanPanelVisible || mScanDevicesFound == null
                 || getActivity() == null)
@@ -1246,18 +1591,85 @@ public class MainFragment extends Fragment {
             return;
         long seconds = Math.max(0L, (SystemClock.elapsedRealtime()
                 - mScanStartElapsed) / 1000L);
-        String elapsed;
-        if (seconds >= 3600L)
-            elapsed = String.format(Locale.US, "%d:%02d:%02d",
-                    seconds / 3600L, (seconds % 3600L) / 60L,
-                    seconds % 60L);
-        else
-            elapsed = String.format(Locale.US, "%02d:%02d",
-                    seconds / 60L, seconds % 60L);
-        mScanElapsed.setText(getString(R.string.ui_elapsed, elapsed));
+        mScanElapsed.setText(getString(R.string.ui_elapsed,
+                formatElapsed(seconds)));
+    }
+
+    /**
+     * Confirmación/fallo/parada reales del proceso radar para el
+     * panel. No toca el receptor de actualizaciones.
+     */
+    private class ScanStateReceiver extends ManagedReceiver {
+        private final IntentFilter mFilter;
+
+        ScanStateReceiver() {
+            mFilter = new IntentFilter();
+            mFilter.addAction(NetworkRadar.NRDR_STARTED);
+            mFilter.addAction(NetworkRadar.NRDR_START_FAILED);
+            mFilter.addAction(NetworkRadar.NRDR_STOPPED);
+        }
+
+        @Override
+        public IntentFilter getFilter() {
+            return mFilter;
+        }
+
+        @Override
+        public void onReceive(Context context, final Intent intent) {
+            if (getActivity() == null || intent == null)
+                return;
+            getActivity().runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    onScanStateIntent(intent.getAction());
+                }
+            });
+        }
+    }
+
+    private void onScanStateIntent(String action) {
+        if (!mScanPanelVisible || action == null)
+            return;
+        if (NetworkRadar.NRDR_STARTED.equals(action)) {
+            mScanFailedState = false;
+            mScanFailureReason = null;
+            updateScanPanelState();
+        } else if (NetworkRadar.NRDR_START_FAILED.equals(action)) {
+            if (!mScanStopRequested)
+                showScanFailed(getString(
+                        R.string.net_discovery_start_failed));
+        } else if (NetworkRadar.NRDR_STOPPED.equals(action)) {
+            if (mScanStopRequested) {
+                mScanStopRequested = false;
+                return;
+            }
+            // Parada no pedida desde el panel (menú, pérdida de
+            // conexión, cambio de interfaz): resumen y cierre.
+            if (!mScanFailedState) {
+                showScanSummary(DeviceState.countRealDevices(
+                        System.getTargets()),
+                        Math.max(0L, SystemClock.elapsedRealtime()
+                                - mScanStartElapsed), false);
+            }
+            hideScanPanel();
+        }
     }
 
     public void stopNetworkRadar() {
+        // Parada explícita del descubrimiento: la sesión del panel
+        // se cierra con resumen y no queda girando.
+        if (mScanPanelVisible && !mScanFailedState
+                && Services.getNetworkRadar().isUserScanActive()
+                && getActivity() != null
+                && !getActivity().isFinishing()) {
+            mScanStopRequested = true;
+            showScanSummary(DeviceState.countRealDevices(
+                    System.getTargets()),
+                    Math.max(0L, SystemClock.elapsedRealtime()
+                            - mScanStartElapsed), false);
+            hideScanPanel();
+        }
+        Services.getNetworkRadar().cancelUserScan();
         ThreadHelper.getSharedExecutor().execute(new Runnable() {
             @Override
             public void run() {
@@ -1498,6 +1910,7 @@ public class MainFragment extends Fragment {
         StopRPCServer();
 
         mRadarReceiver.unregister();
+        mScanStateReceiver.unregister();
         mUpdateReceiver.unregister();
         mWipeReceiver.unregister();
         mMsfReceiver.unregister();
@@ -1629,6 +2042,14 @@ public class MainFragment extends Fragment {
                     iconTint = ContextCompat.getColor(context,
                             R.color.md_primary_dark);
                     break;
+                case KIND_UNKNOWN:
+                    // Sin evidencia de tipo: icono neutro, no una
+                    // computadora inventada.
+                    iconRes = R.drawable.ic_ui_tools;
+                    iconBg = R.drawable.bg_icon_blue_ui;
+                    iconTint = ContextCompat.getColor(context,
+                            R.color.md_on_surface_variant_dark);
+                    break;
                 case KIND_COMPUTER:
                 default:
                     iconRes = R.drawable.ic_ui_computer;
@@ -1660,21 +2081,45 @@ public class MainFragment extends Fragment {
             holder.itemDescription.setText(
                     descriptionOf(context, target, kind));
 
-            holder.itemStatus.setText("● " + context.getString(connected
-                    ? R.string.ui_online : R.string.ui_offline));
-            holder.itemStatus.setBackgroundResource(connected
-                    ? R.drawable.bg_chip_online_ui : R.drawable.bg_chip_ui);
-            holder.itemStatus.setTextColor(ContextCompat.getColor(context,
-                    connected ? R.color.md_primary_dark
-                            : (mIsDark ? R.color.md_on_surface_variant_dark
-                            : R.color.md_on_surface_variant_light)));
+            if (kind == KIND_REMOTE) {
+                // Remoto: su estado en linea no se comprueba, se
+                // marca como remoto sin afirmar que este en linea.
+                holder.itemStatus.setText("● " + context.getString(
+                        R.string.ui_remote));
+                holder.itemStatus.setBackgroundResource(
+                        R.drawable.bg_chip_ui);
+                holder.itemStatus.setTextColor(ContextCompat.getColor(
+                        context, R.color.md_secondary_dark));
+            } else {
+                holder.itemStatus.setText("● " + context.getString(
+                        connected ? R.string.ui_online
+                                : R.string.ui_offline));
+                holder.itemStatus.setBackgroundResource(connected
+                        ? R.drawable.bg_chip_online_ui
+                        : R.drawable.bg_chip_ui);
+                holder.itemStatus.setTextColor(ContextCompat.getColor(
+                        context, connected ? R.color.md_primary_dark
+                                : (mIsDark
+                                ? R.color.md_on_surface_variant_dark
+                                : R.color.md_on_surface_variant_light)));
+            }
 
             int openedPorts = target.getOpenPorts().size();
-            holder.portCount.setVisibility(
-                    openedPorts < 1 ? View.GONE : View.VISIBLE);
-            if (openedPorts > 0)
+            if (kind == KIND_NETWORK) {
+                holder.portCount.setVisibility(View.GONE);
+            } else if (openedPorts > 0) {
+                holder.portCount.setVisibility(View.VISIBLE);
                 holder.portCount.setText(context.getString(
                         R.string.ui_ports_count, openedPorts));
+            } else if (DeviceState.hasCompletedPortScan(target)) {
+                // Escaneado de verdad y sin puertos: «0 puertos».
+                holder.portCount.setVisibility(View.VISIBLE);
+                holder.portCount.setText(context.getString(
+                        R.string.ui_ports_count, 0));
+            } else {
+                holder.portCount.setVisibility(View.VISIBLE);
+                holder.portCount.setText(R.string.ui_not_scanned);
+            }
             return row;
         }
 

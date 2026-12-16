@@ -21,7 +21,10 @@ package org.csploit.android;
 import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.os.LocaleListCompat;
 import androidx.multidex.MultiDex;
+import android.preference.PreferenceManager;
 
 import org.csploit.android.core.System;
 import org.csploit.android.plugins.ExploitFinder;
@@ -54,6 +57,20 @@ public class CSploitApplication extends Application {
       setTheme(R.style.AppTheme);
 
     super.onCreate();
+
+    // Idioma de la app elegido en Ajustes (selector real con los
+    // locales existentes): se aplica antes de crear actividades.
+    // Vacio = idioma del sistema.
+    try {
+      String localeTag = PreferenceManager
+              .getDefaultSharedPreferences(this)
+              .getString(SettingsUiActivity.PREF_APP_LOCALE, "");
+      if (localeTag != null && !localeTag.isEmpty())
+        AppCompatDelegate.setApplicationLocales(
+                LocaleListCompat.forLanguageTags(localeTag));
+    } catch (Exception e) {
+      // Sin idioma guardado usable: se sigue con el del sistema.
+    }
 
     Services.init(this);
 

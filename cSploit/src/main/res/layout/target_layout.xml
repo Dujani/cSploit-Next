@@ -406,6 +406,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/scanTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
@@ -428,6 +429,14 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/ui_small_size" />
+
+                    <TextView
+                        android:id="@+id/scanSubtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="@dimen/ui_small_size" />
                 </LinearLayout>

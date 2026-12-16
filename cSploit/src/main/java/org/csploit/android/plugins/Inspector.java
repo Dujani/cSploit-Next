@@ -36,6 +36,7 @@ import org.csploit.android.core.ChildManager;
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.System;
 import org.csploit.android.helpers.ThreadHelper;
+import org.csploit.android.net.DeviceState;
 import org.csploit.android.net.Network;
 import org.csploit.android.net.Target;
 import org.csploit.android.net.Target.Port;
@@ -282,6 +283,9 @@ public class Inspector extends Plugin{
 
     @Override
     public void onEnd(int code){
+      super.onEnd(code);
+      if(code == 0)
+        DeviceState.markPortScanCompleted(target);
       Inspector.this.runOnUiThread(new Runnable(){
         @Override
         public void run(){

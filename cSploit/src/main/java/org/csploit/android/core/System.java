@@ -44,6 +44,7 @@ import org.csploit.android.WifiScannerFragment;
 import org.csploit.android.gui.dialogs.FatalDialog;
 import org.csploit.android.helpers.NetworkHelper;
 import org.csploit.android.helpers.ThreadHelper;
+import org.csploit.android.net.DeviceState;
 import org.csploit.android.net.GitHubParser;
 import org.csploit.android.net.Network;
 import org.csploit.android.net.RemoteReader;
@@ -1123,6 +1124,7 @@ public class System {
       synchronized (mTargets) {
         for (int i = 0; i < targets; i++) {
           Target target = new Target(reader);
+          DeviceState.applyPersistentAlias(target);
           mTargets.add(target);
         }
       }
@@ -1241,12 +1243,18 @@ public class System {
 
 
       device.setAlias(android.os.Build.MODEL);
+      String deviceAlias = DeviceState.persistentAlias(device);
+      if (deviceAlias != null)
+        device.setAlias(deviceAlias);
 
       mTargets.add(network);
 
       if(mNetwork.haveGateway()) {
         gateway = new Target(mNetwork.getGatewayAddress(), mNetwork.getGatewayHardware());
         gateway.setAlias(mNetwork.getSSID());
+        String gatewayAlias = DeviceState.persistentAlias(gateway);
+        if (gatewayAlias != null)
+          gateway.setAlias(gatewayAlias);
         mTargets.add(gateway);
       }
 
@@ -1381,6 +1389,7 @@ public class System {
 
     boolean changed;
 
+    DeviceState.applyPersistentAlias(target);
     synchronized (mTargets) {
       changed = mTargets.add(target);
       if(changed) {

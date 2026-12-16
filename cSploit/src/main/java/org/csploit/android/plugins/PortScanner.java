@@ -49,6 +49,7 @@ import org.csploit.android.gui.dialogs.ConfirmDialog.ConfirmDialogListener;
 import org.csploit.android.gui.dialogs.ErrorDialog;
 import org.csploit.android.gui.dialogs.InputDialog;
 import org.csploit.android.gui.dialogs.InputDialog.InputDialogListener;
+import org.csploit.android.net.DeviceState;
 import org.csploit.android.net.Network;
 import org.csploit.android.net.Target;
 import org.csploit.android.net.Target.Port;
@@ -59,6 +60,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class PortScanner extends Plugin {
+  /** «Escanear ahora» de Herramientas: arrancar al abrir. */
+  public static final String EXTRA_AUTO_START_SCAN =
+          "PortScanner.EXTRA_AUTO_START_SCAN";
   private TextView mTextDoc = null;
   private EditText mTextParameters = null;
   private FloatingActionButton mScanFloatingActionButton = null;
@@ -152,9 +156,11 @@ public class PortScanner extends Plugin {
       mRunning = true;
     } catch (ChildManager.ChildNotStartedException e) {
       System.errorLogging(e);
+      mRunning = false;
       Toast.makeText(PortScanner.this, getString(R.string.child_not_started) + "\n" + e.getLocalizedMessage(), Toast.LENGTH_LONG).show();
     }
-    mScanFloatingActionButton.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_stop_24dp));
+    mScanFloatingActionButton.setImageDrawable(ContextCompat.getDrawable(this,
+            mRunning ? R.drawable.ic_stop_24dp : R.drawable.ic_play_arrow_24dp));
   }
 
   private void createPortList() {
@@ -263,6 +269,17 @@ public class PortScanner extends Plugin {
         return false;
       }
     });
+  }
+
+  @Override
+  protected void onResume() {
+    super.onResume();
+    // «Escanear ahora»: arrancar de verdad al abrir, una sola vez.
+    if (!mRunning && getIntent() != null
+            && getIntent().getBooleanExtra(EXTRA_AUTO_START_SCAN, false)) {
+      getIntent().removeExtra(EXTRA_AUTO_START_SCAN);
+      setStartedState();
+    }
   }
 
   @Override
@@ -379,12 +396,18 @@ public class PortScanner extends Plugin {
     }
 
     @Override
-    public void onEnd(int exitCode) {
+    public void onEnd(final int exitCode) {
       super.onEnd(exitCode);
+      if (exitCode == 0)
+        DeviceState.markPortScanCompleted(target);
 
       PortScanner.this.runOnUiThread(new Runnable() {
         @Override
         public void run() {
+          if (exitCode != 0 && mRunning)
+            Toast.makeText(PortScanner.this,
+                    R.string.ui_port_scan_failed,
+                    Toast.LENGTH_LONG).show();
           setStoppedState();
         }
       });

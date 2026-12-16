@@ -31,6 +31,7 @@ import org.csploit.android.core.Plugin;
 import org.csploit.android.core.System;
 import org.csploit.android.gui.BottomNav;
 import org.csploit.android.gui.dialogs.FinishDialog;
+import org.csploit.android.net.DeviceState;
 import org.csploit.android.net.Target;
 import org.csploit.android.plugins.PortScanner;
 
@@ -231,7 +232,13 @@ public class ActionFragment extends Fragment {
         name.setText(mTarget.toString());
         address.setText(mTarget.getDisplayAddress());
 
-        if (mTarget.isConnected()) {
+        if (mTarget.getType() == Target.Type.REMOTE) {
+            // Remoto: no se comprueba si esta en linea.
+            status.setText(R.string.ui_remote);
+            status.setBackgroundResource(R.drawable.bg_chip_ui);
+            status.setTextColor(ContextCompat.getColor(getActivity(),
+                    R.color.md_secondary_dark));
+        } else if (mTarget.isConnected()) {
             status.setText(R.string.ui_online);
             status.setBackgroundResource(R.drawable.bg_chip_online_ui);
             status.setTextColor(ContextCompat.getColor(getActivity(),
@@ -294,50 +301,136 @@ public class ActionFragment extends Fragment {
         return deviceType == null ? "" : deviceType.toLowerCase(Locale.US);
     }
 
+    private String aliasLower() {
+        return mTarget.hasAlias()
+                ? mTarget.getAlias().toLowerCase(Locale.US) : "";
+    }
+
+    private String vendorLower() {
+        if (mTarget.getType() != Target.Type.ENDPOINT
+                || mTarget.getEndpoint() == null)
+            return "";
+        String vendor = System.getMacVendor(
+                mTarget.getEndpoint().getHardware());
+        return vendor == null ? "" : vendor.toLowerCase(Locale.US);
+    }
+
+    private static boolean containsAny(String haystack,
+                                       String[] keywords) {
+        for (String keyword : keywords)
+            if (haystack.contains(keyword))
+                return true;
+        return false;
+    }
+
     private boolean looksMobile() {
         String deviceType = deviceTypeLower();
         String os = mTarget.getDeviceOS();
         String osLower = os == null ? "" : os.toLowerCase(Locale.US);
-        return deviceType.contains("phone") || deviceType.contains("mobile")
-                || deviceType.contains("smartphone") || deviceType.contains("tablet")
+        if (deviceType.contains("phone") || deviceType.contains("mobile")
+                || deviceType.contains("smartphone")
+                || deviceType.contains("tablet")
                 || osLower.contains("android") || osLower.contains("ios")
-                || osLower.contains("iphone");
+                || osLower.contains("iphone"))
+            return true;
+        if (containsAny(aliasLower(), new String[]{"iphone", "ipad",
+                "galaxy", "pixel", "redmi", "poco", "oneplus", "xperia",
+                "android", "movil", "mobile", "phone", "telefono",
+                "tablet"}))
+            return true;
+        return containsAny(vendorLower(), new String[]{"xiaomi",
+                "redmi", "poco", "huawei", "honor", "oppo", "vivo",
+                "realme", "oneplus", "motorola", "nokia", "zte",
+                "alcatel", "infinix", "tecno", "nothing", "fairphone",
+                "meizu", "wiko", "ulefone", "doogee", "cubot",
+                "oukitel", "itel", "coolpad", "nubia", "iqoo",
+                "samsung"});
     }
 
     private boolean looksTv() {
         String deviceType = deviceTypeLower();
-        return deviceType.contains("tv") || deviceType.contains("television");
+        if (deviceType.contains("tv")
+                || deviceType.contains("television"))
+            return true;
+        String[] tv = new String[]{"lg electronics", "vizio", "tcl",
+                "hisense", "philips", "panasonic", "sharp", "toshiba",
+                "roku", "bravia", "smart tv", "fire tv", "chromecast",
+                "oled", "qled", " tv", "television", "android tv",
+                "apple tv", "shield tv"};
+        return containsAny(aliasLower(), tv)
+                || containsAny(vendorLower(), tv);
+    }
+
+    private boolean looksRouter() {
+        if (mTarget.isRouter())
+            return true;
+        String deviceType = deviceTypeLower();
+        if (deviceType.contains("router")
+                || deviceType.contains("gateway")
+                || deviceType.contains("access point"))
+            return true;
+        if (containsAny(aliasLower(), new String[]{"router", "gateway",
+                "puerta de enlace", "access point", "punto de acceso",
+                "repetidor", "extender"}))
+            return true;
+        return containsAny(vendorLower(), new String[]{"ubiquiti",
+                "mikrotik", "netgear", "tp-link", "tplink", "d-link",
+                "linksys", "aruba", "ruckus", "zyxel", "fritz", "avm",
+                "mercusys", "tenda", "edimax", "cudy", "gl.inet"});
+    }
+
+    private boolean looksComputer() {
+        String[] computer = new String[]{"computer", "laptop",
+                "desktop", "workstation", "notebook", "macbook",
+                "imac", "thinkpad", "windows", "linux", "mac os",
+                "macos", "ordenador", "computadora", "portatil", "pc-"};
+        String os = mTarget.getDeviceOS();
+        String osLower = os == null ? "" : os.toLowerCase(Locale.US);
+        return containsAny(deviceTypeLower(), computer)
+                || containsAny(osLower, computer)
+                || containsAny(aliasLower(), computer);
     }
 
     private String typeLabel() {
         if (mTarget.getType() == Target.Type.REMOTE)
             return getString(R.string.ui_remote);
-        if (mTarget.isRouter() || mTarget.getType() == Target.Type.NETWORK)
+        if (mTarget.getType() == Target.Type.NETWORK)
+            return getString(R.string.ui_my_local_network);
+        if (looksRouter())
             return getString(R.string.ui_router);
+        if (looksTv()) {
+            String deviceType = mTarget.getDeviceType();
+            return deviceType != null && !deviceType.trim().isEmpty()
+                    ? deviceType.trim()
+                    : getString(R.string.ui_equipment);
+        }
         if (looksMobile())
             return getString(R.string.ui_mobile);
-        if (looksTv()) {
-            // Tipo real detectado por el Inspector, sin inventar una
-            // categoría que no existe en las cadenas compartidas.
-            return mTarget.getDeviceType().trim();
-        }
-        return getString(R.string.ui_computer);
+        if (looksComputer())
+            return getString(R.string.ui_computer);
+        // Sin evidencia suficiente no se inventa una computadora.
+        return getString(R.string.ui_unknown);
     }
 
     private int typeIcon() {
         if (mTarget.getType() == Target.Type.REMOTE)
             return R.drawable.ic_ui_globe;
-        if (mTarget.isRouter() || mTarget.getType() == Target.Type.NETWORK)
+        if (mTarget.getType() == Target.Type.NETWORK)
+            return R.drawable.ic_ui_wifi;
+        if (looksRouter())
             return R.drawable.ic_ui_router;
-        if (looksMobile())
-            return R.drawable.ic_ui_phone;
         if (looksTv())
             return R.drawable.ic_ui_tv;
-        return R.drawable.ic_ui_computer;
+        if (looksMobile())
+            return R.drawable.ic_ui_phone;
+        if (looksComputer())
+            return R.drawable.ic_ui_computer;
+        return R.drawable.ic_ui_tools;
     }
 
     private int typeIconBackground() {
-        if (mTarget.isRouter() || mTarget.getType() == Target.Type.NETWORK)
+        if (looksRouter()
+                || mTarget.getType() == Target.Type.NETWORK)
             return R.drawable.bg_icon_green_ui;
         if (looksMobile())
             return R.drawable.bg_icon_purple_ui;
@@ -347,7 +440,8 @@ public class ActionFragment extends Fragment {
     }
 
     private int typeIconTint() {
-        if (mTarget.isRouter() || mTarget.getType() == Target.Type.NETWORK)
+        if (looksRouter()
+                || mTarget.getType() == Target.Type.NETWORK)
             return ContextCompat.getColor(getActivity(), R.color.md_primary_dark);
         if (looksMobile())
             return Color.parseColor("#FFA78BFA");
@@ -421,6 +515,10 @@ public class ActionFragment extends Fragment {
 
         List<Target.Port> ports = sortedOpenPorts();
         empty.setVisibility(ports.isEmpty() ? View.VISIBLE : View.GONE);
+        if (ports.isEmpty())
+            empty.setText(DeviceState.hasCompletedPortScan(mTarget)
+                    ? R.string.ui_no_open_ports
+                    : R.string.ui_not_scanned);
 
         for (Target.Port port : ports) {
             LinearLayout row = new LinearLayout(getActivity());
@@ -511,8 +609,10 @@ public class ActionFragment extends Fragment {
         int count = mTarget.getOpenPorts().size();
         if (count > 0)
             openPorts.setText(getString(R.string.ui_open_ports, count));
+        else if (DeviceState.hasCompletedPortScan(mTarget))
+            openPorts.setText(getString(R.string.ui_ports_count, 0));
         else
-            openPorts.setText(R.string.ui_no_open_ports);
+            openPorts.setText(R.string.ui_not_scanned);
     }
 
     // ------------------------------------------------------------------
@@ -664,7 +764,14 @@ public class ActionFragment extends Fragment {
      * startActivity/onActionClick), con confirmación previa si el
      * ajuste real PREF_SAFE_MODE está activo.
      */
-    private void launchPlugin(final Plugin plugin, final Runnable beforeRun) {
+    private void launchPlugin(final Plugin plugin,
+                              final Runnable beforeRun) {
+        launchPlugin(plugin, beforeRun, false);
+    }
+
+    private void launchPlugin(final Plugin plugin,
+                              final Runnable beforeRun,
+                              final boolean autoStartScan) {
         final FragmentActivity activity = getActivity();
         if (activity == null || plugin == null)
             return;
@@ -687,17 +794,18 @@ public class ActionFragment extends Fragment {
                     .setPositiveButton(R.string.yes, new DialogInterface.OnClickListener() {
                         @Override
                         public void onClick(DialogInterface dialog, int which) {
-                            runPlugin(plugin, beforeRun);
+                            runPlugin(plugin, beforeRun, autoStartScan);
                         }
                     })
                     .setNegativeButton(R.string.no, null)
                     .show();
         } else {
-            runPlugin(plugin, beforeRun);
+            runPlugin(plugin, beforeRun, autoStartScan);
         }
     }
 
-    private void runPlugin(Plugin plugin, Runnable beforeRun) {
+    private void runPlugin(Plugin plugin, Runnable beforeRun,
+                           boolean autoStartScan) {
         Activity activity = getActivity();
         if (activity == null)
             return;
@@ -708,27 +816,43 @@ public class ActionFragment extends Fragment {
             Toast.makeText(activity,
                     getString(R.string.selected) + getString(plugin.getName()),
                     Toast.LENGTH_SHORT).show();
-            startActivity(new Intent(activity, plugin.getClass()));
+            Intent intent = new Intent(activity, plugin.getClass());
+            if (autoStartScan)
+                intent.putExtra(PortScanner.EXTRA_AUTO_START_SCAN, true);
+            startActivity(intent);
             activity.overridePendingTransition(R.anim.fadeout, R.anim.fadein);
         } else {
             plugin.onActionClick(activity.getApplicationContext());
         }
     }
 
-    /** Abre el PortScanner real para este objetivo y registra la hora. */
+    /**
+     * «Escanear ahora»: abre el escáner de puertos real y lo arranca
+     * de verdad (extra de autoarranque que PortScanner consume), no
+     * solo la pantalla. En objetivo de red o sin escáner disponible
+     * avisa con un error claro y no finge un escaneo.
+     */
     private void scanNow() {
-        if (mTarget == null || mAvailable == null)
+        if (mTarget == null || getActivity() == null)
             return;
+        if (mTarget.getType() == Target.Type.NETWORK) {
+            Toast.makeText(getActivity(),
+                    R.string.ui_scan_network_target_error,
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
         Plugin portScanner = null;
-        for (Plugin plugin : mAvailable) {
-            if (plugin instanceof PortScanner) {
-                portScanner = plugin;
-                break;
+        if (mAvailable != null) {
+            for (Plugin plugin : mAvailable) {
+                if (plugin instanceof PortScanner) {
+                    portScanner = plugin;
+                    break;
+                }
             }
         }
         if (portScanner == null) {
-            Toast.makeText(getActivity(), R.string.something_went_wrong,
-                    Toast.LENGTH_SHORT).show();
+            Toast.makeText(getActivity(), R.string.ui_scan_unavailable,
+                    Toast.LENGTH_LONG).show();
             return;
         }
         launchPlugin(portScanner, new Runnable() {
@@ -744,7 +868,7 @@ public class ActionFragment extends Fragment {
                 if (mRoot != null)
                     refreshActivityLog();
             }
-        });
+        }, true);
     }
 
     private String buildReport() {
@@ -771,7 +895,10 @@ public class ActionFragment extends Fragment {
         report.append(getString(R.string.ui_services)).append(":\n");
         List<Target.Port> ports = sortedOpenPorts();
         if (ports.isEmpty()) {
-            report.append(getString(R.string.ui_no_open_ports)).append('\n');
+            report.append(getString(
+                    DeviceState.hasCompletedPortScan(mTarget)
+                            ? R.string.ui_no_open_ports
+                            : R.string.ui_not_scanned)).append('\n');
         } else {
             for (Target.Port port : ports) {
                 report.append(port.getNumber()).append('/')
@@ -827,7 +954,7 @@ public class ActionFragment extends Fragment {
             File dir = new File(activity.getFilesDir(), "reports");
             if (!dir.exists() && !dir.mkdirs())
                 return;
-            String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US)
+            String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US)
                     .format(new Date());
             File file = new File(dir, "report-" + stamp + ".txt");
             output = new FileOutputStream(file);

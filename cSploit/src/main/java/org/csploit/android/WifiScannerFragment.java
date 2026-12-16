@@ -42,6 +42,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import androidx.fragment.app.ListFragment;
 import androidx.core.content.ContextCompat;
@@ -73,12 +74,16 @@ import android.widget.Toast;
 import org.csploit.android.core.ManagedReceiver;
 import org.csploit.android.core.System;
 import org.csploit.android.gui.BottomNav;
+import org.csploit.android.helpers.ThreadHelper;
+import org.csploit.android.net.DeviceState;
 import org.csploit.android.net.Network;
 import org.csploit.android.net.Target;
 import org.csploit.android.gui.dialogs.ErrorDialog;
 import org.csploit.android.gui.dialogs.InputDialog;
 import org.csploit.android.gui.dialogs.InputDialog.InputDialogListener;
 import org.csploit.android.gui.dialogs.WifiCrackDialog;
+import org.csploit.android.services.NetworkRadar;
+import org.csploit.android.services.Services;
 import org.csploit.android.gui.dialogs.WifiCrackDialog.WifiCrackDialogListener;
 import org.csploit.android.wifi.Keygen;
 import org.csploit.android.wifi.NetworkManager;
@@ -159,6 +164,17 @@ public class WifiScannerFragment extends ListFragment
     private EditText mSearchInput = null;
     private TextView[] mFilterChips = null;
     private boolean mIsDark = true;
+
+    // Panel de estado del descubrimiento de dispositivos (radar).
+    private TextView mRedScanTitle = null;
+    private TextView mRedScanSubtitle = null;
+    private TextView mRedScanStopButton = null;
+    private boolean mDiscoveryFailed = false;
+    private final DiscoveryStateReceiver mDiscoveryReceiver =
+            new DiscoveryStateReceiver();
+    private final Handler mDiscoveryHandler =
+            new Handler(Looper.getMainLooper());
+    private Runnable mDiscoveryTicker = null;
 
     private void onEnd() {
         if(Build.VERSION.SDK_INT >= 29)
@@ -318,6 +334,196 @@ public class WifiScannerFragment extends ListFragment
         startWifiScan();
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        if(getActivity() != null)
+            mDiscoveryReceiver.register(getActivity());
+        updateDiscoveryPanel();
+        if(mDiscoveryTicker == null) {
+            mDiscoveryTicker = new Runnable() {
+                @Override
+                public void run() {
+                    updateDiscoveryPanel();
+                    mDiscoveryHandler.postDelayed(this, 1000L);
+                }
+            };
+            mDiscoveryHandler.postDelayed(mDiscoveryTicker, 1000L);
+        }
+        if(getActivity() instanceof AppCompatActivity) {
+            androidx.appcompat.app.ActionBar bar =
+                    ((AppCompatActivity) getActivity()).getSupportActionBar();
+            if(bar != null)
+                bar.hide();
+        }
+        // Tarjeta de red actual siempre refrescada al volver a la pantalla.
+        updateCurrentNetworkCard();
+        refreshEmptyState();
+        // Si se resolvió el bloqueo (permiso/WiFi/ubicación) fuera de la app
+        // y aún no hay resultados, escanear al volver.
+        if(mBlockedCause != EMPTY_NONE && currentBlocker() == EMPTY_NONE
+                && !mScanning && (mAdapter == null || !mAdapter.hasResults())) {
+            mBlockedCause = EMPTY_NONE;
+            startWifiScan();
+        }
+    }
+
+    @Override
+    public void onPause() {
+        if(mDiscoveryTicker != null) {
+            mDiscoveryHandler.removeCallbacks(mDiscoveryTicker);
+            mDiscoveryTicker = null;
+        }
+        mDiscoveryReceiver.unregister();
+        super.onPause();
+    }
+
+    /**
+     * Estado real del descubrimiento de dispositivos: activo solo
+     * si el proceso radar corre; conteo solo de dispositivos
+     * reales; Detener solo habilitado si hay algo que detener.
+     */
+    private void updateDiscoveryPanel() {
+        if(mRedScanTitle == null || getActivity() == null)
+            return;
+        NetworkRadar radar = Services.getNetworkRadar();
+        boolean running = radar.isRunning();
+        int found = DeviceState.countRealDevices(System.getTargets());
+        if(mDiscoveryFailed && !running) {
+            mRedScanTitle.setText(R.string.ui_scan_failed);
+            mRedScanSubtitle.setText(
+                    R.string.net_discovery_start_failed);
+        } else {
+            mRedScanTitle.setText(running
+                    ? R.string.ui_discovery_on
+                    : R.string.ui_discovery_off);
+            mRedScanSubtitle.setText(getString(
+                    R.string.ui_devices_found, found)
+                    + (running ? " \u00b7 " + getString(
+                    R.string.ui_scan_monitor_continuous) : ""));
+        }
+        if(mRedScanStopButton != null) {
+            boolean canStop = running || radar.isUserScanActive();
+            mRedScanStopButton.setEnabled(canStop);
+            mRedScanStopButton.setAlpha(canStop ? 1f : 0.4f);
+        }
+    }
+
+    /**
+     * Detener desde Red: si hay sesión de escaneo del usuario se
+     * cierra con resumen sin matar el descubrimiento de fondo que
+     * ya corriera; sin sesión, detiene el descubrimiento activo.
+     * No toca permisos ni la conexión WiFi.
+     */
+    private void stopDiscoveryFromRed() {
+        final NetworkRadar radar = Services.getNetworkRadar();
+        mDiscoveryFailed = false;
+        if(radar.isUserScanActive()) {
+            final int found = DeviceState.countRealDevices(
+                    System.getTargets());
+            final long elapsedMillis = Math.max(0L,
+                    SystemClock.elapsedRealtime()
+                            - radar.getUserScanStartElapsed());
+            ThreadHelper.getSharedExecutor().execute(new Runnable() {
+                @Override
+                public void run() {
+                    final boolean keepBackground =
+                            radar.endUserScan();
+                    if(getActivity() == null)
+                        return;
+                    getActivity().runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            String summary = getString(
+                                    R.string.ui_devices_found, found)
+                                    + " \u00b7 " + getString(
+                                    R.string.ui_elapsed,
+                                    formatElapsed(elapsedMillis / 1000L));
+                            if(keepBackground)
+                                summary += " \u00b7 " + getString(
+                                        R.string.ui_scan_background_kept);
+                            Toast.makeText(getActivity(), summary,
+                                    Toast.LENGTH_LONG).show();
+                            updateDiscoveryPanel();
+                            updateCurrentNetworkCard();
+                        }
+                    });
+                }
+            });
+        } else if(radar.isRunning()) {
+            final int found = DeviceState.countRealDevices(
+                    System.getTargets());
+            ThreadHelper.getSharedExecutor().execute(new Runnable() {
+                @Override
+                public void run() {
+                    radar.cancelUserScan();
+                    radar.stop();
+                    if(getActivity() == null)
+                        return;
+                    getActivity().runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            Toast.makeText(getActivity(),
+                                    getString(R.string.ui_discovery_off)
+                                            + " \u00b7 " + getString(
+                                            R.string.ui_devices_found,
+                                            found),
+                                    Toast.LENGTH_LONG).show();
+                            updateDiscoveryPanel();
+                            updateCurrentNetworkCard();
+                        }
+                    });
+                }
+            });
+        }
+        updateDiscoveryPanel();
+    }
+
+    private static String formatElapsed(long seconds) {
+        seconds = Math.max(0L, seconds);
+        if(seconds >= 3600L)
+            return String.format(Locale.US, "%d:%02d:%02d",
+                    seconds / 3600L, (seconds % 3600L) / 60L,
+                    seconds % 60L);
+        return String.format(Locale.US, "%02d:%02d",
+                seconds / 60L, seconds % 60L);
+    }
+
+    /** Arranque/fallo/parada reales del radar para el panel de Red. */
+    private class DiscoveryStateReceiver extends ManagedReceiver {
+        private final IntentFilter mFilter;
+
+        DiscoveryStateReceiver() {
+            mFilter = new IntentFilter();
+            mFilter.addAction(NetworkRadar.NRDR_STARTED);
+            mFilter.addAction(NetworkRadar.NRDR_START_FAILED);
+            mFilter.addAction(NetworkRadar.NRDR_STOPPED);
+        }
+
+        @Override
+        public IntentFilter getFilter() {
+            return mFilter;
+        }
+
+        @Override
+        public void onReceive(Context context, final Intent intent) {
+            if(getActivity() == null || intent == null)
+                return;
+            getActivity().runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if(NetworkRadar.NRDR_START_FAILED.equals(
+                            intent.getAction()))
+                        mDiscoveryFailed = true;
+                    else if(NetworkRadar.NRDR_STARTED.equals(
+                            intent.getAction()))
+                        mDiscoveryFailed = false;
+                    updateDiscoveryPanel();
+                }
+            });
+        }
+    }
+
     /** Cableado de la pantalla RED: buscador, filtros, botones y navegación. */
     private void setupNetworkUi(View v) {
         final Runnable scanAction = new Runnable() {
@@ -346,6 +552,21 @@ public class WifiScannerFragment extends ListFragment
                     startWifiScan();
                 }
             });
+
+        mRedScanTitle = (TextView) v.findViewById(R.id.redScanTitle);
+        mRedScanSubtitle = (TextView) v.findViewById(
+                R.id.redScanSubtitle);
+        mRedScanStopButton = (TextView) v.findViewById(
+                R.id.redScanStopButton);
+        if(mRedScanStopButton != null)
+            mRedScanStopButton.setOnClickListener(
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View view) {
+                            stopDiscoveryFromRed();
+                        }
+                    });
+        updateDiscoveryPanel();
 
         View devicesRow = v.findViewById(R.id.devicesRow);
         if(devicesRow != null)
@@ -740,27 +961,6 @@ public class WifiScannerFragment extends ListFragment
     }
 
     @Override
-    public void onResume() {
-        super.onResume();
-        if(getActivity() instanceof AppCompatActivity) {
-            androidx.appcompat.app.ActionBar bar =
-                    ((AppCompatActivity) getActivity()).getSupportActionBar();
-            if(bar != null)
-                bar.hide();
-        }
-        // Tarjeta de red actual siempre refrescada al volver a la pantalla.
-        updateCurrentNetworkCard();
-        refreshEmptyState();
-        // Si se resolvió el bloqueo (permiso/WiFi/ubicación) fuera de la app
-        // y aún no hay resultados, escanear al volver.
-        if(mBlockedCause != EMPTY_NONE && currentBlocker() == EMPTY_NONE
-                && !mScanning && (mAdapter == null || !mAdapter.hasResults())) {
-            mBlockedCause = EMPTY_NONE;
-            startWifiScan();
-        }
-    }
-
-    @Override
     public void onDestroyView() {
         if(mScanTimeout != null)
             mHandler.removeCallbacks(mScanTimeout);
@@ -905,12 +1105,10 @@ public class WifiScannerFragment extends ListFragment
 
         int devices = 0;
         try {
-            List<Target> targets = System.getTargets();
-            if(targets != null)
-                for(Target target : targets)
-                    if(target != null && target.getType() == Target.Type.ENDPOINT
-                            && target.isConnected())
-                        devices++;
+            // Solo dispositivos reales: sin red, puerta, este
+            // telefono ni perdidos.
+            devices = DeviceState.countRealDevices(
+                    System.getTargets());
         } catch(Exception e) {
             System.errorLogging(e);
         }
