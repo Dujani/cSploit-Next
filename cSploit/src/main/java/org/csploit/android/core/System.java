@@ -199,8 +199,16 @@ public class System {
       // initialize network data at the end
       uncaughtReloadNetworkMapping();
 
-      if(isCoreInstalled())
+      if(isCoreInstalled()) {
+        // Fase 2: mantener users/daemon.conf (600) sincronizados con el
+        // secreto por instalación en cada arranque de la app.
+        try {
+          DaemonSecret.installIntoCore(mContext, getCorePath());
+        } catch (IOException e) {
+          Logger.error("cannot prepare daemon secret: " + e.getMessage());
+        }
         beginLoadServicesAndVendors();
+      }
     } catch (Exception e) {
       if (!(e instanceof NoRouteToHostException))
         errorLogging(e);
@@ -220,6 +228,14 @@ public class System {
   }
 
   public static void onCoreInstalled() {
+    // Fase 2: tras instalar/actualizar el core, sobrescribir cualquier
+    // users/daemon.conf que trajera el archivo extraído con el secreto
+    // por instalación y el uid de la app (ambos 600).
+    try {
+      DaemonSecret.installIntoCore(mContext, getCorePath());
+    } catch (IOException e) {
+      Logger.error("cannot prepare daemon secret: " + e.getMessage());
+    }
     beginLoadServicesAndVendors();
   }
 
@@ -247,6 +263,11 @@ public class System {
     int ret = -1;
 
     try {
+      // Fase 2: users/daemon.conf (600) con secreto por instalación y
+      // uid de la app, escritos antes de que el daemon root arranque y
+      // los lea. Nunca van por argv ni por el entorno del shell.
+      DaemonSecret.installIntoCore(mContext, getCorePath());
+
       Process shell = Runtime.getRuntime().exec("su");
       writer = new DataOutputStream(shell.getOutputStream());
       String cmd;
@@ -310,13 +331,34 @@ public class System {
   }
 
   /**
+   * Fase 2: autentica contra el daemon con el secreto por instalación
+   * (DaemonSecret), nunca con una credencial fija. Antes de autenticar
+   * reescribe <core>/users y <core>/daemon.conf (600) con el secreto y
+   * el uid de la app, para que el daemon root compruebe secreto +
+   * SO_PEERCRED. Si el daemon ya estaba corriendo con un users anterior
+   * (p. ej. tras borrar datos de la app), la autenticación fallará y el
+   * llamante debe reiniciarlo; no hay fallback a ninguna clave fija.
+   */
+  private static boolean authenticateDaemon() {
+    if (Client.isAuthenticated())
+      return true;
+    try {
+      String secret = DaemonSecret.installIntoCore(mContext, getCorePath());
+      return Client.Authenticate(DaemonSecret.DAEMON_USER, secret);
+    } catch (IOException e) {
+      Logger.error("cannot prepare daemon secret: " + e.getMessage());
+      return false;
+    }
+  }
+
+  /**
    * shutdown the core daemon
    */
   public static void shutdownCoreDaemon() {
     if (!Client.isConnected() && !Client.Connect(getCorePath() + "/cSploitd.sock")) {
       return; // daemon is not running
     }
-    if (!Client.isAuthenticated() && !Client.Login("android", "DEADBEEF")) {
+    if (!authenticateDaemon()) {
       Logger.error("cannot login to daemon");
     }
     Client.Shutdown();
@@ -341,7 +383,7 @@ public class System {
       }
     }
 
-    if (!Client.isAuthenticated() && !Client.Login("android", "DEADBEEF")) {
+    if (!authenticateDaemon()) {
       throw new DaemonException("cannot login to core daemon");
     }
 
