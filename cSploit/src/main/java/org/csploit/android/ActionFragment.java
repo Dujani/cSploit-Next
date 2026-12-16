@@ -1,153 +1,874 @@
 package org.csploit.android;
 
-import android.annotation.SuppressLint;
-import android.content.Context;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
-import androidx.annotation.Nullable;
-import androidx.fragment.app.Fragment;
-import androidx.core.content.ContextCompat;
-import androidx.appcompat.app.AppCompatActivity;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.ImageView;
-import android.widget.ListView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.ActionBar;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.fragment.app.Fragment;
+
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.System;
+import org.csploit.android.gui.BottomNav;
 import org.csploit.android.gui.dialogs.FinishDialog;
 import org.csploit.android.net.Target;
+import org.csploit.android.plugins.PortScanner;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import java.text.DateFormat;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
 
+/**
+ * Pantalla 02: detalle del dispositivo y módulos.
+ *
+ * Todos los datos mostrados son reales: estado de conexión, IP,
+ * fabricante y MAC del objetivo, tipo/sistema solo cuando se conocen
+ * (router por puerta de enlace, tipo y SO detectados por el
+ * Inspector), latencia medida en segundo plano, puertos abiertos
+ * detectados y último escaneo lanzado desde esta pantalla. No hay
+ * interruptores decorativos: ningún plugin expone un estado
+ * conmutable comprobable, así que cada tarjeta lleva chevron.
+ */
 public class ActionFragment extends Fragment {
 
-    private ArrayList<Plugin> mAvailable = null;
-    private ListView theList;
-    private Target mTarget;
+    private static final int TAB_SUMMARY = 0;
+    private static final int TAB_SERVICES = 1;
+    private static final int TAB_TOOLS = 2;
 
+    /** Módulos visibles en Resumen; el resto está en Herramientas. */
+    private static final int SUMMARY_MODULES = 6;
+
+    private ArrayList<Plugin> mAvailable = null;
+    private Target mTarget;
+    private View mRoot;
+    private boolean mLatencyMeasured = false;
+    private String mTypeLabel = null;
+    private String mSystemLabel = null;
 
     @Nullable
     @Override
-    public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+    public View onCreateView(LayoutInflater inflater, ViewGroup container,
+                             Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setHasOptionsMenu(true);
         return inflater.inflate(R.layout.actions_layout, container, false);
     }
 
     @Override
-    public void onViewCreated(View v, Bundle savedInstanceState) {
-        SharedPreferences themePrefs = getActivity().getSharedPreferences("THEME", 0);
-        Boolean isDark = themePrefs.getBoolean("isDark", true);
-        if (isDark) {
-            getActivity().setTheme(R.style.DarkTheme);
-            v.setBackgroundColor(ContextCompat.getColor(getActivity(), R.color.background_window_dark));
-        }
-        else {
-            getActivity().setTheme(R.style.AppTheme);
-            v.setBackgroundColor(ContextCompat.getColor(getActivity(), R.color.background_window));
-        }
-        mTarget = org.csploit.android.core.System.getCurrentTarget();
+    public void onViewCreated(final View v, Bundle savedInstanceState) {
+        super.onViewCreated(v, savedInstanceState);
+        mRoot = v;
 
-        if (mTarget != null) {
-            getActivity().setTitle("cSploit > " + mTarget);
-            ((AppCompatActivity) getActivity()).getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            theList = (ListView) getActivity().findViewById(R.id.android_list);
-            mAvailable = System.getPluginsForTarget();
-            ActionsAdapter mActionsAdapter = new ActionsAdapter();
-            theList.setAdapter(mActionsAdapter);
-            theList.setOnItemClickListener(new ListView.OnItemClickListener() {
-                @Override
-                public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+        final Activity activity = getActivity();
+        if (activity == null)
+            return;
 
-                    if (System.checkNetworking(getActivity())) {
-                        Plugin plugin = mAvailable.get(position);
-                        System.setCurrentPlugin(plugin);
-
-                        if (plugin.hasLayoutToShow()) {
-                            Toast.makeText(getActivity(), getString(R.string.selected) + getString(plugin.getName()), Toast.LENGTH_SHORT).show();
-
-                            startActivity(new Intent(
-                                    getActivity(),
-                                    plugin.getClass()
-                            ));
-                            getActivity().overridePendingTransition(R.anim.fadeout, R.anim.fadein);
-                        } else
-                            plugin.onActionClick(getActivity().getApplicationContext());
-                    }
-                }
-            });
+        SharedPreferences themePrefs = activity.getSharedPreferences("THEME", 0);
+        if (themePrefs.getBoolean("isDark", true)) {
+            activity.setTheme(R.style.DarkTheme);
+            v.setBackgroundColor(ContextCompat.getColor(activity,
+                    R.color.background_window_dark));
         } else {
-            new FinishDialog(getString(R.string.warning), getString(R.string.something_went_wrong), getActivity()).show();
+            activity.setTheme(R.style.AppTheme);
+            v.setBackgroundColor(ContextCompat.getColor(activity,
+                    R.color.background_window));
         }
+
+        activity.setTitle(R.string.ui_device_detail);
+        if (activity instanceof AppCompatActivity) {
+            ActionBar actionBar = ((AppCompatActivity) activity).getSupportActionBar();
+            if (actionBar != null) {
+                actionBar.setTitle(R.string.ui_device_detail);
+                actionBar.setDisplayHomeAsUpEnabled(true);
+            }
+        }
+
+        BottomNav.setup(activity, v, BottomNav.TOOLS, new Runnable() {
+            @Override
+            public void run() {
+                scanNow();
+            }
+        });
+
+        mTarget = System.getCurrentTarget();
+        if (mTarget == null) {
+            new FinishDialog(getString(R.string.warning),
+                    getString(R.string.something_went_wrong), activity).show();
+            return;
+        }
+
+        mAvailable = System.getPluginsForTarget();
+
+        buildModuleGrid((LinearLayout) v.findViewById(R.id.modulesGridSummary),
+                Math.min(SUMMARY_MODULES, mAvailable.size()));
+        buildModuleGrid((LinearLayout) v.findViewById(R.id.modulesGridTools),
+                mAvailable.size());
+
+        v.findViewById(R.id.tabSummary).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                selectTab(TAB_SUMMARY);
+            }
+        });
+        v.findViewById(R.id.tabServices).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                selectTab(TAB_SERVICES);
+            }
+        });
+        v.findViewById(R.id.tabTools).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                selectTab(TAB_TOOLS);
+            }
+        });
+        v.findViewById(R.id.viewAllModules).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                selectTab(TAB_TOOLS);
+            }
+        });
+        v.findViewById(R.id.scanNowButton).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                scanNow();
+            }
+        });
+        v.findViewById(R.id.exportReportButton).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                exportReport();
+            }
+        });
+        // El chevron del registro lleva al detalle real de puertos.
+        v.findViewById(R.id.activityLogCard).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                selectTab(TAB_SERVICES);
+            }
+        });
+
+        selectTab(TAB_SUMMARY);
+        refreshDynamic();
+        measureLatency();
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        // Al volver de un módulo (escaneo de puertos, Inspector) los
+        // puertos, el sistema detectado y el registro pueden haber
+        // cambiado: se refrescan con los datos actuales del objetivo.
+        if (mRoot != null && mTarget != null)
+            refreshDynamic();
+    }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
-        switch (item.getItemId()) {
-            case android.R.id.home:
-
-                getActivity().onBackPressed();
-
-                return true;
-
-            default:
-                return super.onOptionsItemSelected(item);
+        if (item.getItemId() == android.R.id.home) {
+            Activity activity = getActivity();
+            if (activity != null)
+                activity.onBackPressed();
+            return true;
         }
+        return super.onOptionsItemSelected(item);
     }
 
     public void onBackPressed() {
-        getActivity().finish();
-        getActivity().overridePendingTransition(R.anim.fadeout, R.anim.fadein);
+        Activity activity = getActivity();
+        if (activity == null)
+            return;
+        activity.finish();
+        activity.overridePendingTransition(R.anim.fadeout, R.anim.fadein);
     }
 
-    public class ActionsAdapter extends ArrayAdapter<Plugin> {
-        public ActionsAdapter() {
-            super(getActivity(), R.layout.actions_list_item, mAvailable);
+    // ------------------------------------------------------------------
+    // Cabecera, servicios y registro (datos reales del objetivo)
+    // ------------------------------------------------------------------
+
+    private void refreshDynamic() {
+        if (mRoot == null || mTarget == null || getActivity() == null)
+            return;
+
+        TextView name = (TextView) mRoot.findViewById(R.id.detailName);
+        TextView status = (TextView) mRoot.findViewById(R.id.detailStatus);
+        TextView address = (TextView) mRoot.findViewById(R.id.detailAddress);
+        TextView vendorMac = (TextView) mRoot.findViewById(R.id.detailVendorMac);
+        TextView type = (TextView) mRoot.findViewById(R.id.detailType);
+        TextView system = (TextView) mRoot.findViewById(R.id.detailSystem);
+        ImageView icon = (ImageView) mRoot.findViewById(R.id.detailIcon);
+
+        name.setText(mTarget.toString());
+        address.setText(mTarget.getDisplayAddress());
+
+        if (mTarget.isConnected()) {
+            status.setText(R.string.ui_online);
+            status.setBackgroundResource(R.drawable.bg_chip_online_ui);
+            status.setTextColor(ContextCompat.getColor(getActivity(),
+                    R.color.md_primary_dark));
+        } else {
+            status.setText(R.string.ui_offline);
+            status.setBackgroundResource(R.drawable.bg_chip_ui);
+            status.setTextColor(resolveAttrColor(android.R.attr.textColorSecondary,
+                    R.color.gray_text));
         }
 
-        @SuppressLint("NewApi")
-        @Override
-        public View getView(int position, View convertView, ViewGroup parent) {
-            View row = convertView;
-            ActionHolder holder;
-
-            if (row == null) {
-                LayoutInflater inflater = (LayoutInflater) getActivity().getSystemService(Context.LAYOUT_INFLATER_SERVICE);
-                row = inflater.inflate(R.layout.actions_list_item, parent, false);
-                if (getActivity().getSharedPreferences("THEME", 0).getBoolean("isDark", true))
-                    row.setBackgroundResource(R.drawable.card_background_dark);
-                holder = new ActionHolder();
-
-                holder.icon = (ImageView) (row != null ? row.findViewById(R.id.actionIcon) : null);
-                holder.name = (TextView) (row != null ? row.findViewById(R.id.actionName) : null);
-                holder.description = (TextView) (row != null ? row.findViewById(R.id.actionDescription) : null);
-                if (row != null) row.setTag(holder);
-
-            } else holder = (ActionHolder) row.getTag();
-
-            Plugin action = mAvailable.get(position);
-
-            holder.icon.setImageResource(action.getIconResourceId());
-            holder.name.setText(getString(action.getName()));
-            holder.description.setText(getString(action.getDescription()));
-
-            return row;
+        String vendorMacText = vendorMacText();
+        if (vendorMacText == null || vendorMacText.isEmpty()) {
+            vendorMac.setVisibility(View.GONE);
+        } else {
+            vendorMac.setVisibility(View.VISIBLE);
+            vendorMac.setText(vendorMacText);
         }
 
-        public class ActionHolder {
-            ImageView icon;
-            TextView name;
-            TextView description;
+        mTypeLabel = typeLabel();
+        type.setText(mTypeLabel);
+        icon.setImageResource(typeIcon());
+        icon.setBackgroundResource(typeIconBackground());
+        icon.setColorFilter(typeIconTint());
+
+        String os = mTarget.getDeviceOS();
+        mSystemLabel = (os != null && !os.trim().isEmpty())
+                ? os.trim() : getString(R.string.ui_unknown);
+        system.setText(mSystemLabel);
+
+        buildServices();
+        refreshActivityLog();
+    }
+
+    /** Fabricante y MAC reales, o descripción real si no hay MAC. */
+    private String vendorMacText() {
+        if (mTarget.getType() == Target.Type.ENDPOINT
+                && mTarget.getEndpoint() != null) {
+            String vendor = System.getMacVendor(mTarget.getEndpoint().getHardware());
+            String mac = mTarget.getEndpoint().getHardwareAsString();
+            boolean hasVendor = vendor != null && !vendor.trim().isEmpty();
+            boolean hasMac = mac != null && !mac.isEmpty();
+            if (hasVendor && hasMac)
+                return vendor.trim() + " · " + mac;
+            if (hasVendor)
+                return vendor.trim();
+            if (hasMac)
+                return mac;
+            return null;
+        }
+        String description = mTarget.getDescription();
+        if (description == null || description.trim().isEmpty()
+                || description.trim().equals(mTarget.getDisplayAddress()))
+            return null;
+        return description.trim();
+    }
+
+    private String deviceTypeLower() {
+        String deviceType = mTarget.getDeviceType();
+        return deviceType == null ? "" : deviceType.toLowerCase(Locale.US);
+    }
+
+    private boolean looksMobile() {
+        String deviceType = deviceTypeLower();
+        String os = mTarget.getDeviceOS();
+        String osLower = os == null ? "" : os.toLowerCase(Locale.US);
+        return deviceType.contains("phone") || deviceType.contains("mobile")
+                || deviceType.contains("smartphone") || deviceType.contains("tablet")
+                || osLower.contains("android") || osLower.contains("ios")
+                || osLower.contains("iphone");
+    }
+
+    private boolean looksTv() {
+        String deviceType = deviceTypeLower();
+        return deviceType.contains("tv") || deviceType.contains("television");
+    }
+
+    private String typeLabel() {
+        if (mTarget.getType() == Target.Type.REMOTE)
+            return getString(R.string.ui_remote);
+        if (mTarget.isRouter() || mTarget.getType() == Target.Type.NETWORK)
+            return getString(R.string.ui_router);
+        if (looksMobile())
+            return getString(R.string.ui_mobile);
+        if (looksTv()) {
+            // Tipo real detectado por el Inspector, sin inventar una
+            // categoría que no existe en las cadenas compartidas.
+            return mTarget.getDeviceType().trim();
+        }
+        return getString(R.string.ui_computer);
+    }
+
+    private int typeIcon() {
+        if (mTarget.getType() == Target.Type.REMOTE)
+            return R.drawable.ic_ui_globe;
+        if (mTarget.isRouter() || mTarget.getType() == Target.Type.NETWORK)
+            return R.drawable.ic_ui_router;
+        if (looksMobile())
+            return R.drawable.ic_ui_phone;
+        if (looksTv())
+            return R.drawable.ic_ui_tv;
+        return R.drawable.ic_ui_computer;
+    }
+
+    private int typeIconBackground() {
+        if (mTarget.isRouter() || mTarget.getType() == Target.Type.NETWORK)
+            return R.drawable.bg_icon_green_ui;
+        if (looksMobile())
+            return R.drawable.bg_icon_purple_ui;
+        if (looksTv())
+            return R.drawable.bg_icon_orange_ui;
+        return R.drawable.bg_icon_blue_ui;
+    }
+
+    private int typeIconTint() {
+        if (mTarget.isRouter() || mTarget.getType() == Target.Type.NETWORK)
+            return ContextCompat.getColor(getActivity(), R.color.md_primary_dark);
+        if (looksMobile())
+            return Color.parseColor("#FFA78BFA");
+        if (looksTv())
+            return Color.parseColor("#FFFB923C");
+        return ContextCompat.getColor(getActivity(), R.color.md_secondary_dark);
+    }
+
+    /**
+     * Latencia real: tiempo de respuesta de InetAddress.isReachable
+     * medido en un hilo de fondo. Si no responde, se muestra
+     * «Desconocido», nunca un valor de ejemplo.
+     */
+    private void measureLatency() {
+        if (mLatencyMeasured || mTarget == null)
+            return;
+        mLatencyMeasured = true;
+        final InetAddress address = mTarget.getAddress();
+        final TextView latency = (TextView) mRoot.findViewById(R.id.detailLatency);
+        if (address == null) {
+            latency.setText(R.string.ui_unknown);
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                long measured = -1;
+                try {
+                    long start = java.lang.System.currentTimeMillis();
+                    if (address.isReachable(2000))
+                        measured = java.lang.System.currentTimeMillis() - start;
+                } catch (Exception e) {
+                    measured = -1;
+                }
+                final long result = measured;
+                latency.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isAdded() || getActivity() == null)
+                            return;
+                        if (result >= 0) {
+                            latency.setText(result + " ms");
+                            latency.setTextColor(ContextCompat.getColor(
+                                    getActivity(), R.color.md_primary_dark));
+                        } else {
+                            latency.setText(R.string.ui_unknown);
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private List<Target.Port> sortedOpenPorts() {
+        List<Target.Port> ports = new ArrayList<Target.Port>(mTarget.getOpenPorts());
+        Collections.sort(ports, new Comparator<Target.Port>() {
+            @Override
+            public int compare(Target.Port a, Target.Port b) {
+                if (a.getNumber() != b.getNumber())
+                    return a.getNumber() - b.getNumber();
+                return a.getProtocol().name().compareTo(b.getProtocol().name());
+            }
+        });
+        return ports;
+    }
+
+    private void buildServices() {
+        LinearLayout list = (LinearLayout) mRoot.findViewById(R.id.servicesList);
+        TextView empty = (TextView) mRoot.findViewById(R.id.servicesEmpty);
+        list.removeAllViews();
+
+        List<Target.Port> ports = sortedOpenPorts();
+        empty.setVisibility(ports.isEmpty() ? View.VISIBLE : View.GONE);
+
+        for (Target.Port port : ports) {
+            LinearLayout row = new LinearLayout(getActivity());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackgroundResource(R.drawable.bg_card_ui);
+            row.setPadding(dp(14), dp(12), dp(14), dp(12));
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowParams.bottomMargin = dp(10);
+            row.setLayoutParams(rowParams);
+
+            ImageView icon = new ImageView(getActivity());
+            icon.setImageResource(R.drawable.ic_ui_globe);
+            icon.setBackgroundResource(R.drawable.bg_icon_blue_ui);
+            icon.setColorFilter(ContextCompat.getColor(getActivity(),
+                    R.color.md_secondary_dark));
+            icon.setPadding(dp(10), dp(10), dp(10), dp(10));
+            icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            row.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
+
+            LinearLayout texts = new LinearLayout(getActivity());
+            texts.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams textsParams = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            textsParams.setMarginStart(dp(12));
+            texts.setLayoutParams(textsParams);
+
+            StringBuilder title = new StringBuilder();
+            title.append(port.getNumber()).append('/')
+                    .append(port.getProtocol().name().toLowerCase(Locale.US));
+            if (port.haveService())
+                title.append(" · ").append(port.getService().trim());
+            TextView titleView = new TextView(getActivity());
+            titleView.setText(title.toString());
+            titleView.setTextSize(15);
+            titleView.setTypeface(Typeface.DEFAULT_BOLD);
+            titleView.setTextColor(resolveAttrColor(R.attr.colorOnSurface,
+                    R.color.md_on_surface_dark));
+            texts.addView(titleView);
+
+            if (port.haveVersion()) {
+                TextView versionView = new TextView(getActivity());
+                versionView.setText(port.getVersion().trim());
+                versionView.setTextSize(12);
+                versionView.setTextColor(resolveAttrColor(
+                        R.attr.colorOnSurfaceVariant, R.color.gray_text));
+                LinearLayout.LayoutParams versionParams =
+                        new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT);
+                versionParams.topMargin = dp(3);
+                versionView.setLayoutParams(versionParams);
+                texts.addView(versionView);
+            }
+
+            row.addView(texts);
+            list.addView(row);
         }
     }
 
+    private String lastScanKey() {
+        return "UI_LAST_SCAN_" + mTarget.getCommandLineRepresentation();
+    }
+
+    private long lastScanTimestamp() {
+        try {
+            return System.getSettings().getLong(lastScanKey(), 0L);
+        } catch (Exception e) {
+            return 0L;
+        }
+    }
+
+    private void refreshActivityLog() {
+        TextView lastScan = (TextView) mRoot.findViewById(R.id.detailLastScan);
+        TextView openPorts = (TextView) mRoot.findViewById(R.id.detailOpenPorts);
+
+        long timestamp = lastScanTimestamp();
+        if (timestamp > 0) {
+            String when = DateFormat.getDateTimeInstance(
+                    DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(timestamp));
+            lastScan.setText(getString(R.string.ui_last_scan, when));
+        } else {
+            lastScan.setText(R.string.ui_no_activity);
+        }
+
+        int count = mTarget.getOpenPorts().size();
+        if (count > 0)
+            openPorts.setText(getString(R.string.ui_open_ports, count));
+        else
+            openPorts.setText(R.string.ui_no_open_ports);
+    }
+
+    // ------------------------------------------------------------------
+    // Pestañas y rejilla de módulos
+    // ------------------------------------------------------------------
+
+    private void selectTab(int tab) {
+        if (mRoot == null)
+            return;
+        int[] sections = new int[]{R.id.summarySection, R.id.servicesSection,
+                R.id.toolsSection};
+        int[] texts = new int[]{R.id.tabSummaryText, R.id.tabServicesText,
+                R.id.tabToolsText};
+        int[] indicators = new int[]{R.id.tabSummaryIndicator,
+                R.id.tabServicesIndicator, R.id.tabToolsIndicator};
+        int activeColor = resolveAttrColor(R.attr.colorOnSurface,
+                R.color.md_on_surface_dark);
+        int inactiveColor = resolveAttrColor(R.attr.colorOnSurfaceVariant,
+                R.color.gray_text);
+        int indicatorColor = ContextCompat.getColor(getActivity(),
+                R.color.md_primary_dark);
+
+        for (int i = 0; i < sections.length; i++) {
+            mRoot.findViewById(sections[i]).setVisibility(
+                    i == tab ? View.VISIBLE : View.GONE);
+            TextView text = (TextView) mRoot.findViewById(texts[i]);
+            text.setTextColor(i == tab ? activeColor : inactiveColor);
+            text.setTypeface(i == tab ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            mRoot.findViewById(indicators[i]).setBackgroundColor(
+                    i == tab ? indicatorColor : Color.TRANSPARENT);
+        }
+    }
+
+    private void buildModuleGrid(LinearLayout grid, int count) {
+        grid.removeAllViews();
+        LayoutInflater inflater = LayoutInflater.from(getActivity());
+        for (int i = 0; i < count; i += 2) {
+            LinearLayout row = new LinearLayout(getActivity());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0)
+                rowParams.topMargin = dp(10);
+            row.setLayoutParams(rowParams);
+
+            row.addView(moduleCard(inflater, row, mAvailable.get(i), true));
+            if (i + 1 < count) {
+                row.addView(moduleCard(inflater, row, mAvailable.get(i + 1), false));
+            } else {
+                View spacer = new View(getActivity());
+                LinearLayout.LayoutParams spacerParams = new LinearLayout.LayoutParams(
+                        0, 1, 1f);
+                spacerParams.setMarginStart(dp(10));
+                spacer.setLayoutParams(spacerParams);
+                row.addView(spacer);
+            }
+            grid.addView(row);
+        }
+    }
+
+    private View moduleCard(LayoutInflater inflater, ViewGroup parent,
+                            final Plugin plugin, boolean firstColumn) {
+        View card = inflater.inflate(R.layout.actions_list_item, parent, false);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (!firstColumn)
+            params.setMarginStart(dp(10));
+        card.setLayoutParams(params);
+
+        ImageView icon = (ImageView) card.findViewById(R.id.actionIcon);
+        TextView name = (TextView) card.findViewById(R.id.actionName);
+        TextView description = (TextView) card.findViewById(R.id.actionDescription);
+
+        icon.setImageResource(moduleIcon(plugin));
+        icon.setBackgroundResource(moduleIconBackground(plugin));
+        icon.setColorFilter(moduleIconTint(plugin));
+        name.setText(plugin.getName());
+        description.setText(plugin.getDescription());
+
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                launchPlugin(plugin, null);
+            }
+        });
+        return card;
+    }
+
+    private String pluginClassName(Plugin plugin) {
+        return plugin.getClass().getSimpleName();
+    }
+
+    private int moduleIcon(Plugin plugin) {
+        String name = pluginClassName(plugin);
+        if (name.equals("PortScanner"))
+            return R.drawable.ic_ui_radar;
+        if (name.equals("Inspector"))
+            return R.drawable.ic_ui_fingerprint;
+        if (name.equals("ExploitFinder"))
+            return R.drawable.ic_ui_bug;
+        if (name.equals("MITM"))
+            return R.drawable.ic_ui_lock;
+        if (name.equals("Sessions"))
+            return R.drawable.ic_ui_terminal;
+        if (name.equals("Traceroute"))
+            return R.drawable.ic_ui_share;
+        if (name.equals("RouterPwn"))
+            return R.drawable.ic_ui_wifi;
+        if (name.equals("PacketForger"))
+            return R.drawable.ic_ui_terminal;
+        if (name.equals("LoginCracker"))
+            return R.drawable.ic_ui_fingerprint;
+        return R.drawable.ic_ui_tools;
+    }
+
+    private int moduleIconBackground(Plugin plugin) {
+        String name = pluginClassName(plugin);
+        if (name.equals("Inspector") || name.equals("Traceroute")
+                || name.equals("Sessions"))
+            return R.drawable.bg_icon_blue_ui;
+        if (name.equals("ExploitFinder") || name.equals("PacketForger")
+                || name.equals("LoginCracker"))
+            return R.drawable.bg_icon_purple_ui;
+        if (name.equals("MITM") || name.equals("RouterPwn"))
+            return R.drawable.bg_icon_orange_ui;
+        return R.drawable.bg_icon_green_ui;
+    }
+
+    private int moduleIconTint(Plugin plugin) {
+        String name = pluginClassName(plugin);
+        if (name.equals("Inspector") || name.equals("Traceroute")
+                || name.equals("Sessions"))
+            return ContextCompat.getColor(getActivity(), R.color.md_secondary_dark);
+        if (name.equals("ExploitFinder") || name.equals("PacketForger")
+                || name.equals("LoginCracker"))
+            return Color.parseColor("#FFA78BFA");
+        if (name.equals("MITM") || name.equals("RouterPwn"))
+            return Color.parseColor("#FFFB923C");
+        return ContextCompat.getColor(getActivity(), R.color.md_primary_dark);
+    }
+
+    // ------------------------------------------------------------------
+    // Acciones: ejecutar módulo, escanear ahora, exportar informe
+    // ------------------------------------------------------------------
+
+    /**
+     * Comportamiento de siempre (checkNetworking, setCurrentPlugin,
+     * startActivity/onActionClick), con confirmación previa si el
+     * ajuste real PREF_SAFE_MODE está activo.
+     */
+    private void launchPlugin(final Plugin plugin, final Runnable beforeRun) {
+        final Activity activity = getActivity();
+        if (activity == null || plugin == null)
+            return;
+        if (!System.checkNetworking(activity))
+            return;
+
+        boolean safeMode = false;
+        try {
+            safeMode = System.getSettings().getBoolean("PREF_SAFE_MODE", false);
+        } catch (Exception e) {
+            safeMode = false;
+        }
+
+        if (safeMode) {
+            new AlertDialog.Builder(activity)
+                    .setTitle(plugin.getName())
+                    .setMessage(getString(R.string.ui_confirm_run,
+                            getString(plugin.getName()),
+                            mTarget == null ? "" : mTarget.toString()))
+                    .setPositiveButton(R.string.yes, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            runPlugin(plugin, beforeRun);
+                        }
+                    })
+                    .setNegativeButton(R.string.no, null)
+                    .show();
+        } else {
+            runPlugin(plugin, beforeRun);
+        }
+    }
+
+    private void runPlugin(Plugin plugin, Runnable beforeRun) {
+        Activity activity = getActivity();
+        if (activity == null)
+            return;
+        if (beforeRun != null)
+            beforeRun.run();
+        System.setCurrentPlugin(plugin);
+        if (plugin.hasLayoutToShow()) {
+            Toast.makeText(activity,
+                    getString(R.string.selected) + getString(plugin.getName()),
+                    Toast.LENGTH_SHORT).show();
+            startActivity(new Intent(activity, plugin.getClass()));
+            activity.overridePendingTransition(R.anim.fadeout, R.anim.fadein);
+        } else {
+            plugin.onActionClick(activity.getApplicationContext());
+        }
+    }
+
+    /** Abre el PortScanner real para este objetivo y registra la hora. */
+    private void scanNow() {
+        if (mTarget == null || mAvailable == null)
+            return;
+        Plugin portScanner = null;
+        for (Plugin plugin : mAvailable) {
+            if (plugin instanceof PortScanner) {
+                portScanner = plugin;
+                break;
+            }
+        }
+        if (portScanner == null) {
+            Toast.makeText(getActivity(), R.string.something_went_wrong,
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        launchPlugin(portScanner, new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    System.getSettings().edit()
+                            .putLong(lastScanKey(), java.lang.System.currentTimeMillis())
+                            .apply();
+                } catch (Exception e) {
+                    // Sin registro si las preferencias no están disponibles.
+                }
+                if (mRoot != null)
+                    refreshActivityLog();
+            }
+        });
+    }
+
+    private String buildReport() {
+        StringBuilder report = new StringBuilder();
+        report.append(getString(R.string.ui_report_title)).append('\n');
+        report.append('\n');
+        report.append(mTarget.toString()).append('\n');
+        report.append(mTarget.getDisplayAddress()).append('\n');
+        String vendorMac = vendorMacText();
+        if (vendorMac != null && !vendorMac.isEmpty())
+            report.append(vendorMac).append('\n');
+        report.append(getString(R.string.ui_type)).append(": ")
+                .append(mTypeLabel == null ? typeLabel() : mTypeLabel).append('\n');
+        report.append(getString(R.string.ui_system)).append(": ")
+                .append(mSystemLabel == null ? getString(R.string.ui_unknown)
+                        : mSystemLabel).append('\n');
+        long timestamp = lastScanTimestamp();
+        if (timestamp > 0) {
+            String when = DateFormat.getDateTimeInstance(
+                    DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(timestamp));
+            report.append(getString(R.string.ui_last_scan, when)).append('\n');
+        }
+        report.append('\n');
+        report.append(getString(R.string.ui_services)).append(":\n");
+        List<Target.Port> ports = sortedOpenPorts();
+        if (ports.isEmpty()) {
+            report.append(getString(R.string.ui_no_open_ports)).append('\n');
+        } else {
+            for (Target.Port port : ports) {
+                report.append(port.getNumber()).append('/')
+                        .append(port.getProtocol().name().toLowerCase(Locale.US));
+                if (port.haveService())
+                    report.append(' ').append(port.getService().trim());
+                if (port.haveVersion())
+                    report.append(" - ").append(port.getVersion().trim());
+                report.append('\n');
+            }
+        }
+        return report.toString();
+    }
+
+    /**
+     * Comparte el informe de texto real. Si el ajuste
+     * PREF_SAVE_RESULTS está activo, antes lo guarda como .txt en
+     * el almacenamiento interno de la app (filesDir/reports).
+     */
+    private void exportReport() {
+        Activity activity = getActivity();
+        if (activity == null || mTarget == null)
+            return;
+
+        String report = buildReport();
+
+        boolean saveResults = false;
+        try {
+            saveResults = System.getSettings().getBoolean("PREF_SAVE_RESULTS", false);
+        } catch (Exception e) {
+            saveResults = false;
+        }
+        if (saveResults)
+            saveReportToFile(activity, report);
+
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT,
+                getString(R.string.ui_report_title) + " - " + mTarget.toString());
+        send.putExtra(Intent.EXTRA_TEXT, report);
+        try {
+            startActivity(Intent.createChooser(send,
+                    getString(R.string.ui_export_report)));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(activity, R.string.something_went_wrong,
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void saveReportToFile(Activity activity, String report) {
+        FileOutputStream output = null;
+        try {
+            File dir = new File(activity.getFilesDir(), "reports");
+            if (!dir.exists() && !dir.mkdirs())
+                return;
+            String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US)
+                    .format(new Date());
+            File file = new File(dir, "report-" + stamp + ".txt");
+            output = new FileOutputStream(file);
+            output.write(report.getBytes(StandardCharsets.UTF_8));
+            output.flush();
+            Toast.makeText(activity, file.getAbsolutePath(),
+                    Toast.LENGTH_LONG).show();
+        } catch (IOException e) {
+            Toast.makeText(activity, R.string.something_went_wrong,
+                    Toast.LENGTH_SHORT).show();
+        } finally {
+            if (output != null) {
+                try {
+                    output.close();
+                } catch (IOException e) {
+                    // Nada que hacer al cerrar.
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Utilidades
+    // ------------------------------------------------------------------
+
+    private int dp(int value) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP,
+                value, getResources().getDisplayMetrics()));
+    }
+
+    private int resolveAttrColor(int attr, int fallbackColorRes) {
+        Activity activity = getActivity();
+        if (activity == null)
+            return Color.GRAY;
+        TypedValue value = new TypedValue();
+        if (activity.getTheme().resolveAttribute(attr, value, true)) {
+            if (value.resourceId != 0)
+                return ContextCompat.getColor(activity, value.resourceId);
+            if (value.type >= TypedValue.TYPE_FIRST_COLOR_INT
+                    && value.type <= TypedValue.TYPE_LAST_COLOR_INT)
+                return value.data;
+        }
+        return ContextCompat.getColor(activity, fallbackColorRes);
+    }
 }

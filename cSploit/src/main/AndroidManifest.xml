@@ -84,6 +84,16 @@
             android:configChanges="orientation|screenSize"
             android:label="@string/title_activity_main" />
         <activity
+            android:name=".SettingsUiActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize"
+            android:label="@string/ui_settings_short" />
+        <activity
+            android:name=".UpdatesSettingsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize"
+            android:label="@string/ui_updates_settings" />
+        <activity
             android:name=".gui.DirectoryPicker"
             android:exported="false"
             android:configChanges="orientation|screenSize"

@@ -32,9 +32,11 @@ import android.os.Environment;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.core.content.ContextCompat;
+import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.view.ActionMode;
-import android.text.Html;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.style.ForegroundColorSpan;
@@ -48,8 +50,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
+import android.widget.EditText;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -64,6 +66,7 @@ import org.csploit.android.core.MultiAttackService;
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.System;
 import org.csploit.android.events.Event;
+import org.csploit.android.gui.BottomNav;
 import org.csploit.android.gui.dialogs.AboutDialog;
 import org.csploit.android.gui.dialogs.ChoiceDialog;
 import org.csploit.android.gui.dialogs.ConfirmDialog;
@@ -102,10 +105,12 @@ import org.csploit.android.update.RubyUpdate;
 import org.csploit.android.update.Update;
 
 import java.io.File;
+import java.net.InetAddress;
 import java.io.IOException;
 import java.net.NoRouteToHostException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Observable;
 import java.util.Observer;
 import java.util.Timer;
@@ -130,7 +135,29 @@ public class MainFragment extends Fragment {
     private Menu mMenu = null;
     private TextView mEmptyTextView = null;
     private Toast mToast = null;
-    private TextView mTextView = null;
+    // Pantalla 01 (principal): buscador, filtros y tarjeta de red.
+    private static final int FILTER_ALL = 0;
+    private static final int FILTER_ONLINE = 1;
+    private static final int FILTER_ROUTERS = 2;
+    private static final int FILTER_MOBILES = 3;
+    private static final int FILTER_EQUIPMENT = 4;
+    private static final int KIND_NETWORK = 0;
+    private static final int KIND_ROUTER = 1;
+    private static final int KIND_MOBILE = 2;
+    private static final int KIND_TV = 3;
+    private static final int KIND_COMPUTER = 4;
+    private static final int KIND_REMOTE = 5;
+    private View mRootView = null;
+    private boolean mIsDark = true;
+    private int mActiveFilter = FILTER_ALL;
+    private String mSearchQuery = "";
+    private EditText mSearchInput = null;
+    private TextView[] mChips = null;
+    private TextView mNetworkSubnet = null;
+    private TextView mNetworkStatus = null;
+    private TextView mStatDevices = null;
+    private TextView mStatGateway = null;
+    private TextView mStatMask = null;
     private long mLastBackPressTime = 0;
     private ActionMode mActionMode = null;
     private ListView lv;
@@ -170,6 +197,8 @@ public class MainFragment extends Fragment {
             public void run() {
                 init();
                 startAllServices();
+                if (mTargetAdapter != null)
+                    mTargetAdapter.applyFilter();
                 notifyMenuChanged();
             }
         });
@@ -194,9 +223,26 @@ public class MainFragment extends Fragment {
             getActivity().setTheme(R.style.AppTheme);
             v.setBackgroundColor(ContextCompat.getColor(getActivity(), R.color.background_window));
         }
-        mEmptyTextView = (TextView) v.findViewById(R.id.emptyTextView);
+        mRootView = v;
+        mIsDark = isDark;
         lv = (ListView) v.findViewById(R.id.android_list);
-        mTextView = (TextView) v.findViewById(R.id.textView);
+
+        // Barra superior existente con título cSploit y subtítulo
+        // «Red local». No se oculta: el ActionMode de selección
+        // múltiple la necesita.
+        if (getActivity() instanceof AppCompatActivity) {
+            ActionBar actionBar = ((AppCompatActivity) getActivity())
+                    .getSupportActionBar();
+            if (actionBar != null) {
+                actionBar.setTitle(R.string.app_name);
+                actionBar.setSubtitle(R.string.ui_local_network);
+            }
+        }
+
+        mTargetAdapter = new TargetAdapter();
+        lv.setEmptyView(v.findViewById(android.R.id.empty));
+        lv.setAdapter(mTargetAdapter);
+        System.setTargetListObserver(mTargetAdapter);
 
         lv.setOnItemClickListener(new ListView.OnItemClickListener() {
 
@@ -209,6 +255,8 @@ public class MainFragment extends Fragment {
                 }
 
                 Target target = (Target) mTargetAdapter.getItem(position);
+                if (target == null)
+                    return;
                 System.setCurrentTarget(target);
 
                 ThreadHelper.getSharedExecutor().execute(new Runnable() {
@@ -232,6 +280,8 @@ public class MainFragment extends Fragment {
             @Override
             public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
                 Target t = (Target) mTargetAdapter.getItem(position);
+                if (t == null)
+                    return true;
                 if (t.getType() == Target.Type.NETWORK) {
                     if (mActionMode == null)
                         targetAliasPrompt(t);
@@ -245,12 +295,8 @@ public class MainFragment extends Fragment {
                 return true;
             }
         });
-        mTargetAdapter = new TargetAdapter();
 
-        lv.setEmptyView(v.findViewById(android.R.id.empty));
-        lv.setAdapter(mTargetAdapter);
-
-        System.setTargetListObserver(mTargetAdapter);
+        setupHomeUi(v);
 
         mRadarReceiver.register(getActivity());
         mUpdateReceiver.register(getActivity());
@@ -260,6 +306,364 @@ public class MainFragment extends Fragment {
 
         init();
         startAllServices();
+        mTargetAdapter.applyFilter();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (mTargetAdapter != null)
+            mTargetAdapter.applyFilter();
+    }
+
+    // ---- Pantalla 01: buscador, tarjeta de red, chips y cabecera ----
+
+    private void setupHomeUi(final View v) {
+        mSearchInput = (EditText) v.findViewById(R.id.searchInput);
+        mNetworkSubnet = (TextView) v.findViewById(R.id.networkSubnet);
+        mNetworkStatus = (TextView) v.findViewById(R.id.networkStatus);
+        mStatDevices = (TextView) v.findViewById(R.id.statDevices);
+        mStatGateway = (TextView) v.findViewById(R.id.statGateway);
+        mStatMask = (TextView) v.findViewById(R.id.statMask);
+
+        int[] chipIds = new int[]{R.id.chipAll, R.id.chipOnline,
+                R.id.chipRouters, R.id.chipMobiles, R.id.chipEquipment};
+        mChips = new TextView[chipIds.length];
+        for (int i = 0; i < chipIds.length; i++) {
+            final int filter = i;
+            mChips[i] = (TextView) v.findViewById(chipIds[i]);
+            if (mChips[i] != null) {
+                mChips[i].setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        setActiveFilter(filter);
+                    }
+                });
+            }
+        }
+        refreshChips();
+
+        if (mSearchInput != null) {
+            mSearchInput.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start,
+                                              int count, int after) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence s, int start,
+                                          int before, int count) {
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {
+                    mSearchQuery = s == null ? ""
+                            : s.toString().trim().toLowerCase(Locale.ROOT);
+                    if (mTargetAdapter != null)
+                        mTargetAdapter.applyFilter();
+                }
+            });
+        }
+
+        View filterButton = v.findViewById(R.id.searchFilter);
+        if (filterButton != null) {
+            filterButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    if (!mSearchQuery.isEmpty()
+                            || mActiveFilter != FILTER_ALL) {
+                        // Limpia la búsqueda y el filtro activos.
+                        if (mSearchInput != null)
+                            mSearchInput.setText("");
+                        setActiveFilter(FILTER_ALL);
+                    } else {
+                        // Sin filtro activo: selector de interfaz real.
+                        displayNetworkInterfaces(true);
+                    }
+                }
+            });
+        }
+
+        View scanAction = v.findViewById(R.id.scanAction);
+        if (scanAction != null) {
+            scanAction.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    startNetworkRadar();
+                }
+            });
+        }
+
+        BottomNav.setup(getActivity(), v, BottomNav.DEVICES,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        startNetworkRadar();
+                    }
+                });
+    }
+
+    private void setActiveFilter(int filter) {
+        mActiveFilter = filter;
+        refreshChips();
+        if (mTargetAdapter != null)
+            mTargetAdapter.applyFilter();
+    }
+
+    private void refreshChips() {
+        if (mChips == null || getActivity() == null)
+            return;
+        for (int i = 0; i < mChips.length; i++) {
+            if (mChips[i] == null)
+                continue;
+            boolean selected = i == mActiveFilter;
+            mChips[i].setBackgroundResource(selected
+                    ? R.drawable.bg_chip_selected_ui
+                    : R.drawable.bg_chip_ui);
+            mChips[i].setTextColor(ContextCompat.getColor(getActivity(),
+                    selected ? R.color.md_on_primary_dark
+                            : (mIsDark ? R.color.md_on_surface_variant_dark
+                            : R.color.md_on_surface_variant_light)));
+            mChips[i].setTypeface(null,
+                    selected ? Typeface.BOLD : Typeface.NORMAL);
+        }
+    }
+
+    private void refreshHeader() {
+        refreshHeader(System.getTargets());
+    }
+
+    /** Tarjeta «Mi red local» y contador Todos con datos reales. */
+    private void refreshHeader(List<Target> all) {
+        if (getActivity() == null || mStatDevices == null)
+            return;
+
+        int connectedDevices = 0;
+        for (Target t : all)
+            if (t.getType() == Target.Type.ENDPOINT && t.isConnected())
+                connectedDevices++;
+        mStatDevices.setText(String.valueOf(connectedDevices));
+
+        if (mChips != null && mChips[FILTER_ALL] != null)
+            mChips[FILTER_ALL].setText(
+                    getString(R.string.ui_all) + " " + all.size());
+
+        String subnet = getString(R.string.ui_unknown);
+        String gateway = getString(R.string.ui_unknown);
+        String mask = getString(R.string.ui_unknown);
+        boolean connected = false;
+        try {
+            Network network = System.getNetwork();
+            if (network != null) {
+                subnet = network.getNetworkRepresentation();
+                InetAddress gatewayAddress = network.getGatewayAddress();
+                if (gatewayAddress != null)
+                    gateway = gatewayAddress.getHostAddress();
+                InetAddress netmask = network.getNetmaskAddress();
+                if (netmask != null)
+                    mask = "/" + prefixLength(netmask);
+                connected = network.isConnected() && !mOfflineMode;
+            }
+        } catch (Exception e) {
+            System.errorLogging(e);
+        }
+        mNetworkSubnet.setText(subnet);
+        mStatGateway.setText(gateway);
+        mStatMask.setText(mask);
+        mNetworkStatus.setText("● " + getString(connected
+                ? R.string.ui_connected : R.string.ui_disconnected));
+        mNetworkStatus.setBackgroundResource(connected
+                ? R.drawable.bg_chip_online_ui : R.drawable.bg_chip_ui);
+        mNetworkStatus.setTextColor(ContextCompat.getColor(getActivity(),
+                connected ? R.color.md_primary_dark
+                        : (mIsDark ? R.color.md_on_surface_variant_dark
+                        : R.color.md_on_surface_variant_light)));
+
+        updateEmptyMessage(all);
+    }
+
+    private static int prefixLength(InetAddress netmask) {
+        int prefix = 0;
+        for (byte b : netmask.getAddress())
+            prefix += Integer.bitCount(b & 0xff);
+        return prefix;
+    }
+
+    private void updateEmptyMessage(List<Target> all) {
+        if (mEmptyTextView == null && mRootView != null)
+            mEmptyTextView = (TextView) mRootView
+                    .findViewById(R.id.emptyTextView);
+        if (mEmptyTextView == null)
+            return;
+        boolean filtering = !mSearchQuery.isEmpty()
+                || mActiveFilter != FILTER_ALL;
+        boolean anyVisible = false;
+        for (Target t : all) {
+            if (matchesActiveFilter(t) && matchesSearch(t)) {
+                anyVisible = true;
+                break;
+            }
+        }
+        if (filtering && !anyVisible && !all.isEmpty()) {
+            mEmptyTextView.setText(getString(R.string.ui_devices) + ": 0");
+        } else if (all.isEmpty() && !EMPTY_LIST_MESSAGE.isEmpty()) {
+            mEmptyTextView.setText(EMPTY_LIST_MESSAGE.replace(
+                    "#STATUS#", getString(R.string.checking)));
+        } else if (all.isEmpty()) {
+            mEmptyTextView.setText(R.string.no_connectivity);
+        }
+    }
+
+    private String vendorOf(Target target) {
+        if (target.getType() != Target.Type.ENDPOINT
+                || target.getEndpoint() == null)
+            return null;
+        try {
+            return System.getMacVendor(target.getEndpoint().getHardware());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static final String[] TV_KEYWORDS = new String[]{
+            "lg electronics", "vizio", "tcl", "hisense", "philips",
+            "panasonic", "sharp", "toshiba", "roku", "bravia",
+            "smart tv", "fire tv", "chromecast", "oled", "qled", " tv"};
+
+    private static final String[] MOBILE_KEYWORDS = new String[]{
+            "samsung", "xiaomi", "redmi", "poco", "apple", "iphone",
+            "huawei", "honor", "oppo", "vivo", "realme", "oneplus",
+            "google", "pixel", "motorola", "nokia", "sony", "xperia",
+            "zte", "alcatel", "infinix", "tecno", "nothing", "fairphone",
+            "htc", "galaxy", "asus", "lenovo", "meizu", "blackberry",
+            "wiko", "ulefone", "doogee", "cubot", "oukitel", "itel",
+            "coolpad", "nubia", "iqoo"};
+
+    private static boolean containsAny(String haystack, String[] keywords) {
+        for (String keyword : keywords)
+            if (haystack.contains(keyword))
+                return true;
+        return false;
+    }
+
+    /**
+     * Tipo visual/filtro de un objetivo a partir de datos reales:
+     * router si es la puerta de enlace; TV/móvil según fabricante MAC
+     * conocido o alias; el resto de endpoints, computadora/equipo.
+     */
+    private int classifyTarget(Target target) {
+        if (target.getType() == Target.Type.NETWORK)
+            return KIND_NETWORK;
+        if (target.getType() == Target.Type.REMOTE)
+            return KIND_REMOTE;
+        if (target.isRouter())
+            return KIND_ROUTER;
+        String vendor = vendorOf(target);
+        String haystack = ((vendor == null ? "" : vendor) + " "
+                + (target.hasAlias() ? target.getAlias() : ""))
+                .toLowerCase(Locale.ROOT);
+        if (containsAny(haystack, TV_KEYWORDS))
+            return KIND_TV;
+        if (containsAny(haystack, MOBILE_KEYWORDS))
+            return KIND_MOBILE;
+        return KIND_COMPUTER;
+    }
+
+    private boolean matchesActiveFilter(Target target) {
+        switch (mActiveFilter) {
+            case FILTER_ONLINE:
+                return target.isConnected();
+            case FILTER_ROUTERS:
+                return target.isRouter();
+            case FILTER_MOBILES:
+                return classifyTarget(target) == KIND_MOBILE;
+            case FILTER_EQUIPMENT:
+                return target.getType() == Target.Type.ENDPOINT
+                        && classifyTarget(target) != KIND_ROUTER
+                        && classifyTarget(target) != KIND_MOBILE;
+            case FILTER_ALL:
+            default:
+                return true;
+        }
+    }
+
+    private boolean matchesSearch(Target target) {
+        if (mSearchQuery.isEmpty())
+            return true;
+        StringBuilder haystack = new StringBuilder();
+        if (target.hasAlias())
+            haystack.append(target.getAlias()).append(' ');
+        haystack.append(target.getDisplayAddress()).append(' ');
+        if (target.getHostname() != null)
+            haystack.append(target.getHostname()).append(' ');
+        if (target.getEndpoint() != null)
+            haystack.append(target.getEndpoint().getHardwareAsString())
+                    .append(' ');
+        String vendor = vendorOf(target);
+        if (vendor != null)
+            haystack.append(vendor).append(' ');
+        if (isAdded()) {
+            switch (classifyTarget(target)) {
+                case KIND_NETWORK:
+                    haystack.append(getString(R.string.ui_my_local_network));
+                    break;
+                case KIND_ROUTER:
+                    haystack.append(getString(R.string.ui_router));
+                    break;
+                case KIND_MOBILE:
+                    haystack.append(getString(R.string.ui_mobile));
+                    break;
+                case KIND_REMOTE:
+                    haystack.append(getString(R.string.ui_remote));
+                    break;
+                case KIND_TV:
+                    haystack.append(getString(R.string.ui_equipment));
+                    break;
+                default:
+                    haystack.append(getString(R.string.ui_computer));
+                    break;
+            }
+        }
+        String text = haystack.toString().toLowerCase(Locale.ROOT);
+        if (text.contains(mSearchQuery))
+            return true;
+        // MAC/IP también sin separadores (p. ej. «8c71f8» o «1921681»).
+        String strippedQuery = mSearchQuery.replaceAll("[^a-z0-9]", "");
+        return !strippedQuery.isEmpty()
+                && text.replaceAll("[^a-z0-9]", "").contains(strippedQuery);
+    }
+
+    private String descriptionOf(Context context, Target target, int kind) {
+        if (kind == KIND_NETWORK)
+            return context.getString(R.string.network_subnet_mask);
+        if (kind == KIND_REMOTE) {
+            String address = target.getAddress() != null
+                    ? target.getAddress().getHostAddress()
+                    : target.getHostname();
+            return address + " · "
+                    + context.getString(R.string.ui_remote);
+        }
+        String vendor = vendorOf(target);
+        String mac = target.getEndpoint() != null
+                ? target.getEndpoint().getHardwareAsString() : "";
+        String description;
+        if (vendor != null && !vendor.isEmpty() && !mac.isEmpty())
+            description = vendor + " · " + mac;
+        else if (!mac.isEmpty())
+            description = mac;
+        else if (vendor != null && !vendor.isEmpty())
+            description = vendor;
+        else
+            description = context.getString(R.string.ui_unknown);
+        try {
+            Network network = System.getNetwork();
+            if (network != null && target.getAddress() != null
+                    && target.getAddress().equals(network.getLocalAddress()))
+                description += context.getString(R.string.this_device);
+        } catch (Exception e) {
+            System.errorLogging(e);
+        }
+        return description;
     }
 
     private void startAllServices() {
@@ -465,6 +869,8 @@ public class MainFragment extends Fragment {
                 if (msg != null) {
                     Toast.makeText(getActivity(), msg, Toast.LENGTH_LONG).show();
                 }
+                if (mTargetAdapter != null)
+                    mTargetAdapter.applyFilter();
                 notifyMenuChanged();
             }
         });
@@ -496,6 +902,7 @@ public class MainFragment extends Fragment {
                             public void onCancel() {
                             }
                         }).show();
+                refreshHeader();
             }
         });
     }
@@ -506,6 +913,15 @@ public class MainFragment extends Fragment {
         mOfflineMode = false;
         System.markInitialNetworkTargetsAsConnected();
         startNetworkRadar();
+        if (getActivity() != null) {
+            getActivity().runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (mTargetAdapter != null)
+                        mTargetAdapter.applyFilter();
+                }
+            });
+        }
     }
 
     /**
@@ -551,7 +967,7 @@ public class MainFragment extends Fragment {
             @Override
             public void onInputEntered(String input) {
                 target.setAlias(input);
-                mTargetAdapter.notifyDataSetChanged();
+                mTargetAdapter.applyFilter();
             }
         }).show();
     }
@@ -608,7 +1024,10 @@ public class MainFragment extends Fragment {
                                     for (int i = 0; i < selectedActions.length; i++)
                                         selectedActions[i] = actions[choices[i]];
 
-                                    intent.putExtra(MultiAttackService.MULTI_TARGETS, selected);
+                                    // MultiAttackService indexa System.getTargets():
+                                    // hay que mapear la selección filtrada a índices globales.
+                                    intent.putExtra(MultiAttackService.MULTI_TARGETS,
+                                            mTargetAdapter.getSelectedGlobalPositions());
                                     intent.putExtra(MultiAttackService.MULTI_ACTIONS, selectedActions);
 
                                     getActivity().startService(intent);
@@ -850,7 +1269,7 @@ public class MainFragment extends Fragment {
                 return true;
 
             case R.id.settings:
-                startActivity(new Intent(getActivity(), SettingsActivity.class));
+                startActivity(new Intent(getActivity(), SettingsUiActivity.class));
                 getActivity().overridePendingTransition(R.anim.fadeout, R.anim.fadein);
                 return true;
 
@@ -935,22 +1354,47 @@ public class MainFragment extends Fragment {
 
     public class TargetAdapter extends BaseAdapter implements Runnable, Observer {
 
-        private List<Target> list = System.getTargets();
-        private boolean isDark = getActivity().getSharedPreferences("THEME", 0).getBoolean("isDark", true);
+        /** Todos los objetivos reales; la selección vive en ellos. */
+        private List<Target> allTargets = System.getTargets();
+        /** Objetivos visibles tras búsqueda + chip de filtro. */
+        private List<Target> list = new ArrayList<Target>(allTargets);
+
+        /**
+         * Reaplica búsqueda y filtro sobre los objetivos actuales y
+         * actualiza la tarjeta de red y el contador Todos.
+         */
+        public void applyFilter() {
+            List<Target> all = System.getTargets();
+            List<Target> filtered = new ArrayList<Target>();
+            for (Target t : all)
+                if (matchesActiveFilter(t) && matchesSearch(t))
+                    filtered.add(t);
+            synchronized (this) {
+                allTargets = all;
+                list = filtered;
+            }
+            notifyDataSetChanged();
+            refreshHeader(all);
+        }
 
         @Override
         public int getCount() {
-            return list.size();
+            synchronized (this) {
+                return list.size();
+            }
         }
 
         @Override
         public Object getItem(int position) {
-            return list.get(position);
+            synchronized (this) {
+                return position >= 0 && position < list.size()
+                        ? list.get(position) : null;
+            }
         }
 
         @Override
         public long getItemId(int position) {
-            return R.layout.target_list_item;
+            return position;
         }
 
         @Override
@@ -959,56 +1403,127 @@ public class MainFragment extends Fragment {
             TargetHolder holder;
 
             if (row == null) {
-                LayoutInflater inflater = (LayoutInflater) getActivity()
-                        .getSystemService(Context.LAYOUT_INFLATER_SERVICE);
-                row = inflater.inflate(R.layout.target_list_item, parent, false);
-
-                if (isDark)
-                    row.setBackgroundResource(R.drawable.card_background_dark);
-
+                LayoutInflater inflater = LayoutInflater
+                        .from(parent.getContext());
+                row = inflater.inflate(R.layout.target_list_item,
+                        parent, false);
                 holder = new TargetHolder();
-                holder.itemImage = (ImageView) (row != null ? row
-                        .findViewById(R.id.itemIcon) : null);
-                holder.itemTitle = (TextView) (row != null ? row
-                        .findViewById(R.id.itemTitle) : null);
-                holder.itemDescription = (TextView) (row != null ? row
-                        .findViewById(R.id.itemDescription) : null);
-                holder.portCount = (TextView) (row != null ? row
-                        .findViewById(R.id.portCount) : null);
-                holder.portCountLayout = (LinearLayout) (row != null ? row
-                        .findViewById(R.id.portCountLayout) : null);
-                if (isDark)
-                    holder.portCountLayout.setBackgroundResource(R.drawable.rounded_square_grey);
-                if (row != null)
-                    row.setTag(holder);
+                holder.card = row.findViewById(R.id.itemCard);
+                holder.itemImage = (ImageView) row.findViewById(R.id.itemIcon);
+                holder.itemTitle = (TextView) row.findViewById(R.id.itemTitle);
+                holder.itemAddress = (TextView) row
+                        .findViewById(R.id.itemAddress);
+                holder.itemDescription = (TextView) row
+                        .findViewById(R.id.itemDescription);
+                holder.itemStatus = (TextView) row
+                        .findViewById(R.id.itemStatus);
+                holder.portCount = (TextView) row
+                        .findViewById(R.id.portCount);
+                row.setTag(holder);
             } else
                 holder = (TargetHolder) row.getTag();
 
-            final Target target = list.get(position);
-
-            if (target.hasAlias()) {
-                holder.itemTitle.setText(Html.fromHtml("<b>"
-                        + target.getAlias() + "</b> <small>( "
-                        + target.getDisplayAddress() + " )</small>"));
-            } else {
-                holder.itemTitle.setText(target.toString());
+            Target target;
+            synchronized (this) {
+                if (list.isEmpty())
+                    return row;
+                target = list.get(Math.min(position, list.size() - 1));
             }
-            holder.itemTitle.setTextColor(ContextCompat.getColor(getActivity().getApplicationContext(), (target.isConnected() ? R.color.app_color : R.color.gray_text)));
 
-            holder.itemTitle.setTypeface(null, Typeface.NORMAL);
-            holder.itemImage.setImageResource(target.getDrawableResourceId());
-            holder.itemDescription.setText(target.getDescription());
+            Context context = parent.getContext();
+            int kind = classifyTarget(target);
+            boolean connected = target.isConnected();
+
+            holder.card.setBackgroundResource(target.isSelected()
+                    ? R.drawable.bg_card_gradient_ui
+                    : R.drawable.bg_card_ui);
+
+            int iconRes;
+            int iconBg;
+            int iconTint;
+            switch (kind) {
+                case KIND_NETWORK:
+                    iconRes = R.drawable.ic_ui_wifi;
+                    iconBg = R.drawable.bg_icon_green_ui;
+                    iconTint = ContextCompat.getColor(context,
+                            R.color.md_primary_dark);
+                    break;
+                case KIND_ROUTER:
+                    iconRes = R.drawable.ic_ui_router;
+                    iconBg = R.drawable.bg_icon_green_ui;
+                    iconTint = ContextCompat.getColor(context,
+                            R.color.md_primary_dark);
+                    break;
+                case KIND_MOBILE:
+                    iconRes = R.drawable.ic_ui_phone;
+                    iconBg = R.drawable.bg_icon_purple_ui;
+                    // Sin morado en la paleta md_* compartida.
+                    iconTint = 0xFFC084FC;
+                    break;
+                case KIND_TV:
+                    iconRes = R.drawable.ic_ui_tv;
+                    iconBg = R.drawable.bg_icon_orange_ui;
+                    iconTint = ContextCompat.getColor(context,
+                            R.color.md_warning);
+                    break;
+                case KIND_REMOTE:
+                    iconRes = R.drawable.ic_ui_computer;
+                    iconBg = R.drawable.bg_icon_green_ui;
+                    iconTint = ContextCompat.getColor(context,
+                            R.color.md_primary_dark);
+                    break;
+                case KIND_COMPUTER:
+                default:
+                    iconRes = R.drawable.ic_ui_computer;
+                    iconBg = R.drawable.bg_icon_blue_ui;
+                    iconTint = ContextCompat.getColor(context,
+                            R.color.md_secondary_dark);
+                    break;
+            }
+            holder.itemImage.setBackgroundResource(iconBg);
+            holder.itemImage.setImageResource(iconRes);
+            holder.itemImage.setColorFilter(iconTint);
+            holder.itemImage.setAlpha(connected ? 1f : 0.5f);
+
+            holder.itemTitle.setText(target.hasAlias()
+                    ? target.getAlias()
+                    : kind == KIND_NETWORK
+                    ? context.getString(R.string.ui_my_local_network)
+                    : target.getDisplayAddress());
+            holder.itemTitle.setTextColor(ContextCompat.getColor(context,
+                    connected
+                            ? (mIsDark ? R.color.md_on_surface_dark
+                            : R.color.md_on_surface_light)
+                            : (mIsDark ? R.color.md_on_surface_variant_dark
+                            : R.color.md_on_surface_variant_light)));
+            holder.itemAddress.setText(target.getDisplayAddress());
+            holder.itemAddress.setTextColor(ContextCompat.getColor(context,
+                    mIsDark ? R.color.md_secondary_dark
+                            : R.color.md_secondary_light));
+            holder.itemDescription.setText(
+                    descriptionOf(context, target, kind));
+
+            holder.itemStatus.setText("● " + context.getString(connected
+                    ? R.string.ui_online : R.string.ui_offline));
+            holder.itemStatus.setBackgroundResource(connected
+                    ? R.drawable.bg_chip_online_ui : R.drawable.bg_chip_ui);
+            holder.itemStatus.setTextColor(ContextCompat.getColor(context,
+                    connected ? R.color.md_primary_dark
+                            : (mIsDark ? R.color.md_on_surface_variant_dark
+                            : R.color.md_on_surface_variant_light)));
 
             int openedPorts = target.getOpenPorts().size();
-
-            holder.portCount.setText(String.format("%d", openedPorts));
-            holder.portCountLayout.setVisibility(openedPorts < 1 ? View.GONE : View.VISIBLE);
+            holder.portCount.setVisibility(
+                    openedPorts < 1 ? View.GONE : View.VISIBLE);
+            if (openedPorts > 0)
+                holder.portCount.setText(context.getString(
+                        R.string.ui_ports_count, openedPorts));
             return row;
         }
 
         public void clearSelection() {
             synchronized (this) {
-                for (Target t : list)
+                for (Target t : allTargets)
                     t.setSelected(false);
             }
             notifyDataSetChanged();
@@ -1018,6 +1533,8 @@ public class MainFragment extends Fragment {
 
         public void toggleSelection(int position) {
             synchronized (this) {
+                if (position < 0 || position >= list.size())
+                    return;
                 Target t = list.get(position);
                 t.setSelected(!t.isSelected());
             }
@@ -1033,7 +1550,7 @@ public class MainFragment extends Fragment {
         public int getSelectedCount() {
             int i = 0;
             synchronized (this) {
-                for (Target t : list)
+                for (Target t : allTargets)
                     if (t.isSelected())
                         i++;
             }
@@ -1043,19 +1560,24 @@ public class MainFragment extends Fragment {
         public ArrayList<Target> getSelected() {
             ArrayList<Target> result = new ArrayList<Target>();
             synchronized (this) {
-                for (Target t : list)
+                for (Target t : allTargets)
                     if (t.isSelected())
                         result.add(t);
             }
             return result;
         }
 
+        /** Posiciones de los seleccionados en la lista filtrada. */
         public int[] getSelectedPositions() {
             int[] res;
             int j = 0;
 
             synchronized (this) {
-                res = new int[getSelectedCount()];
+                int count = 0;
+                for (Target t : list)
+                    if (t.isSelected())
+                        count++;
+                res = new int[count];
                 for (int i = 0; i < list.size(); i++)
                     if (list.get(i).isSelected())
                         res[j++] = i;
@@ -1063,51 +1585,97 @@ public class MainFragment extends Fragment {
             return res;
         }
 
+        /**
+         * Índices de los seleccionados en System.getTargets(), que es
+         * lo que espera MultiAttackService en MULTI_TARGETS.
+         */
+        public int[] getSelectedGlobalPositions() {
+            List<Target> global = System.getTargets();
+            ArrayList<Integer> positions = new ArrayList<Integer>();
+            synchronized (this) {
+                for (Target t : allTargets) {
+                    if (!t.isSelected())
+                        continue;
+                    for (int i = 0; i < global.size(); i++) {
+                        if (global.get(i) == t) {
+                            positions.add(i);
+                            break;
+                        }
+                    }
+                }
+            }
+            int[] res = new int[positions.size()];
+            for (int i = 0; i < res.length; i++)
+                res[i] = positions.get(i);
+            return res;
+        }
+
         @Override
         public void update(Observable observable, Object data) {
             final Target target = (Target) data;
 
+            if (getActivity() == null)
+                return;
             if (target == null) {
                 // update the whole list
                 getActivity().runOnUiThread(this);
                 return;
             }
 
-            // update only a row, if it's displayed
             getActivity().runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    if (lv == null)
-                        return;
-                    synchronized (this) {
-                        int start = lv.getFirstVisiblePosition();
-                        int end = Math.min(lv.getLastVisiblePosition(), list.size());
-                        for (int i = start; i <= end; i++)
-                            if (target == list.get(i)) {
-                                View view = lv.getChildAt(i - start);
-                                getView(i, view, lv);
+                    int index = -1;
+                    synchronized (TargetAdapter.this) {
+                        for (int i = 0; i < list.size(); i++) {
+                            if (list.get(i) == target) {
+                                index = i;
                                 break;
                             }
+                        }
+                    }
+                    boolean stillExists = false;
+                    for (Target t : System.getTargets()) {
+                        if (t == target) {
+                            stillExists = true;
+                            break;
+                        }
+                    }
+                    // Nuevo, eliminado o fuera del filtro/búsqueda:
+                    // reaplicar todo (también actualiza la tarjeta).
+                    if (!stillExists || index < 0
+                            || !matchesActiveFilter(target)
+                            || !matchesSearch(target)) {
+                        applyFilter();
+                        return;
+                    }
+                    refreshHeader();
+                    if (lv == null)
+                        return;
+                    int start = lv.getFirstVisiblePosition();
+                    int end = lv.getLastVisiblePosition();
+                    if (index >= start && index <= end) {
+                        View view = lv.getChildAt(index - start);
+                        if (view != null)
+                            getView(index, view, lv);
                     }
                 }
             });
-
         }
 
         @Override
         public void run() {
-            synchronized (this) {
-                list = System.getTargets();
-            }
-            notifyDataSetChanged();
+            applyFilter();
         }
 
         class TargetHolder {
+            View card;
             ImageView itemImage;
             TextView itemTitle;
+            TextView itemAddress;
             TextView itemDescription;
+            TextView itemStatus;
             TextView portCount;
-            LinearLayout portCountLayout;
         }
     }
 

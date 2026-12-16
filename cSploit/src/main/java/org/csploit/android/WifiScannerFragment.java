@@ -24,7 +24,9 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.wifi.ScanResult;
+import android.net.wifi.WifiInfo;
 import android.net.wifi.SupplicantState;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiManager;
@@ -34,7 +36,12 @@ import androidx.core.content.ContextCompat;
 import androidx.core.view.MenuItemCompat;
 import androidx.appcompat.app.AppCompatActivity;
 import android.text.ClipboardManager;
+import android.text.Editable;
 import android.text.Html;
+import android.text.SpannableString;
+import android.text.TextWatcher;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -42,6 +49,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.ProgressBar;
@@ -50,6 +58,9 @@ import android.widget.Toast;
 
 import org.csploit.android.core.ManagedReceiver;
 import org.csploit.android.core.System;
+import org.csploit.android.gui.BottomNav;
+import org.csploit.android.net.Network;
+import org.csploit.android.net.Target;
 import org.csploit.android.gui.dialogs.ErrorDialog;
 import org.csploit.android.gui.dialogs.InputDialog;
 import org.csploit.android.gui.dialogs.InputDialog.InputDialogListener;
@@ -59,11 +70,12 @@ import org.csploit.android.wifi.Keygen;
 import org.csploit.android.wifi.NetworkManager;
 import org.csploit.android.wifi.WirelessMatcher;
 
+import java.net.InetAddress;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 import static android.net.wifi.WifiManager.EXTRA_NEW_STATE;
 import static android.net.wifi.WifiManager.SCAN_RESULTS_AVAILABLE_ACTION;
@@ -88,6 +100,29 @@ public class WifiScannerFragment extends ListFragment
     private int mCurrentNetworkId = -1;
     private ClipboardManager mClipboard = null;
     private WifiConfiguration mPreviousConfig = null;
+
+    // Pantalla RED (diseño de la imagen de referencia)
+    private static final int FILTER_ALL = 0;
+    private static final int FILTER_OPEN = 1;
+    private static final int FILTER_SECURE = 2;
+    private static final int FILTER_5GHZ = 3;
+
+    private int mFilterMode = FILTER_ALL;
+    private String mSearchQuery = "";
+    private String mCurrentSsid = null;
+    private String mCurrentBssid = null;
+    private TextView mCurrentSsidText = null;
+    private TextView mCurrentWifiDetailText = null;
+    private TextView mCurrentConnectedChip = null;
+    private TextView mLocalIpValue = null;
+    private TextView mSubnetValue = null;
+    private TextView mGatewayValue = null;
+    private TextView mMaskValue = null;
+    private TextView mDevicesCountText = null;
+    private TextView mFoundCountText = null;
+    private EditText mSearchInput = null;
+    private TextView[] mFilterChips = null;
+    private boolean mIsDark = true;
 
     private void onEnd() {
         List<WifiConfiguration> configurations = NetworkManager.configuredNetworks(getActivity(), mWifiManager);
@@ -132,6 +167,9 @@ public class WifiScannerFragment extends ListFragment
         mConnected = true;
 
         onEnd();
+        updateCurrentNetworkCard();
+        if(mAdapter != null)
+            mAdapter.notifyDataSetChanged();
     }
 
     public void onFailedConnection(){
@@ -153,6 +191,7 @@ public class WifiScannerFragment extends ListFragment
 
         mConnectionReceiver.unregister();
         onEnd();
+        updateCurrentNetworkCard();
     }
 
     @Override
@@ -178,6 +217,7 @@ public class WifiScannerFragment extends ListFragment
     public void onViewCreated(View v, Bundle savedInstanceState) {
         SharedPreferences themePrefs = getActivity().getSharedPreferences("THEME", 0);
         Boolean isDark = themePrefs.getBoolean("isDark", true);
+        mIsDark = isDark;
         if (isDark) {
             getActivity().setTheme(R.style.DarkTheme);
             v.setBackgroundColor(ContextCompat.getColor(getActivity(), R.color.background_window_dark));
@@ -192,10 +232,27 @@ public class WifiScannerFragment extends ListFragment
         mScanReceiver = new ScanReceiver();
         mConnectionReceiver = new ConnectionReceiver();
         mStatusText = (TextView) v.findViewById(R.id.scanStatusText);
+        mCurrentSsidText = (TextView) v.findViewById(R.id.currentSsidText);
+        mCurrentWifiDetailText = (TextView) v.findViewById(R.id.currentWifiDetailText);
+        mCurrentConnectedChip = (TextView) v.findViewById(R.id.currentConnectedChip);
+        mLocalIpValue = (TextView) v.findViewById(R.id.localIpValue);
+        mSubnetValue = (TextView) v.findViewById(R.id.subnetValue);
+        mGatewayValue = (TextView) v.findViewById(R.id.gatewayValue);
+        mMaskValue = (TextView) v.findViewById(R.id.maskValue);
+        mDevicesCountText = (TextView) v.findViewById(R.id.devicesCountText);
+        mFoundCountText = (TextView) v.findViewById(R.id.foundCountText);
+        mSearchInput = (EditText) v.findViewById(R.id.searchInput);
+        mFilterChips = new TextView[]{
+                (TextView) v.findViewById(R.id.chipAll),
+                (TextView) v.findViewById(R.id.chipOpen),
+                (TextView) v.findViewById(R.id.chipSecure),
+                (TextView) v.findViewById(R.id.chip5Ghz)
+        };
         mAdapter = new ScanAdapter();
         mKeyList = new ArrayList<>();
 
         getListView().setAdapter(mAdapter);
+        setupNetworkUi(v);
 
         mStatusText.setText( getString(R.string.wifi_initializing) );
 
@@ -207,15 +264,293 @@ public class WifiScannerFragment extends ListFragment
 
         mScanReceiver.register(getActivity());
 
-        if(mMenu != null) {
-            MenuItem menuScan = mMenu.findItem(R.id.scan);
-            MenuItemCompat.setActionView(menuScan, new ProgressBar(getActivity()));
+        updateCurrentNetworkCard();
+        updateFoundCount();
+        startWifiScan();
+    }
+
+    /** Cableado de la pantalla RED: buscador, filtros, botones y navegación. */
+    private void setupNetworkUi(View v) {
+        final Runnable scanAction = new Runnable() {
+            @Override
+            public void run() {
+                startWifiScan();
+            }
+        };
+
+        BottomNav.setup(getActivity(), v, BottomNav.NETWORK, scanAction);
+
+        View scanButton = v.findViewById(R.id.scanButton);
+        if(scanButton != null)
+            scanButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    startWifiScan();
+                }
+            });
+
+        View refreshButton = v.findViewById(R.id.refreshButton);
+        if(refreshButton != null)
+            refreshButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    startWifiScan();
+                }
+            });
+
+        View devicesRow = v.findViewById(R.id.devicesRow);
+        if(devicesRow != null)
+            devicesRow.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    Intent intent = new Intent(getActivity(), MainActivity.class);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    startActivity(intent);
+                }
+            });
+
+        if(mSearchInput != null)
+            mSearchInput.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {
+                    mSearchQuery = s == null ? "" : s.toString().trim().toLowerCase(Locale.ROOT);
+                    refreshFilteredList();
+                }
+            });
+
+        for(int i = 0; i < mFilterChips.length; i++) {
+            final int mode = i;
+            if(mFilterChips[i] != null)
+                mFilterChips[i].setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        setFilterMode(mode);
+                    }
+                });
         }
 
-        mStatusText.setText( getString(R.string.wifi_scanning) );
-        mScanning = true;
+        View filterButton = v.findViewById(R.id.filterButton);
+        if(filterButton != null)
+            filterButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    // Alterna el filtro; al volver a «Todas» limpia también la búsqueda.
+                    int next = (mFilterMode + 1) % mFilterChips.length;
+                    if(next == FILTER_ALL && mSearchInput != null
+                            && mSearchInput.getText().length() > 0)
+                        mSearchInput.setText("");
+                    setFilterMode(next);
+                }
+            });
 
+        updateFilterChips();
+    }
+
+    private void setFilterMode(int mode) {
+        mFilterMode = mode;
+        updateFilterChips();
+        refreshFilteredList();
+    }
+
+    private int onSurfaceColor() {
+        return ContextCompat.getColor(getActivity(),
+                mIsDark ? R.color.md_on_surface_dark : R.color.md_on_surface_light);
+    }
+
+    private int secondaryColor() {
+        return ContextCompat.getColor(getActivity(),
+                mIsDark ? R.color.md_secondary_dark : R.color.md_secondary_light);
+    }
+
+    private void updateFilterChips() {
+        if(mFilterChips == null || getActivity() == null)
+            return;
+        for(int i = 0; i < mFilterChips.length; i++) {
+            TextView chip = mFilterChips[i];
+            if(chip == null)
+                continue;
+            if(i == mFilterMode) {
+                chip.setBackgroundResource(R.drawable.bg_chip_selected_ui);
+                chip.setTextColor(ContextCompat.getColor(getActivity(), R.color.md_on_primary_dark));
+                chip.setTypeface(null, Typeface.BOLD);
+            } else {
+                chip.setBackgroundResource(R.drawable.bg_chip_ui);
+                chip.setTextColor(onSurfaceColor());
+                chip.setTypeface(null, Typeface.NORMAL);
+            }
+        }
+    }
+
+    private void refreshFilteredList() {
+        if(mAdapter != null) {
+            mAdapter.applyFilter();
+            mAdapter.notifyDataSetChanged();
+        }
+        updateFoundCount();
+    }
+
+    private void updateFoundCount() {
+        if(mFoundCountText != null && getActivity() != null)
+            mFoundCountText.setText(getString(R.string.ui_found_count,
+                    mAdapter == null ? 0 : mAdapter.getCount()));
+    }
+
+    /** Escaneo WiFi existente, compartido por menú, botón, refresh y centro. */
+    private void startWifiScan() {
+        if(mWifiManager == null || getActivity() == null)
+            return;
+        if(mMenu != null) {
+            MenuItem menuScan = mMenu.findItem(R.id.scan);
+            if(menuScan != null)
+                MenuItemCompat.setActionView(menuScan, new ProgressBar(getActivity()));
+        }
+        if(mStatusText != null)
+            mStatusText.setText(getString(R.string.wifi_scanning));
+        mScanning = true;
         mWifiManager.startScan();
+    }
+
+    private static String cleanSsid(String ssid) {
+        if(ssid == null)
+            return null;
+        String res = ssid.trim();
+        if(res.length() >= 2 && res.startsWith("\"") && res.endsWith("\""))
+            res = res.substring(1, res.length() - 1);
+        if(res.isEmpty() || res.equals("<unknown ssid>"))
+            return null;
+        return res;
+    }
+
+    private static String bandLabel(int frequency) {
+        if(frequency >= 5900)
+            return "6 GHz";
+        if(frequency >= 4900)
+            return "5 GHz";
+        if(frequency >= 2400)
+            return "2.4 GHz";
+        return null;
+    }
+
+    private String valueOrUnknown(String value) {
+        return (value == null || value.trim().isEmpty())
+                ? getString(R.string.ui_unknown) : value.trim();
+    }
+
+    /** Tarjeta de red actual con datos reales; sin inventar valores. */
+    private void updateCurrentNetworkCard() {
+        if(getActivity() == null || mCurrentSsidText == null)
+            return;
+
+        String ssid = null;
+        String bssid = null;
+        int frequency = 0;
+        boolean connected = false;
+
+        try {
+            WifiInfo info = mWifiManager == null ? null : mWifiManager.getConnectionInfo();
+            if(info != null) {
+                ssid = cleanSsid(info.getSSID());
+                bssid = info.getBSSID();
+                frequency = info.getFrequency();
+                connected = ssid != null && info.getNetworkId() != -1;
+            }
+        } catch(Exception e) {
+            System.errorLogging(e);
+        }
+
+        Network network = null;
+        try {
+            network = System.getNetwork();
+        } catch(Exception e) {
+            System.errorLogging(e);
+        }
+
+        if(ssid == null && network != null) {
+            try {
+                ssid = cleanSsid(network.getSSID());
+                if(ssid != null)
+                    connected = network.isConnected();
+            } catch(Exception e) {
+                System.errorLogging(e);
+            }
+        }
+
+        mCurrentSsid = connected ? ssid : null;
+        mCurrentBssid = connected ? bssid : null;
+
+        if(connected) {
+            mCurrentSsidText.setText(ssid);
+            String band = bandLabel(frequency);
+            mCurrentWifiDetailText.setText(band == null
+                    ? getString(R.string.ui_current_wifi)
+                    : getString(R.string.ui_current_wifi) + " \u00b7 " + band);
+            mCurrentConnectedChip.setText("\u25cf " + getString(R.string.ui_connected));
+            mCurrentConnectedChip.setVisibility(View.VISIBLE);
+        } else {
+            mCurrentSsidText.setText(getString(R.string.ui_offline));
+            mCurrentWifiDetailText.setText(getString(R.string.ui_disconnected));
+            mCurrentConnectedChip.setVisibility(View.GONE);
+        }
+
+        String localIp = null, subnet = null, gateway = null, mask = null;
+        if(network != null) {
+            try {
+                localIp = network.getLocalAddressAsString();
+            } catch(Exception e) {
+                System.errorLogging(e);
+            }
+            try {
+                subnet = network.getNetworkRepresentation();
+            } catch(Exception e) {
+                System.errorLogging(e);
+            }
+            try {
+                InetAddress address = network.getGatewayAddress();
+                gateway = address == null ? null : address.getHostAddress();
+            } catch(Exception e) {
+                System.errorLogging(e);
+            }
+            try {
+                InetAddress address = network.getNetmaskAddress();
+                mask = address == null ? null : address.getHostAddress();
+            } catch(Exception e) {
+                System.errorLogging(e);
+            }
+        }
+        mLocalIpValue.setText(valueOrUnknown(localIp));
+        mSubnetValue.setText(valueOrUnknown(subnet));
+        mGatewayValue.setText(valueOrUnknown(gateway));
+        mMaskValue.setText(valueOrUnknown(mask));
+
+        int devices = 0;
+        try {
+            List<Target> targets = System.getTargets();
+            if(targets != null)
+                for(Target target : targets)
+                    if(target != null && target.getType() == Target.Type.ENDPOINT
+                            && target.isConnected())
+                        devices++;
+        } catch(Exception e) {
+            System.errorLogging(e);
+        }
+        String devicesText = getString(R.string.ui_devices_on_network, devices);
+        SpannableString spanned = new SpannableString(devicesText);
+        int numberStart = devicesText.indexOf(String.valueOf(devices));
+        if(numberStart >= 0) {
+            int numberEnd = numberStart + String.valueOf(devices).length();
+            spanned.setSpan(new StyleSpan(Typeface.BOLD), numberStart, numberEnd, 0);
+            spanned.setSpan(new RelativeSizeSpan(1.3f), numberStart, numberEnd, 0);
+        }
+        mDevicesCountText.setText(spanned);
     }
 
     private int performConnection(final ScanResult ap, final String key){
@@ -422,16 +757,7 @@ public class WifiScannerFragment extends ListFragment
     @Override
     public boolean onOptionsItemSelected(MenuItem item){
         if(item.getItemId() == R.id.scan){
-            if(mMenu != null){
-                MenuItem menuScan = mMenu.findItem(R.id.scan);
-                MenuItemCompat.setActionView(menuScan, new ProgressBar(getActivity()));
-            }
-
-            mWifiManager.startScan();
-
-            mStatusText.setText(getString(R.string.scanning));
-            mScanning = true;
-
+            startWifiScan();
             return true;
         }
         if(item.getItemId() == android.R.id.home){
@@ -458,16 +784,18 @@ public class WifiScannerFragment extends ListFragment
 
     public class ScanAdapter extends ArrayAdapter<ScanResult>{
         private ArrayList<ScanResult> mResults = null;
+        private ArrayList<ScanResult> mFiltered = null;
 
         public ScanAdapter(){
             super(getActivity(), R.layout.wifi_scanner_list_item);
 
             mResults = new ArrayList<ScanResult>();
+            mFiltered = new ArrayList<ScanResult>();
         }
 
         public void addResult(ScanResult result){
             for(ScanResult res : mResults){
-                if(res.BSSID.equals(result.BSSID))
+                if(res.BSSID != null && res.BSSID.equals(result.BSSID))
                     return;
             }
 
@@ -486,51 +814,99 @@ public class WifiScannerFragment extends ListFragment
                         return 0;
                 }
             });
+
+            applyFilter();
         }
 
         public void reset(){
             mResults.clear();
+            mFiltered.clear();
             notifyDataSetChanged();
+        }
+
+        /** Lista visible = resultados reales filtrados por búsqueda y chip. */
+        public void applyFilter(){
+            mFiltered.clear();
+            for(ScanResult result : mResults){
+                if(matchesFilter(result))
+                    mFiltered.add(result);
+            }
+        }
+
+        private boolean matchesFilter(ScanResult result){
+            if(mFilterMode == FILTER_OPEN && isSecure(result))
+                return false;
+            if(mFilterMode == FILTER_SECURE && !isSecure(result))
+                return false;
+            if(mFilterMode == FILTER_5GHZ && result.frequency < 4900)
+                return false;
+            if(mSearchQuery != null && !mSearchQuery.isEmpty()){
+                String ssid = result.SSID == null ? "" : result.SSID.toLowerCase(Locale.ROOT);
+                String bssid = result.BSSID == null ? "" : result.BSSID.toLowerCase(Locale.ROOT);
+                if(!ssid.contains(mSearchQuery) && !bssid.contains(mSearchQuery))
+                    return false;
+            }
+            return true;
         }
 
         @Override
         public int getCount(){
-            return mResults.size();
+            return mFiltered.size();
         }
 
         @Override
         public ScanResult getItem(int position){
-            return mResults.get(position);
+            if(position < 0 || position >= mFiltered.size())
+                return null;
+            return mFiltered.get(position);
         }
 
-        public int getWifiIcon(ScanResult wifi){
-            int level = Math.abs(wifi.level);
+        private boolean isSecure(ScanResult result){
+            String capabilities = result.capabilities == null ? "" : result.capabilities;
+            return capabilities.contains("WPA") || capabilities.contains("WEP")
+                    || capabilities.contains("SAE");
+        }
 
-            if(wifi.capabilities.contains("WPA") || wifi.capabilities.contains("WEP")){
-                if(level <= 76)
-                    return R.drawable.ic_wifi_lock_signal_4;
+        private String securityLabel(ScanResult result){
+            String capabilities = result.capabilities == null ? "" : result.capabilities;
+            boolean wpa3 = capabilities.contains("WPA3") || capabilities.contains("SAE");
+            boolean wpa2 = capabilities.contains("WPA2");
+            if(wpa3 && wpa2)
+                return "WPA2/WPA3";
+            if(wpa3)
+                return "WPA3";
+            if(wpa2)
+                return "WPA2";
+            if(capabilities.contains("WPA"))
+                return "WPA";
+            if(capabilities.contains("WEP"))
+                return "WEP";
+            return getString(R.string.ui_chip_open);
+        }
 
-                else if(level <= 87)
-                    return R.drawable.ic_wifi_lock_signal_3;
+        private boolean isCurrentNetwork(ScanResult result){
+            if(mCurrentBssid != null && result.BSSID != null)
+                return mCurrentBssid.equalsIgnoreCase(result.BSSID);
+            return mCurrentSsid != null && mCurrentSsid.equals(result.SSID);
+        }
 
-                else if(level <= 98)
-                    return R.drawable.ic_wifi_lock_signal_2;
+        private int signalBars(ScanResult result){
+            if(result.level >= -55)
+                return 4;
+            if(result.level >= -66)
+                return 3;
+            if(result.level >= -77)
+                return 2;
+            return 1;
+        }
 
-                else
-                    return R.drawable.ic_wifi_lock_signal_1;
-            } else{
-                if(level <= 76)
-                    return R.drawable.ic_wifi_signal_4;
-
-                else if(level <= 87)
-                    return R.drawable.ic_wifi_signal_3;
-
-                else if(level <= 98)
-                    return R.drawable.ic_wifi_signal_2;
-
-                else
-                    return R.drawable.ic_wifi_signal_1;
-            }
+        private void paintBar(View bar, boolean on){
+            GradientDrawable drawable = new GradientDrawable();
+            drawable.setShape(GradientDrawable.RECTANGLE);
+            drawable.setCornerRadius(2f * getResources().getDisplayMetrics().density);
+            drawable.setColor(ContextCompat.getColor(getActivity(),
+                    on ? R.color.md_primary_dark : R.color.md_outline_dark));
+            bar.setBackground(drawable);
         }
 
         @Override
@@ -544,65 +920,83 @@ public class WifiScannerFragment extends ListFragment
 
                 holder = new ResultHolder();
 
-                holder.supported = (ImageView) (row != null ? row.findViewById(R.id.supported) : null);
-                holder.powerIcon = (ImageView) (row != null ? row.findViewById(R.id.powerIcon) : null);
-                holder.ssid = (TextView) (row != null ? row.findViewById(R.id.ssid) : null);
-                holder.bssid = (TextView) (row != null ? row.findViewById(R.id.bssid) : null);
+                holder.iconContainer = (ImageView) row.findViewById(R.id.wifiIconContainer);
+                holder.supported = (ImageView) row.findViewById(R.id.supported);
+                holder.lockIcon = (ImageView) row.findViewById(R.id.lockIcon);
+                holder.ssid = (TextView) row.findViewById(R.id.ssid);
+                holder.detail = (TextView) row.findViewById(R.id.wifiDetail);
+                holder.statusChip = (TextView) row.findViewById(R.id.statusChip);
+                holder.bars = new View[]{
+                        row.findViewById(R.id.signalBar1),
+                        row.findViewById(R.id.signalBar2),
+                        row.findViewById(R.id.signalBar3),
+                        row.findViewById(R.id.signalBar4)
+                };
 
-                if(row != null)
-                    row.setTag(holder);
+                row.setTag(holder);
 
             } else{
                 holder = (ResultHolder) row.getTag();
             }
 
-            ScanResult result = mResults.get(position);
+            ScanResult result = mFiltered.get(position);
+            boolean secure = isSecure(result);
+            boolean current = isCurrentNetwork(result);
 
-            holder.powerIcon.setImageResource(getWifiIcon(result));
-            holder.ssid.setTypeface(null, Typeface.BOLD);
-            holder.ssid.setText(result.SSID);
+            int[] containerBackgrounds = new int[]{
+                    R.drawable.bg_icon_green_ui,
+                    R.drawable.bg_icon_blue_ui,
+                    R.drawable.bg_icon_purple_ui,
+                    R.drawable.bg_icon_orange_ui
+            };
+            holder.iconContainer.setBackgroundResource(
+                    containerBackgrounds[position % containerBackgrounds.length]);
 
-            String protection = "<b>Open</b>";
-            boolean isOpen = true;
+            holder.ssid.setText(result.SSID == null || result.SSID.isEmpty()
+                    ? getString(R.string.ui_unknown) : result.SSID);
 
-            List<String> capabilities = Arrays.asList(result.capabilities.split("[\\-\\[\\]]"));
+            String band = bandLabel(result.frequency);
+            holder.detail.setText(band == null
+                    ? securityLabel(result)
+                    : securityLabel(result) + " \u00b7 " + band);
+            holder.lockIcon.setVisibility(secure ? View.VISIBLE : View.GONE);
 
-            if(capabilities.contains("WEP")){
-                isOpen = false;
-                protection = "<b>WEP</b>";
-            } else if(capabilities.contains("WPA2")){
-                isOpen = false;
-                protection = "<b>WPA2</b>";
-            } else if(capabilities.contains("WPA")){
-                isOpen = false;
-                protection = "<b>WPA</b>";
+            int bars = signalBars(result);
+            for(int i = 0; i < holder.bars.length; i++)
+                paintBar(holder.bars[i], i < bars);
+
+            if(current){
+                holder.statusChip.setBackgroundResource(R.drawable.bg_chip_online_ui);
+                holder.statusChip.setTextColor(ContextCompat.getColor(
+                        getActivity(), R.color.md_primary_dark));
+                holder.statusChip.setText("\u25cf " + getString(R.string.ui_chip_connected_f));
+            } else if(secure){
+                holder.statusChip.setBackgroundResource(R.drawable.bg_chip_ui);
+                holder.statusChip.setTextColor(secondaryColor());
+                holder.statusChip.setText(getString(R.string.ui_chip_secure));
+            } else{
+                holder.statusChip.setBackgroundResource(R.drawable.bg_chip_amber_ui);
+                holder.statusChip.setTextColor(ContextCompat.getColor(
+                        getActivity(), R.color.md_warning));
+                holder.statusChip.setText(getString(R.string.ui_chip_open));
             }
 
-            if(capabilities.contains("PSK"))
-                protection += " PSK";
-
-            if(capabilities.contains("WPS"))
-                protection += " ( WPS )";
-
-            holder.bssid.setText(Html.fromHtml(
-                            result.BSSID.toUpperCase() + " " + protection + " <small>( " + (Math.round((result.frequency / 1000.0) * 10.0) / 10.0) + " Ghz )</small>")
-            );
-
-            if(mWifiMatcher.getKeygen(result) != null || isOpen)
+            if(mWifiMatcher.getKeygen(result) != null || !secure)
                 holder.supported.setImageResource(R.drawable.ic_possible);
-
             else
                 holder.supported.setImageResource(R.drawable.ic_impossible);
-
 
             return row;
         }
 
         class ResultHolder{
+            ImageView iconContainer;
             ImageView supported;
-            ImageView powerIcon;
+            ImageView lockIcon;
             TextView ssid;
-            TextView bssid;
+            TextView detail;
+            TextView statusChip;
+            View[] bars;
         }
     }
 
@@ -637,6 +1031,8 @@ public class WifiScannerFragment extends ListFragment
 
                     mScanning = false;
                     mStatusText.setText(getString(R.string.wifi_scan_finished));
+                    updateCurrentNetworkCard();
+                    updateFoundCount();
                 }
 
                 mAdapter.notifyDataSetChanged();
