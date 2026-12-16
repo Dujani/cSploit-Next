@@ -529,7 +529,7 @@
     <string name="ui_scan_now">Scan now</string>
     <string name="ui_export_report">Export report</string>
     <string name="ui_activity_log">Activity log</string>
-    <string name="ui_updates_settings">Updates and settings</string>
+    <string name="ui_updates_settings">Updates</string>
     <string name="ui_keep_updated">Keep cSploit up to date</string>
     <string name="ui_updates_available">%1$d updates available</string>
     <string name="ui_last_check">Last check: %1$s</string>
@@ -595,4 +595,8 @@
     <string name="ui_about_csploit">About cSploit</string>
     <string name="ui_version_real">Version %1$s (Material 3)</string>
     <string name="ui_audit_tool">Network auditing tool</string>
+    <string name="ui_scanning">Scanning the network…</string>
+    <string name="ui_stop_scan">Stop</string>
+    <string name="ui_devices_found">%1$d devices found</string>
+    <string name="ui_elapsed">Elapsed: %1$s</string>
 </resources>

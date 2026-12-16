@@ -18,6 +18,8 @@
  */
 package org.csploit.android;
 
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
@@ -29,6 +31,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.core.content.ContextCompat;
@@ -48,6 +53,7 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.LinearInterpolator;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
@@ -158,6 +164,17 @@ public class MainFragment extends Fragment {
     private TextView mStatDevices = null;
     private TextView mStatGateway = null;
     private TextView mStatMask = null;
+    // Estado de escaneo en curso (botón central / «Escanear»).
+    private View mScanPanel = null;
+    private ImageView mScanRadarIcon = null;
+    private TextView mScanDevicesFound = null;
+    private TextView mScanElapsed = null;
+    private ObjectAnimator mScanAnimator = null;
+    private final Handler mScanHandler =
+            new Handler(Looper.getMainLooper());
+    private Runnable mScanTicker = null;
+    private long mScanStartElapsed = 0L;
+    private boolean mScanPanelVisible = false;
     private long mLastBackPressTime = 0;
     private ActionMode mActionMode = null;
     private ListView lv;
@@ -314,6 +331,25 @@ public class MainFragment extends Fragment {
         super.onResume();
         if (mTargetAdapter != null)
             mTargetAdapter.applyFilter();
+        // El panel seguía visible (p. ej. tras abrir un detalle):
+        // se reanudan radar girando y cronómetro, sin tocar el
+        // radar de red ni la selección múltiple.
+        if (mScanPanelVisible)
+            resumeScanUi();
+    }
+
+    @Override
+    public void onPause() {
+        // Al salir de la pantalla se detienen animación y
+        // cronómetro; el radar de red sigue como estaba.
+        pauseScanUi();
+        super.onPause();
+    }
+
+    @Override
+    public void onDestroyView() {
+        hideScanPanel();
+        super.onDestroyView();
     }
 
     // ---- Pantalla 01: buscador, tarjeta de red, chips y cabecera ----
@@ -325,6 +361,20 @@ public class MainFragment extends Fragment {
         mStatDevices = (TextView) v.findViewById(R.id.statDevices);
         mStatGateway = (TextView) v.findViewById(R.id.statGateway);
         mStatMask = (TextView) v.findViewById(R.id.statMask);
+        mScanPanel = v.findViewById(R.id.scanPanel);
+        mScanRadarIcon = (ImageView) v.findViewById(R.id.scanRadarIcon);
+        mScanDevicesFound = (TextView) v.findViewById(
+                R.id.scanDevicesFound);
+        mScanElapsed = (TextView) v.findViewById(R.id.scanElapsed);
+        View scanStopButton = v.findViewById(R.id.scanStopButton);
+        if (scanStopButton != null) {
+            scanStopButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    stopScanWithState();
+                }
+            });
+        }
 
         int[] chipIds = new int[]{R.id.chipAll, R.id.chipOnline,
                 R.id.chipRouters, R.id.chipMobiles, R.id.chipEquipment};
@@ -389,7 +439,7 @@ public class MainFragment extends Fragment {
             scanAction.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
-                    startNetworkRadar();
+                    startScanWithState();
                 }
             });
         }
@@ -398,7 +448,7 @@ public class MainFragment extends Fragment {
                 new Runnable() {
                     @Override
                     public void run() {
-                        startNetworkRadar();
+                        startScanWithState();
                     }
                 });
     }
@@ -435,6 +485,7 @@ public class MainFragment extends Fragment {
 
     /** Tarjeta «Mi red local» y contador Todos con datos reales. */
     private void refreshHeader(List<Target> all) {
+        updateScanDevicesFound(all.size());
         if (getActivity() == null || mStatDevices == null)
             return;
 
@@ -1101,6 +1152,113 @@ public class MainFragment extends Fragment {
         });
     }
 
+    /**
+     * Escaneo lanzado por el usuario (botón central, «Escanear» o
+     * menú): arranca el radar existente y muestra su estado con
+     * conteo y tiempo reales. El arranque automático de
+     * startAllServices() no pasa por aquí y no muestra el panel.
+     * Si el radar no puede arrancar (sin interfaz o sin daemon,
+     * la misma guarda de startNetworkRadar) no se muestra un
+     * estado que no sería real.
+     */
+    public void startScanWithState() {
+        if (!isAnyNetInterfaceAvailable || !mIsDaemonBeating
+                || mScanPanel == null) {
+            startNetworkRadar();
+            return;
+        }
+        startNetworkRadar();
+        mScanPanelVisible = true;
+        mScanStartElapsed = SystemClock.elapsedRealtime();
+        mScanPanel.setVisibility(View.VISIBLE);
+        updateScanDevicesFound(System.getTargets().size());
+        updateScanElapsed();
+        resumeScanUi();
+    }
+
+    /** «Detener»: para el radar existente y oculta el panel. */
+    public void stopScanWithState() {
+        stopNetworkRadar();
+        hideScanPanel();
+    }
+
+    private void hideScanPanel() {
+        mScanPanelVisible = false;
+        pauseScanUi();
+        if (mScanRadarIcon != null)
+            mScanRadarIcon.setRotation(0f);
+        if (mScanPanel != null)
+            mScanPanel.setVisibility(View.GONE);
+    }
+
+    /** Detiene animación y cronómetro sin ocultar el panel. */
+    private void pauseScanUi() {
+        if (mScanAnimator != null) {
+            mScanAnimator.cancel();
+            mScanAnimator = null;
+        }
+        if (mScanTicker != null) {
+            mScanHandler.removeCallbacks(mScanTicker);
+            mScanTicker = null;
+        }
+    }
+
+    /** (Re)arranca el radar girando y el cronómetro del panel. */
+    private void resumeScanUi() {
+        if (!mScanPanelVisible || mScanPanel == null)
+            return;
+        if (mScanAnimator == null && mScanRadarIcon != null) {
+            mScanAnimator = ObjectAnimator.ofFloat(mScanRadarIcon,
+                    "rotation", mScanRadarIcon.getRotation(),
+                    mScanRadarIcon.getRotation() + 360f);
+            mScanAnimator.setDuration(1400L);
+            mScanAnimator.setRepeatCount(ValueAnimator.INFINITE);
+            mScanAnimator.setInterpolator(new LinearInterpolator());
+            mScanAnimator.start();
+        }
+        if (mScanTicker == null) {
+            mScanTicker = new Runnable() {
+                @Override
+                public void run() {
+                    if (!mScanPanelVisible)
+                        return;
+                    updateScanDevicesFound(
+                            System.getTargets().size());
+                    updateScanElapsed();
+                    mScanHandler.postDelayed(this, 500L);
+                }
+            };
+            mScanHandler.postDelayed(mScanTicker, 500L);
+        }
+    }
+
+    /** Conteo real de objetivos actuales, sin inventar ninguno. */
+    private void updateScanDevicesFound(int count) {
+        if (!mScanPanelVisible || mScanDevicesFound == null
+                || getActivity() == null)
+            return;
+        mScanDevicesFound.setText(
+                getString(R.string.ui_devices_found, count));
+    }
+
+    /** Tiempo transcurrido real desde que se lanzó el escaneo. */
+    private void updateScanElapsed() {
+        if (!mScanPanelVisible || mScanElapsed == null
+                || getActivity() == null)
+            return;
+        long seconds = Math.max(0L, (SystemClock.elapsedRealtime()
+                - mScanStartElapsed) / 1000L);
+        String elapsed;
+        if (seconds >= 3600L)
+            elapsed = String.format(Locale.US, "%d:%02d:%02d",
+                    seconds / 3600L, (seconds % 3600L) / 60L,
+                    seconds % 60L);
+        else
+            elapsed = String.format(Locale.US, "%02d:%02d",
+                    seconds / 60L, seconds % 60L);
+        mScanElapsed.setText(getString(R.string.ui_elapsed, elapsed));
+    }
+
     public void stopNetworkRadar() {
         ThreadHelper.getSharedExecutor().execute(new Runnable() {
             @Override
@@ -1162,7 +1320,7 @@ public class MainFragment extends Fragment {
                 return true;
 
             case R.id.scan:
-                startNetworkRadar();
+                startScanWithState();
                 return true;
 
             case R.id.wifi_ifaces:
@@ -1337,6 +1495,7 @@ public class MainFragment extends Fragment {
 
     @Override
     public void onDestroy() {
+        hideScanPanel();
         stopNetworkRadar();
         StopRPCServer();
 

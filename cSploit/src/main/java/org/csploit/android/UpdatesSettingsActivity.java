@@ -1,21 +1,15 @@
 package org.csploit.android;
 
-import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.content.res.ColorStateList;
-import android.graphics.Color;
-import android.net.Uri;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -24,10 +18,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
-
-import com.google.android.material.materialswitch.MaterialSwitch;
 
 import org.csploit.android.core.ManagedReceiver;
 import org.csploit.android.core.System;
@@ -53,15 +44,16 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Pantalla 03 de la imagen de referencia: actualizaciones y ajustes.
+ * Pantalla 03 de la imagen de referencia: solo «Actualizaciones»,
+ * menú/pantalla independiente (Ajustes es un apartado propio,
+ * {@link SettingsUiActivity}, desde el que se accede aquí).
  *
  * Todo es real: el banner y los chips salen de los broadcasts del
  * comprobador existente ({@link UpdateChecker}), las tarjetas del
  * {@link ComponentRegistry} con la versión instalada de cada
- * componente, «Actualizar» arranca {@link UpdateService} con el
+ * componente y «Actualizar» arranca {@link UpdateService} con el
  * {@link Update} recibido (como hace MainFragment) o relanza el
- * comprobador forzado si ese componente aún no tiene Update propio,
- * y los ajustes leen/escriben las preferencias reales de la app.
+ * comprobador forzado si ese componente aún no tiene Update propio.
  */
 public class UpdatesSettingsActivity extends AppCompatActivity {
 
@@ -73,8 +65,6 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     private TextView mBannerSubtitle;
     private TextView mReviewButton;
     private LinearLayout mComponentsContainer;
-    private MaterialSwitch mNotificationsSwitch;
-    private TextView mThemeDesc;
 
     private final List<Holder> mHolderList = new ArrayList<Holder>();
 
@@ -131,10 +121,6 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         mReviewButton = (TextView) findViewById(R.id.usReviewButton);
         mComponentsContainer = (LinearLayout) findViewById(
                 R.id.usComponentsContainer);
-        mNotificationsSwitch = (MaterialSwitch) findViewById(
-                R.id.usNotificationsSwitch);
-        mThemeDesc = (TextView) findViewById(R.id.usThemeDesc);
-
         mReviewButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -150,7 +136,6 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                 });
 
         buildComponentCards();
-        setupSettings();
         applyState();
         refreshBanner();
         refreshComponents();
@@ -160,7 +145,6 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        refreshNotifications();
         refreshBanner();
     }
 
@@ -668,115 +652,5 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     private int dp(int value) {
         return Math.round(value
                 * getResources().getDisplayMetrics().density);
-    }
-
-    // ---------------------------------------------------------------
-    // Ajustes
-    // ---------------------------------------------------------------
-
-    private void setupSettings() {
-        SharedPreferences settings = System.getSettings();
-
-        styleSwitch(mNotificationsSwitch);
-        refreshNotifications();
-        findViewById(R.id.usNotificationsRow).setOnClickListener(
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openNotificationSettings();
-                    }
-                });
-
-        boolean dark = getSharedPreferences("THEME", 0)
-                .getBoolean("isDark", true);
-        mThemeDesc.setText(dark ? R.string.ui_theme_dark_desc
-                : R.string.ui_theme_light_desc);
-        findViewById(R.id.usThemeRow).setOnClickListener(
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        boolean nowDark = getSharedPreferences(
-                                "THEME", 0).getBoolean("isDark", true);
-                        getSharedPreferences("THEME", 0).edit()
-                                .putBoolean("isDark", !nowDark).apply();
-                        // Mantiene en sincronía el interruptor de
-                        // tema de la pantalla de ajustes completa.
-                        System.getSettings().edit()
-                                .putBoolean("PREF_DARK_THEME", !nowDark)
-                                .apply();
-                        recreate();
-                    }
-                });
-
-        setupSwitch(R.id.usAutoScanSwitch, "PREF_AUTO_PORTSCAN",
-                settings.getBoolean("PREF_AUTO_PORTSCAN", true));
-        setupSwitch(R.id.usCheckUpdatesSwitch, "PREF_CHECK_UPDATES",
-                settings.getBoolean("PREF_CHECK_UPDATES", true));
-        setupSwitch(R.id.usSafeModeSwitch, "PREF_SAFE_MODE",
-                settings.getBoolean("PREF_SAFE_MODE", false));
-
-        findViewById(R.id.usAllSettingsRow).setOnClickListener(
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        startActivity(new Intent(
-                                UpdatesSettingsActivity.this,
-                                SettingsActivity.class));
-                    }
-                });
-    }
-
-    private void setupSwitch(int id, final String key, boolean checked) {
-        MaterialSwitch switchView = (MaterialSwitch) findViewById(id);
-        styleSwitch(switchView);
-        switchView.setChecked(checked);
-        switchView.setOnCheckedChangeListener(
-                new CompoundButton.OnCheckedChangeListener() {
-                    @Override
-                    public void onCheckedChanged(
-                            CompoundButton buttonView, boolean isChecked) {
-                        System.getSettings().edit()
-                                .putBoolean(key, isChecked).apply();
-                    }
-                });
-    }
-
-    /** Interruptor Material verde como el de la imagen. */
-    private void styleSwitch(MaterialSwitch switchView) {
-        boolean dark = getSharedPreferences("THEME", 0)
-                .getBoolean("isDark", true);
-        int[][] states = new int[][]{
-                new int[]{android.R.attr.state_checked},
-                new int[]{-android.R.attr.state_checked}};
-        switchView.setThumbTintList(new ColorStateList(states,
-                new int[]{Color.WHITE, Color.WHITE}));
-        switchView.setTrackTintList(new ColorStateList(states,
-                new int[]{
-                        ContextCompat.getColor(this,
-                                R.color.md_primary_dark),
-                        ContextCompat.getColor(this, dark
-                                ? R.color.md_surface_variant_dark
-                                : R.color.md_outline_light)}));
-    }
-
-    private void refreshNotifications() {
-        if (mNotificationsSwitch != null)
-            mNotificationsSwitch.setChecked(NotificationManagerCompat
-                    .from(this).areNotificationsEnabled());
-    }
-
-    private void openNotificationSettings() {
-        try {
-            Intent intent = new Intent(
-                    Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-            intent.putExtra(Settings.EXTRA_APP_PACKAGE,
-                    getPackageName());
-            startActivity(intent);
-        } catch (ActivityNotFoundException e) {
-            Intent intent = new Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-            intent.setData(Uri.parse("package:" + getPackageName()));
-            startActivity(intent);
-        }
     }
 }

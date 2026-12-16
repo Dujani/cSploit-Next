@@ -25,6 +25,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentActivity;
 
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.System;
@@ -88,7 +89,7 @@ public class ActionFragment extends Fragment {
         super.onViewCreated(v, savedInstanceState);
         mRoot = v;
 
-        final Activity activity = getActivity();
+        final FragmentActivity activity = getActivity();
         if (activity == null)
             return;
 
@@ -664,7 +665,7 @@ public class ActionFragment extends Fragment {
      * ajuste real PREF_SAFE_MODE está activo.
      */
     private void launchPlugin(final Plugin plugin, final Runnable beforeRun) {
-        final Activity activity = getActivity();
+        final FragmentActivity activity = getActivity();
         if (activity == null || plugin == null)
             return;
         if (!System.checkNetworking(activity))
