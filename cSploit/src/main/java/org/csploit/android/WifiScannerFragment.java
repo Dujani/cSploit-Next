@@ -20,21 +20,35 @@ package org.csploit.android;
 
 import android.app.ProgressDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.location.LocationManager;
+import android.net.ConnectivityManager;
+import android.net.MacAddress;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import android.net.Uri;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.SupplicantState;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiManager;
+import android.net.wifi.WifiNetworkSpecifier;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import androidx.fragment.app.ListFragment;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.MenuItemCompat;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
 import android.text.ClipboardManager;
 import android.text.Editable;
 import android.text.Html;
@@ -77,6 +91,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
+import static android.net.wifi.WifiManager.EXTRA_RESULTS_UPDATED;
 import static android.net.wifi.WifiManager.EXTRA_NEW_STATE;
 import static android.net.wifi.WifiManager.SCAN_RESULTS_AVAILABLE_ACTION;
 import static android.net.wifi.WifiManager.SUPPLICANT_STATE_CHANGED_ACTION;
@@ -100,6 +115,27 @@ public class WifiScannerFragment extends ListFragment
     private int mCurrentNetworkId = -1;
     private ClipboardManager mClipboard = null;
     private WifiConfiguration mPreviousConfig = null;
+
+    // Permiso/escaneo/conexión modernos
+    private static final int REQ_WIFI_PERMISSION = 1013;
+    private static final int EMPTY_NONE = 0;
+    private static final int EMPTY_PERMISSION = 1;
+    private static final int EMPTY_APP_SETTINGS = 2;
+    private static final int EMPTY_WIFI_SETTINGS = 3;
+    private static final int EMPTY_LOCATION_SETTINGS = 4;
+    private static final int EMPTY_RETRY = 5;
+    private static final int EMPTY_CLEAR_FILTER = 6;
+    private View mEmptyState = null;
+    private TextView mEmptyTitle = null;
+    private TextView mEmptyMessage = null;
+    private TextView mEmptyButton = null;
+    private TextView mScanButtonText = null;
+    private int mEmptyAction = EMPTY_NONE;
+    private int mBlockedCause = EMPTY_NONE;
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private Runnable mScanTimeout = null;
+    private ConnectivityManager.NetworkCallback mNetworkCallback = null;
+    private boolean mModernConnecting = false;
 
     // Pantalla RED (diseño de la imagen de referencia)
     private static final int FILTER_ALL = 0;
@@ -125,6 +161,8 @@ public class WifiScannerFragment extends ListFragment
     private boolean mIsDark = true;
 
     private void onEnd() {
+        if(Build.VERSION.SDK_INT >= 29)
+            return; // camino moderno: no se toca ninguna configuración guardada
         List<WifiConfiguration> configurations = NetworkManager.configuredNetworks(getActivity(), mWifiManager);
         boolean restore = false;
 
@@ -156,6 +194,8 @@ public class WifiScannerFragment extends ListFragment
     }
 
     public void onSuccessfulConnection(){
+        if(mCurrentAp == null)
+            return;
         if(mCurrentKey != null){
             mStatusText.setText(Html.fromHtml(getString(R.string.connected_to) + mCurrentAp.SSID + getString(R.string.connected_to2) + mCurrentKey + getString(R.string.connected_to3)));
             Toast.makeText(getActivity(), getString(R.string.wifi_key_copied), Toast.LENGTH_SHORT).show();
@@ -173,14 +213,21 @@ public class WifiScannerFragment extends ListFragment
     }
 
     public void onFailedConnection(){
-        mWifiManager.removeNetwork(mCurrentNetworkId);
+        if(mCurrentNetworkId != -1)
+            mWifiManager.removeNetwork(mCurrentNetworkId);
+        mCurrentNetworkId = -1;
 
-        if(!mKeyList.isEmpty()) {
+        if(mKeyList != null && !mKeyList.isEmpty()) {
             nextConnectionAttempt();
             return;
         }
 
-        mStatusText.setText(Html.fromHtml(getString(R.string.connection_to) + mCurrentAp.SSID + getString(R.string.connection_to2)));
+        if(mCurrentAp != null)
+            mStatusText.setText(Html.fromHtml(getString(R.string.connection_to) + mCurrentAp.SSID + getString(R.string.connection_to2)));
+        if(getActivity() != null && mCurrentAp != null)
+            new ErrorDialog(getString(R.string.wifi_connect_failed_title),
+                    getString(R.string.wifi_connect_unavailable, mCurrentAp.SSID),
+                    getActivity()).show();
 
         List<WifiConfiguration> configurations = NetworkManager.configuredNetworks(getActivity(), mWifiManager);
         if(configurations != null){
@@ -242,6 +289,11 @@ public class WifiScannerFragment extends ListFragment
         mDevicesCountText = (TextView) v.findViewById(R.id.devicesCountText);
         mFoundCountText = (TextView) v.findViewById(R.id.foundCountText);
         mSearchInput = (EditText) v.findViewById(R.id.searchInput);
+        mEmptyState = v.findViewById(R.id.wifiEmptyState);
+        mEmptyTitle = (TextView) v.findViewById(R.id.wifiEmptyTitle);
+        mEmptyMessage = (TextView) v.findViewById(R.id.wifiEmptyMessage);
+        mEmptyButton = (TextView) v.findViewById(R.id.wifiEmptyButton);
+        mScanButtonText = (TextView) v.findViewById(R.id.scanButtonText);
         mFilterChips = new TextView[]{
                 (TextView) v.findViewById(R.id.chipAll),
                 (TextView) v.findViewById(R.id.chipOpen),
@@ -252,20 +304,17 @@ public class WifiScannerFragment extends ListFragment
         mKeyList = new ArrayList<>();
 
         getListView().setAdapter(mAdapter);
+        if(mEmptyState != null)
+            getListView().setEmptyView(mEmptyState);
         setupNetworkUi(v);
 
         mStatusText.setText( getString(R.string.wifi_initializing) );
-
-        if(!mWifiManager.isWifiEnabled()){
-            mStatusText.setText( getString(R.string.wifi_activating_iface) );
-            mWifiManager.setWifiEnabled(true);
-            mStatusText.setText(getString(R.string.wifi_activated));
-        }
-
         mScanReceiver.register(getActivity());
 
         updateCurrentNetworkCard();
         updateFoundCount();
+        // Sin permiso/WiFi/ubicación, startWifiScan deja el estado vacío con
+        // la causa y el botón para resolverlo; no lista vacía en silencio.
         startWifiScan();
     }
 
@@ -274,7 +323,7 @@ public class WifiScannerFragment extends ListFragment
         final Runnable scanAction = new Runnable() {
             @Override
             public void run() {
-                startWifiScan();
+                toggleWifiScan();
             }
         };
 
@@ -285,7 +334,7 @@ public class WifiScannerFragment extends ListFragment
             scanButton.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
-                    startWifiScan();
+                    toggleWifiScan();
                 }
             });
 
@@ -352,6 +401,14 @@ public class WifiScannerFragment extends ListFragment
                 }
             });
 
+        if(mEmptyButton != null)
+            mEmptyButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    onEmptyAction();
+                }
+            });
+
         updateFilterChips();
     }
 
@@ -396,6 +453,7 @@ public class WifiScannerFragment extends ListFragment
             mAdapter.notifyDataSetChanged();
         }
         updateFoundCount();
+        refreshEmptyState();
     }
 
     private void updateFoundCount() {
@@ -404,19 +462,313 @@ public class WifiScannerFragment extends ListFragment
                     mAdapter == null ? 0 : mAdapter.getCount()));
     }
 
-    /** Escaneo WiFi existente, compartido por menú, botón, refresh y centro. */
-    private void startWifiScan() {
-        if(mWifiManager == null || getActivity() == null)
+    // ---- Permiso, estado vacío y escaneo honesto ----
+
+    private boolean hasWifiPermission() {
+        return getActivity() != null
+                && NetworkManager.hasWifiScanPermission(getActivity());
+    }
+
+    private boolean locationServicesEnabled() {
+        if(getActivity() == null)
+            return false;
+        LocationManager lm = (LocationManager) getActivity()
+                .getSystemService(Context.LOCATION_SERVICE);
+        if(lm == null)
+            return false;
+        if(Build.VERSION.SDK_INT >= 28)
+            return lm.isLocationEnabled();
+        return lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+    }
+
+    /** Antes de Android 13 el escaneo exige servicios de ubicación activos. */
+    private boolean needsLocationServices() {
+        return Build.VERSION.SDK_INT < 33;
+    }
+
+    private boolean wifiEnabled() {
+        return mWifiManager != null && mWifiManager.isWifiEnabled();
+    }
+
+    private int currentBlocker() {
+        if(!hasWifiPermission())
+            return EMPTY_PERMISSION;
+        if(!wifiEnabled())
+            return EMPTY_WIFI_SETTINGS;
+        if(needsLocationServices() && !locationServicesEnabled())
+            return EMPTY_LOCATION_SETTINGS;
+        return EMPTY_NONE;
+    }
+
+    private void refreshEmptyState() {
+        if(getActivity() == null || mEmptyState == null)
             return;
+        int blocker = currentBlocker();
+        String title;
+        String message;
+        String button;
+        if(blocker == EMPTY_PERMISSION) {
+            boolean asked = getActivity().getSharedPreferences("WIFI", 0)
+                    .getBoolean("perm_requested", false);
+            boolean rationale = ActivityCompat.shouldShowRequestPermissionRationale(
+                    getActivity(), NetworkManager.wifiScanPermission());
+            title = getString(R.string.wifi_perm_title);
+            message = getString(Build.VERSION.SDK_INT >= 33
+                    ? R.string.wifi_perm_explanation_nearby
+                    : R.string.wifi_perm_explanation_location);
+            if(asked && !rationale) {
+                mEmptyAction = EMPTY_APP_SETTINGS;
+                button = getString(R.string.wifi_open_settings);
+            } else {
+                mEmptyAction = EMPTY_PERMISSION;
+                button = getString(R.string.wifi_perm_grant);
+            }
+        } else if(blocker == EMPTY_WIFI_SETTINGS) {
+            mEmptyAction = EMPTY_WIFI_SETTINGS;
+            title = getString(R.string.wifi_off_title);
+            message = getString(R.string.wifi_off_message);
+            button = getString(R.string.wifi_off_button);
+        } else if(blocker == EMPTY_LOCATION_SETTINGS) {
+            mEmptyAction = EMPTY_LOCATION_SETTINGS;
+            title = getString(R.string.wifi_location_off_title);
+            message = getString(R.string.wifi_location_off_message);
+            button = getString(R.string.wifi_location_off_button);
+        } else if(mScanning) {
+            mEmptyAction = EMPTY_NONE;
+            title = getString(R.string.ui_nearby_networks);
+            message = getString(R.string.wifi_scanning_empty);
+            button = null;
+        } else if(mAdapter != null && mAdapter.hasResults()) {
+            mEmptyAction = EMPTY_CLEAR_FILTER;
+            title = getString(R.string.ui_nearby_networks);
+            message = getString(R.string.wifi_empty_filtered);
+            button = getString(R.string.wifi_empty_clear_filter);
+        } else {
+            mEmptyAction = EMPTY_RETRY;
+            title = getString(R.string.ui_nearby_networks);
+            message = getString(R.string.wifi_empty_no_results);
+            button = getString(R.string.wifi_scan_retry);
+        }
+        mEmptyTitle.setText(title);
+        mEmptyMessage.setText(message);
+        if(button == null) {
+            mEmptyButton.setVisibility(View.GONE);
+        } else {
+            mEmptyButton.setVisibility(View.VISIBLE);
+            mEmptyButton.setText(button);
+        }
+    }
+
+    private void onEmptyAction() {
+        if(getActivity() == null)
+            return;
+        switch(mEmptyAction) {
+            case EMPTY_PERMISSION:
+                requestWifiPermissionWithExplanation();
+                break;
+            case EMPTY_APP_SETTINGS: {
+                Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getActivity().getPackageName(), null));
+                startActivity(intent);
+                break;
+            }
+            case EMPTY_WIFI_SETTINGS:
+                if(Build.VERSION.SDK_INT >= 29)
+                    startActivity(new Intent(Settings.Panel.ACTION_WIFI));
+                else
+                    startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));
+                break;
+            case EMPTY_LOCATION_SETTINGS:
+                startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+                break;
+            case EMPTY_CLEAR_FILTER:
+                if(mSearchInput != null)
+                    mSearchInput.setText("");
+                setFilterMode(FILTER_ALL);
+                break;
+            case EMPTY_RETRY:
+            default:
+                startWifiScan();
+                break;
+        }
+    }
+
+    private void requestWifiPermissionWithExplanation() {
+        if(getActivity() == null)
+            return;
+        new AlertDialog.Builder(getActivity())
+                .setTitle(R.string.wifi_perm_title)
+                .setMessage(Build.VERSION.SDK_INT >= 33
+                        ? R.string.wifi_perm_explanation_nearby
+                        : R.string.wifi_perm_explanation_location)
+                .setPositiveButton(R.string.wifi_perm_grant,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                getActivity().getSharedPreferences("WIFI", 0)
+                                        .edit().putBoolean("perm_requested", true).apply();
+                                requestPermissions(
+                                        new String[]{NetworkManager.wifiScanPermission()},
+                                        REQ_WIFI_PERMISSION);
+                            }
+                        })
+                .setNegativeButton(R.string.cancel_dialog, null)
+                .show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if(requestCode != REQ_WIFI_PERMISSION)
+            return;
+        boolean granted = grantResults.length > 0;
+        for(int result : grantResults) {
+            if(result != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                granted = false;
+        }
+        if(granted) {
+            startWifiScan();
+        } else {
+            if(mStatusText != null)
+                mStatusText.setText(getString(R.string.wifi_perm_denied));
+            Toast.makeText(getActivity(), R.string.wifi_perm_denied,
+                    Toast.LENGTH_LONG).show();
+            refreshEmptyState();
+        }
+    }
+
+    private void setScanningUi(boolean scanning) {
+        if(mScanButtonText != null)
+            mScanButtonText.setText(scanning
+                    ? R.string.ui_stop_scan : R.string.ui_scan_networks);
         if(mMenu != null) {
             MenuItem menuScan = mMenu.findItem(R.id.scan);
             if(menuScan != null)
-                MenuItemCompat.setActionView(menuScan, new ProgressBar(getActivity()));
+                MenuItemCompat.setActionView(menuScan,
+                        scanning && getActivity() != null
+                                ? new ProgressBar(getActivity()) : null);
         }
+    }
+
+    private void finishScanUi() {
+        mScanning = false;
+        if(mScanTimeout != null) {
+            mHandler.removeCallbacks(mScanTimeout);
+            mScanTimeout = null;
+        }
+        setScanningUi(false);
+    }
+
+    private void toggleWifiScan() {
+        if(mScanning)
+            stopWifiScan();
+        else
+            startWifiScan();
+    }
+
+    /** Detener = dejar de esperar resultados; Android no cancela el escaneo. */
+    private void stopWifiScan() {
+        finishScanUi();
+        if(mStatusText != null)
+            mStatusText.setText(getString(R.string.wifi_scan_stopped));
+        refreshEmptyState();
+    }
+
+    /** Escaneo WiFi compartido por menú, botón, refresh y centro. */
+    private void startWifiScan() {
+        if(mWifiManager == null || getActivity() == null || mScanning)
+            return;
+        int blocker = currentBlocker();
+        mBlockedCause = blocker;
+        if(blocker != EMPTY_NONE) {
+            // En APIs viejas la app sí puede activar el WiFi directamente.
+            if(blocker == EMPTY_WIFI_SETTINGS && Build.VERSION.SDK_INT < 29) {
+                mStatusText.setText(getString(R.string.wifi_activating_iface));
+                if(mWifiManager.setWifiEnabled(true)) {
+                    mStatusText.setText(getString(R.string.wifi_activated));
+                    mBlockedCause = EMPTY_NONE;
+                } else {
+                    refreshEmptyState();
+                    return;
+                }
+            } else {
+                if(mStatusText != null)
+                    mStatusText.setText(blocker == EMPTY_PERMISSION
+                            ? getString(R.string.wifi_perm_title)
+                            : blocker == EMPTY_WIFI_SETTINGS
+                                    ? getString(R.string.wifi_off_title)
+                                    : getString(R.string.wifi_location_off_title));
+                refreshEmptyState();
+                return;
+            }
+        }
+        mScanning = true;
+        setScanningUi(true);
+        refreshEmptyState();
         if(mStatusText != null)
             mStatusText.setText(getString(R.string.wifi_scanning));
-        mScanning = true;
-        mWifiManager.startScan();
+        boolean started;
+        try {
+            started = mWifiManager.startScan();
+        } catch(SecurityException e) {
+            started = false;
+            System.errorLogging(e);
+        }
+        if(!started) {
+            finishScanUi();
+            if(mStatusText != null)
+                mStatusText.setText(getString(R.string.wifi_scan_throttled));
+            Toast.makeText(getActivity(), R.string.wifi_scan_throttled,
+                    Toast.LENGTH_LONG).show();
+            refreshEmptyState();
+            return;
+        }
+        mScanTimeout = new Runnable() {
+            @Override
+            public void run() {
+                if(mScanning) {
+                    finishScanUi();
+                    if(mStatusText != null)
+                        mStatusText.setText(getString(R.string.wifi_scan_timeout));
+                    refreshEmptyState();
+                }
+            }
+        };
+        mHandler.postDelayed(mScanTimeout, 30000);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if(getActivity() instanceof AppCompatActivity) {
+            androidx.appcompat.app.ActionBar bar =
+                    ((AppCompatActivity) getActivity()).getSupportActionBar();
+            if(bar != null)
+                bar.hide();
+        }
+        // Tarjeta de red actual siempre refrescada al volver a la pantalla.
+        updateCurrentNetworkCard();
+        refreshEmptyState();
+        // Si se resolvió el bloqueo (permiso/WiFi/ubicación) fuera de la app
+        // y aún no hay resultados, escanear al volver.
+        if(mBlockedCause != EMPTY_NONE && currentBlocker() == EMPTY_NONE
+                && !mScanning && (mAdapter == null || !mAdapter.hasResults())) {
+            mBlockedCause = EMPTY_NONE;
+            startWifiScan();
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        if(mScanTimeout != null)
+            mHandler.removeCallbacks(mScanTimeout);
+        if(mScanReceiver != null)
+            mScanReceiver.unregister();
+        if(mConnectionReceiver != null)
+            mConnectionReceiver.unregister();
+        super.onDestroyView();
     }
 
     private static String cleanSsid(String ssid) {
@@ -428,6 +780,18 @@ public class WifiScannerFragment extends ListFragment
         if(res.isEmpty() || res.equals("<unknown ssid>"))
             return null;
         return res;
+    }
+
+    private static int channelOf(int frequency) {
+        if(frequency == 2484)
+            return 14;
+        if(frequency >= 2412 && frequency < 2484)
+            return (frequency - 2407) / 5;
+        if(frequency >= 5000 && frequency < 5900)
+            return (frequency - 5000) / 5;
+        if(frequency >= 5955)
+            return (frequency - 5950) / 5;
+        return 0;
     }
 
     private static String bandLabel(int frequency) {
@@ -453,6 +817,7 @@ public class WifiScannerFragment extends ListFragment
         String ssid = null;
         String bssid = null;
         int frequency = 0;
+        int rssi = 0;
         boolean connected = false;
 
         try {
@@ -461,6 +826,7 @@ public class WifiScannerFragment extends ListFragment
                 ssid = cleanSsid(info.getSSID());
                 bssid = info.getBSSID();
                 frequency = info.getFrequency();
+                rssi = info.getRssi();
                 connected = ssid != null && info.getNetworkId() != -1;
             }
         } catch(Exception e) {
@@ -490,9 +856,15 @@ public class WifiScannerFragment extends ListFragment
         if(connected) {
             mCurrentSsidText.setText(ssid);
             String band = bandLabel(frequency);
-            mCurrentWifiDetailText.setText(band == null
-                    ? getString(R.string.ui_current_wifi)
-                    : getString(R.string.ui_current_wifi) + " \u00b7 " + band);
+            String detail = getString(R.string.ui_current_wifi);
+            if(band != null)
+                detail += " \u00b7 " + band;
+            if(rssi != 0 && rssi != -127)
+                detail += " \u00b7 " + rssi + " dBm";
+            if(bssid != null && !bssid.isEmpty()
+                    && !"02:00:00:00:00:00".equals(bssid))
+                detail += " \u00b7 " + bssid;
+            mCurrentWifiDetailText.setText(detail);
             mCurrentConnectedChip.setText("\u25cf " + getString(R.string.ui_connected));
             mCurrentConnectedChip.setVisibility(View.VISIBLE);
         } else {
@@ -553,7 +925,198 @@ public class WifiScannerFragment extends ListFragment
         mDevicesCountText.setText(spanned);
     }
 
-    private int performConnection(final ScanResult ap, final String key){
+    private static boolean isEap(ScanResult ap) {
+        String cap = ap.capabilities == null ? "" : ap.capabilities;
+        return cap.contains("EAP") || cap.contains("802.1X");
+    }
+
+    private static boolean isOwe(ScanResult ap) {
+        String cap = ap.capabilities == null ? "" : ap.capabilities;
+        return cap.contains("OWE");
+    }
+
+    private static boolean isWep(ScanResult ap) {
+        String cap = ap.capabilities == null ? "" : ap.capabilities;
+        return cap.contains("WEP");
+    }
+
+    private static boolean needsPassword(ScanResult ap) {
+        String cap = ap.capabilities == null ? "" : ap.capabilities;
+        return cap.contains("WPA") || cap.contains("WEP") || cap.contains("SAE")
+                || isEap(ap);
+    }
+
+    private void showUnsupported(int messageRes, ScanResult ap) {
+        if(getActivity() == null)
+            return;
+        new ErrorDialog(getString(R.string.wifi_unsupported_title),
+                getString(messageRes, ap.SSID), getActivity()).show();
+        if(mStatusText != null)
+            mStatusText.setText(getString(messageRes, ap.SSID));
+    }
+
+    /**
+     * Conecta sin tocar ninguna configuración guardada antes de confirmar.
+     * Android 10+: WifiNetworkSpecifier con diálogo del sistema (cancelar
+     * no pierde nada). APIs viejas: camino heredado con restauración.
+     * Devuelve true si la solicitud quedó en marcha.
+     */
+    private boolean connectToNetwork(final ScanResult ap, final String key) {
+        if(ap == null || getActivity() == null)
+            return false;
+        if(isEap(ap)) {
+            showUnsupported(R.string.wifi_eap_unsupported, ap);
+            return false;
+        }
+        if(Build.VERSION.SDK_INT >= 29) {
+            if(isWep(ap)) {
+                showUnsupported(R.string.wifi_wep_unsupported_modern, ap);
+                return false;
+            }
+            if(isOwe(ap) && Build.VERSION.SDK_INT < 30) {
+                showUnsupported(R.string.wifi_owe_unsupported, ap);
+                return false;
+            }
+            if(needsPassword(ap) && (key == null || key.isEmpty())) {
+                Toast.makeText(getActivity(), R.string.wifi_key_empty,
+                        Toast.LENGTH_LONG).show();
+                return false;
+            }
+            return performModernConnection(ap, key);
+        }
+        // Heredado: capturar la configuración previa solo ahora, ya
+        // confirmado por el usuario, para poder restaurarla si falla.
+        mPreviousConfig = NetworkManager.getWifiConfiguration(
+                getActivity(), mWifiManager, ap);
+        mCurrentNetworkId = performLegacyConnection(ap, key);
+        if(mCurrentNetworkId != -1) {
+            mConnectionReceiver.register(getActivity());
+            return true;
+        }
+        mConnectionReceiver.unregister();
+        new ErrorDialog(getString(R.string.wifi_connect_failed_title),
+                getString(R.string.wifi_legacy_failed, ap.SSID),
+                getActivity()).show();
+        if(mStatusText != null)
+            mStatusText.setText(getString(R.string.wifi_legacy_failed, ap.SSID));
+        onEnd();
+        return false;
+    }
+
+    private boolean performModernConnection(final ScanResult ap, final String key) {
+        mCurrentAp = ap;
+        mCurrentKey = key;
+        String cap = ap.capabilities == null ? "" : ap.capabilities;
+        WifiNetworkSpecifier.Builder builder = new WifiNetworkSpecifier.Builder()
+                .setSsid(ap.SSID);
+        try {
+            if(ap.BSSID != null)
+                builder.setBssid(MacAddress.fromString(ap.BSSID));
+        } catch(IllegalArgumentException e) {
+            System.errorLogging(e);
+        }
+        if(isOwe(ap) && Build.VERSION.SDK_INT >= 30) {
+            builder.setIsEnhancedOpen(true);
+        } else if(cap.contains("SAE")) {
+            // WPA3 (solo o transición WPA2/WPA3): SAE con la misma clave.
+            builder.setWpa3Passphrase(key);
+        } else if(needsPassword(ap)) {
+            builder.setWpa2Passphrase(key);
+        }
+        NetworkRequest request = new NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .setNetworkSpecifier(builder.build())
+                .build();
+        final ConnectivityManager cm = (ConnectivityManager) getActivity()
+                .getSystemService(Context.CONNECTIVITY_SERVICE);
+        if(cm == null)
+            return false;
+        if(mNetworkCallback != null) {
+            try {
+                cm.unregisterNetworkCallback(mNetworkCallback);
+            } catch(Exception e) {
+                System.errorLogging(e);
+            }
+            mNetworkCallback = null;
+        }
+        mModernConnecting = true;
+        if(mStatusText != null)
+            mStatusText.setText(Html.fromHtml(
+                    getString(R.string.wifi_connecting_to) + " <b>" + ap.SSID + "</b> ..."));
+        mNetworkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(android.net.Network network) {
+                mHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        mModernConnecting = false;
+                        mConnected = true;
+                        if(mStatusText != null)
+                            mStatusText.setText(getString(
+                                    R.string.wifi_connected_modern, ap.SSID));
+                        Toast.makeText(getActivity(),
+                                getString(R.string.wifi_connected_modern, ap.SSID),
+                                Toast.LENGTH_LONG).show();
+                        updateCurrentNetworkCard();
+                        if(mAdapter != null)
+                            mAdapter.notifyDataSetChanged();
+                    }
+                });
+            }
+
+            @Override
+            public void onUnavailable() {
+                mHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        mModernConnecting = false;
+                        mNetworkCallback = null;
+                        if(getActivity() == null)
+                            return;
+                        if(mStatusText != null)
+                            mStatusText.setText(getString(
+                                    R.string.wifi_connect_unavailable, ap.SSID));
+                        new ErrorDialog(getString(R.string.wifi_connect_failed_title),
+                                getString(R.string.wifi_connect_unavailable, ap.SSID),
+                                getActivity()).show();
+                        updateCurrentNetworkCard();
+                    }
+                });
+            }
+
+            @Override
+            public void onLost(android.net.Network network) {
+                mHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if(mModernConnecting)
+                            return;
+                        mConnected = false;
+                        if(mStatusText != null)
+                            mStatusText.setText(getString(
+                                    R.string.wifi_connect_lost, ap.SSID));
+                        updateCurrentNetworkCard();
+                    }
+                });
+            }
+        };
+        try {
+            // 60 s: tiempo para confirmar en el diálogo del sistema.
+            cm.requestNetwork(request, mNetworkCallback, mHandler, 60000);
+        } catch(SecurityException e) {
+            System.errorLogging(e);
+            mModernConnecting = false;
+            mNetworkCallback = null;
+            new ErrorDialog(getString(R.string.wifi_connect_failed_title),
+                    getString(R.string.wifi_connect_unavailable, ap.SSID),
+                    getActivity()).show();
+            return false;
+        }
+        return true;
+    }
+
+    private int performLegacyConnection(final ScanResult ap, final String key){
         mWifiManager.disconnect();
 
         mCurrentKey = key;
@@ -640,17 +1203,20 @@ public class WifiScannerFragment extends ListFragment
 
             mKeyList.remove(0);
 
-            mCurrentNetworkId = performConnection(mCurrentAp, mCurrentKey);
-            if(mCurrentNetworkId != -1)
-                mConnectionReceiver.register(getActivity());
-
-            else
-                mConnectionReceiver.unregister();
+            connectToNetwork(mCurrentAp, mCurrentKey);
         } else
             mConnectionReceiver.unregister();
     }
 
     private void performCracking(final Keygen keygen, final ScanResult ap){
+        if(Build.VERSION.SDK_INT >= 29) {
+            // Cada intento exigiría confirmar el diálogo del sistema:
+            // no se finge un crackeo automático imposible en Android actual.
+            new ErrorDialog(getString(R.string.wifi_unsupported_title),
+                    getString(R.string.wifi_crack_unsupported_modern),
+                    getActivity()).show();
+            return;
+        }
 
         final ProgressDialog dialog = ProgressDialog.show(getActivity(), "", getString(R.string.generating_keys), true, false);
 
@@ -691,16 +1257,27 @@ public class WifiScannerFragment extends ListFragment
         super.onListItemClick(l, v, position, id);
 
         final ScanResult result = mAdapter.getItem(position);
-        if(result != null){
-            final Keygen keygen = mWifiMatcher.getKeygen(result);
+        if(result == null)
+            return;
+        // Pulsar una red NO borra ni toca su configuración guardada.
+        // Solo se actúa tras confirmar en el diálogo (o en el del sistema);
+        // cancelar no pierde nada.
+        if(isEap(result)) {
+            showUnsupported(R.string.wifi_eap_unsupported, result);
+            return;
+        }
+        if(Build.VERSION.SDK_INT >= 29 && isWep(result)) {
+            showUnsupported(R.string.wifi_wep_unsupported_modern, result);
+            return;
+        }
+        if(isOwe(result) && Build.VERSION.SDK_INT == 29) {
+            showUnsupported(R.string.wifi_owe_unsupported, result);
+            return;
+        }
 
-            mPreviousConfig = NetworkManager.getWifiConfiguration(getActivity(), mWifiManager, result);
-
-            if(mPreviousConfig != null ) {
-                mWifiManager.removeNetwork(mPreviousConfig.networkId);
-            }
-
-            if(keygen != null && (result.capabilities.contains("WEP") || result.capabilities.contains("WPA"))){
+        final Keygen keygen = mWifiMatcher.getKeygen(result);
+        if(needsPassword(result)) {
+            if(keygen != null && Build.VERSION.SDK_INT < 29){
                 mKeyList.clear();
                 new WifiCrackDialog
                         (
@@ -710,12 +1287,7 @@ public class WifiScannerFragment extends ListFragment
                                 new WifiCrackDialogListener(){
                                     @Override
                                     public void onManualConnect(String key){
-                                        mCurrentNetworkId = performConnection(result, key);
-                                        if(mCurrentNetworkId != -1)
-                                            mConnectionReceiver.register(getActivity());
-
-                                        else
-                                            mConnectionReceiver.unregister();
+                                        connectToNetwork(result, key);
                                     }
 
                                     @Override
@@ -725,20 +1297,32 @@ public class WifiScannerFragment extends ListFragment
                                 }
                         ).show();
             } else{
-                if(result.capabilities.contains("WEP") || result.capabilities.contains("WPA")){
-                    new InputDialog(result.SSID, getString(R.string.enter_wifi_key), null, true, true, getActivity(), new InputDialogListener(){
-                        @Override
-                        public void onInputEntered(String input){
-                            mCurrentNetworkId = performConnection(result, input);
-                            if(mCurrentNetworkId != -1)
-                                mConnectionReceiver.register(getActivity());
-                            else
-                                mConnectionReceiver.unregister();
+                new InputDialog(result.SSID, getString(R.string.enter_wifi_key), null, true, true, getActivity(), new InputDialogListener(){
+                    @Override
+                    public void onInputEntered(String input){
+                        if(input == null || input.isEmpty()) {
+                            Toast.makeText(getActivity(), R.string.wifi_key_empty,
+                                    Toast.LENGTH_LONG).show();
+                            return;
                         }
-                    }).show();
-                } else
-                    performConnection(result, null);
+                        connectToNetwork(result, input);
+                    }
+                }).show();
             }
+        } else {
+            // Red abierta/OWE: confirmar antes de cambiar la conexión.
+            new AlertDialog.Builder(getActivity())
+                    .setTitle(result.SSID)
+                    .setMessage(getString(R.string.wifi_open_confirm, result.SSID))
+                    .setPositiveButton(R.string.connect,
+                            new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog, int which) {
+                                    connectToNetwork(result, null);
+                                }
+                            })
+                    .setNegativeButton(R.string.cancel_dialog, null)
+                    .show();
         }
     }
 
@@ -757,7 +1341,7 @@ public class WifiScannerFragment extends ListFragment
     @Override
     public boolean onOptionsItemSelected(MenuItem item){
         if(item.getItemId() == R.id.scan){
-            startWifiScan();
+            toggleWifiScan();
             return true;
         }
         if(item.getItemId() == android.R.id.home){
@@ -768,6 +1352,7 @@ public class WifiScannerFragment extends ListFragment
     }
 
     public void onBackPressed(){
+        finishScanUi();
         mScanReceiver.unregister();
         mConnectionReceiver.unregister();
 
@@ -818,6 +1403,10 @@ public class WifiScannerFragment extends ListFragment
             applyFilter();
         }
 
+        public boolean hasResults(){
+            return !mResults.isEmpty();
+        }
+
         public void reset(){
             mResults.clear();
             mFiltered.clear();
@@ -834,10 +1423,11 @@ public class WifiScannerFragment extends ListFragment
         }
 
         private boolean matchesFilter(ScanResult result){
-            if(mFilterMode == FILTER_OPEN && isSecure(result))
+            if(mFilterMode == FILTER_OPEN && needsPassword(result))
                 return false;
-            if(mFilterMode == FILTER_SECURE && !isSecure(result))
+            if(mFilterMode == FILTER_SECURE && !needsPassword(result))
                 return false;
+            // Chip «5/6 GHz»: bandas de 5 y 6 GHz, sin mezclarlas bajo «5 GHz».
             if(mFilterMode == FILTER_5GHZ && result.frequency < 4900)
                 return false;
             if(mSearchQuery != null && !mSearchQuery.isEmpty()){
@@ -862,15 +1452,17 @@ public class WifiScannerFragment extends ListFragment
         }
 
         private boolean isSecure(ScanResult result){
-            String capabilities = result.capabilities == null ? "" : result.capabilities;
-            return capabilities.contains("WPA") || capabilities.contains("WEP")
-                    || capabilities.contains("SAE");
+            return needsPassword(result);
         }
 
         private String securityLabel(ScanResult result){
             String capabilities = result.capabilities == null ? "" : result.capabilities;
+            if(isEap(result))
+                return "WPA2/WPA3-Enterprise (EAP)";
+            if(isOwe(result))
+                return "OWE";
             boolean wpa3 = capabilities.contains("WPA3") || capabilities.contains("SAE");
-            boolean wpa2 = capabilities.contains("WPA2");
+            boolean wpa2 = capabilities.contains("WPA2") || capabilities.contains("PSK");
             if(wpa3 && wpa2)
                 return "WPA2/WPA3";
             if(wpa3)
@@ -925,6 +1517,7 @@ public class WifiScannerFragment extends ListFragment
                 holder.lockIcon = (ImageView) row.findViewById(R.id.lockIcon);
                 holder.ssid = (TextView) row.findViewById(R.id.ssid);
                 holder.detail = (TextView) row.findViewById(R.id.wifiDetail);
+                holder.bssid = (TextView) row.findViewById(R.id.wifiBssid);
                 holder.statusChip = (TextView) row.findViewById(R.id.statusChip);
                 holder.bars = new View[]{
                         row.findViewById(R.id.signalBar1),
@@ -956,9 +1549,16 @@ public class WifiScannerFragment extends ListFragment
                     ? getString(R.string.ui_unknown) : result.SSID);
 
             String band = bandLabel(result.frequency);
-            holder.detail.setText(band == null
-                    ? securityLabel(result)
-                    : securityLabel(result) + " \u00b7 " + band);
+            String detail = securityLabel(result);
+            if(band != null)
+                detail += " \u00b7 " + band;
+            int channel = channelOf(result.frequency);
+            if(channel > 0)
+                detail += " \u00b7 " + getString(R.string.wifi_channel, channel);
+            detail += " \u00b7 " + result.level + " dBm";
+            holder.detail.setText(detail);
+            if(holder.bssid != null)
+                holder.bssid.setText(result.BSSID == null ? "" : result.BSSID);
             holder.lockIcon.setVisibility(secure ? View.VISIBLE : View.GONE);
 
             int bars = signalBars(result);
@@ -995,6 +1595,7 @@ public class WifiScannerFragment extends ListFragment
             ImageView lockIcon;
             TextView ssid;
             TextView detail;
+            TextView bssid;
             TextView statusChip;
             View[] bars;
         }
@@ -1011,32 +1612,35 @@ public class WifiScannerFragment extends ListFragment
             return mFilter;
         }
 
-        @SuppressWarnings("ConstantConditions")
         @Override
         public void onReceive(Context context, Intent intent){
-            if(intent.getAction().equals(SCAN_RESULTS_AVAILABLE_ACTION)){
-                if(mScanning){
-                    mAdapter.reset();
-
-                    if(mMenu != null){
-                        MenuItem menuScan = mMenu.findItem(R.id.scan);
-                        MenuItemCompat.setActionView(menuScan, null);
-                    }
-
-                    List<ScanResult> results = NetworkManager.scanResults(context, mWifiManager);
-
+            if(!SCAN_RESULTS_AVAILABLE_ACTION.equals(intent.getAction()) || !mScanning)
+                return; // detenido por el usuario: resultados ignorados
+            boolean updated = intent.getBooleanExtra(EXTRA_RESULTS_UPDATED, true);
+            List<ScanResult> results = NetworkManager.scanResults(context, mWifiManager);
+            finishScanUi();
+            if(updated) {
+                mAdapter.reset();
+                for(ScanResult result : results){
+                    mAdapter.addResult(result);
+                }
+                mStatusText.setText(getString(R.string.wifi_scan_finished));
+            } else {
+                // Fallo o límite de escaneos: conservar lo último conocido
+                // solo si no hay resultados en caché que mostrar.
+                if(!mAdapter.hasResults() && !results.isEmpty()) {
                     for(ScanResult result : results){
                         mAdapter.addResult(result);
                     }
-
-                    mScanning = false;
-                    mStatusText.setText(getString(R.string.wifi_scan_finished));
-                    updateCurrentNetworkCard();
-                    updateFoundCount();
                 }
-
-                mAdapter.notifyDataSetChanged();
+                mStatusText.setText(getString(R.string.wifi_scan_failed));
+                Toast.makeText(context, R.string.wifi_scan_failed,
+                        Toast.LENGTH_LONG).show();
             }
+            mAdapter.notifyDataSetChanged();
+            updateCurrentNetworkCard();
+            updateFoundCount();
+            refreshEmptyState();
         }
     }
 
@@ -1053,11 +1657,18 @@ public class WifiScannerFragment extends ListFragment
 
         @Override
         public void onReceive(Context context, Intent intent){
+            if(Build.VERSION.SDK_INT >= 29)
+                return; // la conexión moderna se sigue por NetworkCallback
             SupplicantState state = intent.getParcelableExtra(EXTRA_NEW_STATE);
 
-            if(state != null){
+            if(state != null && mCurrentAp != null){
                 if(state.equals(SupplicantState.COMPLETED)){
-                    onSuccessfulConnection();
+                    // Solo si la red conectada es la que se pidió.
+                    WifiInfo info = mWifiManager == null ? null
+                            : mWifiManager.getConnectionInfo();
+                    String ssid = info == null ? null : cleanSsid(info.getSSID());
+                    if(ssid != null && ssid.equals(mCurrentAp.SSID))
+                        onSuccessfulConnection();
                 } else if(state.equals(SupplicantState.DISCONNECTED)){
                     onFailedConnection();
                 }

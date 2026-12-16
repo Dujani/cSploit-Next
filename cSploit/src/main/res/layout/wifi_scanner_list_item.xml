@@ -77,6 +77,16 @@
                 android:focusable="false"
                 app:srcCompat="@drawable/ic_impossible" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/wifiBssid"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="11sp" />
     </LinearLayout>
 
     <!-- Barras de señal reales según el nivel dBm -->
