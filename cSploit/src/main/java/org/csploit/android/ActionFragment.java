@@ -91,8 +91,14 @@ public class ActionFragment extends Fragment {
      * sin más cambios. titleRes/descriptionRes a 0 usan el nombre y
      * la descripción propios del plugin.
      */
+    /** Tarjetas sin plugin (bloque G): abren AdbToolsActivity. */
+    static final int ACTION_NONE = 0;
+    static final int ACTION_WIRELESS_DEBUG = 1;
+    static final int ACTION_USB = 2;
+
     static final class ModuleEntry {
         final Plugin plugin;
+        final int action;
         final int titleRes;
         final int descriptionRes;
         final int iconRes;
@@ -105,7 +111,16 @@ public class ActionFragment extends Fragment {
         ModuleEntry(Plugin plugin, int titleRes, int descriptionRes,
                     int iconRes, int tintColorRes, String presetPorts,
                     boolean findingsBadge) {
+            this(plugin, titleRes, descriptionRes, iconRes,
+                    tintColorRes, presetPorts, findingsBadge,
+                    ACTION_NONE);
+        }
+
+        ModuleEntry(Plugin plugin, int titleRes, int descriptionRes,
+                    int iconRes, int tintColorRes, String presetPorts,
+                    boolean findingsBadge, int action) {
             this.plugin = plugin;
+            this.action = action;
             this.titleRes = titleRes;
             this.descriptionRes = descriptionRes;
             this.iconRes = iconRes;
@@ -710,7 +725,8 @@ public class ActionFragment extends Fragment {
     }
 
     private void addEntry(ArrayList<ModuleEntry> entries, ModuleEntry entry) {
-        if (entry != null && entry.plugin != null)
+        if (entry != null && (entry.plugin != null
+                || entry.action != ACTION_NONE))
             entries.add(entry);
     }
 
@@ -754,6 +770,22 @@ public class ActionFragment extends Fragment {
                 mitm, R.string.ui_module_mitm,
                 R.string.ui_module_mitm_desc, 0, 0, null, false));
 
+        // Bloque G: tras los seis de la imagen, depuración
+        // inalámbrica y conexión USB (sin plugin: abren su pantalla
+        // de opciones). Visibles en Herramientas / «Ver todos».
+        addEntry(entries, new ModuleEntry(null,
+                R.string.ui_module_wireless_debug,
+                R.string.ui_module_wireless_debug_desc,
+                R.drawable.ic_ui_wireless_debug,
+                R.color.md_primary_dark, null, false,
+                ACTION_WIRELESS_DEBUG));
+        addEntry(entries, new ModuleEntry(null,
+                R.string.ui_module_usb,
+                R.string.ui_module_usb_desc,
+                R.drawable.ic_ui_usb,
+                R.color.md_secondary_dark, null, false,
+                ACTION_USB));
+
         // Resto de módulos reales (Trazar ruta, Descifrador de
         // inicios de sesión, Forjador de paquetes, Router PWN y
         // cualquier plugin futuro registrado), en su orden de
@@ -772,10 +804,6 @@ public class ActionFragment extends Fragment {
             }
         }
 
-        // PUNTO DE EXTENSIÓN: las tarjetas nuevas de otro bloque
-        // («Depuración inalámbrica» y «Conexión USB») se añaden aquí,
-        // tras los seis de la imagen y los módulos restantes, con
-        // entries.add(new ModuleEntry(...)) o su propia entrada.
         return entries;
     }
 
@@ -838,9 +866,14 @@ public class ActionFragment extends Fragment {
         icon.setColorFilter(entry.tintColorRes != 0
                 ? ContextCompat.getColor(getActivity(), entry.tintColorRes)
                 : moduleIconTint(plugin));
-        name.setText(entry.titleRes != 0 ? entry.titleRes : plugin.getName());
-        description.setText(entry.descriptionRes != 0
-                ? entry.descriptionRes : plugin.getDescription());
+        if (entry.titleRes != 0)
+            name.setText(entry.titleRes);
+        else
+            name.setText(plugin.getName());
+        if (entry.descriptionRes != 0)
+            description.setText(entry.descriptionRes);
+        else
+            description.setText(plugin.getDescription());
 
         int findings = (entry.findingsBadge && mTarget != null
                 && mTarget.getExploits() != null)
@@ -918,6 +951,21 @@ public class ActionFragment extends Fragment {
     private void launchPlugin(final ModuleEntry entry) {
         if (entry == null)
             return;
+        if (entry.action != ACTION_NONE) {
+            Activity activity = getActivity();
+            if (activity == null)
+                return;
+            Intent intent = new Intent(activity,
+                    AdbToolsActivity.class);
+            intent.putExtra(AdbToolsActivity.EXTRA_MODE,
+                    entry.action == ACTION_USB
+                            ? AdbToolsActivity.MODE_USB
+                            : AdbToolsActivity.MODE_WIRELESS);
+            startActivity(intent);
+            activity.overridePendingTransition(R.anim.fadeout,
+                    R.anim.fadein);
+            return;
+        }
         launchPlugin(entry.plugin, null, entry.presetPorts != null,
                 entry.presetPorts,
                 entry.titleRes != 0 ? entry.titleRes : entry.plugin.getName());

@@ -33,6 +33,11 @@
         tools:targetApi="33" />
     <!-- Requerido desde Android 13 para publicar notificaciones. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Conexion USB (bloque G): host/OTG opcional, la app sigue
+         instalable en aparatos sin USB host. -->
+    <uses-feature
+        android:name="android.hardware.usb.host"
+        android:required="false" />
 
 
     <application
@@ -108,6 +113,11 @@
             android:exported="false"
             android:configChanges="orientation|screenSize"
             android:label="@string/ui_settings_short" />
+        <activity
+            android:name=".AdbToolsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize"
+            android:label="@string/ui_module_wireless_debug" />
         <activity
             android:name=".SavedReportsActivity"
             android:exported="false"
