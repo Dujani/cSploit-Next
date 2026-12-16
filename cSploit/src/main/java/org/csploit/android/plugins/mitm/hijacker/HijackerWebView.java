@@ -162,7 +162,6 @@ public class HijackerWebView extends AppCompatActivity {
     mSettings.setAllowFileAccessFromFileURLs(false);
     mSettings.setAllowUniversalAccessFromFileURLs(false);
     mSettings.setBuiltInZoomControls(true);
-    mSettings.setAppCacheEnabled(false);
     mSettings.setUserAgentString(DEFAULT_USER_AGENT);
     mSettings.setUseWideViewPort(true);
 
