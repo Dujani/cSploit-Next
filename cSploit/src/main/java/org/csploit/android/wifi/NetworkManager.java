@@ -21,6 +21,7 @@ package org.csploit.android.wifi;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.annotation.SuppressLint;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiManager;
@@ -68,6 +69,7 @@ public class NetworkManager
    * lista vacía en vez de lanzar SecurityException. Desde Android 10 el
    * sistema solo devuelve las redes creadas por la propia app.
    */
+  @SuppressLint("MissingPermission") // permiso comprobado en hasWifiScanPermission
   public static List<WifiConfiguration> configuredNetworks(Context context, WifiManager wifiManager){
     if(context == null || wifiManager == null || !hasWifiScanPermission(context)){
       return Collections.emptyList();
@@ -77,6 +79,7 @@ public class NetworkManager
   }
 
   /** Resultados de escaneo con la misma comprobación de permiso. */
+  @SuppressLint("MissingPermission") // permiso comprobado en hasWifiScanPermission
   public static List<ScanResult> scanResults(Context context, WifiManager wifiManager){
     if(context == null || wifiManager == null || !hasWifiScanPermission(context)){
       return Collections.emptyList();

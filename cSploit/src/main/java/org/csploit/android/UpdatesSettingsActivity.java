@@ -525,7 +525,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                 break;
             case RUNTIME:
                 background = R.drawable.bg_icon_purple_ui;
-                icon = R.drawable.ic_ui_refresh;
+                icon = R.drawable.ic_hex_updates;
                 tint = 0xFFC084FC;
                 break;
             case DATA_SOURCE:

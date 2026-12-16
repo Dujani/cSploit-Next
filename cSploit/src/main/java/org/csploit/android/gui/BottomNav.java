@@ -1,6 +1,8 @@
 package org.csploit.android.gui;
 
 import android.app.Activity;
+import android.graphics.drawable.Animatable;
+import android.graphics.drawable.Drawable;
 import android.content.Intent;
 import android.view.View;
 import android.widget.ImageView;
@@ -96,6 +98,15 @@ public final class BottomNav {
             center.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    // El barrido del radar gira al pulsar, como
+                    // escaneando de verdad; en Dispositivos sigue
+                    // girando mientras el escaneo esté activo.
+                    if (v instanceof ImageView) {
+                        Drawable drawable =
+                                ((ImageView) v).getDrawable();
+                        if (drawable instanceof Animatable)
+                            ((Animatable) drawable).start();
+                    }
                     if (scanAction != null) {
                         scanAction.run();
                     } else {

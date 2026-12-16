@@ -18,6 +18,7 @@
  */
 package org.csploit.android;
 
+import android.annotation.SuppressLint;
 import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -1210,6 +1211,7 @@ public class WifiScannerFragment extends ListFragment
         return false;
     }
 
+    @SuppressLint("NewApi") // solo se llama con SDK >= 29 (ver performConnection)
     private boolean performModernConnection(final ScanResult ap, final String key) {
         mCurrentAp = ap;
         mCurrentKey = key;

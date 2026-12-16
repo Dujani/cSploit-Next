@@ -29,7 +29,7 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:contentDescription="@string/ui_devices"
-            app:srcCompat="@drawable/ic_ui_home" />
+            app:srcCompat="@drawable/ic_hex_devices" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -54,7 +54,7 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:contentDescription="@string/ui_network"
-            app:srcCompat="@drawable/ic_ui_globe" />
+            app:srcCompat="@drawable/ic_hex_network" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -76,9 +76,9 @@
         android:contentDescription="@string/ui_scan"
         android:elevation="6dp"
         android:foreground="?attr/selectableItemBackgroundBorderless"
-        android:padding="15dp"
-        app:srcCompat="@drawable/ic_ui_radar"
-        app:tint="@color/md_on_primary_dark" />
+        android:padding="12dp"
+        app:srcCompat="@drawable/ic_radar_sweep_anim"
+        />
 
     <LinearLayout
         android:id="@+id/navTools"
@@ -95,7 +95,7 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:contentDescription="@string/ui_tools"
-            app:srcCompat="@drawable/ic_ui_tools" />
+            app:srcCompat="@drawable/ic_hex_tools" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -120,7 +120,7 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:contentDescription="@string/ui_settings_short"
-            app:srcCompat="@drawable/ic_ui_settings" />
+            app:srcCompat="@drawable/ic_hex_settings" />
 
         <TextView
             android:layout_width="wrap_content"

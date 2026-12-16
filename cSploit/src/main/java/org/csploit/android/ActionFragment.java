@@ -879,13 +879,13 @@ public class ActionFragment extends Fragment {
         addEntry(entries, new ModuleEntry(null,
                 R.string.ui_module_wireless_debug,
                 R.string.ui_module_wireless_debug_desc,
-                R.drawable.ic_ui_wireless_debug,
+                R.drawable.ic_hex_wireless_debug,
                 R.color.md_primary_dark, null, false,
                 ACTION_WIRELESS_DEBUG));
         addEntry(entries, new ModuleEntry(null,
                 R.string.ui_module_usb,
                 R.string.ui_module_usb_desc,
-                R.drawable.ic_ui_usb,
+                R.drawable.ic_hex_usb,
                 R.color.md_secondary_dark, null, false,
                 ACTION_USB));
 

@@ -112,8 +112,8 @@ public class AdbToolsActivity extends AppCompatActivity {
                 : R.string.ui_module_wireless_debug);
         subtitle.setText(mUsbMode ? R.string.ui_adb_usb_subtitle
                 : R.string.ui_adb_wireless_subtitle);
-        headerIcon.setImageResource(mUsbMode ? R.drawable.ic_ui_usb
-                : R.drawable.ic_ui_wireless_debug);
+        headerIcon.setImageResource(mUsbMode ? R.drawable.ic_hex_usb
+                : R.drawable.ic_hex_wireless_debug);
         headerIcon.setColorFilter(ContextCompat.getColor(this,
                 mUsbMode ? R.color.md_secondary_dark
                         : R.color.md_primary_dark));

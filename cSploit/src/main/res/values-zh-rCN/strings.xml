@@ -786,4 +786,8 @@ If not, see http://www.gnu.org/licenses/.
     <string name="ui_adb_tether_none">No USB network interface detected.</string>
     <string name="ui_adb_tether_found">Interface %1$s · %2$s</string>
     <string name="ui_adb_tether_scan">Scan that network gateway</string>
+    <string name="saved">Saved</string>
+    <string name="msf_exploit_ranking">Ranking: %s</string>
+    <string name="mitm_ss_select_target_title">Select target</string>
+    <string name="mitm_ss_select_target_prompt">Select %s ?</string>
 </resources>

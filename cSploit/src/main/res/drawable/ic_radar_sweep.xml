@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Radar de escaneo (opción 1): anillos, mira y barrido que gira al escanear. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,2.5a9.5,9.5 0,1 0,0.01 0" android:fillColor="@android:color/transparent" android:strokeColor="#0B1114" android:strokeWidth="1.7"/>
+    <path android:pathData="M12,6a6,6 0,1 0,0.01 0" android:fillColor="@android:color/transparent" android:strokeColor="#0B1114" android:strokeWidth="1.3"/>
+    <path android:pathData="M12,9.2a2.8,2.8 0,1 0,0.01 0" android:fillColor="@android:color/transparent" android:strokeColor="#0B1114" android:strokeWidth="1.2"/>
+    <path android:pathData="M12,1v4M12,19v4M1,12h4M19,12h4" android:strokeColor="#0B1114" android:strokeWidth="1.5" android:strokeLineCap="round"/>
+    <group android:name="sweepGroup" android:pivotX="12" android:pivotY="12">
+        <path android:pathData="M12,12 L19.5,5.5 A9.5,9.5 0,0 0,12,2.5 Z" android:fillColor="#660B1114"/>
+        <path android:pathData="M12,12 L19.5,5.5" android:strokeColor="#0B1114" android:strokeWidth="1.8" android:strokeLineCap="round"/>
+        <path android:pathData="M18.6,4.6a1.3,1.3 0,1 0,0.01 0" android:fillColor="#0B1114"/>
+    </group>
+    <path android:pathData="M12,10.8a1.2,1.2 0,1 0,0.01 0" android:fillColor="#0B1114"/>
+</vector>

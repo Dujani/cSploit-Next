@@ -55,7 +55,7 @@
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
                     android:scaleType="centerInside"
-                    app:srcCompat="@drawable/ic_ui_wireless_debug"
+                    app:srcCompat="@drawable/ic_hex_wireless_debug"
                     app:tint="@color/md_primary_dark" />
 
                 <LinearLayout

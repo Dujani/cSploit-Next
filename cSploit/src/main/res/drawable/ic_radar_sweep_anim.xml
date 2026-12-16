@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_radar_sweep">
+    <target android:name="sweepGroup"
+        android:animation="@animator/radar_sweep_rotation" />
+</animated-vector>

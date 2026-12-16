@@ -26,6 +26,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
+import android.graphics.drawable.Animatable;
+import android.graphics.drawable.Drawable;
 import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
@@ -1609,7 +1611,25 @@ public class MainFragment extends Fragment {
     }
 
     /** Detiene animación y cronómetro sin ocultar el panel. */
+    /** Barrido del radar central: gira solo escaneando. */
+    private void setCenterRadarAnimating(boolean animate) {
+        if (getView() == null)
+            return;
+        View center = getView().findViewById(R.id.navScanCenter);
+        if (!(center instanceof ImageView))
+            return;
+        Drawable drawable = ((ImageView) center).getDrawable();
+        if (!(drawable instanceof Animatable))
+            return;
+        Animatable animatable = (Animatable) drawable;
+        if (animate && !animatable.isRunning())
+            animatable.start();
+        else if (!animate && animatable.isRunning())
+            animatable.stop();
+    }
+
     private void pauseScanUi() {
+        setCenterRadarAnimating(false);
         pauseScanAnimator();
         if (mScanTicker != null) {
             mScanHandler.removeCallbacks(mScanTicker);
@@ -1643,6 +1663,7 @@ public class MainFragment extends Fragment {
     private void resumeScanUi() {
         if (!mScanPanelVisible || mScanPanel == null)
             return;
+        setCenterRadarAnimating(!mScanFailedState);
         updateScanPanelState();
         if (mScanTicker == null) {
             mScanTicker = new Runnable() {
