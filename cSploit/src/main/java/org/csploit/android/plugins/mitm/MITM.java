@@ -142,7 +142,7 @@ public class MITM extends Plugin
       if(row == null){
         LayoutInflater inflater = (LayoutInflater) MITM.this.getSystemService(Context.LAYOUT_INFLATER_SERVICE);
         row = inflater.inflate(mLayoutId, parent, false);
-        if (getSharedPreferences("THEME", 0).getBoolean("isDark", false))
+        if (getSharedPreferences("THEME", 0).getBoolean("isDark", true))
             row.setBackgroundResource(R.drawable.card_background_dark);
         holder = new ActionHolder();
         holder.icon = (ImageView) row.findViewById(R.id.actionIcon);
@@ -403,7 +403,7 @@ public class MITM extends Plugin
   @Override
   public void onCreate(Bundle savedInstanceState){
 	  SharedPreferences themePrefs = getSharedPreferences("THEME", 0);
-		Boolean isDark = themePrefs.getBoolean("isDark", false);
+		Boolean isDark = themePrefs.getBoolean("isDark", true);
 		if (isDark) {
 			setTheme(R.style.DarkTheme);
 		} else {

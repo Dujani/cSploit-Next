@@ -6,6 +6,9 @@
     android:padding="8dp">
 
     <ListView
+        android:divider="@android:color/transparent"
+        android:dividerHeight="0dp"
+        android:listSelector="@drawable/list_selector"
         android:id="@android:id/list"
         android:layout_width="fill_parent"
         android:layout_height="0dp"
@@ -15,10 +18,10 @@
         android:id="@+id/btnChoose"
         android:layout_width="fill_parent"
         android:layout_height="wrap_content"
-        android:backgroundTint="@color/app_color"
+        android:backgroundTint="?attr/colorPrimary"
         android:fontFamily="sans-serif-condensed"
         android:text="@string/choose"
         android:textAllCaps="true"
-        android:textColor="@android:color/white" />
+        android:textColor="?attr/colorOnPrimary" />
 
 </LinearLayout>

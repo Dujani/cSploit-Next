@@ -80,6 +80,10 @@ public class Console extends AppCompatActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (getSharedPreferences("THEME", 0).getBoolean("isDark", true))
+          setTheme(R.style.DarkTheme);
+        else
+          setTheme(R.style.AppTheme);
         setContentView(R.layout.console_layout);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 

@@ -35,6 +35,11 @@ import androidx.core.content.ContextCompat;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.view.ActionMode;
 import android.text.Html;
+import android.text.Spannable;
+import android.text.SpannableStringBuilder;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -181,7 +186,7 @@ public class MainFragment extends Fragment {
     @Override
     public void onViewCreated(View v, Bundle savedInstanceState) {
         SharedPreferences themePrefs = getActivity().getSharedPreferences("THEME", 0);
-        Boolean isDark = themePrefs.getBoolean("isDark", false);
+        Boolean isDark = themePrefs.getBoolean("isDark", true);
         if (isDark) {
             getActivity().setTheme(R.style.DarkTheme);
             v.setBackgroundColor(ContextCompat.getColor(getActivity(), R.color.background_window_dark));
@@ -931,7 +936,7 @@ public class MainFragment extends Fragment {
     public class TargetAdapter extends BaseAdapter implements Runnable, Observer {
 
         private List<Target> list = System.getTargets();
-        private boolean isDark = getActivity().getSharedPreferences("THEME", 0).getBoolean("isDark", false);
+        private boolean isDark = getActivity().getSharedPreferences("THEME", 0).getBoolean("isDark", true);
 
         @Override
         public int getCount() {
@@ -1296,17 +1301,23 @@ public class MainFragment extends Fragment {
             getActivity().runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    String message = update.prompt;
+                    // Diseno: compatible en verde, no compatible en ambar.
+                    SpannableStringBuilder message =
+                            new SpannableStringBuilder();
                     if (compatibleSummary != null) {
-                        message = getString(
+                        appendColored(message, getString(
                                 R.string.compatible_update_list)
-                                + "\n" + compatibleSummary
-                                + "\n\n" + update.prompt;
+                                + "\n" + compatibleSummary,
+                                themeColor(androidx.appcompat.R.attr.colorPrimary));
+                        message.append("\n\n");
                     }
+                    message.append(update.prompt);
                     if (incompatibleSummary != null) {
-                        message += "\n\n" + getString(
+                        message.append("\n\n");
+                        appendColored(message, getString(
                                 R.string.incompatible_update_info)
-                                + "\n" + incompatibleSummary;
+                                + "\n" + incompatibleSummary,
+                                warningColor());
                     }
                     new ConfirmDialog(getString(
                             R.string.compatible_update_available),
@@ -1331,6 +1342,29 @@ public class MainFragment extends Fragment {
             });
         }
 
+        private int themeColor(int attr) {
+            TypedValue value = new TypedValue();
+            getActivity().getTheme().resolveAttribute(attr, value, true);
+            return value.data;
+        }
+
+        private int warningColor() {
+            boolean dark = getActivity().getSharedPreferences("THEME", 0)
+                    .getBoolean("isDark", true);
+            return ContextCompat.getColor(getActivity(),
+                    dark ? R.color.md_warning : R.color.md_warning_light);
+        }
+
+        private void appendColored(SpannableStringBuilder builder,
+                                   String text, int color) {
+            int start = builder.length();
+            builder.append(text);
+            builder.setSpan(new ForegroundColorSpan(color), start,
+                    builder.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            builder.setSpan(new StyleSpan(Typeface.BOLD), start,
+                    builder.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+
         private void onUpdateAvailable(Update update, Intent intent) {
             onUpdateAvailable(update,
                     (update instanceof CoreUpdate) && !System.isCoreInstalled(),
@@ -1348,11 +1382,16 @@ public class MainFragment extends Fragment {
             getActivity().runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    SpannableStringBuilder message =
+                            new SpannableStringBuilder(getString(
+                                    R.string.incompatible_update_info));
+                    if (summary != null) {
+                        message.append("\n");
+                        appendColored(message, summary, warningColor());
+                    }
                     new ErrorDialog(getString(
                             R.string.incompatible_update_title),
-                            getString(R.string.incompatible_update_info)
-                                    + (summary != null
-                                            ? "\n" + summary : ""),
+                            message,
                             getActivity()).show();
                 }
             });

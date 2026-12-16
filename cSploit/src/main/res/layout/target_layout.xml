@@ -3,7 +3,24 @@
     android:id="@+id/layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="8dp">
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp">
+
+    <TextView
+        android:id="@+id/textView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentTop="true"
+        android:letterSpacing="0.04"
+        android:paddingStart="4dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="10dp"
+        android:text="@string/select_target"
+        android:textAllCaps="true"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="15sp"
+        android:textStyle="bold" />
 
     <!--suppress AndroidDomInspection -->
     <ListView
@@ -11,30 +28,20 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
-        android:layout_alignParentLeft="true"
-        android:layout_below="@+id/textView"
-        android:animateLayoutChanges="true" />
+        android:layout_below="@id/textView"
+        android:animateLayoutChanges="true"
+        android:clipToPadding="false"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="0dp"
+        android:listSelector="@drawable/list_selector"
+        android:paddingBottom="12dp" />
 
     <ViewStub
         android:id="@android:id/empty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
-        android:layout_alignParentLeft="true"
-        android:layout_below="@+id/textView"
+        android:layout_below="@id/textView"
         android:animateLayoutChanges="true"
         android:layout="@layout/target_empty" />
-
-    <TextView
-        android:id="@+id/textView"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_alignParentLeft="true"
-        android:layout_alignParentRight="true"
-        android:layout_alignParentTop="true"
-        android:padding="6dp"
-        android:text="@string/select_target"
-        android:textAppearance="?android:attr/textAppearanceSmall"
-        android:textColor="@color/gray_text" />
-
 </RelativeLayout>

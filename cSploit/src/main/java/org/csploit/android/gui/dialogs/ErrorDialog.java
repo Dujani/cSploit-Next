@@ -23,7 +23,7 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.appcompat.app.AlertDialog;
 
 public class ErrorDialog extends AlertDialog {
-  public ErrorDialog(String title, String message, final FragmentActivity activity){
+  public ErrorDialog(String title, CharSequence message, final FragmentActivity activity){
     super(activity);
 
     this.setTitle(title);

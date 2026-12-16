@@ -1,24 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="background_window">#FFE5E5E5</color>
-    <color name="background_window_dark">#ff505050</color>
-    <color name="app_color">#FF3F9FE0</color>
-    <color name="app_color_dark">#ff3786bd</color>
-    <color name="gray_text">#FF888888</color>
-    <color name="gray_text_dark">#ff484848</color>
-    <color name="holo_blue">#33B5E5</color>
-    <color name="holo_blue_dark">#ff0d222f</color>
-    <color name="selectable_blue">#ff36ccff</color>
-    <color name="selectable_blue_dark">#ff144d5d</color>
-    <color name="pink">#E91E63</color>
-    <color name="red">#F44336</color>
-    <color name="green">#4CAF50</color>
-    <color name="purple">#3F51B5</color>
-    <color name="orange">#FFC107</color>
-    <color name="black">#000000</color>
-    <color name="blue">#0000FF</color>
+    <!-- Paleta Material 3 verde/cian del diseno aprobado (oscuro por defecto). -->
+    <color name="md_background_dark">#FF0B1114</color>
+    <color name="md_surface_dark">#FF121E24</color>
+    <color name="md_surface_variant_dark">#FF16262E</color>
+    <color name="md_outline_dark">#FF1E333B</color>
+    <color name="md_primary_dark">#FF2EE6A8</color>
+    <color name="md_on_primary_dark">#FF04231A</color>
+    <color name="md_primary_container_dark">#FF0B3D2C</color>
+    <color name="md_on_primary_container_dark">#FFB9F5DC</color>
+    <color name="md_secondary_dark">#FF22D3EE</color>
+    <color name="md_on_secondary_dark">#FF042A33</color>
+    <color name="md_secondary_container_dark">#FF0B3542</color>
+    <color name="md_on_secondary_container_dark">#FFBDEFFA</color>
+    <color name="md_on_surface_dark">#FFE6F2F0</color>
+    <color name="md_on_surface_variant_dark">#FF93A8AD</color>
+    <color name="md_error_dark">#FFFF8A80</color>
+    <color name="md_warning">#FFFFB020</color>
+    <color name="md_warning_container_dark">#FF3A2A08</color>
+
+    <color name="md_background_light">#FFF2F7F5</color>
+    <color name="md_surface_light">#FFFFFFFF</color>
+    <color name="md_surface_variant_light">#FFE2EFEA</color>
+    <color name="md_outline_light">#FFB9CFC8</color>
+    <color name="md_primary_light">#FF047857</color>
+    <color name="md_on_primary_light">#FFFFFFFF</color>
+    <color name="md_primary_container_light">#FFC9F2DF</color>
+    <color name="md_on_primary_container_light">#FF04382A</color>
+    <color name="md_secondary_light">#FF0891B2</color>
+    <color name="md_on_secondary_light">#FFFFFFFF</color>
+    <color name="md_secondary_container_light">#FFCFF3FB</color>
+    <color name="md_on_secondary_container_light">#FF05323D</color>
+    <color name="md_on_surface_light">#FF10201C</color>
+    <color name="md_on_surface_variant_light">#FF4A625C</color>
+    <color name="md_error_light">#FFB3261E</color>
+    <color name="md_warning_light">#FF9A6200</color>
+    <color name="md_warning_container_light">#FFFFE9BE</color>
+
+    <!-- Nombres historicos conservados (los usa el Java y layouts antiguos),
+         remapeados a la paleta nueva. -->
+    <color name="background_window">@color/md_background_light</color>
+    <color name="background_window_dark">@color/md_background_dark</color>
+    <color name="app_color">#FF0E9F6E</color>
+    <color name="app_color_dark">#FF047857</color>
+    <color name="gray_text">#FF7E948E</color>
+    <color name="gray_text_dark">@color/md_on_surface_variant_dark</color>
+    <color name="holo_blue">@color/md_secondary_dark</color>
+    <color name="holo_blue_dark">@color/md_secondary_container_dark</color>
+    <color name="selectable_blue">@color/md_secondary_dark</color>
+    <color name="selectable_blue_dark">@color/md_secondary_container_dark</color>
+    <color name="pink">#FFE91E63</color>
+    <color name="red">#FFF44336</color>
+    <color name="green">#FF2EE6A8</color>
+    <color name="purple">#FF3F51B5</color>
+    <color name="orange">#FFFFB020</color>
+    <color name="black">#FF000000</color>
+    <color name="blue">#FF22D3EE</color>
     <color name="msf_rank_manual">@color/red</color>
-    <color name="msf_rank_low">#FF7F50</color>
+    <color name="msf_rank_low">#FFFF7F50</color>
     <color name="msf_rank_average">@color/gray_text</color>
     <color name="msf_rank_normal">@color/gray_text</color>
     <color name="msf_rank_good">@color/blue</color>

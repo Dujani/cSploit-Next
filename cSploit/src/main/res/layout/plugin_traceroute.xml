@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="fill_parent"
     android:layout_height="fill_parent"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:paddingStart="12dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="12dp">
 
     <ListView
+        android:divider="@android:color/transparent"
+        android:dividerHeight="0dp"
+        android:listSelector="@drawable/list_selector"
         android:id="@+id/traceListView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -21,6 +27,8 @@
         android:visibility="invisible" />
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
+        app:backgroundTint="?attr/colorPrimary"
+        app:tint="?attr/colorOnPrimary"
         android:id="@+id/traceToggleButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

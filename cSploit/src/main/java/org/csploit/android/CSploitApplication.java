@@ -47,7 +47,7 @@ public class CSploitApplication extends Application {
   @Override
   public void onCreate() {
     SharedPreferences themePrefs = getSharedPreferences("THEME", 0);
-    Boolean isDark = themePrefs.getBoolean("isDark", false);
+    Boolean isDark = themePrefs.getBoolean("isDark", true);
     if (isDark)
       setTheme(R.style.DarkTheme);
     else

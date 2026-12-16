@@ -159,7 +159,7 @@ public class WifiScannerFragment extends ListFragment
     public void onCreate(Bundle savedInstanceState){
         super.onCreate(savedInstanceState);
         SharedPreferences themePrefs = getActivity().getSharedPreferences("THEME", 0);
-        Boolean isDark = themePrefs.getBoolean("isDark", false);
+        Boolean isDark = themePrefs.getBoolean("isDark", true);
         if (isDark)
             getActivity().setTheme(R.style.DarkTheme);
         else
@@ -177,7 +177,7 @@ public class WifiScannerFragment extends ListFragment
     @Override
     public void onViewCreated(View v, Bundle savedInstanceState) {
         SharedPreferences themePrefs = getActivity().getSharedPreferences("THEME", 0);
-        Boolean isDark = themePrefs.getBoolean("isDark", false);
+        Boolean isDark = themePrefs.getBoolean("isDark", true);
         if (isDark) {
             getActivity().setTheme(R.style.DarkTheme);
             v.setBackgroundColor(ContextCompat.getColor(getActivity(), R.color.background_window_dark));

@@ -67,7 +67,7 @@ public class SettingsFragment extends Fragment {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         SharedPreferences themePrefs = getActivity().getSharedPreferences("THEME", 0);
-        if (themePrefs.getBoolean("isDark", false))
+        if (themePrefs.getBoolean("isDark", true))
             getActivity().setTheme(R.style.PrefsThemeDark);
         else
             getActivity().setTheme(R.style.PrefsTheme);
@@ -103,7 +103,7 @@ public class SettingsFragment extends Fragment {
             public void onViewCreated(View v, Bundle savedInstanceState) {
                 super.onViewCreated(v, savedInstanceState);
                 SharedPreferences themePrefs = getActivity().getSharedPreferences("THEME", 0);
-                Boolean isDark = themePrefs.getBoolean("isDark", false);
+                Boolean isDark = themePrefs.getBoolean("isDark", true);
                 if (isDark) {
                     getActivity().setTheme(R.style.PrefsThemeDark);
                     v.setBackgroundColor(ContextCompat.getColor(getActivity(), R.color.background_window_dark));
@@ -117,7 +117,7 @@ public class SettingsFragment extends Fragment {
         @Override
         public void onCreate(Bundle savedInstanceState) {
             SharedPreferences themePrefs = getActivity().getBaseContext().getSharedPreferences("THEME", 0);
-            if (themePrefs.getBoolean("isDark", false))
+            if (themePrefs.getBoolean("isDark", true))
                 getContext().setTheme(R.style.PrefsThemeDark);
             else
                 getActivity().setTheme(R.style.PrefsTheme);

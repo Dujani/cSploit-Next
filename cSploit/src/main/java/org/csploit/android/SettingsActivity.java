@@ -32,7 +32,7 @@ public class SettingsActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         SharedPreferences themePrefs = getSharedPreferences("THEME", 0);
-        if (themePrefs.getBoolean("isDark", false))
+        if (themePrefs.getBoolean("isDark", true))
             setTheme(R.style.DarkTheme);
         else
             setTheme(R.style.AppTheme);

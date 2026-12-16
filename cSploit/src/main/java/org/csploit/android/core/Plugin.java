@@ -97,6 +97,10 @@ public abstract class Plugin extends AppCompatActivity {
   @Override
   public void onCreate(Bundle savedInstanceState){
     super.onCreate(savedInstanceState);
+    if (getSharedPreferences("THEME", 0).getBoolean("isDark", true))
+      setTheme(R.style.DarkTheme);
+    else
+      setTheme(R.style.AppTheme);
     setTitle(System.getCurrentTarget() + " > " + getString( mNameStringId ) );
     setContentView(mLayoutId);
     getSupportActionBar().setDisplayHomeAsUpEnabled(true);

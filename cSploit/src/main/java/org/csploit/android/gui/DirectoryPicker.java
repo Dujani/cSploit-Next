@@ -54,6 +54,10 @@ public class DirectoryPicker extends ListActivity{
   @Override
   public void onCreate(Bundle savedInstanceState){
     super.onCreate(savedInstanceState);
+    if (getSharedPreferences("THEME", 0).getBoolean("isDark", true))
+      setTheme(R.style.DarkTheme);
+    else
+      setTheme(R.style.AppTheme);
 
     String preferredStartDir = null;
 

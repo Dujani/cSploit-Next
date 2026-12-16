@@ -95,6 +95,10 @@ public class MsfPreferences extends PreferenceActivity {
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+    if (getSharedPreferences("THEME", 0).getBoolean("isDark", true))
+      setTheme(R.style.DarkTheme);
+    else
+      setTheme(R.style.AppTheme);
     // no actionbar in preferenceactivity
     //getActionBar().setDisplayHomeAsUpEnabled(true);
 

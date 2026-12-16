@@ -12,7 +12,7 @@
         android:layout_height="wrap_content"
         android:layout_above="@+id/input"
         android:layout_alignParentTop="true"
-        android:background="@color/black"
+        android:background="@color/md_background_dark"
         android:gravity="top"
         android:scrollHorizontally="false"
         android:scrollbarAlwaysDrawVerticalTrack="true"
@@ -27,7 +27,7 @@
             android:scrollbars="vertical"
             android:singleLine="false"
             android:textAppearance="?android:attr/textAppearanceMedium"
-            android:textColor="@color/orange"
+            android:textColor="@color/md_primary_dark"
             android:textIsSelectable="true"
             android:textSize="14sp"
             android:typeface="monospace" />
@@ -62,6 +62,8 @@
         android:typeface="monospace" />
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
+        app:backgroundTint="?attr/colorPrimary"
+        app:tint="?attr/colorOnPrimary"
         android:id="@+id/myFAB"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -77,7 +79,7 @@
         app:fabSize="mini"
         app:layout_anchor="@id/outputscroll"
         app:layout_anchorGravity="bottom|right|end"
-        app:rippleColor="@color/pink" />
+        app:rippleColor="@color/md_secondary_dark" />
 
     <!-- <TextView
         android:layout_width="fill_parent"

@@ -23,6 +23,10 @@ public class FileEdit extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (getSharedPreferences("THEME", 0).getBoolean("isDark", true))
+          setTheme(R.style.DarkTheme);
+        else
+          setTheme(R.style.AppTheme);
         setContentView(R.layout.file_edit);
         setTitle("");
 

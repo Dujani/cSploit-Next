@@ -16,8 +16,8 @@
         android:textAllCaps="true"
         android:textOff="@string/start"
         android:textOn="@string/stop"
-        android:textColor="@android:color/white"
-        android:backgroundTint="@color/app_color"/>
+        android:textColor="?attr/colorOnPrimary"
+        android:backgroundTint="?attr/colorPrimary"/>
 
     <ProgressBar
         android:id="@+id/sniffActivity"
@@ -34,9 +34,12 @@
         android:layout_below="@+id/sniffToggleButton"
         android:layout_marginBottom="8dp"
         android:layout_marginTop="8dp"
-        android:background="@android:color/darker_gray" />
+        android:background="?attr/colorOutline" />
 
     <ListView
+        android:divider="@android:color/transparent"
+        android:dividerHeight="0dp"
+        android:listSelector="@drawable/list_selector"
         android:id="@+id/listView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

@@ -29,7 +29,7 @@
             android:title="@string/pref_enable_profiler" />
 
         <SwitchPreferenceCompat
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:key="PREF_DARK_THEME"
             android:summary="@string/pref_choose_theme"
             android:title="@string/pref_theme" />

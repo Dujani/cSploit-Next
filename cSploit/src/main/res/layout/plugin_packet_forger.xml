@@ -19,7 +19,7 @@
                 android:layout_weight="0.50"
                 android:text="@string/protocol"
                 android:textAllCaps="true"
-                android:textColor="@color/app_color"
+                android:textColor="?attr/colorPrimary"
                 android:fontFamily="sans-serif-condensed"
                 android:textAppearance="?android:attr/textAppearanceSmall"/>
 
@@ -30,7 +30,7 @@
                 android:layout_weight="0.50"
                 android:text="@string/port"
                 android:textAllCaps="true"
-                android:textColor="@color/app_color"
+                android:textColor="?attr/colorPrimary"
                 android:fontFamily="sans-serif-condensed"
                 android:textAppearance="?android:attr/textAppearanceSmall"/>
     </LinearLayout>
@@ -90,7 +90,7 @@
                 android:layout_weight="0.50"
                 android:text="@string/request"
                 android:textAllCaps="true"
-                android:textColor="@color/app_color"
+                android:textColor="?attr/colorPrimary"
                 android:fontFamily="sans-serif-condensed"
                 android:textAppearance="?android:attr/textAppearanceSmall"/>
 
@@ -101,7 +101,7 @@
                 android:layout_weight="0.50"
                 android:text="@string/response"
                 android:textAllCaps="true"
-                android:textColor="@color/app_color"
+                android:textColor="?attr/colorPrimary"
                 android:fontFamily="sans-serif-condensed"
                 android:textAppearance="?android:attr/textAppearanceSmall"/>
 
@@ -153,8 +153,8 @@
             android:paddingLeft="24dp"
             android:paddingRight="24dp"
             android:fontFamily="sans-serif-condensed"
-        android:textColor="@android:color/white"
-        android:backgroundTint="@color/app_color"
+        android:textColor="?attr/colorOnPrimary"
+        android:backgroundTint="?attr/colorPrimary"
         />
 
     <Button
@@ -166,8 +166,8 @@
             android:layout_alignTop="@+id/responseCheckBox"
             android:textAllCaps="true"
             android:fontFamily="sans-serif-condensed"
-        android:backgroundTint="@color/app_color"
-        android:textColor="@android:color/white"
+        android:backgroundTint="?attr/colorPrimary"
+        android:textColor="?attr/colorOnPrimary"
             android:text="@string/wake_on_lan"/>
 
 </RelativeLayout>

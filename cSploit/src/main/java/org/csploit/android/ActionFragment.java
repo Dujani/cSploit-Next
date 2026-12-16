@@ -45,7 +45,7 @@ public class ActionFragment extends Fragment {
     @Override
     public void onViewCreated(View v, Bundle savedInstanceState) {
         SharedPreferences themePrefs = getActivity().getSharedPreferences("THEME", 0);
-        Boolean isDark = themePrefs.getBoolean("isDark", false);
+        Boolean isDark = themePrefs.getBoolean("isDark", true);
         if (isDark) {
             getActivity().setTheme(R.style.DarkTheme);
             v.setBackgroundColor(ContextCompat.getColor(getActivity(), R.color.background_window_dark));
@@ -123,7 +123,7 @@ public class ActionFragment extends Fragment {
             if (row == null) {
                 LayoutInflater inflater = (LayoutInflater) getActivity().getSystemService(Context.LAYOUT_INFLATER_SERVICE);
                 row = inflater.inflate(R.layout.actions_list_item, parent, false);
-                if (getActivity().getSharedPreferences("THEME", 0).getBoolean("isDark", false))
+                if (getActivity().getSharedPreferences("THEME", 0).getBoolean("isDark", true))
                     row.setBackgroundResource(R.drawable.card_background_dark);
                 holder = new ActionHolder();
 
