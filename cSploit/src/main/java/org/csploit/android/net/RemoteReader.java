@@ -392,12 +392,12 @@ public class RemoteReader implements Runnable {
       }
 
       if(!url.getHost().equals(host)) {
-        Logger.error(String.format("RemoteReader[%s]: URL '%s' does not belong to me", host, task.getUrl()));
+        Logger.error(String.format("RemoteReader[%s]: URL host does not belong to me", host));
         notifiers.execute(new Notifier(task, "Host mismatch".getBytes(), true));
         continue;
       }
 
-      Logger.info("fetching '" + url.toString() + "'");
+      Logger.info("fetching from host '" + url.getHost() + "'");
 
       try {
         connection = url.openConnection();

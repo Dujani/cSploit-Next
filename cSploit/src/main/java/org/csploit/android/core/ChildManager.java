@@ -85,11 +85,11 @@ public class ChildManager {
 
     c.id = Client.StartCommand(handler, cmd, env);
     if (c.id == -1) {
-      Logger.debug(String.format("{ handler='%s', cmd='%s' } => FAILED", handler, cmd));
+      Logger.debug(String.format("{ handler='%s' } => FAILED", handler));
       throw new ChildNotStartedException();
     }
 
-    Logger.debug(String.format("{ handler='%s', cmd='%s' } => %d", handler, cmd, c.id));
+    Logger.debug(String.format("{ handler='%s' } => %d", handler, c.id));
 
     c.running = true;
     c.receiver = receiver;

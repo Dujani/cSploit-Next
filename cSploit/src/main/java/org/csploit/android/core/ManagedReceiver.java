@@ -43,7 +43,7 @@ public abstract class ManagedReceiver extends BroadcastReceiver{
     if(mRegistered)
       unregister();
 
-    context.registerReceiver(this, getFilter());
+    InternalBroadcasts.register(context, this, getFilter());
     mRegistered = true;
     mContext = context;
   }

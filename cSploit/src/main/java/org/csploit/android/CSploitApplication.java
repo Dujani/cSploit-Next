@@ -23,15 +23,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import androidx.multidex.MultiDex;
 
-import org.acra.ACRA;
-import org.acra.annotation.AcraCore;
-import org.acra.annotation.AcraHttpSender;
-import org.acra.annotation.AcraNotification;
-import org.acra.config.CoreConfigurationBuilder;
-import org.acra.config.HttpSenderConfigurationBuilder;
-import org.acra.config.NotificationConfigurationBuilder;
-import org.acra.data.StringFormat;
-import org.acra.sender.HttpSender;
 import org.csploit.android.core.System;
 import org.csploit.android.plugins.ExploitFinder;
 import org.csploit.android.plugins.Inspector;
@@ -46,22 +37,11 @@ import org.csploit.android.services.Services;
 
 import java.net.NoRouteToHostException;
 
-@AcraHttpSender(
-  httpMethod = HttpSender.Method.PUT,
-  uri = "http://csploit.iriscouch.com/acra-csploit/_design/acra-storage/_update/report",
-  basicAuthLogin = "android",
-  basicAuthPassword = "DEADBEEF"
-)
-@AcraNotification (
-        resChannelName = R.string.csploitChannelId,
-        resText = R.string.crash_dialog_text,
-        resIcon = R.drawable.dsploit_icon,
-        resTitle = R.string.crash_dialog_title,
-        resCommentPrompt = R.string.crash_dialog_comment
-)
 
-@AcraCore(applicationLogFile = "/cSploitd.log")
 
+// Sin ACRA: se retiro el sender HTTP con credenciales fijas y no se
+// inicializa ningun reporte remoto de crashes. La dependencia se conserva
+// en build.gradle (otro frente) pero no se usa en tiempo de ejecucion.
 public class CSploitApplication extends Application {
 
   @Override
@@ -75,7 +55,6 @@ public class CSploitApplication extends Application {
 
     super.onCreate();
 
-    ACRA.init(this);
     Services.init(this);
 
     // initialize the system
@@ -87,11 +66,6 @@ public class CSploitApplication extends Application {
         System.errorLogging(e);
     }
 
-    CoreConfigurationBuilder builder = new CoreConfigurationBuilder(this);
-    builder.setBuildConfigClass(BuildConfig.class).setReportFormat(StringFormat.JSON);
-    builder.getPluginConfigurationBuilder(HttpSenderConfigurationBuilder.class);
-    builder.getPluginConfigurationBuilder(NotificationConfigurationBuilder.class);
-    ACRA.init(this, builder);
 
     // load system modules even if the initialization failed
     System.registerPlugin(new RouterPwn());
@@ -109,6 +83,5 @@ public class CSploitApplication extends Application {
   protected void attachBaseContext(Context base) {
     super.attachBaseContext(base);
     MultiDex.install(this);
-    ACRA.init(this);
   }
 }

@@ -30,6 +30,7 @@ import android.widget.Toast;
 
 import org.csploit.android.core.ChildManager;
 import org.csploit.android.core.ExecChecker;
+import org.csploit.android.core.InternalBroadcasts;
 import org.csploit.android.core.Logger;
 import org.csploit.android.core.System;
 import org.csploit.android.gui.DirectoryPicker;
@@ -173,7 +174,7 @@ public class SettingsFragment extends Fragment {
             new ConfirmDialog(getString(R.string.warning), message, getActivity(), new ConfirmDialog.ConfirmDialogListener() {
                 @Override
                 public void onConfirm() {
-                    getActivity().sendBroadcast(new Intent(SETTINGS_WIPE_START));
+                    InternalBroadcasts.send(getActivity(), new Intent(SETTINGS_WIPE_START));
                 }
 
                 @Override
@@ -189,7 +190,7 @@ public class SettingsFragment extends Fragment {
                 public void onConfirm() {
                     Intent i = new Intent(SETTINGS_WIPE_START);
                     i.putExtra(SETTINGS_WIPE_DIR, oldDir.getAbsolutePath());
-                    getActivity().sendBroadcast(i);
+                    InternalBroadcasts.send(getActivity(), i);
                 }
 
                 @Override
@@ -511,7 +512,7 @@ public class SettingsFragment extends Fragment {
             IntentFilter filter = new IntentFilter();
             filter.addAction(SETTINGS_WIPE_DONE);
             filter.addAction(SETTINGS_MSF_BRANCHES_AVAILABLE);
-            getActivity().registerReceiver(mReceiver, filter);
+            InternalBroadcasts.register(getActivity(), mReceiver, filter);
         }
 
         private void getMsfBranches() {
@@ -531,7 +532,7 @@ public class SettingsFragment extends Fragment {
                 public void run() {
                     try {
                         GitHubParser.getMsfRepo().getBranches();
-                        getActivity().sendBroadcast(new Intent(SETTINGS_MSF_BRANCHES_AVAILABLE));
+                        InternalBroadcasts.send(getActivity(), new Intent(SETTINGS_MSF_BRANCHES_AVAILABLE));
                     } catch (JSONException e) {
                         System.errorLogging(e);
                     } catch (IOException e) {

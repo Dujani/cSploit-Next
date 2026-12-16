@@ -41,9 +41,12 @@ public class ServerThread extends Thread
     super("ServerThread");
 
     mSocket = socket;
+    // Bound how long a client can hold this thread without sending
+    // its request.
+    mSocket.setSoTimeout(30000);
     mWriter = new BufferedOutputStream(mSocket.getOutputStream());
     mReader = mSocket.getInputStream();
-    mData = Arrays.copyOf(data, data.length);
+    mData = data == null ? new byte[0] : Arrays.copyOf(data, data.length);
     mContentType = contentType;
   }
 
@@ -70,9 +73,14 @@ public class ServerThread extends Thread
     }
     finally{
       try{
-        mWriter.flush();
-        mWriter.close();
-        mReader.close();
+        if(mWriter != null){
+          mWriter.flush();
+          mWriter.close();
+        }
+        if(mReader != null)
+          mReader.close();
+        if(mSocket != null)
+          mSocket.close();
       }
       catch(IOException e){
         System.errorLogging(e);

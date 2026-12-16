@@ -3,23 +3,28 @@
     xmlns:tools="http://schemas.android.com/tools"
     package="org.csploit.android">
 
+    <!-- Permiso propio para broadcasts internos: solo esta app (misma firma)
+         puede enviar/recibir broadcasts internos (ver InternalBroadcasts). -->
+    <permission
+        android:name="org.csploit.android.permission.INTERNAL"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="org.csploit.android.permission.INTERNAL" />
+
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.ACCESS_SUPERUSER" />
-    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="18" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="replace"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
 
     <application
         android:name=".CSploitApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/AppTheme"
@@ -33,7 +38,8 @@
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize"
             android:label="@string/title_activity_main"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -49,99 +55,131 @@
         <!-- suppress AndroidDomInspection -->
         <service
             android:name=".services.UpdateService"
-            android:enabled="true" />
+            android:enabled="true"
+            android:exported="false" />
 
         <service
             android:name=".core.MultiAttackService"
-            android:enabled="true" />
+            android:enabled="true"
+            android:exported="false" />
 
         <activity
             android:name=".WifiScannerActivity"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".SettingsActivity"
             android:theme="@style/Theme.AppCompat.Light"
 
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".gui.DirectoryPicker"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".gui.MsfPreferences"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".gui.Console"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".ActionActivity"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.RouterPwn"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.Traceroute"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.PortScanner"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.Inspector"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.Sessions"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.ExploitFinder"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.mitm.MITM"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.mitm.Sniffer"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.mitm.PasswordSniffer"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.mitm.DNSSpoofing"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.mitm.hijacker.Hijacker"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.mitm.hijacker.HijackerWebView"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.LoginCracker"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".plugins.PacketForger"
             android:configChanges="orientation|screenSize"
-            android:label="@string/title_activity_main" />
+            android:label="@string/title_activity_main"
+            android:exported="false" />
         <activity
             android:name=".gui.FileEdit"
             android:label="@string/title_activity_main"
-            android:parentActivityName=".plugins.mitm.PasswordSniffer" >
+            android:parentActivityName=".plugins.mitm.PasswordSniffer"
+            android:exported="false">
         </activity>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="org.csploit.android.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

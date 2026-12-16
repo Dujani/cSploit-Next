@@ -378,7 +378,7 @@ public class RequestParser
       try {
         cookie = new HttpCookie(cookieName, cookieValue);
        } catch (IllegalArgumentException e){
-         Logger.error("Invalid cookie. name=" + cookieName + ":" + cookieValue);
+         Logger.error("Invalid cookie. name=" + cookieName);
          continue;
        }
 

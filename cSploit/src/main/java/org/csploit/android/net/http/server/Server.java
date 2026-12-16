@@ -24,22 +24,71 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionHandler;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import org.csploit.android.core.System;
 import org.csploit.android.core.Logger;
 
 public class Server implements Runnable
 {
-  private static final int BACKLOG = 255;
+  private static final int BACKLOG = 50;
   private static final int MAX_FILE_SIZE = 10 * 1024 * 1024;
+  private static final int CLIENT_TIMEOUT_MS = 30000;
 
   private InetAddress mAddress = null;
   private int mPort = System.HTTP_SERVER_PORT;
-  private boolean mRunning = false;
-  private ServerSocket mSocket = null;
+  private volatile boolean mRunning = false;
+  private volatile ServerSocket mSocket = null;
+  private volatile ThreadPoolExecutor mPool = null;
   private String mResourcePath = null;
   private String mResourceContentType = null;
   private byte[] mResourceData = null;
+
+  // Carries the accepted socket so the pool's rejection handler (and
+  // stop(), for still-queued tasks) can close it instead of leaking it.
+  private class ClientTask implements Runnable{
+    private final Socket mClient;
+
+    ClientTask(Socket client){
+      mClient = client;
+    }
+
+    void closeClient(){
+      try{
+        mClient.close();
+      } catch(IOException e){
+
+      }
+    }
+
+    @Override
+    public void run(){
+      try{
+        new ServerThread(mClient, mResourceData, mResourceContentType).run();
+      } catch(Exception e){
+        closeClient();
+      }
+    }
+  }
+
+  private static ThreadPoolExecutor newClientPool(){
+    ThreadPoolExecutor pool = new ThreadPoolExecutor(
+      4, 16, 60L, TimeUnit.SECONDS,
+      new ArrayBlockingQueue<Runnable>(64),
+      new RejectedExecutionHandler(){
+        @Override
+        public void rejectedExecution(Runnable task, ThreadPoolExecutor executor){
+          if(task instanceof ClientTask)
+            ((ClientTask) task).closeClient();
+        }
+      });
+    pool.allowCoreThreadTimeOut(true);
+    return pool;
+  }
 
   public Server(InetAddress address, int port, String resourcePath, String resourceContentType) throws IOException{
     mAddress = address;
@@ -63,29 +112,54 @@ public class Server implements Runnable
   }
 
   public void setResource(String path, String contentType) throws IOException {
-    mResourcePath = path;
-    mResourceContentType = contentType;
+    // preload resource data; check the size before opening/reading it
+    File file = new File(path);
 
-    // preload resource data
-    File file = new File(mResourcePath);
-    FileInputStream is = new FileInputStream(file);
+    if(!file.isFile())
+      throw new IOException("Resource file does not exist: " + path);
+
     long size = file.length();
-    int offset = 0,
-      read = 0;
 
     if(size > MAX_FILE_SIZE)
       throw new IOException("Max allowed file size is " + MAX_FILE_SIZE + " bytes.");
 
-    mResourceData = new byte[(int) size];
+    byte[] data = new byte[(int) size];
+    FileInputStream is = null;
 
-    while(offset < size && (read = is.read(mResourceData, offset, (int) (size - offset))) >= 0){
-      offset += read;
+    try{
+      is = new FileInputStream(file);
+
+      int offset = 0,
+        read = 0;
+
+      while(offset < size && (read = is.read(data, offset, (int) (size - offset))) >= 0){
+        if(read == 0)
+          break;
+        offset += read;
+      }
+
+      if(offset < size)
+        throw new IOException("Could not completely read file " + file.getName() + " .");
+
+      // The file grew between length() and the read: refuse the extra data
+      // instead of silently serving a truncated resource.
+      if(is.read() != -1)
+        throw new IOException("Resource file changed size while reading: " + path);
+    }
+    finally{
+      if(is != null){
+        try{
+          is.close();
+        } catch(IOException e){
+
+        }
+      }
     }
 
-    if(offset < size)
-      throw new IOException("Could not completely read file " + file.getName() + " .");
-
-    is.close();
+    // Only publish the new resource once it was read completely.
+    mResourcePath = path;
+    mResourceContentType = contentType;
+    mResourceData = data;
   }
 
   public String getResourceURL(){
@@ -95,6 +169,8 @@ public class Server implements Runnable
   public void stop(){
     Logger.debug("Stopping server ...");
 
+    mRunning = false;
+
     try{
       if(mSocket != null)
         mSocket.close();
@@ -102,8 +178,20 @@ public class Server implements Runnable
 
     }
 
-    mRunning = false;
     mSocket = null;
+
+    ThreadPoolExecutor pool = mPool;
+    mPool = null;
+
+    if(pool != null){
+      // Queued clients will never run: close their sockets. Running
+      // tasks are bounded by the client socket timeout.
+      List<Runnable> pending = pool.shutdownNow();
+      for(Runnable task : pending){
+        if(task instanceof ClientTask)
+          ((ClientTask) task).closeClient();
+      }
+    }
   }
 
   public void run(){
@@ -112,17 +200,38 @@ public class Server implements Runnable
       if(mSocket == null)
         mSocket = new ServerSocket(mPort, BACKLOG, mAddress);
 
+      if(mPool == null || mPool.isShutdown())
+        mPool = newClientPool();
+
+      ThreadPoolExecutor pool = mPool;
+
       Logger.debug("Server started on " + mAddress + ":" + mPort);
 
       mRunning = true;
 
-      while(mRunning){
+      while(mRunning && mSocket != null){
+        Socket client = null;
         try{
-          Socket client = mSocket.accept();
+          client = mSocket.accept();
+          client.setSoTimeout(CLIENT_TIMEOUT_MS);
 
-          new ServerThread(client, mResourceData, mResourceContentType).start();
+          pool.execute(new ClientTask(client));
+          // The pool/task owns the socket now (the rejection handler
+          // closes it if the task is refused).
+          client = null;
         }
-        catch(IOException e){
+        catch(Exception e){
+          if(client != null){
+            try{
+              client.close();
+            } catch(IOException ignored){
+
+            }
+          }
+
+          if(!mRunning || mSocket == null || mSocket.isClosed())
+            break;
+
           System.errorLogging(e);
         }
       }

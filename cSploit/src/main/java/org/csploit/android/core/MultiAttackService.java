@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import androidx.core.app.NotificationCompat;
 
+import org.csploit.android.MainActivity;
 import org.csploit.android.R;
 import org.csploit.android.net.Network;
 import org.csploit.android.net.Target;
@@ -220,10 +221,15 @@ public class MultiAttackService extends IntentService {
     };
     mContentIntent = null;
     // register our receiver
-    registerReceiver(mReceiver,new IntentFilter(NOTIFICATION_CANCELLED));
+    InternalBroadcasts.register(this, mReceiver, new IntentFilter(NOTIFICATION_CANCELLED));
     // set common notification actions
-    mBuilder.setDeleteIntent(PendingIntent.getBroadcast(this, CANCEL_CODE, new Intent(NOTIFICATION_CANCELLED), 0));
-    mBuilder.setContentIntent(PendingIntent.getActivity(this, 0, new Intent(), 0));
+    Intent cancelIntent = new Intent(NOTIFICATION_CANCELLED);
+    cancelIntent.setPackage(getPackageName());
+    mBuilder.setDeleteIntent(PendingIntent.getBroadcast(this, CANCEL_CODE, cancelIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+    mBuilder.setContentIntent(PendingIntent.getActivity(this, 0,
+            new Intent(this, MainActivity.class),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
   }
 
   /**
@@ -236,10 +242,15 @@ public class MultiAttackService extends IntentService {
       mNotificationManager.cancel(NOTIFICATION_ID);
     } else {
       Logger.debug("assign '"+mContentIntent.toString()+"'to notification");
-      mBuilder.setContentIntent(PendingIntent.getActivity(this, CLICK_CODE, mContentIntent, 0))
+      if (mContentIntent.getComponent() == null)
+        mContentIntent.setPackage(getPackageName());
+      mBuilder.setContentIntent(PendingIntent.getActivity(this, CLICK_CODE, mContentIntent,
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
               .setProgress(0,0,false)
               .setAutoCancel(true)
-              .setDeleteIntent(PendingIntent.getActivity(this, 0, new Intent(), 0))
+              .setDeleteIntent(PendingIntent.getActivity(this, 0,
+                      new Intent(this, MainActivity.class),
+                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
               .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
       mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
     }

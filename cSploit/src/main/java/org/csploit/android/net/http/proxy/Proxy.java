@@ -25,22 +25,75 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionHandler;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import org.csploit.android.core.Profiler;
 import org.csploit.android.core.System;
 
 public class Proxy implements Runnable{
   private static final String TAG = "HTTP.PROXY";
-  private static final int BACKLOG = 255;
+  private static final int BACKLOG = 50;
+  private static final int CLIENT_TIMEOUT_MS = 30000;
 
   private InetAddress mAddress = null;
   private int mPort = System.HTTP_PROXY_PORT;
-  private boolean mRunning = false;
-  private ServerSocket mSocket = null;
+  private volatile boolean mRunning = false;
+  private volatile ServerSocket mSocket = null;
+  private volatile ThreadPoolExecutor mPool = null;
   private OnRequestListener mRequestListener = null;
   private ArrayList<ProxyFilter> mFilters = null;
   private String mHostRedirect = null;
   private int mPortRedirect = 80;
+
+  // Carries the accepted socket so the pool's rejection handler (and
+  // stop(), for still-queued tasks) can close it instead of leaking it.
+  private class ClientTask implements Runnable{
+    private final Socket mClient;
+
+    ClientTask(Socket client){
+      mClient = client;
+    }
+
+    void closeClient(){
+      try{
+        mClient.close();
+      } catch(IOException e){
+
+      }
+    }
+
+    @Override
+    public void run(){
+      try{
+        new ProxyThread(mClient, mRequestListener, mFilters,
+          mHostRedirect, mPortRedirect).run();
+      } catch(Exception e){
+        // ProxyThread could not even be set up: do not leak the socket.
+        // (On the normal path it owns the socket, possibly handing the
+        // response stream off to a StreamThread.)
+        closeClient();
+      }
+    }
+  }
+
+  private static ThreadPoolExecutor newClientPool(){
+    ThreadPoolExecutor pool = new ThreadPoolExecutor(
+      4, 16, 60L, TimeUnit.SECONDS,
+      new ArrayBlockingQueue<Runnable>(64),
+      new RejectedExecutionHandler(){
+        @Override
+        public void rejectedExecution(Runnable task, ThreadPoolExecutor executor){
+          if(task instanceof ClientTask)
+            ((ClientTask) task).closeClient();
+        }
+      });
+    pool.allowCoreThreadTimeOut(true);
+    return pool;
+  }
 
   public interface ProxyFilter{
     String onDataReceived(String headers, String data);
@@ -84,6 +137,8 @@ public class Proxy implements Runnable{
   public void stop(){
     Log.d(TAG, "Stopping proxy ...");
 
+    mRunning = false;
+
     try{
       if(mSocket != null)
         mSocket.close();
@@ -91,8 +146,20 @@ public class Proxy implements Runnable{
 
     }
 
-    mRunning = false;
     mSocket = null;
+
+    ThreadPoolExecutor pool = mPool;
+    mPool = null;
+
+    if(pool != null){
+      // Queued clients will never run: close their sockets. Running
+      // tasks are bounded by the client socket timeout.
+      List<Runnable> pending = pool.shutdownNow();
+      for(Runnable task : pending){
+        if(task instanceof ClientTask)
+          ((ClientTask) task).closeClient();
+      }
+    }
   }
 
   public void run(){
@@ -101,21 +168,40 @@ public class Proxy implements Runnable{
       if(mSocket == null)
         mSocket = new ServerSocket(mPort, BACKLOG, mAddress);
 
+      if(mPool == null || mPool.isShutdown())
+        mPool = newClientPool();
+
+      ThreadPoolExecutor pool = mPool;
+
       Log.d(TAG, "Proxy started on " + mAddress + ":" + mPort);
 
       mRunning = true;
 
       while(mRunning && mSocket != null){
+        Socket client = null;
         try{
           Profiler.instance().profile("client spawn");
 
-          Socket client = mSocket.accept();
+          client = mSocket.accept();
+          client.setSoTimeout(CLIENT_TIMEOUT_MS);
 
-          new ProxyThread(client, mRequestListener, mFilters, mHostRedirect, mPortRedirect).start();
+          pool.execute(new ClientTask(client));
+          // The pool/task owns the socket now (the rejection handler
+          // closes it if the task is refused).
+          client = null;
 
           Profiler.instance().profile("client spawn");
         } catch(Exception e){
+          if(client != null){
+            try{
+              client.close();
+            } catch(IOException ignored){
 
+            }
+          }
+
+          if(!mRunning || mSocket == null || mSocket.isClosed())
+            break;
         }
       }
 

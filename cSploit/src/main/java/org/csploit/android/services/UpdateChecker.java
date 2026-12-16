@@ -56,7 +56,7 @@ public class UpdateChecker extends Thread
     if(update != null)
       intent.putExtra(UpdateService.UPDATE, update);
 
-    mContext.sendBroadcast(intent);
+    InternalBroadcasts.send(mContext, intent);
   }
 
   private void send(String msg) {

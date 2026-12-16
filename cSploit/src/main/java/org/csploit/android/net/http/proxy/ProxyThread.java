@@ -63,6 +63,10 @@ public class ProxyThread extends Thread
     super("ProxyThread");
 
     mSocket = socket;
+    // Bound how long a client can hold this thread without sending its
+    // request. (The response path reads from the server socket, not this
+    // one, so streaming is not cut by this timeout.)
+    mSocket.setSoTimeout(30000);
     mWriter = null;
     mReader = mSocket.getInputStream();
     mRequestListener = listener;
@@ -73,6 +77,9 @@ public class ProxyThread extends Thread
   }
 
   public void run(){
+    // True once the response stream has been handed to a StreamThread,
+    // which then owns (and closes) the client writer and server reader.
+    boolean handedOff = false;
 
     try{
       // Apache's default header limit is 8KB.
@@ -226,6 +233,8 @@ public class ProxyThread extends Thread
               }
             });
 
+            handedOff = true;
+
             Profiler.instance().emit();
           }
         }
@@ -235,5 +244,30 @@ public class ProxyThread extends Thread
       }
     }
     catch(IOException e){ }
+    finally{
+      if(!handedOff){
+        // No StreamThread took over: close everything we opened instead
+        // of leaking the client (and possibly server) socket.
+        try{
+          if(mWriter != null)
+            mWriter.close();
+        } catch(IOException e){ }
+
+        try{
+          if(mReader != null)
+            mReader.close();
+        } catch(IOException e){ }
+
+        try{
+          if(mSocket != null)
+            mSocket.close();
+        } catch(IOException e){ }
+
+        try{
+          if(mServer != null)
+            mServer.close();
+        } catch(IOException e){ }
+      }
+    }
   }
 }

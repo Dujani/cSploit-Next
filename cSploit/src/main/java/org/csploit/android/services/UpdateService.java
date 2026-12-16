@@ -31,14 +31,17 @@ import org.apache.commons.compress.archivers.ArchiveEntry;
 import org.apache.commons.compress.archivers.ArchiveInputStream;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream;
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream;
 import org.apache.commons.compress.utils.CountingInputStream;
 import org.apache.commons.compress.utils.IOUtils;
+import org.csploit.android.MainActivity;
 import org.csploit.android.R;
 import org.csploit.android.core.*;
+import org.csploit.android.net.GitHubParser;
 import org.csploit.android.update.CoreUpdate;
 import org.csploit.android.update.MsfUpdate;
 import org.csploit.android.update.Update;
@@ -77,6 +80,26 @@ public class UpdateService extends IntentService
   private static final int DOWNLOAD_COMPLETE_CODE = 1;
   private static final int CANCEL_CODE = 2;
   private static final String NOTIFICATION_CANCELLED = "org.csploit.android.services.UpdateService.CANCELLED";
+
+  // Fase 1: permiso signature para los broadcasts internos. Se usa el
+  // literal a propósito: el helper/manifest que lo define puede venir de
+  // otro frente y este código no debe depender de él.
+  private static final String INTERNAL_PERMISSION = "org.csploit.android.permission.INTERNAL";
+
+  // Fase 1: límites duros de descarga y extracción.
+  private static final int MAX_REDIRECTS = 5;
+  private static final int CONNECT_TIMEOUT_MS = 15000;
+  private static final int READ_TIMEOUT_MS = 60000;
+  private static final long MAX_DOWNLOAD_BYTES = 1024L * 1024L * 1024L;        // 1 GiB
+  private static final int MAX_ARCHIVE_ENTRIES = 20000;
+  private static final long MAX_EXTRACTED_BYTES = 2L * 1024L * 1024L * 1024L;   // 2 GiB
+
+  /** Archivo de actualización rechazado por peligroso (Fase 1). */
+  private static class UnsafeArchiveException extends IOException {
+    UnsafeArchiveException(String message) {
+      super(message);
+    }
+  }
 
   private boolean
           mRunning                    = false;
@@ -130,7 +153,10 @@ public class UpdateService extends IntentService
   private void sendError(int message) {
     Intent i = new Intent(ERROR);
     i.putExtra(MESSAGE, message);
-    sendBroadcast(i);
+    // Fase 1: broadcast solo para esta app y solo para quien tenga el
+    // permiso signature interno; nunca un broadcast implícito abierto.
+    i.setPackage(getPackageName());
+    sendBroadcast(i, INTERNAL_PERMISSION);
   }
 
   /**
@@ -139,7 +165,8 @@ public class UpdateService extends IntentService
   private void sendDone() {
     Intent i = new Intent(DONE);
     i.putExtra(UPDATE, mCurrentTask);
-    sendBroadcast(i);
+    i.setPackage(getPackageName());
+    sendBroadcast(i, INTERNAL_PERMISSION);
   }
 
   /**
@@ -153,6 +180,158 @@ public class UpdateService extends IntentService
       sb.append(String.format("%02x", b));
     }
     return sb.toString();
+  }
+
+  // ------------------------------------------------------------------
+  // Fase 1: validación de rutas y entradas de archivo (anti zip/tar-slip)
+  // ------------------------------------------------------------------
+
+  private static boolean isInsideDirectory(String canonicalDir, String canonicalPath) {
+    String prefix = canonicalDir.endsWith(File.separator)
+            ? canonicalDir : canonicalDir + File.separator;
+    return canonicalPath.equals(canonicalDir) || canonicalPath.startsWith(prefix);
+  }
+
+  /**
+   * Valida el nombre crudo de una entrada: rechaza nombres absolutos,
+   * unidades tipo "C:", barras invertidas, caracteres de control y
+   * cualquier segmento "..". Debe llamarse sobre el nombre original y
+   * también sobre el nombre resultante tras aplicar skipRoot.
+   */
+  private static void validateEntryName(String name) throws UnsafeArchiveException {
+    if (name == null || name.length() == 0)
+      throw new UnsafeArchiveException("archive entry with empty name");
+    if (name.startsWith("/") || name.startsWith("\\")
+            || (name.length() >= 2 && name.charAt(1) == ':'
+                && ((name.charAt(0) >= 'A' && name.charAt(0) <= 'Z')
+                    || (name.charAt(0) >= 'a' && name.charAt(0) <= 'z'))))
+      throw new UnsafeArchiveException("archive entry with absolute name: '" + name + "'");
+    for (int i = 0; i < name.length(); i++) {
+      char c = name.charAt(i);
+      if (c < 0x20 || c == 0x7F || c == '\\')
+        throw new UnsafeArchiveException("archive entry with illegal character in name: '" + name + "'");
+    }
+    String[] segments = name.split("/");
+    for (String segment : segments) {
+      if (segment.equals(".."))
+        throw new UnsafeArchiveException("archive entry escapes destination: '" + name + "'");
+    }
+  }
+
+  /**
+   * Rechaza enlaces simbólicos y duros: en tar por su tipo de entrada y
+   * en zip por el modo Unix almacenado (0120000 = symlink). Extraerlos
+   * como archivos normales o seguirlos permitiría escribir fuera del
+   * directorio destino con entradas posteriores.
+   */
+  private static void validateEntryType(ArchiveEntry entry) throws UnsafeArchiveException {
+    if (entry instanceof TarArchiveEntry) {
+      TarArchiveEntry tarEntry = (TarArchiveEntry) entry;
+      if (tarEntry.isSymbolicLink() || tarEntry.isLink())
+        throw new UnsafeArchiveException(
+                "archive contains a symbolic/hard link entry: '" + entry.getName() + "'");
+    } else if (entry instanceof ZipArchiveEntry) {
+      int unixMode = ((ZipArchiveEntry) entry).getUnixMode();
+      if ((unixMode & 0170000) == 0120000)
+        throw new UnsafeArchiveException(
+                "archive contains a symbolic link entry: '" + entry.getName() + "'");
+    }
+  }
+
+  /**
+   * Resuelve el destino de una entrada dentro de {@code canonicalOutputDir}
+   * (ya canonicalizado) y garantiza que:
+   *  - el destino canonicalizado queda dentro del directorio de salida, y
+   *  - ningún componente ya existente del destino (ni el propio archivo ni
+   *    un directorio padre por debajo de la salida) es un enlace
+   *    simbólico, aunque apunte dentro: no se siguen symlinks previos.
+   *
+   * La detección de symlink compara, componente a componente desde la
+   * raíz canonicalizada, la ruta canonicalizada con la absoluta: si
+   * difieren, ese componente es un enlace (también si está roto).
+   * minSdk 14 impide usar java.nio.file.Files.isSymbolicLink (API 26).
+   */
+  private static File resolveEntryDestination(File canonicalOutputDir, String relativeName)
+          throws IOException {
+    File current = canonicalOutputDir;
+    String[] segments = relativeName.split("/");
+    for (String segment : segments) {
+      if (segment.length() == 0 || segment.equals("."))
+        continue;
+      current = new File(current, segment);
+      if (!current.getCanonicalPath().equals(current.getAbsolutePath()))
+        throw new UnsafeArchiveException(
+                "destination path contains a symbolic link: '" + current.getAbsolutePath() + "'");
+    }
+    File destination = new File(canonicalOutputDir, relativeName);
+    if (!isInsideDirectory(canonicalOutputDir.getPath(), destination.getCanonicalPath()))
+      throw new UnsafeArchiveException(
+              "archive entry escapes destination directory: '" + relativeName + "'");
+    return destination;
+  }
+
+  /**
+   * Canonicaliza el directorio de salida y rechaza que el propio
+   * directorio sea un enlace simbólico preexistente. Los ancestros por
+   * encima de él sí pueden ser enlaces del sistema (p. ej. /data/data ->
+   * /data/user/0 en Android antiguo): por eso se compara contra el padre
+   * ya canonicalizado y no contra la ruta absoluta original.
+   */
+  private static File canonicalOutputDirectory(String outputDir) throws IOException {
+    if (outputDir == null || outputDir.length() == 0
+            || outputDir.contains("/../") || outputDir.endsWith("/..")
+            || outputDir.equals(".."))
+      throw new UnsafeArchiveException("invalid output directory: '" + outputDir + "'");
+    File absolute = new File(outputDir).getAbsoluteFile();
+    File parent = absolute.getParentFile();
+    if (parent != null) {
+      File expected = new File(parent.getCanonicalFile(), absolute.getName());
+      if (!absolute.getCanonicalPath().equals(expected.getPath()))
+        throw new UnsafeArchiveException(
+                "output directory is a symbolic link: '" + outputDir + "'");
+    }
+    return absolute.getCanonicalFile();
+  }
+
+  /**
+   * true si el último componente de la ruta es un enlace simbólico
+   * (también roto), comparando su ruta canonicalizada con la esperada
+   * bajo el padre ya canonicalizado. Sin java.nio.file por minSdk 14.
+   */
+  private static boolean isSymbolicLink(File file) throws IOException {
+    File absolute = file.getAbsoluteFile();
+    File parent = absolute.getParentFile();
+    if (parent == null)
+      return false;
+    File expected = new File(parent.getCanonicalFile(), absolute.getName());
+    return !absolute.getCanonicalPath().equals(expected.getPath());
+  }
+
+  /**
+   * Fase 1: Update.path lo construyen las subclases de Update como
+   * System.getStoragePath() + "/" + nombre (nombre fijo salvo en
+   * ApkUpdate, donde interpola la versión). Aun así se exige que la ruta
+   * canonicalizada quede bajo storagePath o bajo filesDir/cacheDir
+   * propios, para que una versión/nombre con ".." o un symlink
+   * preexistente no desvíe la lectura/escritura fuera de esas raíces.
+   */
+  private boolean isAllowedLocalPath(File file) throws IOException {
+    String canonicalPath = file.getCanonicalPath();
+    String[] roots = new String[] {
+            System.getStoragePath(),
+            getFilesDir() != null ? getFilesDir().getAbsolutePath() : null,
+            getCacheDir() != null ? getCacheDir().getAbsolutePath() : null
+    };
+    for (String root : roots) {
+      if (root == null || root.length() == 0)
+        continue;
+      String canonicalRoot = new File(root).getCanonicalPath();
+      String prefix = canonicalRoot.endsWith(File.separator)
+              ? canonicalRoot : canonicalRoot + File.separator;
+      if (canonicalPath.startsWith(prefix))
+        return true;
+    }
+    return false;
   }
 
   /**
@@ -259,10 +438,15 @@ public class UpdateService extends IntentService
       }
     };
     // register our receiver
-    registerReceiver(mReceiver,new IntentFilter(NOTIFICATION_CANCELLED));
+    InternalBroadcasts.register(this, mReceiver, new IntentFilter(NOTIFICATION_CANCELLED));
     // set common notification actions
-    mBuilder.setDeleteIntent(PendingIntent.getBroadcast(this, CANCEL_CODE, new Intent(NOTIFICATION_CANCELLED), 0));
-    mBuilder.setContentIntent(PendingIntent.getActivity(this, 0, new Intent(), 0));
+    Intent cancelIntent = new Intent(NOTIFICATION_CANCELLED);
+    cancelIntent.setPackage(getPackageName());
+    mBuilder.setDeleteIntent(PendingIntent.getBroadcast(this, CANCEL_CODE, cancelIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+    mBuilder.setContentIntent(PendingIntent.getActivity(this, 0,
+            new Intent(this, MainActivity.class),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
   }
 
   /**
@@ -283,7 +467,8 @@ public class UpdateService extends IntentService
     } else {
       Logger.debug("assign '"+contentIntent.toString()+"' to notification");
      if(mBuilder!=null&&mNotificationManager!=null) {
-       mBuilder.setContentIntent(PendingIntent.getActivity(this, DOWNLOAD_COMPLETE_CODE, contentIntent, 0))
+       mBuilder.setContentIntent(PendingIntent.getActivity(this, DOWNLOAD_COMPLETE_CODE, contentIntent,
+               PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
                .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
        mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
      }
@@ -323,9 +508,18 @@ public class UpdateService extends IntentService
 
   /**
    * check if an archive is valid by reading it.
+   *
+   * Fase 1: además de consumir el archivo entero, se valida cada entrada
+   * (nombre sin absolutos ni "..", sin enlaces simbólicos/duros, límites
+   * de número de entradas y de bytes descomprimidos contados al leer) para
+   * no aceptar como bueno un archivo que la extracción rechazaría o que
+   * sería peligroso extraer. Un archivo peligroso se rechaza con
+   * IOException; uno corrupto, con KeyException como antes.
+   *
    * @throws RuntimeException if trying to run this with no archive
+   * @throws IOException if the archive contains unsafe entries or exceeds limits
    */
-  private void verifyArchiveIntegrity() throws RuntimeException, KeyException {
+  private void verifyArchiveIntegrity() throws RuntimeException, KeyException, IOException {
     File f;
     long total;
     short old_percentage,percentage;
@@ -339,13 +533,15 @@ public class UpdateService extends IntentService
     if(mCurrentTask==null||mCurrentTask.path==null)
       throw new RuntimeException("no archive to test");
 
-    mBuilder.setContentTitle(getString(R.string.checking))
-            .setSmallIcon(android.R.drawable.ic_popup_sync)
-            .setContentText("")
-            .setContentInfo("")
-            .setProgress(100, 0, true)
-            .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-    mNotificationManager.notify(NOTIFICATION_ID,mBuilder.build());
+    if(mBuilder!=null&&mNotificationManager!=null) {
+      mBuilder.setContentTitle(getString(R.string.checking))
+              .setSmallIcon(android.R.drawable.ic_popup_sync)
+              .setContentText("")
+              .setContentInfo("")
+              .setProgress(100, 0, true)
+              .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+      mNotificationManager.notify(NOTIFICATION_ID,mBuilder.build());
+    }
 
     f = new File(mCurrentTask.path);
     try {
@@ -357,42 +553,81 @@ public class UpdateService extends IntentService
     try {
       is = openArchiveStream(counter);
       ArchiveEntry entry;
-      buffer = new byte[2048];
+      int entryCount = 0;
+      long extractedBytes = 0;
+      int read;
+      buffer = new byte[8192];
       total = f.length();
       old_percentage = -1;
       rootDirectory = null;
 
-      // consume the archive
+      // consume and validate the whole archive, entry by entry
       while (mRunning && (entry = is.getNextEntry()) != null) {
-        if(!mCurrentTask.skipRoot) continue;
+        entryCount++;
+        if(entryCount > MAX_ARCHIVE_ENTRIES)
+          throw new UnsafeArchiveException(
+                  "archive has more than " + MAX_ARCHIVE_ENTRIES + " entries");
 
         String name = entry.getName();
+        validateEntryType(entry);
+        // "." / "./" es la entrada raíz habitual de tar: no es un destino.
+        if(!name.equals(".") && !name.equals("./")) {
+          validateEntryName(name);
 
-        if(rootDirectory == null) {
-          if(name.contains("/")) {
-            rootDirectory = name.substring(0, name.indexOf('/'));
-          } else if(entry.isDirectory()) {
-            rootDirectory = name;
-          } else {
-            throw new IOException(String.format("archive '%s' contains files under it's root", mCurrentTask.path));
+          String relativeName = name.replaceFirst("^\\./", "");
+          if(mCurrentTask.skipRoot) {
+            if(rootDirectory == null) {
+              if(relativeName.contains("/")) {
+                rootDirectory = relativeName.substring(0, relativeName.indexOf('/'));
+              } else if(entry.isDirectory()) {
+                rootDirectory = relativeName;
+              } else {
+                throw new UnsafeArchiveException(String.format(
+                        "archive '%s' contains files under it's root", mCurrentTask.path));
+              }
+            } else if(!relativeName.equals(rootDirectory)
+                    && !relativeName.startsWith(rootDirectory + "/")) {
+              throw new UnsafeArchiveException(
+                      "multiple directories found in the archive root");
+            }
+            if(relativeName.contains("/"))
+              relativeName = relativeName.substring(relativeName.indexOf('/') + 1);
+            else if(entry.isDirectory())
+              relativeName = "";
+            // el nombre tras skipRoot también debe ser seguro por sí solo
+            if(relativeName.length() > 0)
+              validateEntryName(relativeName);
           }
-        } else {
-          if(!name.startsWith(rootDirectory)) {
-            throw new IOException("multiple directories found in the archive root");
+        }
+
+        if(entry.getSize() > MAX_EXTRACTED_BYTES - extractedBytes)
+          throw new UnsafeArchiveException(
+                  "archive decompressed size exceeds " + MAX_EXTRACTED_BYTES + " bytes");
+
+        // leer la entrada entera contando bytes reales, no el tamaño
+        // declarado: un tamaño mentiroso no debe saltarse el límite.
+        while (mRunning && (read = is.read(buffer)) != -1) {
+          if (read == 0)
+            continue;
+          extractedBytes += read;
+          if(extractedBytes > MAX_EXTRACTED_BYTES)
+            throw new UnsafeArchiveException(
+                    "archive decompressed size exceeds " + MAX_EXTRACTED_BYTES + " bytes");
+          if(total > 0 && mBuilder!=null && mNotificationManager!=null) {
+            percentage = (short) (((double) counter.getBytesRead() / total) * 100);
+            if (percentage != old_percentage) {
+              mBuilder.setProgress(100, percentage, false)
+                      .setContentInfo(percentage + "%")
+                      .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+              mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
+              old_percentage = percentage;
+            }
           }
         }
       }
-
-      while (mRunning && is.read(buffer) > 0) {
-        percentage = (short) (((double) counter.getBytesRead() / total) * 100);
-        if (percentage != old_percentage) {
-          mBuilder.setProgress(100, percentage, false)
-                  .setContentInfo(percentage + "%")
-                  .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-          mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
-          old_percentage = percentage;
-        }
-      }
+    } catch (UnsafeArchiveException e) {
+      // archivo peligroso: se rechaza tal cual, no como "corrupto"
+      throw e;
     } catch (IOException e) {
       throw new KeyException("corrupted archive: "+e.getMessage());
     } finally {
@@ -423,6 +658,9 @@ public class UpdateService extends IntentService
     File file = null;
     InputStream reader = null;
     boolean exitForError = true;
+    // Fase 1: solo se borra en el finally un archivo cuya ruta ya se
+    // validó como propia; rechazar una ruta ajena no debe borrarla.
+    boolean mayDeleteLocalFile = false;
 
     if(mCurrentTask.path==null)
       return false;
@@ -435,6 +673,16 @@ public class UpdateService extends IntentService
       long read_counter,total;
 
       file = new File(mCurrentTask.path);
+
+      // Fase 1: la ruta canonicalizada debe quedar bajo storagePath o
+      // bajo filesDir/cacheDir; fuera de ahí se rechaza sin tocarla.
+      if(!isAllowedLocalPath(file)) {
+        exitForError = false;
+        throw new SecurityException(String.format(
+                "local update file outside allowed directories: '%s'", mCurrentTask.path));
+      }
+      mayDeleteLocalFile = true;
+
       buffer = new byte[4096];
       total= file.length();
       read_counter=0;
@@ -443,15 +691,22 @@ public class UpdateService extends IntentService
       if(!file.exists() || !file.isFile())
         return false;
 
+      // Fase 1: no reutilizar un enlace simbólico preexistente; la
+      // descarga legítima crea siempre un archivo regular.
+      if(isSymbolicLink(file))
+        throw new SecurityException(String.format(
+                "local update file is a symbolic link: '%s'", mCurrentTask.path));
+
       if(!file.canWrite() || !file.canRead()) {
-        read = -1;
-        try {
-          read = System.getTools().raw.run(String.format("chmod 777 '%s'", mCurrentTask.path));
-        } catch ( Exception e) {
-          System.errorLogging(e);
-        }
-        if(read!=0)
-          throw new SecurityException(String.format("bad file permissions for '%s', chmod returned: %d", mCurrentTask.path, read));
+        // Fase 1: nada de "chmod 777" vía shell root. Solo se intenta
+        // dar lectura/escritura al propietario; si no basta, se falla.
+        //noinspection ResultOfMethodCallIgnored
+        file.setReadable(true, true);
+        //noinspection ResultOfMethodCallIgnored
+        file.setWritable(true, true);
+        if(!file.canWrite() || !file.canRead())
+          throw new SecurityException(String.format(
+                  "bad file permissions for '%s'", mCurrentTask.path));
       }
 
       if(mCurrentTask.md5!=null || mCurrentTask.sha1!=null) {
@@ -497,6 +752,15 @@ public class UpdateService extends IntentService
       } else if (mCurrentTask.archiver != null) {
         verifyArchiveIntegrity();
       }
+      // Fase 1 (riesgo residual asumido, no romper la actualización):
+      // sin checksum se sigue reutilizando un archivo ya presente, que
+      // por defecto vive en el almacenamiento externo compartido
+      // (storagePath), donde otra app podría haberlo pre-plantado. La
+      // validación de integridad/extracción limita el daño de un archivo
+      // peligroso, pero no autentica su origen (en el caso APK ni
+      // siquiera hay archivo que validar). La corrección completa es de
+      // una fase posterior: descargar a filesDir/cacheDir privados o
+      // exigir checksum/firma antes de reutilizar.
       Logger.info(String.format("file already exists: '%s'", mCurrentTask.path));
       mBuilder.setSmallIcon(android.R.drawable.stat_sys_download_done)
               .setContentTitle(getString(R.string.update_available))
@@ -506,7 +770,7 @@ public class UpdateService extends IntentService
       exitForError=false;
       return true;
     } finally {
-      if(exitForError&&file!=null&&file.exists()&&!file.delete())
+      if(exitForError&&mayDeleteLocalFile&&file!=null&&file.exists()&&!file.delete())
         Logger.error(String.format("cannot delete local file '%s'", mCurrentTask.path));
       try {
         if(reader!=null)
@@ -520,8 +784,16 @@ public class UpdateService extends IntentService
   /**
    * download mCurrentTask.url to mCurrentTask.path
    *
+   * Fase 1: solo https y hosts GitHub permitidos (misma regla que
+   * GitHubParser.isAllowedDownloadUrl) en la URL inicial y en cada
+   * redirección, seguidas a mano con un máximo de 5; timeouts de
+   * conexión/lectura; límite de 1 GiB contando bytes realmente
+   * recibidos; el código de respuesta se comprueba antes de crear el
+   * archivo destino. En los logs solo van host y nombre de archivo,
+   * nunca la URL completa (puede llevar tokens de descarga firmados).
+   *
    * @throws KeyException when MD5 or SHA1 sum fails
-   * @throws IOException when IOError occurs
+   * @throws IOException when IOError occurs or the URL/redirect is not allowed
    * @throws NoSuchAlgorithmException when required digest algorithm is not available
    * @throws CancellationException when user cancelled the download via notification
    */
@@ -534,6 +806,8 @@ public class UpdateService extends IntentService
     InputStream reader = null;
     HttpURLConnection connection = null;
     boolean exitForError = true;
+    // Fase 1: no borrar en el finally una ruta que no se validó como propia.
+    boolean mayDeleteFile = false;
 
     try
     {
@@ -541,6 +815,7 @@ public class UpdateService extends IntentService
       URL url;
       byte[] buffer;
       int read;
+      int responseCode;
       short percentage,previous_percentage;
       long downloaded,total;
 
@@ -556,25 +831,85 @@ public class UpdateService extends IntentService
       buffer = new byte[4096];
       file = new File(mCurrentTask.path);
 
-      if(file.exists()&&file.isFile())
-        //noinspection ResultOfMethodCallIgnored
-        file.delete();
+      // Fase 1: el destino canonicalizado debe quedar bajo storagePath
+      // o bajo filesDir/cacheDir, igual que en haveLocalFile().
+      if(!isAllowedLocalPath(file)) {
+        exitForError = false;
+        throw new SecurityException(String.format(
+                "download destination outside allowed directories: '%s'", mCurrentTask.path));
+      }
+      mayDeleteFile = true;
 
-      HttpURLConnection.setFollowRedirects(true);
-      url = new URL(mCurrentTask.url);
-      connection = (HttpURLConnection) url.openConnection();
+      try {
+        url = new URL(mCurrentTask.url);
+      } catch (IOException e) {
+        throw new IOException("invalid download URL");
+      }
+      if(!GitHubParser.isAllowedDownloadUrl(url))
+        throw new IOException("download URL not allowed (host: " + url.getHost() + ")");
 
-      connection.connect();
+      // Seguir redirecciones a mano validando cada Location: el
+      // seguimiento automático de HttpURLConnection aceptaría bajar a
+      // http o saltar a cualquier host.
+      responseCode = -1;
+      for(int redirect = 0; ; redirect++) {
+        connection = (HttpURLConnection) url.openConnection();
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        connection.setReadTimeout(READ_TIMEOUT_MS);
+
+        responseCode = connection.getResponseCode();
+
+        if(responseCode == 301 || responseCode == 302 || responseCode == 303
+                || responseCode == 307 || responseCode == 308) {
+          if(redirect >= MAX_REDIRECTS)
+            throw new IOException("too many redirects downloading '" + file.getName()
+                    + "' from " + url.getHost());
+          String location = connection.getHeaderField("Location");
+          connection.disconnect();
+          connection = null;
+          if(location == null || location.length() == 0)
+            throw new IOException("redirect without Location downloading '"
+                    + file.getName() + "' from " + url.getHost());
+          URL next = new URL(url, location);
+          if(!GitHubParser.isAllowedDownloadUrl(next))
+            throw new IOException("redirect to not allowed URL (host: "
+                    + next.getHost() + ")");
+          url = next;
+          continue;
+        }
+        break;
+      }
+
+      // Comprobar la respuesta antes de abrir/crear el archivo destino.
+      if(responseCode != 200)
+        throw new IOException(String.format("cannot download '%s' from %s: responseCode: %d",
+                file.getName(), url.getHost(), responseCode));
+
+      total = connection.getContentLength();
+      if(total > MAX_DOWNLOAD_BYTES)
+        throw new IOException("download of '" + file.getName() + "' exceeds "
+                + MAX_DOWNLOAD_BYTES + " bytes");
+
+      // Borrar cualquier archivo o enlace preexistente sin seguirlo:
+      // File.delete() sobre un symlink borra el enlace, no el destino.
+      if(file.exists() || isSymbolicLink(file)) {
+        if(!file.delete())
+          throw new IOException(String.format(
+                  "cannot delete existing file '%s'", mCurrentTask.path));
+      }
+      File parent = file.getParentFile();
+      if(parent != null && !parent.exists() && !parent.mkdirs())
+        throw new IOException(String.format(
+                "cannot create directory '%s'", parent.getAbsolutePath()));
+      if(!isAllowedLocalPath(file)) {
+        exitForError = false;
+        throw new SecurityException(String.format(
+                "download destination outside allowed directories: '%s'", mCurrentTask.path));
+      }
 
       writer = new FileOutputStream(file);
       reader = connection.getInputStream();
-
-      total = connection.getContentLength();
-      read = connection.getResponseCode();
-
-      if(read!=200)
-        throw new IOException(String.format("cannot download '%s': responseCode: %d",
-                mCurrentTask.url, read));
 
       downloaded=0;
       previous_percentage=-1;
@@ -583,18 +918,21 @@ public class UpdateService extends IntentService
               .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
       mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
 
-      Logger.info(String.format("downloading '%s' to '%s'", mCurrentTask.url, mCurrentTask.path));
+      Logger.info(String.format("downloading '%s' from %s to '%s'",
+              file.getName(), url.getHost(), mCurrentTask.path));
 
       while( mRunning && (read = reader.read(buffer)) != -1 ) {
+        downloaded += read;
+        if(downloaded > MAX_DOWNLOAD_BYTES)
+          throw new IOException("download of '" + file.getName() + "' exceeds "
+                  + MAX_DOWNLOAD_BYTES + " bytes");
         writer.write(buffer, 0, read);
         if(md5!=null)
           md5.update(buffer, 0, read);
         if(sha1!=null)
           sha1.update(buffer, 0, read);
 
-        if(total>=0) {
-          downloaded += read;
-
+        if(total>0) {
           percentage = (short) (((double) downloaded / total) * 100);
 
           if (percentage != previous_percentage) {
@@ -609,6 +947,10 @@ public class UpdateService extends IntentService
 
       if(!mRunning)
         throw new CancellationException("download cancelled");
+
+      writer.flush();
+      writer.close();
+      writer = null;
 
       Logger.info("download finished successfully");
 
@@ -625,7 +967,7 @@ public class UpdateService extends IntentService
       exitForError=false;
 
     } finally {
-      if(exitForError&&file!=null&&file.exists()&&!file.delete())
+      if(exitForError&&mayDeleteFile&&file!=null&&file.exists()&&!file.delete())
           Logger.error(String.format("cannot delete file '%s'", mCurrentTask.path));
       try {
         if(writer!=null)
@@ -643,7 +985,16 @@ public class UpdateService extends IntentService
   /**
    * extract an archive into a directory
    *
-   * @throws IOException if some I/O error occurs
+   * Fase 1 (anti zip/tar-slip): el directorio destino se canonicaliza y
+   * cada entrada debe quedar dentro de él tras canonicalizarla; se
+   * rechazan nombres absolutos y con ".." (también tras skipRoot),
+   * enlaces simbólicos/duros del archivo y symlinks ya existentes en el
+   * destino o en un padre por debajo de la salida. Límites: 20000
+   * entradas y 2 GiB descomprimidos contando los bytes realmente
+   * escritos; superarlos aborta con IOException. Se crean los
+   * directorios padre que falten.
+   *
+   * @throws IOException if some I/O error occurs or the archive is unsafe
    * @throws java.util.concurrent.CancellationException if task is cancelled by user
    * @throws java.lang.InterruptedException when the the running thread get cancelled.
    */
@@ -653,13 +1004,16 @@ public class UpdateService extends IntentService
     CountingInputStream counter;
     OutputStream outputStream = null;
     File f,inFile;
+    File canonicalOutputDir;
     File[] list;
     String name;
     String envPath;
     final StringBuffer sb = new StringBuffer();
     int mode;
     int count;
+    int entryCount;
     long total;
+    long extractedBytes;
     boolean isTar, r,w,x, isElf, isScript;
     short percentage,old_percentage;
     Child which;
@@ -691,14 +1045,27 @@ public class UpdateService extends IntentService
         });
       }
 
+      // Fase 1: destino canonicalizado y sin ser él mismo un symlink.
+      canonicalOutputDir = canonicalOutputDirectory(mCurrentTask.outputDir);
+      if (!canonicalOutputDir.exists()) {
+        if (!canonicalOutputDir.mkdirs())
+          throw new IOException(String.format(
+                  "Couldn't create directory '%s'.", canonicalOutputDir.getAbsolutePath()));
+      } else if (!canonicalOutputDir.isDirectory()) {
+        throw new IOException(String.format(
+                "output path is not a directory: '%s'", mCurrentTask.outputDir));
+      }
+
       inFile = new File(mCurrentTask.path);
       total = inFile.length();
       counter = new CountingInputStream(new FileInputStream(inFile));
       is = openArchiveStream(counter);
       isTar = mCurrentTask.archiver.equals(archiveAlgorithm.tar);
       old_percentage = -1;
+      entryCount = 0;
+      extractedBytes = 0;
 
-      f = new File(mCurrentTask.outputDir);
+      f = canonicalOutputDir;
       if (f.exists() && f.isDirectory() && (list = f.listFiles()) != null && list.length > 2)
         wipe();
 
@@ -710,7 +1077,22 @@ public class UpdateService extends IntentService
       }
 
       while (mRunning && (entry = is.getNextEntry()) != null) {
-        name = entry.getName().replaceFirst("^\\./?", "");
+        entryCount++;
+        if (entryCount > MAX_ARCHIVE_ENTRIES)
+          throw new UnsafeArchiveException(
+                  "archive has more than " + MAX_ARCHIVE_ENTRIES + " entries");
+
+        validateEntryType(entry);
+
+        String rawName = entry.getName();
+        // "." / "./" es la entrada raíz habitual de tar: no es un destino.
+        if (rawName.equals(".") || rawName.equals("./"))
+          continue;
+        validateEntryName(rawName);
+
+        name = rawName.replaceFirst("^\\./", "");
+        if (name.length() == 0)
+          continue;
 
         if (mCurrentTask.skipRoot) {
           if(name.contains("/"))
@@ -718,20 +1100,44 @@ public class UpdateService extends IntentService
           else if(entry.isDirectory())
             continue;
         }
+        if (name.length() == 0)
+          continue;
 
-        f = new File(mCurrentTask.outputDir, name);
+        // el nombre tras skipRoot también debe ser seguro por sí solo
+        validateEntryName(name);
+
+        f = resolveEntryDestination(canonicalOutputDir, name);
 
         isElf = isScript = false;
 
         if (entry.isDirectory()) {
-          if (!f.exists()) {
-            if (!f.mkdirs()) {
-              throw new IOException(String.format("Couldn't create directory '%s'.", f.getAbsolutePath()));
-            }
+          if (f.exists()) {
+            if (!f.isDirectory())
+              throw new UnsafeArchiveException(String.format(
+                      "archive directory entry over existing file: '%s'", name));
+          } else if (!f.mkdirs()) {
+            throw new IOException(String.format("Couldn't create directory '%s'.", f.getAbsolutePath()));
           }
+          // revalidar tras crear: ningún componente puede ser un symlink
+          f = resolveEntryDestination(canonicalOutputDir, name);
         } else {
           byte[] buffer = null;
           byte[] writeMe = null;
+
+          if (entry.getSize() > MAX_EXTRACTED_BYTES - extractedBytes)
+            throw new UnsafeArchiveException(
+                    "archive decompressed size exceeds " + MAX_EXTRACTED_BYTES + " bytes");
+
+          // crear directorios padre que el archivo no traiga como entradas
+          File parent = f.getParentFile();
+          if (parent != null && !parent.exists() && !parent.mkdirs())
+            throw new IOException(String.format(
+                    "Couldn't create directory '%s'.", parent.getAbsolutePath()));
+          // revalidar tras crear los padres y antes de abrir el destino
+          f = resolveEntryDestination(canonicalOutputDir, name);
+          if (f.isDirectory())
+            throw new UnsafeArchiveException(String.format(
+                    "archive file entry over existing directory: '%s'", name));
 
           outputStream = new FileOutputStream(f);
 
@@ -757,6 +1163,11 @@ public class UpdateService extends IntentService
               while (mRunning && (count = is.read(buffer)) >= 0 &&
                       (newline = Arrays.binarySearch(buffer, 0, count, (byte) 0x0A)) < 0) {
                 firstLine.write(buffer, 0, count);
+                // Fase 1: la primera línea se carga en memoria; acotarla
+                // para que un script sin saltos de línea no la agote.
+                if (firstLine.size() > 1024 * 1024)
+                  throw new UnsafeArchiveException(
+                          "script first line too long in entry: '" + name + "'");
               }
 
               if (!mRunning) {
@@ -780,21 +1191,41 @@ public class UpdateService extends IntentService
           }
 
           if(writeMe != null) {
+            extractedBytes += writeMe.length;
+            if (extractedBytes > MAX_EXTRACTED_BYTES)
+              throw new UnsafeArchiveException(
+                      "archive decompressed size exceeds " + MAX_EXTRACTED_BYTES + " bytes");
             outputStream.write(writeMe);
           }
 
-          IOUtils.copy(is, outputStream);
+          // copia contando bytes realmente escritos, no el tamaño
+          // declarado por la entrada
+          byte[] copyBuffer = new byte[8192];
+          int read;
+          while (mRunning && (read = is.read(copyBuffer)) != -1) {
+            if (read == 0)
+              continue;
+            extractedBytes += read;
+            if (extractedBytes > MAX_EXTRACTED_BYTES)
+              throw new UnsafeArchiveException(
+                      "archive decompressed size exceeds " + MAX_EXTRACTED_BYTES + " bytes");
+            outputStream.write(copyBuffer, 0, read);
+          }
+          if (!mRunning)
+            throw new CancellationException("extraction cancelled.");
 
           outputStream.close();
           outputStream = null;
 
-          percentage = (short) (((double) counter.getBytesRead() / total) * 100);
-          if (percentage != old_percentage) {
-            mBuilder.setProgress(100, percentage, false)
-                    .setContentInfo(percentage + "%")
-                    .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-            mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
-            old_percentage = percentage;
+          if (total > 0) {
+            percentage = (short) (((double) counter.getBytesRead() / total) * 100);
+            if (percentage != old_percentage) {
+              mBuilder.setProgress(100, percentage, false)
+                      .setContentInfo(percentage + "%")
+                      .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+              mNotificationManager.notify(NOTIFICATION_ID, mBuilder.build());
+              old_percentage = percentage;
+            }
           }
         }
         // Zip does not store file permissions.
@@ -828,8 +1259,12 @@ public class UpdateService extends IntentService
 
       Logger.info("extraction completed");
 
-      f = new File(mCurrentTask.outputDir, ".nomedia");
-      if (f.createNewFile())
+      if (!canonicalOutputDir.exists())
+        //noinspection ResultOfMethodCallIgnored
+        canonicalOutputDir.mkdirs();
+      // sin seguir un posible symlink preexistente llamado .nomedia
+      f = resolveEntryDestination(canonicalOutputDir, ".nomedia");
+      if (!f.exists() && f.createNewFile())
         Logger.info(".nomedia created");
 
       mBuilder.setContentInfo("")
@@ -922,7 +1357,9 @@ public class UpdateService extends IntentService
     }
 
     try {
-        f = new File(mCurrentTask.outputDir, "VERSION");
+        // Fase 1: no seguir un posible symlink preexistente llamado VERSION
+        f = resolveEntryDestination(
+                canonicalOutputDirectory(mCurrentTask.outputDir), "VERSION");
         fos = new FileOutputStream(f);
         fos.write(mCurrentTask.version.getBytes());
     } catch (Exception e) {

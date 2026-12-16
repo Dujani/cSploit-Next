@@ -28,6 +28,7 @@ import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.core.content.ContextCompat;
@@ -49,6 +50,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import org.csploit.android.core.Child;
+import org.csploit.android.core.InternalBroadcasts;
 import org.csploit.android.core.Client;
 import org.csploit.android.core.CrashReporter;
 import org.csploit.android.core.Logger;
@@ -91,6 +93,7 @@ import org.csploit.android.update.MsfUpdate;
 import org.csploit.android.update.RubyUpdate;
 import org.csploit.android.update.Update;
 
+import java.io.File;
 import java.io.IOException;
 import java.net.NoRouteToHostException;
 import java.util.ArrayList;
@@ -629,7 +632,7 @@ public class MainFragment extends Fragment {
             new UpdateChecker(getActivity()).start();
             mIsUpdateDownloading = true;
         } else {
-            getActivity().sendBroadcast(new Intent(UPDATE_NOT_AVAILABLE));
+            InternalBroadcasts.send(getActivity(), new Intent(UPDATE_NOT_AVAILABLE));
             mIsUpdateDownloading = false;
         }
     }
@@ -1088,38 +1091,138 @@ public class MainFragment extends Fragment {
             return mFilter;
         }
 
+        /** Escapa una ruta para incluirla entre comillas simples en shell. */
+        private String shellQuote(String path) {
+            return "'" + path.replace("'", "'\''") + "'";
+        }
+
+        /** true si la ruta canonica es raiz, home o raiz de almacenamiento. */
+        private boolean isForbiddenRoot(Context context, File dir) {
+            String path = dir.getPath();
+            if (dir.getParent() == null || "/".equals(path)
+                    || "/sdcard".equals(path) || "/storage".equals(path)
+                    || "/storage/emulated".equals(path)
+                    || "/storage/emulated/0".equals(path))
+                return true;
+            try {
+                String home = java.lang.System.getProperty("user.home");
+                if (home != null && path.equals(new File(home).getCanonicalPath()))
+                    return true;
+                if (path.equals(Environment.getExternalStorageDirectory().getCanonicalPath()))
+                    return true;
+                if (context != null) {
+                    File files = context.getFilesDir();
+                    if (files != null) {
+                        if (path.equals(files.getCanonicalPath()))
+                            return true;
+                        File appHome = files.getParentFile();
+                        if (appHome != null && path.equals(appHome.getCanonicalPath()))
+                            return true;
+                    }
+                    File cache = context.getCacheDir();
+                    if (cache != null && path.equals(cache.getCanonicalPath()))
+                        return true;
+                }
+            } catch (IOException e) {
+                return true;
+            }
+            return false;
+        }
+
+        /**
+         * Valida una ruta pedida por extra: solo se acepta un directorio cuyo
+         * nombre sea ruby o msf, que no sea raiz/home/storage y que contenga
+         * marcadores de instalacion (VERSION, Gemfile.lock/Gemfile o lib/).
+         * Devuelve la ruta canonica o null si hay que ignorarla.
+         */
+        private String validateWipeDir(Context context, String requested) {
+            if (requested == null || requested.trim().isEmpty())
+                return null;
+            try {
+                File dir = new File(requested).getCanonicalFile();
+                String name = dir.getName();
+                if (!"ruby".equals(name) && !"msf".equals(name))
+                    return null;
+                if (isForbiddenRoot(context, dir))
+                    return null;
+                boolean hasMarker = new File(dir, "VERSION").exists()
+                        || new File(dir, "Gemfile.lock").exists()
+                        || new File(dir, "Gemfile").exists()
+                        || new File(dir, "lib").isDirectory();
+                if (!hasMarker)
+                    return null;
+                return dir.getPath();
+            } catch (IOException e) {
+                return null;
+            }
+        }
+
         @Override
-        public void onReceive(Context context, Intent intent) {
+        public void onReceive(final Context context, Intent intent) {
 
-            if (intent.getAction().equals(SettingsFragment.SETTINGS_WIPE_START)) {
-                try {
-                    String path;
+            if (!SettingsFragment.SETTINGS_WIPE_START.equals(intent.getAction()))
+                return;
 
-                    if (intent.hasExtra(SettingsFragment.SETTINGS_WIPE_DIR)) {
-                        path = intent.getStringExtra(SettingsFragment.SETTINGS_WIPE_DIR);
-                    } else {
-                        path = System.getRubyPath() + "' '" + System.getMsfPath();
+            try {
+                final java.util.List<String> targets = new ArrayList<String>();
+
+                if (intent.hasExtra(SettingsFragment.SETTINGS_WIPE_DIR)) {
+                    String validated = validateWipeDir(context,
+                            intent.getStringExtra(SettingsFragment.SETTINGS_WIPE_DIR));
+                    if (validated == null) {
+                        // Ruta arbitraria/no reconocida: ignorar y avisar fin.
+                        Logger.warning("wipe request ignored: unrecognized directory");
+                        InternalBroadcasts.send(context,
+                                new Intent(SettingsFragment.SETTINGS_WIPE_DONE));
+                        return;
+                    }
+                    targets.add(validated);
+                } else {
+                    // Sin extra: ruby + msf actuales, como antes, pero con
+                    // comando construido de forma segura.
+                    String[] current = new String[]{
+                            System.getRubyPath(), System.getMsfPath()};
+                    for (String path : current) {
+                        if (path == null || path.trim().isEmpty())
+                            continue;
+                        File dir = new File(path).getCanonicalFile();
+                        if (!isForbiddenRoot(context, dir))
+                            targets.add(dir.getPath());
+                    }
+                }
+
+                if (targets.isEmpty()) {
+                    InternalBroadcasts.send(context,
+                            new Intent(SettingsFragment.SETTINGS_WIPE_DONE));
+                    return;
+                }
+
+                StringBuilder cmd = new StringBuilder("rm -rf");
+                for (String target : targets)
+                    cmd.append(' ').append(shellQuote(target));
+
+                StopRPCServer();
+                System.getTools().raw.async(cmd.toString(), new Child.EventReceiver() {
+                    @Override
+                    public void onEnd(int exitCode) {
+                        InternalBroadcasts.send(context,
+                                new Intent(SettingsFragment.SETTINGS_WIPE_DONE));
                     }
 
-                    StopRPCServer();
-                    System.getTools().raw.async("rm -rf '" + path + "'", new Child.EventReceiver() {
-                        @Override
-                        public void onEnd(int exitCode) {
-                            getActivity().sendBroadcast(new Intent(SettingsFragment.SETTINGS_WIPE_DONE));
-                        }
+                    @Override
+                    public void onDeath(int signal) {
+                        InternalBroadcasts.send(context,
+                                new Intent(SettingsFragment.SETTINGS_WIPE_DONE));
+                    }
 
-                        @Override
-                        public void onDeath(int signal) {
-                            getActivity().sendBroadcast(new Intent(SettingsFragment.SETTINGS_WIPE_DONE));
-                        }
-
-                        @Override
-                        public void onEvent(Event e) {
-                        }
-                    });
-                } catch (Exception e) {
-                    System.errorLogging(e);
-                }
+                    @Override
+                    public void onEvent(Event e) {
+                    }
+                });
+            } catch (Exception e) {
+                System.errorLogging(e);
+                InternalBroadcasts.send(context,
+                        new Intent(SettingsFragment.SETTINGS_WIPE_DONE));
             }
         }
     }

@@ -72,6 +72,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.io.Reader;
 import java.io.StringWriter;
 import java.io.Writer;
 import java.net.InetAddress;
@@ -792,16 +793,125 @@ public class System {
     return files;
   }
 
+  private static final long MAX_SESSION_FILE_SIZE = 10L * 1024 * 1024;
+  private static final int MAX_SESSION_TARGETS = 4096;
+  private static final int MAX_SESSION_LINE_LENGTH = 8192;
+  private static final long MAX_SESSION_DECOMPRESSED_CHARS = 32L * 1024 * 1024;
+  private static final Pattern SESSION_NAME_PATTERN =
+    Pattern.compile("^[A-Za-z0-9._-]{1,64}$");
+
+  /**
+   * BufferedReader that refuses over-long lines and unbounded decompressed
+   * input, so a crafted (gzip) session file cannot exhaust memory with a
+   * single huge line or a decompression bomb. The cap is enforced while
+   * reading, before the line is fully allocated.
+   */
+  public static class LimitedLineReader extends BufferedReader {
+    private final int mMaxLineLength;
+    private final long mMaxTotalChars;
+    private long mTotalChars = 0;
+
+    public LimitedLineReader(Reader in, int maxLineLength, long maxTotalChars) {
+      super(in);
+      mMaxLineLength = maxLineLength;
+      mMaxTotalChars = maxTotalChars;
+    }
+
+    @Override
+    public String readLine() throws IOException {
+      StringBuilder builder = new StringBuilder();
+      int c;
+      boolean any = false;
+
+      while ((c = read()) != -1) {
+        any = true;
+
+        if (++mTotalChars > mMaxTotalChars)
+          throw new IOException("Session file exceeds the maximum decompressed size of "
+            + mMaxTotalChars + " characters.");
+
+        if (c == '\n')
+          break;
+
+        if (c == '\r') {
+          // Consume a following '\n' if present, push back anything else.
+          mark(1);
+          int next = read();
+          if (next != '\n' && next != -1)
+            reset();
+          break;
+        }
+
+        builder.append((char) c);
+
+        if (builder.length() > mMaxLineLength)
+          throw new IOException("Session file line exceeds the maximum length of "
+            + mMaxLineLength + " characters.");
+      }
+
+      return any ? builder.toString() : null;
+    }
+  }
+
+  public static LimitedLineReader newSessionReader(Reader in) {
+    return new LimitedLineReader(in, MAX_SESSION_LINE_LENGTH,
+      MAX_SESSION_DECOMPRESSED_CHARS);
+  }
+
+  /**
+   * Resolves a user-supplied session name to a file directly inside the
+   * storage directory. The name (without the extension, which is appended
+   * here and may already be present on input, as when loading from the
+   * file listing) must be a plain basename: 1-64 letters, digits, '.',
+   * '_' or '-', not starting or ending with '.', and without "..", '/' or
+   * '\'. The canonical path is verified to be a direct child of the
+   * canonical storage directory, which also defeats symlinks pointing out.
+   */
+  public static File resolveSessionFile(String name, String extension) throws IOException {
+    if (mStoragePath == null || mStoragePath.isEmpty())
+      throw new IOException("Storage path is not configured.");
+
+    if (name == null)
+      throw new IOException("Invalid session name: name is missing.");
+
+    String base = name.trim();
+    String suffix = extension == null ? "" : extension;
+
+    if (!suffix.isEmpty() && base.endsWith(suffix))
+      base = base.substring(0, base.length() - suffix.length());
+
+    if (base.contains("/") || base.contains("\\") || base.contains("..")
+        || base.startsWith(".") || base.endsWith(".")
+        || !SESSION_NAME_PATTERN.matcher(base).matches())
+      throw new IOException("Invalid session name: '" + name
+        + "'. Use 1-64 letters, digits, '.', '_' or '-', without path separators.");
+
+    File storage = new File(mStoragePath).getCanonicalFile();
+    File file = new File(storage, base + suffix).getCanonicalFile();
+
+    if (!storage.equals(file.getParentFile()))
+      throw new IOException("Invalid session name: '" + name
+        + "' resolves outside the storage directory.");
+
+    return file;
+  }
+
   public static String saveSession(String sessionName) throws IOException {
+    File file = resolveSessionFile(sessionName, ".dss");
     StringBuilder builder = new StringBuilder();
-    String filename = mStoragePath + '/' + sessionName + ".dss",
-            session;
+    String session;
 
     builder.append(SESSION_MAGIC + "\n");
 
-    // skip the network target
+    // skip the network target; count what is actually written
     synchronized (mTargets) {
-      builder.append(mTargets.size() - 1).append("\n");
+      int count = 0;
+      for (Target target : mTargets) {
+        if (target.getType() != Target.Type.NETWORK)
+          count++;
+      }
+
+      builder.append(count).append("\n");
       for (Target target : mTargets) {
         if (target.getType() != Target.Type.NETWORK)
           target.serialize(builder);
@@ -810,14 +920,14 @@ public class System {
 
     session = builder.toString();
 
-    FileOutputStream ostream = new FileOutputStream(filename);
-    GZIPOutputStream gzip = new GZIPOutputStream(ostream);
+    try (GZIPOutputStream gzip =
+           new GZIPOutputStream(new FileOutputStream(file))) {
+      gzip.write(session.getBytes());
+    }
 
-    gzip.write(session.getBytes());
-
-    gzip.close();
-
-    mSessionName = sessionName;
+    String filename = file.getPath();
+    mSessionName = file.getName().substring(0,
+      file.getName().length() - ".dss".length());
 
     return filename;
   }
@@ -841,41 +951,63 @@ public class System {
   }
 
   public static void loadSession(String filename) throws Exception {
-    File file = new File(mStoragePath + '/' + filename);
+    File file = resolveSessionFile(filename, ".dss");
 
-    if (file.exists() && file.length() > 0) {
-      BufferedReader reader = new BufferedReader(new InputStreamReader(new GZIPInputStream(new FileInputStream(file))));
-      String line;
-
-      // begin decoding procedure
-      try {
-        line = reader.readLine();
-        if (line == null || !line.equals(SESSION_MAGIC))
-          throw new Exception("Not a cSploit session file.");
-
-        reset();
-
-        // read targets
-        int targets = Integer.parseInt(reader.readLine());
-
-        synchronized (mTargets) {
-          for (int i = 0; i < targets; i++) {
-            Target target = new Target(reader);
-            mTargets.add(target);
-          }
-        }
-
-        reader.close();
-
-      } catch (Exception e) {
-        reset();
-        reader.close();
-        throw e;
-      } finally {
-        notifyTargetListChanged();
-      }
-    } else
+    if (!file.isFile() || file.length() == 0)
       throw new Exception(filename + " does not exists or is empty.");
+
+    if (file.length() > MAX_SESSION_FILE_SIZE)
+      throw new Exception(filename + " exceeds the maximum session file size of "
+        + MAX_SESSION_FILE_SIZE + " bytes.");
+
+    BufferedReader reader = null;
+
+    // begin decoding procedure
+    try {
+      reader = newSessionReader(new InputStreamReader(
+        new GZIPInputStream(new FileInputStream(file))));
+
+      String line = reader.readLine();
+      if (line == null || !line.equals(SESSION_MAGIC))
+        throw new Exception("Not a cSploit session file.");
+
+      String countLine = reader.readLine();
+      if (countLine == null)
+        throw new Exception("Truncated session file: missing target count.");
+
+      int targets;
+      try {
+        targets = Integer.parseInt(countLine.trim());
+      } catch (NumberFormatException e) {
+        throw new Exception("Invalid session file: target count is not a number: '"
+          + countLine + "'.");
+      }
+
+      if (targets < 0 || targets > MAX_SESSION_TARGETS)
+        throw new Exception("Invalid session file: target count " + targets
+          + " is outside the allowed range 0.." + MAX_SESSION_TARGETS + ".");
+
+      reset();
+
+      synchronized (mTargets) {
+        for (int i = 0; i < targets; i++) {
+          Target target = new Target(reader);
+          mTargets.add(target);
+        }
+      }
+    } catch (Exception e) {
+      reset();
+      throw e;
+    } finally {
+      if (reader != null) {
+        try {
+          reader.close();
+        } catch (IOException e) {
+          // nothing useful to do while already finishing the load
+        }
+      }
+      notifyTargetListChanged();
+    }
   }
 
   public synchronized static ToolBox getTools() {

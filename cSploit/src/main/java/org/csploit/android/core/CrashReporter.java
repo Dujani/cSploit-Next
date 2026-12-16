@@ -1,43 +1,26 @@
 package org.csploit.android.core;
 
-import org.acra.ACRA;
-import org.acra.ErrorReporter;
-import org.csploit.android.tools.Logcat;
-
 /**
- * report crashes to cSploit crash store
+ * Antes reportaba crashes a un servidor ACRA con credenciales fijas.
+ * ACRA ya no se inicializa (sin sender HTTP), asi que esto es un no-op
+ * seguro: solo deja constancia local en el log, sin red ni credenciales.
+ * Se conserva la API para los llamantes existentes.
  */
 public class CrashReporter {
 
-  private static void notifyNativeError(final ErrorReporter reporter, Throwable error) {
-    try {
-      Child process = System.getTools().logcat.async(new Logcat.LibcReceiver() {
-        @Override
-        public void onLogcat(String logcat) {
-          reporter.putCustomData("jniBacktrace", logcat);
-        }
-      });
-      reporter.putCustomData("coreVersion", System.getCoreVersion());
-      reporter.putCustomData("rubyVersion", System.getLocalRubyVersion());
-      reporter.putCustomData("msfVersion", System.getLocalMsfVersion());
-      ChildManager.wait(process);
-    } catch (ChildManager.ChildDiedException | InterruptedException | ChildManager.ChildNotStartedException e) {
-      reporter.putCustomData("coreVersion", System.getCoreVersion());
-      reporter.putCustomData("rubyVersion", System.getLocalRubyVersion());
-      reporter.putCustomData("msfVersion", System.getLocalMsfVersion());
-      Logger.error(e.getMessage());
-    }
-    reporter.handleException(error);
-  }
-
   public static void notifyChildCrashed(int childID, int signal) {
-    ErrorReporter reporter = ACRA.getErrorReporter();
-
-    reporter.putCustomData("childID", Integer.toString(childID));
-    notifyNativeError(reporter, new ChildManager.ChildDiedException(signal));
+    try {
+      Logger.error("child #" + childID + " crashed (signal " + signal + ")");
+    } catch (Exception ignored) {
+      // nunca debe tumbar al llamante
+    }
   }
 
   public static void notifyNativeLibraryCrash() {
-    notifyNativeError(ACRA.getErrorReporter(), new RuntimeException("JNI library crashed"));
+    try {
+      Logger.error("JNI library crashed");
+    } catch (Exception ignored) {
+      // nunca debe tumbar al llamante
+    }
   }
 }

@@ -38,6 +38,11 @@ import java.security.NoSuchAlgorithmException;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.CertificateException;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionHandler;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -47,7 +52,8 @@ import javax.net.ssl.SSLSocket;
 
 public class HTTPSRedirector implements Runnable
 {
-  private static final int BACKLOG = 255;
+  private static final int BACKLOG = 50;
+  private static final int CLIENT_TIMEOUT_MS = 30000;
 
   private static final String KEYSTORE_FILE = "csploit.p12";
   private static final String KEYSTORE_PASS = "1234";
@@ -55,8 +61,47 @@ public class HTTPSRedirector implements Runnable
   private Context mContext = null;
   private InetAddress mAddress = null;
   private int mPort = System.HTTPS_REDIR_PORT;
-  private boolean mRunning = false;
-  private SSLServerSocket mSocket = null;
+  private volatile boolean mRunning = false;
+  private volatile SSLServerSocket mSocket = null;
+  private volatile ThreadPoolExecutor mPool = null;
+
+  // Carries the accepted socket so the pool's rejection handler (and
+  // stop(), for still-queued tasks) can close it instead of leaking it.
+  private class ClientTask implements Runnable{
+    private final SSLSocket mClient;
+
+    ClientTask(SSLSocket client){
+      mClient = client;
+    }
+
+    void closeClient(){
+      try{
+        mClient.close();
+      } catch(IOException e){
+
+      }
+    }
+
+    @Override
+    public void run(){
+      handleClient(mClient);
+    }
+  }
+
+  private static ThreadPoolExecutor newClientPool(){
+    ThreadPoolExecutor pool = new ThreadPoolExecutor(
+      4, 16, 60L, TimeUnit.SECONDS,
+      new ArrayBlockingQueue<Runnable>(64),
+      new RejectedExecutionHandler(){
+        @Override
+        public void rejectedExecution(Runnable task, ThreadPoolExecutor executor){
+          if(task instanceof ClientTask)
+            ((ClientTask) task).closeClient();
+        }
+      });
+    pool.allowCoreThreadTimeOut(true);
+    return pool;
+  }
 
   public HTTPSRedirector(Context context, InetAddress address, int port) throws IOException, KeyStoreException, CertificateException, NoSuchAlgorithmException, UnrecoverableKeyException, KeyManagementException{
     mContext = context;
@@ -83,14 +128,111 @@ public class HTTPSRedirector implements Runnable
   public void stop(){
     Logger.debug("Stopping HTTPS redirector ...");
 
+    mRunning = false;
+
     try{
       if(mSocket != null)
         mSocket.close();
     }
     catch(IOException e){ }
 
-    mRunning = false;
     mSocket = null;
+
+    ThreadPoolExecutor pool = mPool;
+    mPool = null;
+
+    if(pool != null){
+      // Queued clients will never run: close their sockets. Running
+      // tasks are bounded by the client socket timeout.
+      List<Runnable> pending = pool.shutdownNow();
+      for(Runnable task : pending){
+        if(task instanceof ClientTask)
+          ((ClientTask) task).closeClient();
+      }
+    }
+  }
+
+  private void handleClient(SSLSocket client){
+    try{
+      String clientAddress = client.getInetAddress().getHostAddress();
+
+      Logger.debug("Incoming connection from " + clientAddress);
+
+      InputStream reader = client.getInputStream();
+
+      // Apache's default header limit is 8KB.
+      byte[] buffer = new byte[8192];
+      int read = 0;
+      String serverName = null;
+
+      // Read the header and rebuild it
+      if((read = reader.read(buffer, 0, 8192)) > 0){
+        ByteArrayInputStream byteArrayInputStream = new ByteArrayInputStream(buffer, 0, read);
+        BufferedReader bReader = new BufferedReader(new InputStreamReader(byteArrayInputStream));
+        StringBuilder builder = new StringBuilder();
+        String line = null;
+        ArrayList<String> headers = new ArrayList<String>();
+        boolean headersProcessed = false;
+
+        while((line = bReader.readLine()) != null){
+          if(headersProcessed == false){
+            headers.add(line);
+
+            // \r\n\r\n received ?
+            if(line.trim().isEmpty())
+              headersProcessed = true;
+
+            else if(line.indexOf(':') != -1){
+              String[] split = line.split(":", 2);
+              String header = split[0].trim(),
+                value = split[1].trim();
+
+              // Extract the real request target.
+              if(header.equals("Host"))
+                serverName = value;
+
+              if(header != null)
+                line = header + ": " + value;
+            }
+          }
+
+          // build the patched request
+          builder.append(line + "\n");
+        }
+
+
+        if(serverName != null){
+          BufferedOutputStream writer = new BufferedOutputStream(client.getOutputStream());
+
+          String request = builder.toString(),
+            url = RequestParser.getUrlFromRequest(serverName, request),
+            response = "HTTP/1.1 302 Found\n" +
+              "Location: " + url + "\n" +
+              "Connection: close\n\n";
+
+          CookieCleaner.getInstance().addCleaned(clientAddress, serverName);
+          HTTPSMonitor.getInstance().addURL(clientAddress, url);
+
+          Logger.warning("Redirecting " + clientAddress + " to " + url);
+
+          writer.write(response.getBytes());
+          writer.flush();
+
+          writer.close();
+        }
+      }
+
+      reader.close();
+    }
+    catch(Exception e){
+      System.errorLogging(e);
+    }
+    finally{
+      try{
+        client.close();
+      }
+      catch(IOException e){ }
+    }
   }
 
   @Override
@@ -101,94 +243,35 @@ public class HTTPSRedirector implements Runnable
       if(mSocket == null)
         mSocket = getSSLSocket();
 
+      if(mPool == null || mPool.isShutdown())
+        mPool = newClientPool();
+
+      ThreadPoolExecutor pool = mPool;
+
       mRunning = true;
 
       while(mRunning && mSocket != null){
+        SSLSocket client = null;
         try{
-          final SSLSocket client = (SSLSocket) mSocket.accept();
+          client = (SSLSocket) mSocket.accept();
+          client.setSoTimeout(CLIENT_TIMEOUT_MS);
 
-          new Thread(new Runnable(){
-            @Override
-            public void run(){
-              try{
-                String clientAddress = client.getInetAddress().getHostAddress();
-
-                Logger.debug("Incoming connection from " + clientAddress);
-
-                InputStream reader = client.getInputStream();
-
-                // Apache's default header limit is 8KB.
-                byte[] buffer = new byte[8192];
-                int read = 0;
-                String serverName = null;
-
-                // Read the header and rebuild it
-                if((read = reader.read(buffer, 0, 8192)) > 0){
-                  ByteArrayInputStream byteArrayInputStream = new ByteArrayInputStream(buffer, 0, read);
-                  BufferedReader bReader = new BufferedReader(new InputStreamReader(byteArrayInputStream));
-                  StringBuilder builder = new StringBuilder();
-                  String line = null;
-                  ArrayList<String> headers = new ArrayList<String>();
-                  boolean headersProcessed = false;
-
-                  while((line = bReader.readLine()) != null){
-                    if(headersProcessed == false){
-                      //FIXME: It had been modified, but it had not been used further. Is this a bug?
-                      headers.add(line);
-
-                      // \r\n\r\n received ?
-                      if(line.trim().isEmpty())
-                        headersProcessed = true;
-
-                      else if(line.indexOf(':') != -1){
-                        String[] split = line.split(":", 2);
-                        String header = split[0].trim(),
-                          value = split[1].trim();
-
-                        // Extract the real request target.
-                        if(header.equals("Host"))
-                          serverName = value;
-
-                        if(header != null)
-                          line = header + ": " + value;
-                      }
-                    }
-
-                    // build the patched request
-                    builder.append(line + "\n");
-                  }
-
-
-                  if(serverName != null){
-                    BufferedOutputStream writer = new BufferedOutputStream(client.getOutputStream());
-
-                    String request = builder.toString(),
-                      url = RequestParser.getUrlFromRequest(serverName, request),
-                      response = "HTTP/1.1 302 Found\n" +
-                        "Location: " + url + "\n" +
-                        "Connection: close\n\n";
-
-                    CookieCleaner.getInstance().addCleaned(clientAddress, serverName);
-                    HTTPSMonitor.getInstance().addURL(clientAddress, url);
-
-                    Logger.warning("Redirecting " + clientAddress + " to " + url);
-
-                    writer.write(response.getBytes());
-                    writer.flush();
-
-                    writer.close();
-                  }
-                }
-
-                reader.close();
-              }
-              catch(IOException e){
-                System.errorLogging(e);
-              }
-            }
-          }).start();
+          pool.execute(new ClientTask(client));
+          // The pool/task owns the socket now (the rejection handler
+          // closes it if the task is refused).
+          client = null;
         }
-        catch(Exception e){ }
+        catch(Exception e){
+          if(client != null){
+            try{
+              client.close();
+            }
+            catch(IOException ignored){ }
+          }
+
+          if(!mRunning || mSocket == null || mSocket.isClosed())
+            break;
+        }
       }
 
       Logger.debug("HTTPS redirector stopped.");

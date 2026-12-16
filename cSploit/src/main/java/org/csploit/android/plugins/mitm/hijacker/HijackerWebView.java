@@ -18,6 +18,7 @@
  */
 package org.csploit.android.plugins.mitm.hijacker;
 
+import android.annotation.TargetApi;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
@@ -37,6 +38,7 @@ import android.webkit.CookieSyncManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.ProgressBar;
@@ -46,6 +48,7 @@ import org.csploit.android.R;
 import org.csploit.android.core.System;
 
 import java.net.HttpCookie;
+import java.util.Locale;
 
 public class HijackerWebView extends AppCompatActivity {
   private static final String DEFAULT_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_7_5) AppleWebKit/537.4 (KHTML, like Gecko) Chrome/22.0.1229.94 Safari/537.4";
@@ -54,6 +57,80 @@ public class HijackerWebView extends AppCompatActivity {
   private WebView mWebView = null;
   private ProgressBar mProgressBar = null;
   private EditText mURLet = null;
+
+
+  /** Solo se permite navegar a http/https. */
+  private static boolean isHttpUrl(String url) {
+    if (url == null)
+      return false;
+    String lower = url.trim().toLowerCase(Locale.US);
+    return (lower.startsWith("http://") || lower.startsWith("https://"))
+            && lower.indexOf(' ') < 0;
+  }
+
+  /** Hostname o IPv4 valido, sin /, ?, @, espacios ni puerto. */
+  private static boolean isValidDomain(String domain) {
+    if (domain == null)
+      return false;
+    String d = domain.startsWith(".") ? domain.substring(1) : domain;
+    if (d.isEmpty() || d.length() > 253)
+      return false;
+    if (Patterns.IP_ADDRESS.matcher(d).matches())
+      return true;
+    return d.matches("(?i)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+");
+  }
+
+  private static String normalizeDomain(String domain) {
+    if (domain == null)
+      return null;
+    String d = domain.trim().toLowerCase(Locale.US);
+    if (d.startsWith("."))
+      d = d.substring(1);
+    return isValidDomain(d) ? d : null;
+  }
+
+  /** Carga manual desde la barra de URL: solo http/https. */
+  private void loadManualUrl(String raw) {
+    if (raw == null || mWebView == null)
+      return;
+    String url = raw.trim();
+    if (url.isEmpty() || url.indexOf(' ') >= 0)
+      return;
+    if (!isHttpUrl(url)) {
+      // Sin esquema se asume http; cualquier otro esquema
+      // (file:, javascript:, data:, intent:, content:...) se rechaza.
+      if (url.contains("://") || url.matches("(?i)^[a-z][a-z0-9+.-]*:.*"))
+        return;
+      url = "http://" + url;
+    }
+    String host = url.substring(url.indexOf("://") + 3);
+    int cut = host.length();
+    for (char c : new char[]{'/', '?', '#', ':'}) {
+      int i = host.indexOf(c);
+      if (i >= 0 && i < cut)
+        cut = i;
+    }
+    if (!isValidDomain(host.substring(0, cut)))
+      return;
+    mWebView.loadUrl(url);
+  }
+
+  /** Borra todas las cookies (antes de inyectar sesion y al destruir). */
+  private void clearCookies() {
+    try {
+      CookieManager cm = CookieManager.getInstance();
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+        cm.removeAllCookies(null);
+        cm.flush();
+      } else {
+        CookieSyncManager.createInstance(this);
+        cm.removeAllCookie();
+        CookieSyncManager.getInstance().sync();
+      }
+    } catch (Exception ignored) {
+      // limpiar cookies nunca debe tumbar la actividad
+    }
+  }
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -79,7 +156,11 @@ public class HijackerWebView extends AppCompatActivity {
     mSettings = mWebView.getSettings();
 
     mSettings.setJavaScriptEnabled(true);
-    mSettings.setJavaScriptCanOpenWindowsAutomatically(true);
+    mSettings.setJavaScriptCanOpenWindowsAutomatically(false);
+    mSettings.setAllowFileAccess(false);
+    mSettings.setAllowContentAccess(false);
+    mSettings.setAllowFileAccessFromFileURLs(false);
+    mSettings.setAllowUniversalAccessFromFileURLs(false);
     mSettings.setBuiltInZoomControls(true);
     mSettings.setAppCacheEnabled(false);
     mSettings.setUserAgentString(DEFAULT_USER_AGENT);
@@ -89,7 +170,7 @@ public class HijackerWebView extends AppCompatActivity {
       @Override
       public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
         if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_NEXT) {
-          mWebView.loadUrl(mURLet.getText().toString());
+          loadManualUrl(mURLet.getText().toString());
           InputMethodManager imm = (InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);
           imm.hideSoftInputFromWindow(mWebView.getWindowToken(), 0);
           mWebView.requestFocus();
@@ -104,7 +185,7 @@ public class HijackerWebView extends AppCompatActivity {
       public boolean onKey(View v, int keyCode, KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN
                 && event.getKeyCode() == KeyEvent.KEYCODE_ENTER) {
-          mWebView.loadUrl(mURLet.getText().toString());
+          loadManualUrl(mURLet.getText().toString());
           InputMethodManager imm = (InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);
           imm.hideSoftInputFromWindow(mWebView.getWindowToken(), 0);
           mWebView.requestFocus();
@@ -117,8 +198,22 @@ public class HijackerWebView extends AppCompatActivity {
     mWebView.setWebViewClient(new WebViewClient() {
       @Override
       public boolean shouldOverrideUrlLoading(WebView view, String url) {
-        view.loadUrl(url);
-        mURLet.setText(url);
+        if (isHttpUrl(url)) {
+          view.loadUrl(url);
+          mURLet.setText(url);
+        }
+        return true;
+      }
+
+      @TargetApi(Build.VERSION_CODES.LOLLIPOP)
+      @Override
+      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+        String url = request != null && request.getUrl() != null
+                ? request.getUrl().toString() : null;
+        if (isHttpUrl(url)) {
+          view.loadUrl(url);
+          mURLet.setText(url);
+        }
         return true;
       }
     });
@@ -144,25 +239,29 @@ public class HijackerWebView extends AppCompatActivity {
       }
     });
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-      CookieManager cm = CookieManager.getInstance();
-      cm.flush();
-    } else {
-      CookieSyncManager.createInstance(this);
-      CookieManager.getInstance().removeAllCookie();
-    }
+    // Limpiar cualquier sesion anterior antes de inyectar la nueva.
+    clearCookies();
 
     Session session = (Session) System.getCustomData();
     if (session != null) {
       String domain = null, rawcookie = null;
 
       for (HttpCookie cookie : session.mCookies.values()) {
-        domain = cookie.getDomain();
-        rawcookie = cookie.getName() + "=" + cookie.getValue()
+        String cookieDomain = normalizeDomain(cookie.getDomain());
+        String name = cookie.getName();
+        String value = cookie.getValue();
+        // Dominio validado y sin inyeccion de atributos via nombre/valor.
+        if (cookieDomain == null || name == null || value == null
+                || name.contains(";") || name.contains("=") || name.contains(" ")
+                || value.contains(";") || value.contains("\r") || value.contains("\n"))
+          continue;
+        domain = cookieDomain;
+        rawcookie = name + "=" + value
                 + "; domain=" + domain + "; path=/"
                 + (session.mHTTPS ? ";secure" : "");
 
-        CookieManager.getInstance().setCookie(domain, rawcookie);
+        CookieManager.getInstance().setCookie(
+                (session.mHTTPS ? "https" : "http") + "://" + domain, rawcookie);
       }
 
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -176,16 +275,33 @@ public class HijackerWebView extends AppCompatActivity {
               && session.mUserAgent.isEmpty() == false)
         mSettings.setUserAgentString(session.mUserAgent);
 
-      String url = (session.mHTTPS ? "https" : "http") + "://";
+      if (domain != null && isValidDomain(domain)) {
+        String url = (session.mHTTPS ? "https" : "http") + "://";
 
-      if(domain != null && !Patterns.IP_ADDRESS.matcher(domain).matches())
-        url += "www.";
+        if (!Patterns.IP_ADDRESS.matcher(domain).matches()
+                && !domain.startsWith("www."))
+          url += "www.";
 
-      url += domain;
+        url += domain;
 
-      mWebView.loadUrl(url);
-      mWebView.requestFocus();
+        if (isHttpUrl(url)) {
+          mWebView.loadUrl(url);
+          mWebView.requestFocus();
+        }
+      }
     }
+  }
+
+  @Override
+  protected void onDestroy() {
+    // No dejar la sesion inyectada en el CookieManager global.
+    clearCookies();
+    if (mWebView != null) {
+      mWebView.stopLoading();
+      mWebView.destroy();
+      mWebView = null;
+    }
+    super.onDestroy();
   }
 
   @Override

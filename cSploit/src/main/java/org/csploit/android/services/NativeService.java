@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 
 import org.csploit.android.core.Child;
+import org.csploit.android.core.InternalBroadcasts;
 
 import java.io.Serializable;
 
@@ -49,7 +50,7 @@ public abstract class NativeService implements Service {
       intent.putExtra(extraKey, extraValue);
     }
 
-    context.sendBroadcast(intent);
+    InternalBroadcasts.send(context, intent);
   }
 
   /**

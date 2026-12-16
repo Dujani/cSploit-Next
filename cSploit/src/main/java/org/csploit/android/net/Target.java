@@ -43,6 +43,16 @@ import androidx.annotation.NonNull;
 
 public class Target implements Comparable<Target>
 {
+  private static final int MAX_PORTS = 4096;
+  private static final int MAX_LINE_LENGTH = 8192;
+  // Hostname or IPv4 literal: labels of 1-63 letters/digits/hyphens, never
+  // starting or ending with a hyphen, dot-separated, 253 chars at most.
+  // In particular this rejects a leading '-' or '.', empty labels ("a..b")
+  // and shell/option metacharacters in a deserialized REMOTE target.
+  private static final Pattern HOSTNAME_PATTERN = Pattern.compile(
+    "^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+      + "(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$");
+  private static final Pattern IPV4_LIKE_PATTERN = Pattern.compile("^[0-9.]+$");
 
   public enum Type{
     NETWORK,
@@ -293,6 +303,9 @@ public class Target implements Comparable<Target>
     Target target = null;
 
     try{
+      if(string == null || string.trim().isEmpty())
+        return null;
+
       string = string.trim();
 
       if((matcher = PARSE_PATTERN.matcher(string)) != null && matcher.find()){
@@ -303,6 +316,11 @@ public class Target implements Comparable<Target>
         protocol = protocol != null ? protocol.toLowerCase(Locale.US) : null;
         sport = sport != null ? sport.substring(1) : null;
 
+        // A leading '-' would be read as an option flag by the native
+        // tools this address is later passed to; never accept it.
+        if(address != null && address.startsWith("-"))
+          return null;
+
         if(address != null){
           // attempt to get the port from the protocol or the specified one
           int port = 0;
@@ -312,6 +330,9 @@ public class Target implements Comparable<Target>
 
           else if(protocol != null)
             port = System.getPortByProtocol(protocol);
+
+          if(port < 0 || port > 65535)
+            return null;
 
           // determine if the 'address' part is an ip address or a host name
           if(IP_PATTERN.matcher(address).find()){
@@ -352,14 +373,63 @@ public class Target implements Comparable<Target>
     return target;
   }
 
+  private static String readRequiredLine(BufferedReader reader, String field) throws Exception{
+    if(reader == null)
+      throw new Exception("Cannot deserialize target: reader is null.");
+
+    String line = reader.readLine();
+
+    if(line == null)
+      throw new Exception("Truncated target: missing " + field + " line.");
+
+    if(line.length() > MAX_LINE_LENGTH)
+      throw new Exception("Invalid target: " + field + " line exceeds "
+        + MAX_LINE_LENGTH + " characters.");
+
+    return line;
+  }
+
+  private static String readNullableLine(BufferedReader reader, String field) throws Exception{
+    String line = readRequiredLine(reader, field);
+    return line.equals("null") ? null : line;
+  }
+
+  private static int parseIntField(String value, String field) throws Exception{
+    try{
+      return Integer.parseInt(value.trim());
+    }
+    catch(NumberFormatException e){
+      throw new Exception("Invalid target: " + field + " is not a number: '" + value + "'.");
+    }
+  }
+
+  private static void validateHostname(String hostname) throws Exception{
+    if(hostname == null || hostname.equals("null") || hostname.isEmpty())
+      throw new Exception("Invalid remote target: missing hostname.");
+
+    if(!HOSTNAME_PATTERN.matcher(hostname).matches())
+      throw new Exception("Invalid remote target hostname: '" + hostname + "'.");
+
+    // A digits-and-dots value is an IPv4 literal, not a hostname: each
+    // octet must be in range so e.g. 999.1.1.1 cannot slip through as a name.
+    if(IPV4_LIKE_PATTERN.matcher(hostname).matches()){
+      String[] octets = hostname.split("\\.", -1);
+
+      if(octets.length != 4)
+        throw new Exception("Invalid remote target IPv4 address: '" + hostname + "'.");
+
+      for(String octet : octets){
+        if(octet.length() > 3 || Integer.parseInt(octet) > 255)
+          throw new Exception("Invalid remote target IPv4 address: '" + hostname + "'.");
+      }
+    }
+  }
+
   public Target(BufferedReader reader) throws Exception{
-    mType = Type.fromString(reader.readLine());
-    mDeviceType = reader.readLine();
-    mDeviceType = mDeviceType.equals("null") ? null : mDeviceType;
-    mDeviceOS = reader.readLine();
-    mDeviceOS = mDeviceOS.equals("null") ? null : mDeviceOS;
-    mAlias = reader.readLine();
-    mAlias = mAlias.equals("null") ? null : mAlias;
+    mType = Type.fromString(readRequiredLine(reader, "type"));
+    mDeviceType = readNullableLine(reader, "device type");
+    mDeviceOS = readNullableLine(reader, "device OS");
+    mAlias = readNullableLine(reader, "alias");
 
     if(mType == Type.NETWORK){
       return;
@@ -368,24 +438,43 @@ public class Target implements Comparable<Target>
       mEndpoint = new Endpoint(reader);
     }
     else if(mType == Type.REMOTE){
-      mHostname = reader.readLine();
-      mHostname = mHostname.equals("null") ? null : mHostname;
-      if(mHostname != null){
-        // This is needed to avoid NetworkOnMainThreadException
-        StrictMode.ThreadPolicy policy = new StrictMode.ThreadPolicy.Builder().permitAll().build();
-        StrictMode.setThreadPolicy(policy);
+      mHostname = readRequiredLine(reader, "hostname");
 
-        mAddress = InetAddress.getByName(mHostname);
-      }
+      // Validate before any name resolution or later use as a command
+      // argument: a crafted session file must not smuggle in an option
+      // flag or shell metacharacters through the hostname.
+      validateHostname(mHostname);
+
+      // This is needed to avoid NetworkOnMainThreadException
+      StrictMode.ThreadPolicy policy = new StrictMode.ThreadPolicy.Builder().permitAll().build();
+      StrictMode.setThreadPolicy(policy);
+
+      mAddress = InetAddress.getByName(mHostname);
     }
 
-    int ports = Integer.parseInt(reader.readLine());
+    int ports = parseIntField(readRequiredLine(reader, "port count"), "port count");
+
+    if(ports < 0 || ports > MAX_PORTS)
+      throw new Exception("Invalid target: port count " + ports
+        + " is outside the allowed range 0.." + MAX_PORTS + ".");
+
     for(int i = 0; i < ports; i++){
-      String key = reader.readLine();
+      String key = readRequiredLine(reader, "port " + i);
       String[] parts = key.split("\\|", 4);
+
+      if(parts.length < 4)
+        throw new Exception("Invalid target: malformed port line " + i
+          + ", expected 'protocol|number|service|version'.");
+
+      int number = parseIntField(parts[1], "port number");
+
+      if(number < 0 || number > 65535)
+        throw new Exception("Invalid target: port number " + number
+          + " is outside the allowed range 0..65535.");
+
       Port port = new Port
       (
-        Integer.parseInt(parts[1]),
+        number,
         Protocol.fromString(parts[0]),
         parts[2],
         parts[3]

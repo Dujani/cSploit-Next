@@ -27,7 +27,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.security.InvalidKeyException;
+import java.util.Locale;
 
 /**
  * This class parses JSON from api.github.com
@@ -89,6 +92,51 @@ public class GitHubParser {
   public GitHubParser(String username, String project) {
     this.username = username;
     this.project = project;
+  }
+
+  /**
+   * Fase 1: una URL de descarga de actualización solo es aceptable si es
+   * https y su host es github.com, api.github.com, codeload.github.com o
+   * un subdominio de githubusercontent.com (p. ej.
+   * objects.githubusercontent.com, destino habitual de las redirecciones
+   * de los assets). Se rechazan credenciales embebidas y puertos no
+   * estándar. UpdateService aplica esta misma regla a la URL inicial y a
+   * cada redirección antes de seguirla.
+   *
+   * @param urlString URL a validar, puede ser null
+   * @return true si la URL cumple la regla anterior
+   */
+  public static boolean isAllowedDownloadUrl(String urlString) {
+    if (urlString == null)
+      return false;
+    try {
+      return isAllowedDownloadUrl(new URL(urlString));
+    } catch (MalformedURLException e) {
+      return false;
+    }
+  }
+
+  /**
+   * @see #isAllowedDownloadUrl(String)
+   */
+  public static boolean isAllowedDownloadUrl(URL url) {
+    if (url == null)
+      return false;
+    if (!"https".equalsIgnoreCase(url.getProtocol()))
+      return false;
+    if (url.getUserInfo() != null)
+      return false;
+    int port = url.getPort();
+    if (port != -1 && port != 443)
+      return false;
+    String host = url.getHost();
+    if (host == null || host.length() == 0)
+      return false;
+    host = host.toLowerCase(Locale.US);
+    return host.equals("github.com")
+            || host.equals("api.github.com")
+            || host.equals("codeload.github.com")
+            || host.endsWith(".githubusercontent.com");
   }
 
   private void fetchReleases() throws IOException, JSONException {
@@ -196,7 +244,10 @@ public class GitHubParser {
       return null;
     }
 
-    return assets.getJSONObject(0).getString("browser_download_url");
+    String url = assets.getJSONObject(0).getString("browser_download_url");
+    // Fase 1: nunca devolver una URL de descarga fuera de la lista blanca
+    // https/GitHub, aunque venga en la respuesta de la API.
+    return isAllowedDownloadUrl(url) ? url : null;
   }
 
   /**
@@ -219,7 +270,11 @@ public class GitHubParser {
       JSONObject item = assets.getJSONObject(i);
 
       if(item.getString("name").contains(assetFilter)) {
-        return item.getString("browser_download_url");
+        String url = item.getString("browser_download_url");
+        // Fase 1: descartar assets cuya URL no sea https de un host
+        // GitHub permitido y seguir buscando otro asset válido.
+        if(isAllowedDownloadUrl(url))
+          return url;
       }
     }
 
@@ -270,7 +325,29 @@ public class GitHubParser {
   public synchronized String getZipballUrl() throws JSONException, IllegalStateException {
     if(mBranch == null)
       throw new IllegalStateException("no branch has been selected yet");
-    return String.format(ZIPBALL_URL, username, project, mBranch.getString("name"));
+    String branch = mBranch.getString("name");
+    // Fase 1: usuario/proyecto vienen de ajustes y la rama de la API; si
+    // alguno pudiera inyectar otro path, query o fragmento en la URL
+    // construida, no devolver ninguna URL.
+    if(!isSafeUrlPathComponent(username) || username.contains("/")
+            || !isSafeUrlPathComponent(project) || project.contains("/")
+            || !isSafeUrlPathComponent(branch))
+      return null;
+    String url = String.format(ZIPBALL_URL, username, project, branch);
+    return isAllowedDownloadUrl(url) ? url : null;
+  }
+
+  private static boolean isSafeUrlPathComponent(String value) {
+    if(value == null || value.length() == 0)
+      return false;
+    if(value.startsWith("/") || value.startsWith(".") || value.contains(".."))
+      return false;
+    for(int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if(c <= ' ' || c == '?' || c == '#' || c == '\\' || c == '%' || c == '@' || c == ':')
+        return false;
+    }
+    return true;
   }
 
   public synchronized String getZipballName() throws JSONException, IllegalStateException {
