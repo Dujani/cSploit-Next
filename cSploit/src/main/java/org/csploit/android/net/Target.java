@@ -292,6 +292,10 @@ public class Target implements Comparable<Target>
   private String mAlias = null;
   private boolean mConnected = true;
   private boolean mSelected = false;
+  // true solo cuando un escaneo de puertos termino bien en esta
+  // sesion: distingue «0 puertos» de «sin escanear». No se serializa
+  // en la sesion (el estado persistente vive en DeviceState).
+  private boolean mPortScanCompleted = false;
   private final ArrayList<Exploit> exploits = new ArrayList<Target.Exploit>();
   private ArrayList<Session> mSessions = new ArrayList<Session>();
 
@@ -747,6 +751,14 @@ public class Target implements Comparable<Target>
 
   public boolean isSelected() {
     return mSelected;
+  }
+
+  public void setPortScanCompleted(boolean completed) {
+    mPortScanCompleted = completed;
+  }
+
+  public boolean isPortScanCompleted() {
+    return mPortScanCompleted;
   }
 
   public Type getType(){

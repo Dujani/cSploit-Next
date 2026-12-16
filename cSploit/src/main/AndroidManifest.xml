@@ -89,6 +89,11 @@
             android:configChanges="orientation|screenSize"
             android:label="@string/ui_settings_short" />
         <activity
+            android:name=".SavedReportsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize"
+            android:label="@string/ui_saved_reports" />
+        <activity
             android:name=".UpdatesSettingsActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize"
@@ -189,6 +194,17 @@
             android:label="@string/title_activity_main"
             android:parentActivityName=".plugins.mitm.PasswordSniffer">
         </activity>
+        <!-- Idiomas por app (AppCompat): la eleccion se persiste en
+             nuestras preferencias (PREF_APP_LOCALE), no en el
+             almacenamiento automatico de AppCompat. -->
+        <service
+            android:name="androidx.appcompat.app.AppCompatLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="false" />
+        </service>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="org.csploit.android.fileprovider"

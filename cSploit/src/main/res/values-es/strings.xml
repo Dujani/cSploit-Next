@@ -445,4 +445,26 @@
     <string name="ui_stop_scan">Detener</string>
     <string name="ui_devices_found">%1$d dispositivos encontrados</string>
     <string name="ui_elapsed">Tiempo: %1$s</string>
+    <string name="ui_scan_starting">Iniciando escaneo…</string>
+    <string name="ui_scan_failed">No se pudo iniciar el escaneo</string>
+    <string name="ui_scan_no_interface">Sin interfaz de red disponible</string>
+    <string name="ui_scan_daemon_unavailable">El daemon del núcleo no responde</string>
+    <string name="ui_scan_monitor_continuous">Monitor continuo: los dispositivos aparecen según se encuentran. Detén para ver el resumen.</string>
+    <string name="ui_scan_background_kept">El descubrimiento en segundo plano sigue activo</string>
+    <string name="ui_discovery_on">Descubrimiento de dispositivos activo</string>
+    <string name="ui_discovery_off">Descubrimiento de dispositivos detenido</string>
+    <string name="ui_not_scanned">Sin escanear</string>
+    <string name="ui_saved_reports">Informes guardados</string>
+    <string name="ui_saved_reports_desc">Ver, compartir o borrar informes guardados</string>
+    <string name="ui_saved_reports_count">%1$d informes guardados</string>
+    <string name="ui_no_saved_reports">Aún no hay informes guardados. Exporta un informe con Guardar resultados activado.</string>
+    <string name="ui_report_open">Abrir</string>
+    <string name="ui_report_share">Compartir</string>
+    <string name="ui_report_delete_confirm">¿Borrar este informe guardado?</string>
+    <string name="ui_language_system">Predeterminado del sistema</string>
+    <string name="ui_scan_network_target_error">El escaneo de puertos necesita un dispositivo, no toda la red. Elige primero un dispositivo.</string>
+    <string name="ui_scan_unavailable">El escáner de puertos no está disponible para este objetivo</string>
+    <string name="ui_wifi_scan_failed">No se pudo iniciar el escaneo WiFi</string>
+    <string name="ui_close">Cerrar</string>
+    <string name="ui_port_scan_failed">El escaneo de puertos no pudo completarse</string>
 </resources>
