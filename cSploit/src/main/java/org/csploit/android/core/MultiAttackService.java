@@ -89,7 +89,7 @@ public class MultiAttackService extends IntentService {
           mBuilder.setContentInfo(String.format(Locale.getDefault(), "%d/%d",
                   completedTargets, totalTargets))
                   .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
-          Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
+          Notifications.post(MultiAttackService.this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
         }
 
       } catch (InterruptedException e) {
