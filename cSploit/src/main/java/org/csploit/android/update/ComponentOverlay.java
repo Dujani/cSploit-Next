@@ -86,8 +86,18 @@ public final class ComponentOverlay {
       return false;
     List<String> entries = new ArrayList<String>();
     try {
-      // El backup debe ser siempre el core original.
-      rollback(filesDir, id);
+      // El backup debe ser siempre el core vigente. Si el
+      // marcador sigue, hay overlay anterior y se revierte. Si
+      // el marcador ya no está (el core se actualizó y sobrescribió
+      // el destino), el manifest/backup anteriores están caducos:
+      // se descartan sin restaurar, para que el backup nuevo sea
+      // el core nuevo y el rollback devuelva ese, no el antiguo.
+      if (appliedVersion(filesDir, id) != null) {
+        rollback(filesDir, id);
+      } else {
+        manifestFile(filesDir, id).delete();
+        deleteRecursively(backupDir(filesDir, id));
+      }
       File target = targetDir(filesDir, info);
       if (!target.isDirectory() && !target.mkdirs())
         return false;
