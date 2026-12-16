@@ -485,4 +485,13 @@
     <string name="crash_dialog_text">En uventet feil har medført at programmet og/eller noen av dets komponenter har krasjet. Vennligst hjelp oss med å fikse problemet ved å sende oss feilmeldingen. Alt du trenger å gjøre er å trykke \'OK\'.</string>
     <string name="crash_dialog_comment">Du kan legge til en kommentar til problemet nedenfor</string>
     <string name="JNI_crash_detected">JNI biblioteket har tidligere krasjet, Jeg håper du har sendt i rapporten.</string>
+
+    <string name="compatible_update_available">Compatible update available</string>
+    <string name="compatible_update_list">Compatible updates (current -&gt; new):</string>
+    <string name="incompatible_update_title">Newer version not yet compatible</string>
+    <string name="incompatible_update_info">A newer version exists but is not yet compatible with the rest of the components, so it will not be installed:</string>
+    <string name="pref_updates_auto_download">Auto-download compatible updates</string>
+    <string name="pref_updates_auto_download_desc">Download and install signed compatible updates without asking first.</string>
+    <string name="pref_updates_notify_incompatible">Notify incompatible versions</string>
+    <string name="pref_updates_notify_incompatible_desc">Show a notice when a newer version exists but is not yet compatible.</string>
 </resources>

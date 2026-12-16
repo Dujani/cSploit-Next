@@ -120,3 +120,54 @@ exacto (`core.tar.xz.manifest`, etc.).
    archivo ya presente ni nada del almacenamiento compartido.
 5. Comprueba `size` y SHA-256 contra el manifiesto antes de extraer
    o entregar el APK al instalador.
+
+## 4. Manifiesto de release con compatibilidad
+
+Además del manifiesto por asset, cada release publica
+`release-manifest.txt` firmado con la misma clave. La app lo
+consulta al abrir y cada 6 h: si hay componentes más nuevos y
+compatibles entre sí (apk/core/ruby/msf) muestra «Actualización
+compatible disponible» con actual -> nueva; si hay una versión
+más nueva pero incompatible (p. ej. Ruby 4.x frente al
+Metasploit empaquetado) avisa sin instalarla.
+
+```text
+csploit-release-manifest-v1
+apk.version=2.0.0
+apk.url=https://github.com/Dujani/cSploit-Next/releases/download/v2.0.0/cSploit-2.0.0.apk
+apk.sha256=<64 hex>
+apk.size=<bytes>
+core.version=2.0.0
+core.url=https://.../core.tar.xz
+core.sha256=<64 hex>
+core.size=<bytes>
+core.requires.apk=>=2.0.0
+ruby.version=3.4.1
+ruby.url=https://.../ruby.tar.xz
+ruby.sha256=<64 hex>
+ruby.size=<bytes>
+ruby.compatible_msf=>=6.4,<8.0
+ruby.latest_version=4.0.1
+ruby.latest_compatible=false
+ruby.latest_reason=Ruby 4.x aún no es compatible con el Metasploit empaquetado
+msf.version=6.4.0
+msf.url=https://.../msf.tar.xz
+msf.sha256=<64 hex>
+msf.size=<bytes>
+msf.requires.ruby=>=3.3,<4.0
+signature=<128 hex>
+```
+
+- `<componente>.requires.<otro>` y
+  `<componente>.compatible_<otro>`: la versión efectiva del otro
+  (la nueva si también se actualiza compatible, si no la
+  instalada) debe cumplir la restricción (`>=3.3,<4.0`, `3.3.x`).
+- `latest_version` + `latest_compatible=false` + `latest_reason`
+  anuncia una versión más nueva aún incompatible: solo aviso.
+- La firma cubre los bytes anteriores a `signature=`, igual que
+  el manifiesto por asset. Sin clave real fijada en la app o sin
+  manifiesto publicado, la app no ofrece nada por esta vía y lo
+  indica en el registro; nunca instala sin firma verificada.
+- En ajustes: aviso de incompatibles y auto-descarga de
+  compatibles (desactivada por defecto) se pueden activar o
+  desactivar.

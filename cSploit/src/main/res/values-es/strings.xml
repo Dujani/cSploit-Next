@@ -49,6 +49,14 @@
     <string name="wake_on_lan">Wake On Lan</string>
     <string name="send">Enviar</string>
     <string name="update_available">Actualización disponible</string>
+    <string name="compatible_update_available">Actualización compatible disponible</string>
+    <string name="compatible_update_list">Actualizaciones compatibles (actual -&gt; nueva):</string>
+    <string name="incompatible_update_title">Versión más nueva aún no compatible</string>
+    <string name="incompatible_update_info">Hay una versión más nueva pero aún no es compatible con el resto de componentes, así que no se instalará:</string>
+    <string name="pref_updates_auto_download">Descargar automáticamente actualizaciones compatibles</string>
+    <string name="pref_updates_auto_download_desc">Descarga e instala actualizaciones compatibles firmadas sin preguntar antes.</string>
+    <string name="pref_updates_notify_incompatible">Avisar de versiones incompatibles</string>
+    <string name="pref_updates_notify_incompatible_desc">Muestra un aviso cuando hay una versión más nueva pero aún no compatible.</string>
     <string name="new_update_desc">Una nueva actualización a la versión</string>
     <string name="new_update_desc2">está disponible, ¿desea descargarla?</string>
     <string name="checking">Comprobando&#8230;</string>

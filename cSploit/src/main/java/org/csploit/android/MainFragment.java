@@ -106,6 +106,7 @@ import java.util.TimerTask;
 import static org.csploit.android.services.UpdateChecker.UPDATE_AVAILABLE;
 import static org.csploit.android.services.UpdateChecker.UPDATE_CHECKING;
 import static org.csploit.android.services.UpdateChecker.UPDATE_NOT_AVAILABLE;
+import static org.csploit.android.services.UpdateChecker.UPDATE_INCOMPATIBLE;
 
 @SuppressLint("NewApi")
 public class MainFragment extends Fragment {
@@ -626,15 +627,39 @@ public class MainFragment extends Fragment {
     };
 
     public void startUpdateChecker() {
+        startUpdateChecker(false);
+    }
+
+    public void startUpdateChecker(boolean force) {
         if (!isConnectivityAvailable() || mIsUpdateDownloading)
             return;
         if (System.getSettings().getBoolean("PREF_CHECK_UPDATES", true)) {
-            new UpdateChecker(getActivity()).start();
+            new UpdateChecker(getActivity(), force).start();
             mIsUpdateDownloading = true;
+            schedulePeriodicUpdateCheck();
         } else {
             InternalBroadcasts.send(getActivity(), new Intent(UPDATE_NOT_AVAILABLE));
             mIsUpdateDownloading = false;
         }
+    }
+
+    private final android.os.Handler mUpdateHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable mPeriodicUpdateCheck = null;
+
+    /** Recomprobación periódica mientras la app sigue abierta (6 h). */
+    private void schedulePeriodicUpdateCheck() {
+        if (mPeriodicUpdateCheck != null)
+            mUpdateHandler.removeCallbacks(mPeriodicUpdateCheck);
+        mPeriodicUpdateCheck = new Runnable() {
+            @Override
+            public void run() {
+                mIsUpdateDownloading = false;
+                startUpdateChecker(false);
+            }
+        };
+        mUpdateHandler.postDelayed(mPeriodicUpdateCheck,
+                6L * 60L * 60L * 1000L);
     }
 
     public void startNetworkRadar() {
@@ -1236,6 +1261,7 @@ public class MainFragment extends Fragment {
             mFilter.addAction(UPDATE_CHECKING);
             mFilter.addAction(UPDATE_AVAILABLE);
             mFilter.addAction(UPDATE_NOT_AVAILABLE);
+            mFilter.addAction(UPDATE_INCOMPATIBLE);
             mFilter.addAction(UpdateService.ERROR);
             mFilter.addAction(UpdateService.DONE);
         }
@@ -1244,21 +1270,47 @@ public class MainFragment extends Fragment {
             return mFilter;
         }
 
-        private void onUpdateAvailable(final Update update, final boolean mandatory) {
+        private void startUpdateDownload(Update update) {
+            StopRPCServer();
+            Intent i = new Intent(getActivity(), UpdateService.class);
+            i.setAction(UpdateService.START);
+            i.putExtra(UpdateService.UPDATE, update);
+            getActivity().startService(i);
+            mIsUpdateDownloading = true;
+        }
+
+        private void onUpdateAvailable(final Update update,
+                                       final boolean mandatory,
+                                       final String compatibleSummary,
+                                       final String incompatibleSummary) {
+            // Auto-descarga solo si el usuario la activó en ajustes;
+            // el paquete sigue exigiendo firma verificada.
+            if (!mandatory && System.getSettings().getBoolean(
+                    "PREF_UPDATES_AUTO_DOWNLOAD", false)) {
+                startUpdateDownload(update);
+                return;
+            }
             getActivity().runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    new ConfirmDialog(getString(R.string.update_available),
-                            update.prompt, getActivity(), new ConfirmDialogListener() {
+                    String message = update.prompt;
+                    if (compatibleSummary != null) {
+                        message = getString(
+                                R.string.compatible_update_list)
+                                + "\n" + compatibleSummary
+                                + "\n\n" + update.prompt;
+                    }
+                    if (incompatibleSummary != null) {
+                        message += "\n\n" + getString(
+                                R.string.incompatible_update_info)
+                                + "\n" + incompatibleSummary;
+                    }
+                    new ConfirmDialog(getString(
+                            R.string.compatible_update_available),
+                            message, getActivity(), new ConfirmDialogListener() {
                         @Override
                         public void onConfirm() {
-                            StopRPCServer();
-                            Intent i = new Intent(getActivity(), UpdateService.class);
-                            i.setAction(UpdateService.START);
-                            i.putExtra(UpdateService.UPDATE, update);
-
-                            getActivity().startService(i);
-                            mIsUpdateDownloading = true;
+                            startUpdateDownload(update);
                         }
 
                         @Override
@@ -1276,8 +1328,31 @@ public class MainFragment extends Fragment {
             });
         }
 
-        private void onUpdateAvailable(Update update) {
-            onUpdateAvailable(update, (update instanceof CoreUpdate) && !System.isCoreInstalled());
+        private void onUpdateAvailable(Update update, Intent intent) {
+            onUpdateAvailable(update,
+                    (update instanceof CoreUpdate) && !System.isCoreInstalled(),
+                    intent.getStringExtra(
+                            UpdateChecker.EXTRA_COMPATIBLE_SUMMARY),
+                    intent.getStringExtra(
+                            UpdateChecker.EXTRA_INCOMPATIBLE_SUMMARY));
+        }
+
+        private void onUpdateIncompatible(final String summary) {
+            mIsUpdateDownloading = false;
+            if (!System.getSettings().getBoolean(
+                    "PREF_UPDATES_NOTIFY_INCOMPATIBLE", true))
+                return;
+            getActivity().runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    new ErrorDialog(getString(
+                            R.string.incompatible_update_title),
+                            getString(R.string.incompatible_update_info)
+                                    + (summary != null
+                                            ? "\n" + summary : ""),
+                            getActivity()).show();
+                }
+            });
         }
 
         private void onUpdateDone(Update update) {
@@ -1295,7 +1370,8 @@ public class MainFragment extends Fragment {
             }
 
             // restart update checker after a successful update
-            startUpdateChecker();
+            // (forzado: puede quedar otro componente compatible)
+            startUpdateChecker(true);
         }
 
         private void onUpdateError(final Update update, final int message) {
@@ -1335,6 +1411,7 @@ public class MainFragment extends Fragment {
                                 "#STATUS#", getString(R.string.checking)));
                     break;
                 case UPDATE_NOT_AVAILABLE:
+                    mIsUpdateDownloading = false;
                     if (mEmptyTextView != null)
                         mEmptyTextView.setText(EMPTY_LIST_MESSAGE.replace(
                                 "#STATUS#", getString(R.string.no_updates_available)));
@@ -1344,7 +1421,11 @@ public class MainFragment extends Fragment {
                     }
                     break;
                 case UPDATE_AVAILABLE:
-                    onUpdateAvailable(update);
+                    onUpdateAvailable(update, intent);
+                    break;
+                case UPDATE_INCOMPATIBLE:
+                    onUpdateIncompatible(intent.getStringExtra(
+                            UpdateChecker.EXTRA_INCOMPATIBLE_SUMMARY));
                     break;
                 case UpdateService.DONE:
                     onUpdateDone(update);

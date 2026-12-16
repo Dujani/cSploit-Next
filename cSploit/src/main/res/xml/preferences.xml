@@ -78,6 +78,20 @@
             android:title="@string/pref_updates_gems" />
 
         <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:dependency="PREF_CHECK_UPDATES"
+            android:key="PREF_UPDATES_AUTO_DOWNLOAD"
+            android:summary="@string/pref_updates_auto_download_desc"
+            android:title="@string/pref_updates_auto_download" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:dependency="PREF_CHECK_UPDATES"
+            android:key="PREF_UPDATES_NOTIFY_INCOMPATIBLE"
+            android:summary="@string/pref_updates_notify_incompatible_desc"
+            android:title="@string/pref_updates_notify_incompatible" />
+
+        <SwitchPreferenceCompat
             android:defaultValue="true"
             android:dependency="PREF_CHECK_UPDATES"
             android:key="PREF_UPDATES_MSF"
