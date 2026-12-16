@@ -70,6 +70,7 @@ import org.csploit.android.core.Logger;
 import org.csploit.android.core.ManagedReceiver;
 import org.csploit.android.core.MultiAttackService;
 import org.csploit.android.core.Plugin;
+import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
 import org.csploit.android.events.Event;
 import org.csploit.android.gui.BottomNav;
@@ -894,6 +895,14 @@ public class MainFragment extends Fragment {
                     getString(R.string.missing_core_update) :
                     getString(R.string.no_connectivity);
             return;
+        } else if (!mIsDaemonBeating
+                && !PrivilegeProvider.isRootEnabled()) {
+            // Root desactivado por el usuario (o denegado antes): no
+            // se vuelve a pedir su al arrancar. La app sigue en modo
+            // degradado (Shizuku/normal) y Ajustes permite reactivarlo.
+            EMPTY_LIST_MESSAGE = getString(R.string.ui_root_off_empty);
+            initSystem();
+            return;
         } else if (!mIsDaemonBeating) {
             try {
                 System.initCore();
@@ -909,7 +918,12 @@ public class MainFragment extends Fragment {
                 onInitializationError("hi developer, you missed to build JNI stuff, thanks for playing with me :)");
                 return;
             } catch (System.SuException e) {
-                onInitializationError(getString(R.string.only_4_root));
+                // Su denegado ya no es fatal: sin root la app sigue en
+                // modo degradado y el usuario puede activar Shizuku o
+                // reintentar root desde Ajustes. No se finge root.
+                PrivilegeProvider.onRootDeniedAtStartup();
+                EMPTY_LIST_MESSAGE = getString(R.string.ui_root_off_empty);
+                initSystem();
                 return;
             } catch (System.DaemonException e) {
                 Logger.error(e.getMessage());

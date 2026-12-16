@@ -106,8 +106,21 @@ public final class NetworkHelper {
   }
 
   private static String getIfaceGatewayUsingIp(String iface) {
-    if(!System.isCoreInitialized())
-      return null;
+    if(!System.isCoreInitialized()) {
+      // Sin daemon root, Shizuku (shell) si puede leer las rutas:
+      // camino real del proveedor de privilegios, con la lista
+      // blanca del UserService. Si Shizuku no esta activo, null.
+      if (iface == null)
+        return null;
+      String routes = PrivilegeProvider.execShell(
+              new String[]{"ip", "route", "show", "dev", iface});
+      if (routes == null)
+        return null;
+      Matcher matcher = Pattern.compile(
+              "^default via ([0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+)",
+              Pattern.MULTILINE).matcher(routes);
+      return matcher.find() ? matcher.group(1) : null;
+    }
 
     final StringBuilder sb = new StringBuilder();
 

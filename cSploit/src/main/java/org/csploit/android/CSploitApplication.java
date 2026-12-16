@@ -26,6 +26,7 @@ import androidx.core.os.LocaleListCompat;
 import androidx.multidex.MultiDex;
 import android.preference.PreferenceManager;
 
+import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
 import org.csploit.android.plugins.ExploitFinder;
 import org.csploit.android.plugins.Inspector;
@@ -73,6 +74,10 @@ public class CSploitApplication extends Application {
     }
 
     Services.init(this);
+
+    // Proveedor de privilegios (Root/Shizuku): listeners del binder
+    // de Shizuku listos antes de cualquier pantalla.
+    PrivilegeProvider.init(this);
 
     // initialize the system
     try {

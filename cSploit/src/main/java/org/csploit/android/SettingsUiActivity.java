@@ -29,6 +29,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
+import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.TextView;
 
@@ -41,7 +42,9 @@ import androidx.core.content.ContextCompat;
 
 import com.google.android.material.materialswitch.MaterialSwitch;
 
+import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
+import org.csploit.android.helpers.ThreadHelper;
 import org.csploit.android.gui.BottomNav;
 import org.csploit.android.gui.dialogs.AboutDialog;
 import org.csploit.android.services.Services;
@@ -72,12 +75,35 @@ public class SettingsUiActivity extends AppCompatActivity {
     private MaterialSwitch mSwitchNotifications;
     private TextView mTxtLanguageValue;
     private TextView mTxtSavedReportsValue;
+    private TextView mChipShizukuState;
+    private TextView mChipRootState;
+    private TextView mChipPrivilegeLevel;
+    private Button mBtnShizukuAction;
+    private Button mBtnRootAction;
+    private View mBtnShizukuDiagnostic;
+    private boolean mIsDark = true;
+    private PrivilegeProvider.RootState mPrevRootState = null;
+    private PrivilegeProvider.ShizukuState mPrevShizukuState = null;
+
+    private final PrivilegeProvider.Listener mPrivilegeListener =
+            new PrivilegeProvider.Listener() {
+                @Override
+                public void onPrivilegeChanged() {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            refreshPrivilegeUi();
+                        }
+                    });
+                }
+            };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         final SharedPreferences themePrefs = getSharedPreferences("THEME", 0);
         final boolean isDark = themePrefs.getBoolean("isDark", true);
+        mIsDark = isDark;
         if (isDark)
             setTheme(R.style.DarkTheme);
         else
@@ -110,6 +136,10 @@ public class SettingsUiActivity extends AppCompatActivity {
                     }
                 });
         bindRowToggle(R.id.rowDarkTheme, switchDarkTheme);
+        TextView txtThemeValue = findViewById(R.id.txtThemeValue);
+        txtThemeValue.setText(isDark
+                ? R.string.ui_theme_dark_value
+                : R.string.ui_theme_light_value);
 
         // Notificaciones: el interruptor solo refleja el estado real del
         // sistema; tocar la fila (o la campana de la cabecera) abre los
@@ -166,6 +196,10 @@ public class SettingsUiActivity extends AppCompatActivity {
         // Modo seguro: pide confirmacion antes de ejecutar un modulo.
         bindPreferenceSwitch(R.id.rowSafeMode, R.id.switchSafeMode,
                 settings, "PREF_SAFE_MODE", false, isDark);
+
+        // Debajo de Modo seguro: Shizuku y Root con boton de
+        // activacion y chip de estado real (PrivilegeProvider).
+        setupPrivilegeRows();
 
         // GENERAL: actualizaciones compatibles.
         findViewById(R.id.rowUpdates).setOnClickListener(
@@ -231,6 +265,301 @@ public class SettingsUiActivity extends AppCompatActivity {
         // El usuario puede haber cambiado notificaciones o idioma en los
         // ajustes del sistema: se vuelve a leer el estado real.
         refreshRealState();
+        // Shizuku pudo arrancarse/concederse fuera de la app.
+        PrivilegeProvider.refresh();
+        refreshPrivilegeUi();
+    }
+
+    @Override
+    protected void onDestroy() {
+        PrivilegeProvider.removeListener(mPrivilegeListener);
+        super.onDestroy();
+    }
+
+    // ------------------------------------------------------------------
+    // Shizuku y Root (debajo de Modo seguro)
+    // ------------------------------------------------------------------
+
+    private void setupPrivilegeRows() {
+        PrivilegeProvider.init(this);
+        mChipShizukuState = findViewById(R.id.chipShizukuState);
+        mChipRootState = findViewById(R.id.chipRootState);
+        mChipPrivilegeLevel = findViewById(R.id.chipPrivilegeLevel);
+        mBtnShizukuAction = findViewById(R.id.btnShizukuAction);
+        mBtnRootAction = findViewById(R.id.btnRootAction);
+        mBtnShizukuDiagnostic = findViewById(R.id.btnShizukuDiagnostic);
+
+        mBtnShizukuAction.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onShizukuAction();
+            }
+        });
+        mBtnRootAction.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onRootAction();
+            }
+        });
+        mBtnShizukuDiagnostic.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        runShizukuDiagnostic();
+                    }
+                });
+
+        PrivilegeProvider.addListener(mPrivilegeListener);
+        PrivilegeProvider.refresh();
+        refreshPrivilegeUi();
+    }
+
+    private void onShizukuAction() {
+        if (PrivilegeProvider.isShizukuActive()) {
+            PrivilegeProvider.deactivateShizuku();
+            refreshPrivilegeUi();
+            return;
+        }
+        PrivilegeProvider.ShizukuState state =
+                PrivilegeProvider.getShizukuState();
+        if (state == PrivilegeProvider.ShizukuState.NOT_INSTALLED) {
+            showPrivilegeMessage(R.string.ui_shizuku,
+                    R.string.ui_shizuku_not_installed_msg);
+            return;
+        }
+        if (state == PrivilegeProvider.ShizukuState.NOT_RUNNING) {
+            // Abrir la app de Shizuku para que lo arranque; si ya no
+            // esta instalada, error claro en vez de fingir.
+            if (!PrivilegeProvider.openShizukuApp(this))
+                showPrivilegeMessage(R.string.ui_shizuku,
+                        R.string.ui_shizuku_not_installed_msg);
+            return;
+        }
+        if (state == PrivilegeProvider.ShizukuState.DENIED) {
+            showPrivilegeMessage(R.string.ui_shizuku,
+                    R.string.ui_shizuku_denied_msg);
+            return;
+        }
+        // Sin permiso: pedirlo con el listener de Shizuku; el
+        // resultado real llega por PrivilegeProvider.
+        if (!PrivilegeProvider.activateShizuku())
+            refreshPrivilegeUi();
+    }
+
+    private void onRootAction() {
+        if (PrivilegeProvider.isRootActive()) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.ui_root)
+                    .setMessage(R.string.ui_root_deactivate_confirm)
+                    .setPositiveButton(R.string.ui_deactivate,
+                            new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog,
+                                                    int which) {
+                                    PrivilegeProvider.deactivateRoot();
+                                }
+                            })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+            return;
+        }
+        // Solicita su y arranca/comprueba el daemon existente.
+        PrivilegeProvider.activateRoot();
+        refreshPrivilegeUi();
+    }
+
+    private void showPrivilegeMessage(int titleId, int messageId) {
+        new AlertDialog.Builder(this)
+                .setTitle(titleId)
+                .setMessage(messageId)
+                .setPositiveButton(R.string.ui_close, null)
+                .show();
+    }
+
+    /** Diagnostico real via UserService de Shizuku (lista blanca). */
+    private void runShizukuDiagnostic() {
+        mBtnShizukuDiagnostic.setEnabled(false);
+        ThreadHelper.getSharedExecutor().execute(new Runnable() {
+            @Override
+            public void run() {
+                StringBuilder report = new StringBuilder();
+                appendDiagnostic(report, "id",
+                        PrivilegeProvider.execShell(new String[]{"id"}));
+                appendDiagnostic(report, "ip route",
+                        PrivilegeProvider.execShell(
+                                new String[]{"ip", "route"}));
+                appendDiagnostic(report, "ip neigh",
+                        PrivilegeProvider.execShell(
+                                new String[]{"ip", "neigh"}));
+                final String text = report.toString().trim();
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing() || isDestroyed())
+                            return;
+                        mBtnShizukuDiagnostic.setEnabled(true);
+                        new AlertDialog.Builder(SettingsUiActivity.this)
+                                .setTitle(R.string
+                                        .ui_shizuku_diagnostic_title)
+                                .setMessage(text.isEmpty()
+                                        ? getString(R.string
+                                                .ui_shizuku_diagnostic_failed)
+                                        : text)
+                                .setPositiveButton(R.string.ui_close, null)
+                                .show();
+                    }
+                });
+            }
+        });
+    }
+
+    private static void appendDiagnostic(StringBuilder report,
+                                         String label, String output) {
+        if (output == null || output.trim().isEmpty())
+            return;
+        if (report.length() > 0)
+            report.append("\n\n");
+        report.append("$ ").append(label).append("\n")
+                .append(output.trim());
+    }
+
+    /** Chips y botones segun el estado real comprobado. */
+    private void refreshPrivilegeUi() {
+        if (mChipRootState == null)
+            return;
+
+        PrivilegeProvider.RootState root =
+                PrivilegeProvider.getRootState();
+        int rootText;
+        boolean rootActive = root == PrivilegeProvider.RootState.ACTIVE;
+        boolean rootWarn = root == PrivilegeProvider.RootState.DENIED
+                || root == PrivilegeProvider.RootState.UNAVAILABLE;
+        switch (root) {
+            case ACTIVE:
+                rootText = R.string.ui_state_active;
+                break;
+            case CHECKING:
+                rootText = R.string.ui_state_checking;
+                break;
+            case DENIED:
+                rootText = R.string.ui_state_denied;
+                break;
+            case UNAVAILABLE:
+                rootText = R.string.ui_state_unavailable;
+                break;
+            case DISABLED:
+                rootText = R.string.ui_state_disabled;
+                break;
+            default:
+                rootText = R.string.ui_state_not_checked;
+                break;
+        }
+        styleChip(mChipRootState, getString(rootText), rootActive, rootWarn);
+        mBtnRootAction.setText(rootActive
+                ? R.string.ui_deactivate : R.string.ui_activate);
+        mBtnRootAction.setEnabled(
+                root != PrivilegeProvider.RootState.CHECKING);
+
+        PrivilegeProvider.ShizukuState shizuku =
+                PrivilegeProvider.getShizukuState();
+        boolean shizukuActive =
+                shizuku == PrivilegeProvider.ShizukuState.ACTIVE;
+        boolean shizukuWarn =
+                shizuku == PrivilegeProvider.ShizukuState.DENIED
+                        || shizuku == PrivilegeProvider.ShizukuState
+                                .NOT_INSTALLED
+                        || shizuku == PrivilegeProvider.ShizukuState
+                                .UNAVAILABLE_PRE_V11;
+        String shizukuText;
+        switch (shizuku) {
+            case ACTIVE: {
+                int uid = PrivilegeProvider.getShizukuUid();
+                shizukuText = uid >= 0
+                        ? getString(R.string.ui_shizuku_uid, uid)
+                        : getString(R.string.ui_state_active);
+                break;
+            }
+            case CHECKING:
+                shizukuText = getString(R.string.ui_state_checking);
+                break;
+            case DENIED:
+                shizukuText = getString(R.string.ui_state_denied);
+                break;
+            case NO_PERMISSION:
+                shizukuText = getString(R.string.ui_state_no_permission);
+                break;
+            case NOT_RUNNING:
+                shizukuText = getString(R.string.ui_state_not_running);
+                break;
+            case NOT_INSTALLED:
+                shizukuText = getString(R.string.ui_state_not_installed);
+                break;
+            case DISABLED:
+                shizukuText = getString(R.string.ui_state_disabled);
+                break;
+            case UNAVAILABLE_PRE_V11:
+                shizukuText = getString(R.string.ui_state_pre_v11);
+                break;
+            default:
+                shizukuText = getString(R.string.ui_state_not_checked);
+                break;
+        }
+        styleChip(mChipShizukuState, shizukuText, shizukuActive,
+                shizukuWarn);
+        mBtnShizukuAction.setText(shizukuActive
+                ? R.string.ui_deactivate
+                : shizuku == PrivilegeProvider.ShizukuState.NOT_RUNNING
+                        ? R.string.ui_open_shizuku
+                        : R.string.ui_activate);
+        mBtnShizukuAction.setEnabled(
+                shizuku != PrivilegeProvider.ShizukuState.CHECKING);
+        mBtnShizukuDiagnostic.setVisibility(shizukuActive
+                ? View.VISIBLE : View.GONE);
+
+        // Aviso claro una sola vez al terminar una activacion fallida.
+        if (mPrevRootState == PrivilegeProvider.RootState.CHECKING
+                && root == PrivilegeProvider.RootState.DENIED)
+            showPrivilegeMessage(R.string.ui_root,
+                    R.string.ui_root_denied_msg);
+        else if (mPrevRootState == PrivilegeProvider.RootState.CHECKING
+                && root == PrivilegeProvider.RootState.UNAVAILABLE)
+            showPrivilegeMessage(R.string.ui_root,
+                    R.string.ui_root_unavailable_msg);
+        if (mPrevShizukuState == PrivilegeProvider.ShizukuState.CHECKING
+                && shizuku == PrivilegeProvider.ShizukuState.DENIED)
+            showPrivilegeMessage(R.string.ui_shizuku,
+                    R.string.ui_shizuku_denied_msg);
+        mPrevRootState = root;
+        mPrevShizukuState = shizuku;
+
+        PrivilegeProvider.Level level = PrivilegeProvider.getLevel();
+        int levelText = level == PrivilegeProvider.Level.ROOT
+                ? R.string.ui_level_root
+                : level == PrivilegeProvider.Level.SHIZUKU
+                        ? R.string.ui_level_shizuku
+                        : R.string.ui_level_normal;
+        styleChip(mChipPrivilegeLevel, getString(levelText),
+                level != PrivilegeProvider.Level.NORMAL, false);
+    }
+
+    private void styleChip(TextView chip, String text, boolean active,
+                           boolean warn) {
+        chip.setText(text);
+        if (active) {
+            chip.setBackgroundResource(R.drawable.bg_chip_online_ui);
+            chip.setTextColor(ContextCompat.getColor(this, mIsDark
+                    ? R.color.md_on_primary_container_dark
+                    : R.color.md_on_primary_container_light));
+        } else if (warn) {
+            chip.setBackgroundResource(R.drawable.bg_chip_amber_ui);
+            chip.setTextColor(ContextCompat.getColor(this, mIsDark
+                    ? R.color.md_warning : R.color.md_warning_light));
+        } else {
+            chip.setBackgroundResource(R.drawable.bg_chip_ui);
+            chip.setTextColor(ContextCompat.getColor(this, mIsDark
+                    ? R.color.md_on_surface_variant_dark
+                    : R.color.md_on_surface_variant_light));
+        }
     }
 
     private void refreshRealState() {
