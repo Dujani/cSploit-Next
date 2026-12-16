@@ -175,7 +175,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         // Engranaje de la imagen: abre los ajustes completos reales.
         MenuItem item = menu.add(Menu.NONE, Menu.FIRST, Menu.NONE,
                 R.string.ui_all_settings);
-        item.setIcon(R.drawable.ic_ui_settings);
+        item.setIcon(R.drawable.ic_hex_settings);
         item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         return true;
     }
@@ -501,55 +501,34 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     }
 
     private void styleComponentIcon(Holder holder) {
-        int background;
         int icon;
-        int tint;
         switch (holder.info.kind) {
             case APK:
             case CORE:
-                background = R.drawable.bg_icon_green_ui;
-                icon = R.drawable.ic_ui_logo;
-                tint = ContextCompat.getColor(this,
-                        R.color.md_primary_dark);
+                icon = R.drawable.ic_hex_logo;
                 break;
             case DAEMON:
-                background = R.drawable.bg_icon_blue_ui;
-                icon = R.drawable.ic_ui_shield;
-                tint = ContextCompat.getColor(this,
-                        R.color.md_secondary_dark);
+                icon = R.drawable.ic_hex_shield;
                 break;
             case HANDLER:
-                background = R.drawable.bg_icon_orange_ui;
-                icon = R.drawable.ic_ui_puzzle;
-                tint = ContextCompat.getColor(this, R.color.md_warning);
+                icon = R.drawable.ic_hex_puzzle;
                 break;
             case RUNTIME:
-                background = R.drawable.bg_icon_purple_ui;
                 icon = R.drawable.ic_hex_updates;
-                tint = 0xFFC084FC;
                 break;
             case DATA_SOURCE:
-                background = R.drawable.bg_icon_purple_ui;
-                icon = R.drawable.ic_ui_database;
-                tint = 0xFFC084FC;
-                break;
             case LIBRARY:
-                background = R.drawable.bg_icon_blue_ui;
-                icon = R.drawable.ic_ui_database;
-                tint = ContextCompat.getColor(this,
-                        R.color.md_secondary_dark);
+                icon = R.drawable.ic_hex_database;
                 break;
             case TOOL:
             default:
-                background = R.drawable.bg_icon_blue_ui;
-                icon = R.drawable.ic_ui_puzzle;
-                tint = ContextCompat.getColor(this,
-                        R.color.md_secondary_dark);
+                icon = R.drawable.ic_hex_puzzle;
                 break;
         }
-        holder.icon.setBackgroundResource(background);
+        // Contorno hexagonal del propio icono, fondo transparente.
+        holder.icon.setBackgroundResource(0);
         holder.icon.setImageResource(icon);
-        holder.icon.setColorFilter(tint);
+        holder.icon.setColorFilter(null);
     }
 
     private void refreshComponents() {
@@ -565,11 +544,11 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                         ? R.drawable.bg_chip_online_ui
                         : R.drawable.bg_chip_amber_ui);
                 holder.chipIcon.setImageResource(compatible
-                        ? R.drawable.ic_ui_check
-                        : R.drawable.ic_ui_warning);
+                        ? R.drawable.ic_hex_check
+                        : R.drawable.ic_hex_warning);
                 int chipColor = ContextCompat.getColor(this, compatible
                         ? R.color.md_primary_dark : R.color.md_warning);
-                holder.chipIcon.setColorFilter(chipColor);
+                holder.chipIcon.setColorFilter(null);
                 holder.chipText.setTextColor(chipColor);
                 holder.chipText.setText(compatible
                         ? R.string.ui_compatible

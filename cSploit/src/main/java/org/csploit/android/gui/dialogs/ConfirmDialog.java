@@ -35,6 +35,8 @@ public class ConfirmDialog extends AlertDialog{
     super(activity);
 
     this.setTitle(title);
+
+    setIcon(R.drawable.ic_hex_check);
     this.setMessage(message);
 
     final ConfirmDialogListener listener = confirmDialogListener;

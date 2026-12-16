@@ -53,6 +53,8 @@ public class InputDialog extends AlertDialog{
       mEditText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
 
     this.setTitle(title);
+
+    setIcon(R.drawable.ic_hex_edit);
     this.setMessage(message);
 
     this.setView(mEditText, 40, 0, 40, 0);

@@ -50,6 +50,8 @@ public class SpinnerDialog extends AlertDialog{
     mSpinner.setSelection(default_index);
 
     this.setTitle(title);
+
+    setIcon(R.drawable.ic_hex_tools);
     this.setMessage(message);
     this.setView(mSpinner);
 

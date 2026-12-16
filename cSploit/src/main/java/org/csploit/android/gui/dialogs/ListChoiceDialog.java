@@ -55,6 +55,8 @@ public class ListChoiceDialog extends AlertDialog {
     });
 
     setTitle(activity.getString(title));
+
+    setIcon(R.drawable.ic_hex_tools);
     setView(mList);
 
     setButton(BUTTON_NEGATIVE, activity.getString(R.string.cancel_dialog), new OnClickListener(){

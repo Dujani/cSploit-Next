@@ -8,6 +8,7 @@
 
     <style name="AppTheme" parent="Theme.MaterialComponents.Light.DarkActionBar">
         <item name="actionBarStyle">@style/Theme.CSploitActionBarStyle</item>
+        <item name="homeAsUpIndicator">@drawable/ic_hex_back</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="colorPrimary">@color/md_primary_light</item>
         <item name="colorOnPrimary">@color/md_on_primary_light</item>
@@ -54,6 +55,7 @@
 
     <style name="DarkTheme" parent="Theme.MaterialComponents">
         <item name="actionBarStyle">@style/Theme.CSploitActionBarDarkStyle</item>
+        <item name="homeAsUpIndicator">@drawable/ic_hex_back</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="colorPrimary">@color/md_primary_dark</item>
         <item name="colorOnPrimary">@color/md_on_primary_dark</item>

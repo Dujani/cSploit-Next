@@ -238,7 +238,7 @@ public class Target implements Comparable<Target>
     }
 
     public int getDrawableResourceId() {
-      return R.drawable.exploit;
+      return R.drawable.ic_hex_exploit;
     }
 
     public boolean equals(Object o) {
@@ -684,26 +684,26 @@ public class Target implements Comparable<Target>
   public int getDrawableResourceId(){
     try{
       if(mType == Type.NETWORK)
-        return R.drawable.target_network;
+        return R.drawable.ic_hex_network;
 
       else if(mType == Type.ENDPOINT)
         if(isRouter())
-          return R.drawable.target_router;
+          return R.drawable.ic_hex_router;
 
         else if(mEndpoint.getAddress().equals(System.getNetwork().getLocalAddress()))
-          return R.drawable.target_self;
+          return R.drawable.ic_hex_phone;
 
         else
-          return R.drawable.target_endpoint;
+          return R.drawable.ic_hex_computer;
 
       else if(mType == Type.REMOTE)
-        return R.drawable.target_remote;
+        return R.drawable.ic_hex_globe;
     }
     catch(Exception e){
       System.errorLogging(e);
     }
 
-    return R.drawable.target_network;
+    return R.drawable.ic_hex_network;
   }
 
   public void setNetwork(Network net){

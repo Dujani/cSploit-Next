@@ -1758,15 +1758,7 @@ public class WifiScannerFragment extends ListFragment
             ScanResult result = mFiltered.get(position);
             boolean secure = isSecure(result);
             boolean current = isCurrentNetwork(result);
-
-            int[] containerBackgrounds = new int[]{
-                    R.drawable.bg_icon_green_ui,
-                    R.drawable.bg_icon_blue_ui,
-                    R.drawable.bg_icon_purple_ui,
-                    R.drawable.bg_icon_orange_ui
-            };
-            holder.iconContainer.setBackgroundResource(
-                    containerBackgrounds[position % containerBackgrounds.length]);
+            holder.iconContainer.setBackgroundResource(0);
 
             holder.ssid.setText(result.SSID == null || result.SSID.isEmpty()
                     ? getString(R.string.ui_unknown) : result.SSID);
@@ -1805,9 +1797,9 @@ public class WifiScannerFragment extends ListFragment
             }
 
             if(mWifiMatcher.getKeygen(result) != null || !secure)
-                holder.supported.setImageResource(R.drawable.ic_possible);
+                holder.supported.setImageResource(R.drawable.ic_hex_check);
             else
-                holder.supported.setImageResource(R.drawable.ic_impossible);
+                holder.supported.setImageResource(R.drawable.ic_hex_warning);
 
             return row;
         }

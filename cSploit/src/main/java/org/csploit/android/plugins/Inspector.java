@@ -20,7 +20,7 @@ package org.csploit.android.plugins;
 
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import android.widget.ImageButton;
 import androidx.core.content.ContextCompat;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -44,7 +44,7 @@ import org.csploit.android.tools.NMap.InspectionReceiver;
 
 public class Inspector extends Plugin{
 
-  private FloatingActionButton mStartButton = null;
+  private ImageButton mStartButton = null;
   private ProgressBar mActivity = null;
   private TextView mDeviceType = null;
   private TextView mDeviceOS = null;
@@ -61,7 +61,7 @@ public class Inspector extends Plugin{
 
             new Target.Type[]{Target.Type.ENDPOINT, Target.Type.REMOTE},
             R.layout.plugin_inspector,
-            R.drawable.action_inspect
+            R.drawable.ic_hex_inspector
     );
   }
 
@@ -73,7 +73,7 @@ public class Inspector extends Plugin{
 
     mActivity.setVisibility(View.INVISIBLE);
     mRunning = false;
-    mStartButton.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_play_arrow_24dp));
+    mStartButton.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_hex_play));
   }
 
   private void write_services()
@@ -127,7 +127,7 @@ public class Inspector extends Plugin{
       updateView();
 
       mProcess = System.getTools().nmap.inpsect( target, mReceiver, mFocusedScan);
-      mStartButton.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_stop_24dp));
+      mStartButton.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_hex_stop));
 
       mActivity.setVisibility(View.VISIBLE);
       mRunning = true;
@@ -148,7 +148,7 @@ public class Inspector extends Plugin{
 		}
 		super.onCreate(savedInstanceState);
 
-    mStartButton = (FloatingActionButton) findViewById(R.id.inspectToggleButton);
+    mStartButton = (ImageButton) findViewById(R.id.inspectToggleButton);
     mActivity = (ProgressBar) findViewById(R.id.inspectActivity);
     TextView mDeviceName = (TextView) findViewById(R.id.deviceName);
     mDeviceType = (TextView) findViewById(R.id.deviceType);

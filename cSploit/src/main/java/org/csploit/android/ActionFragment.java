@@ -61,7 +61,7 @@ import java.util.Locale;
  * Inspector), latencia medida en segundo plano, puertos abiertos
  * detectados y último escaneo lanzado desde esta pantalla.
  *
- * La rejilla muestra primero los seis módulos de la imagen de
+ * La lista muestra primero los seis módulos de la imagen de
  * referencia, en su orden y con sus nombres (Escaneo de puertos,
  * Fingerprint, Vulnerabilidades, Consola remota, Descubrir
  * servicios y MitM), cableados a módulos reales; el resto de
@@ -85,11 +85,11 @@ public class ActionFragment extends Fragment {
     private ArrayList<ModuleEntry> mEntries = null;
 
     /**
-     * Una tarjeta de la rejilla. La lista de entradas es extensible:
+     * Una fila de la lista. La lista de entradas es extensible:
      * para añadir tarjetas nuevas (p. ej. «Depuración inalámbrica» y
      * «Conexión USB» de otro bloque) basta añadir su ModuleEntry en
      * buildModuleEntries() tras los seis de la imagen y los módulos
-     * restantes; la rejilla, «Ver todos» y Herramientas las recogen
+     * restantes; la lista, «Ver todos» y Herramientas las recogen
      * sin más cambios. titleRes/descriptionRes a 0 usan el nombre y
      * la descripción propios del plugin.
      */
@@ -333,8 +333,9 @@ public class ActionFragment extends Fragment {
         mTypeLabel = typeLabel();
         type.setText(mTypeLabel);
         icon.setImageResource(typeIcon());
-        icon.setBackgroundResource(typeIconBackground());
-        icon.setColorFilter(typeIconTint());
+        // Contorno hexagonal del propio icono, fondo transparente.
+        icon.setBackgroundResource(0);
+        icon.setColorFilter(null);
 
         String os = mTarget.getDeviceOS();
         mSystemLabel = (os != null && !os.trim().isEmpty())
@@ -486,41 +487,21 @@ public class ActionFragment extends Fragment {
 
     private int typeIcon() {
         if (mTarget.getType() == Target.Type.REMOTE)
-            return R.drawable.ic_ui_globe;
+            return R.drawable.ic_hex_globe;
         if (mTarget.getType() == Target.Type.NETWORK)
-            return R.drawable.ic_ui_wifi;
+            return R.drawable.ic_hex_wifi;
         if (looksRouter())
-            return R.drawable.ic_ui_router;
+            return R.drawable.ic_hex_router;
         if (looksTv())
-            return R.drawable.ic_ui_tv;
+            return R.drawable.ic_hex_tv;
         if (looksMobile())
-            return R.drawable.ic_ui_phone;
+            return R.drawable.ic_hex_phone;
         if (looksComputer())
-            return R.drawable.ic_ui_computer;
-        return R.drawable.ic_ui_tools;
+            return R.drawable.ic_hex_computer;
+        return R.drawable.ic_hex_tools;
     }
 
-    private int typeIconBackground() {
-        if (looksRouter()
-                || mTarget.getType() == Target.Type.NETWORK)
-            return R.drawable.bg_icon_green_ui;
-        if (looksMobile())
-            return R.drawable.bg_icon_purple_ui;
-        if (looksTv())
-            return R.drawable.bg_icon_orange_ui;
-        return R.drawable.bg_icon_blue_ui;
-    }
 
-    private int typeIconTint() {
-        if (looksRouter()
-                || mTarget.getType() == Target.Type.NETWORK)
-            return ContextCompat.getColor(getActivity(), R.color.md_primary_dark);
-        if (looksMobile())
-            return Color.parseColor("#FFA78BFA");
-        if (looksTv())
-            return Color.parseColor("#FFFB923C");
-        return ContextCompat.getColor(getActivity(), R.color.md_secondary_dark);
-    }
 
     /**
      * Latencia real: tiempo de respuesta de InetAddress.isReachable
@@ -605,11 +586,10 @@ public class ActionFragment extends Fragment {
             row.setLayoutParams(rowParams);
 
             ImageView icon = new ImageView(getActivity());
-            icon.setImageResource(R.drawable.ic_ui_globe);
-            icon.setBackgroundResource(R.drawable.bg_icon_blue_ui);
-            icon.setColorFilter(ContextCompat.getColor(getActivity(),
-                    R.color.md_secondary_dark));
-            icon.setPadding(dp(10), dp(10), dp(10), dp(10));
+            icon.setImageResource(R.drawable.ic_hex_service);
+            icon.setBackgroundResource(0);
+            icon.setColorFilter(null);
+            icon.setPadding(dp(2), dp(2), dp(2), dp(2));
             icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             row.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
 
@@ -787,7 +767,7 @@ public class ActionFragment extends Fragment {
     }
 
     // ------------------------------------------------------------------
-    // Pestañas y rejilla de módulos
+    // Pestañas y lista de módulos
     // ------------------------------------------------------------------
 
     private void selectTab(int tab) {
@@ -834,7 +814,7 @@ public class ActionFragment extends Fragment {
     }
 
     /**
-     * Orden de la rejilla: primero los seis de la imagen, en su
+     * Orden de la lista: primero los seis de la imagen, en su
      * orden y solo si el módulo admite este tipo de objetivo
      * (p. ej. en un objetivo de red solo MitM de los seis), y
      * después el resto de módulos reales disponibles sin perder
@@ -866,7 +846,7 @@ public class ActionFragment extends Fragment {
                 R.color.md_primary_dark, null, false));
         addEntry(entries, portScanner == null ? null : new ModuleEntry(
                 portScanner, R.string.ui_module_discover,
-                R.string.ui_module_discover_desc, R.drawable.ic_ui_share,
+                R.string.ui_module_discover_desc, R.drawable.ic_hex_discover,
                 R.color.md_secondary_dark, DISCOVER_SERVICES_PORTS, false));
         Plugin mitm = findPlugin("MITM");
         addEntry(entries, mitm == null ? null : new ModuleEntry(
@@ -919,45 +899,27 @@ public class ActionFragment extends Fragment {
                 mEntries.size());
     }
 
+    // Filas de lista a ancho completo, como la imagen de
+    // Herramientas que aprobo Dujani (antes rejilla de 2 columnas).
     private void buildModuleGrid(LinearLayout grid, int count) {
         grid.removeAllViews();
         LayoutInflater inflater = LayoutInflater.from(getActivity());
-        for (int i = 0; i < count; i += 2) {
-            LinearLayout row = new LinearLayout(getActivity());
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+        for (int i = 0; i < count; i++) {
+            View row = moduleCard(inflater, grid, mEntries.get(i));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0)
-                rowParams.topMargin = dp(10);
-            row.setLayoutParams(rowParams);
-
-            row.addView(moduleCard(inflater, row, mEntries.get(i), true));
-            if (i + 1 < count) {
-                row.addView(moduleCard(inflater, row, mEntries.get(i + 1), false));
-            } else {
-                View spacer = new View(getActivity());
-                LinearLayout.LayoutParams spacerParams = new LinearLayout.LayoutParams(
-                        0, 1, 1f);
-                spacerParams.setMarginStart(dp(10));
-                spacer.setLayoutParams(spacerParams);
-                row.addView(spacer);
-            }
+                params.topMargin = dp(10);
+            row.setLayoutParams(params);
             grid.addView(row);
         }
     }
 
     private View moduleCard(LayoutInflater inflater, ViewGroup parent,
-                            final ModuleEntry entry, boolean firstColumn) {
+                            final ModuleEntry entry) {
         final Plugin plugin = entry.plugin;
         View card = inflater.inflate(R.layout.actions_list_item, parent, false);
-        // Altura de la fila: nombres largos (2 líneas) no dejan la
-        // tarjeta vecina más baja que la suya.
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-        if (!firstColumn)
-            params.setMarginStart(dp(10));
-        card.setLayoutParams(params);
 
         ImageView icon = (ImageView) card.findViewById(R.id.actionIcon);
         TextView name = (TextView) card.findViewById(R.id.actionName);
@@ -966,9 +928,8 @@ public class ActionFragment extends Fragment {
 
         icon.setImageResource(entry.iconRes != 0
                 ? entry.iconRes : moduleIcon(plugin));
-        icon.setColorFilter(entry.tintColorRes != 0
-                ? ContextCompat.getColor(getActivity(), entry.tintColorRes)
-                : moduleIconTint(plugin));
+        // Icono hexagonal degradado: sin tinte que lo aplane.
+        icon.setColorFilter(null);
         if (entry.titleRes != 0)
             name.setText(entry.titleRes);
         else
@@ -1004,38 +965,26 @@ public class ActionFragment extends Fragment {
     private int moduleIcon(Plugin plugin) {
         String name = pluginClassName(plugin);
         if (name.equals("PortScanner"))
-            return R.drawable.ic_ui_radar;
+            return R.drawable.ic_hex_port_scanner;
         if (name.equals("Inspector"))
-            return R.drawable.ic_ui_fingerprint;
+            return R.drawable.ic_hex_inspector;
         if (name.equals("ExploitFinder"))
-            return R.drawable.ic_ui_bug;
+            return R.drawable.ic_hex_exploit_finder;
         if (name.equals("MITM"))
-            return R.drawable.ic_ui_lock;
+            return R.drawable.ic_hex_mitm;
         if (name.equals("Sessions"))
-            return R.drawable.ic_ui_terminal;
+            return R.drawable.ic_hex_sessions;
         if (name.equals("Traceroute"))
-            return R.drawable.ic_ui_share;
+            return R.drawable.ic_hex_traceroute;
         if (name.equals("RouterPwn"))
-            return R.drawable.ic_ui_wifi;
+            return R.drawable.ic_hex_router_pwn;
         if (name.equals("PacketForger"))
-            return R.drawable.ic_ui_terminal;
+            return R.drawable.ic_hex_packet_forger;
         if (name.equals("LoginCracker"))
-            return R.drawable.ic_ui_fingerprint;
-        return R.drawable.ic_ui_tools;
+            return R.drawable.ic_hex_login_cracker;
+        return R.drawable.ic_hex_tools;
     }
 
-    private int moduleIconTint(Plugin plugin) {
-        String name = pluginClassName(plugin);
-        if (name.equals("Inspector") || name.equals("Traceroute")
-                || name.equals("Sessions"))
-            return ContextCompat.getColor(getActivity(), R.color.md_secondary_dark);
-        if (name.equals("ExploitFinder") || name.equals("PacketForger")
-                || name.equals("LoginCracker"))
-            return Color.parseColor("#FFA78BFA");
-        if (name.equals("MITM") || name.equals("RouterPwn"))
-            return Color.parseColor("#FFFB923C");
-        return ContextCompat.getColor(getActivity(), R.color.md_primary_dark);
-    }
 
     // ------------------------------------------------------------------
     // Acciones: ejecutar módulo, botón central, exportar informe

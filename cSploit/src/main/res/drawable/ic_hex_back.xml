@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono back: contorno hexagonal degradado verde a cian, simbolo dentro, fondo transparente sin relleno. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,1.8 L20.8,6.9 L20.8,17.1 L12,22.2 L3.2,17.1 L3.2,6.9 Z" android:fillColor="@android:color/transparent"
+        android:strokeWidth="1.6" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="3" android:startY="3" android:endX="21" android:endY="21" android:type="linear">
+                <item android:offset="0" android:color="#2EE6A8"/>
+                <item android:offset="1" android:color="#22D3EE"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group android:scaleX="0.58" android:scaleY="0.58" android:translateX="5.04" android:translateY="5.04">
+        <path android:pathData="M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20z"><aapt:attr name="android:fillColor">
+            <gradient android:startX="3" android:startY="3" android:endX="21" android:endY="21" android:type="linear">
+                <item android:offset="0" android:color="#2EE6A8"/>
+                <item android:offset="1" android:color="#22D3EE"/>
+            </gradient>
+        </aapt:attr></path>
+    </group>
+</vector>

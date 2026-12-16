@@ -34,6 +34,8 @@ public class RedirectionDialog extends AlertDialog{
     final View view = LayoutInflater.from(activity).inflate(R.layout.plugin_mitm_redirect_dialog, null);
 
     this.setTitle(title);
+
+    setIcon(R.drawable.ic_hex_mitm_redirect);
     this.setView(view);
 
     this.setButton(BUTTON_POSITIVE, "Ok", new DialogInterface.OnClickListener(){

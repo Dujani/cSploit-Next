@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="45" android:startColor="#FF0B3542" android:endColor="#FF164E63" />
-    <corners android:radius="14dp" />
-</shape>
+<!-- Contenedor de icono: solo contorno hexagonal degradado, fondo transparente sin relleno. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,1.8 L20.8,6.9 L20.8,17.1 L12,22.2 L3.2,17.1 L3.2,6.9 Z" android:fillColor="@android:color/transparent"
+        android:strokeWidth="1.6" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="3" android:startY="3" android:endX="21" android:endY="21" android:type="linear">
+                <item android:offset="0" android:color="#22D3EE"/>
+                <item android:offset="1" android:color="#2EE6A8"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

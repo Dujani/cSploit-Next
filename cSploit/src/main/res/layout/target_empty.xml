@@ -14,8 +14,7 @@
         android:alpha="0.6"
         android:contentDescription="@string/ui_devices"
         android:scaleType="centerInside"
-        app:srcCompat="@drawable/ic_ui_radar"
-        app:tint="?attr/colorOnSurfaceVariant" />
+        app:srcCompat="@drawable/ic_hex_radar" />
 
     <TextView
         android:id="@+id/emptyTextView"

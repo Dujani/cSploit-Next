@@ -39,6 +39,8 @@ public class ChoiceDialog extends AlertDialog{
 
     this.setTitle(title);
 
+    setIcon(R.drawable.ic_hex_tools);
+
     LinearLayout layout = new LinearLayout(activity);
 
     layout.setPadding(10, 10, 10, 10);

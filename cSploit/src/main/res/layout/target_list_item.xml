@@ -23,11 +23,10 @@
             android:id="@+id/itemIcon"
             android:layout_width="@dimen/ui_icon_container"
             android:layout_height="@dimen/ui_icon_container"
-            android:background="@drawable/bg_icon_green_ui"
             android:contentDescription="@string/image"
             android:padding="12dp"
             android:scaleType="centerInside"
-            app:srcCompat="@drawable/ic_ui_computer" />
+            app:srcCompat="@drawable/ic_hex_computer" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -102,8 +101,7 @@
                 android:layout_gravity="end"
                 android:contentDescription="@null"
                 android:importantForAccessibility="no"
-                app:srcCompat="@drawable/ic_ui_chevron"
-                app:tint="?attr/colorOnSurfaceVariant" />
+                app:srcCompat="@drawable/ic_hex_chevron" />
 
             <TextView
                 android:id="@+id/portCount"

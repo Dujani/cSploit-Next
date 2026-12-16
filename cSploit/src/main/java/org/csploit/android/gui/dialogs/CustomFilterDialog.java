@@ -40,6 +40,8 @@ public class CustomFilterDialog extends AlertDialog{
     final View view = LayoutInflater.from(activity).inflate(R.layout.plugin_mitm_filter_dialog, null);
 
     this.setTitle(title);
+
+    setIcon(R.drawable.ic_hex_filter);
     this.setView(view);
 
     this.setButton(BUTTON_POSITIVE, "Ok", new DialogInterface.OnClickListener(){

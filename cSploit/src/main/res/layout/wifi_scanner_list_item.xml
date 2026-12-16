@@ -16,12 +16,10 @@
         android:id="@+id/wifiIconContainer"
         android:layout_width="@dimen/ui_icon_container"
         android:layout_height="@dimen/ui_icon_container"
-        android:background="@drawable/bg_icon_green_ui"
         android:contentDescription="@string/ui_network"
         android:focusable="false"
         android:padding="13dp"
-        app:srcCompat="@drawable/ic_ui_wifi"
-        app:tint="@color/md_on_surface_dark" />
+        app:srcCompat="@drawable/ic_hex_wifi" />
 
     <LinearLayout
         android:layout_width="0dp"
@@ -64,8 +62,7 @@
                 android:contentDescription="@string/ui_chip_secure"
                 android:focusable="false"
                 android:visibility="gone"
-                app:srcCompat="@drawable/ic_ui_lock"
-                app:tint="@color/md_on_surface_variant_dark" />
+                app:srcCompat="@drawable/ic_hex_lock" />
 
             <!-- Indicador existente: clave generable / red abierta -->
             <ImageView
@@ -75,7 +72,7 @@
                 android:layout_marginStart="4dp"
                 android:contentDescription="@string/image"
                 android:focusable="false"
-                app:srcCompat="@drawable/ic_impossible" />
+                app:srcCompat="@drawable/ic_hex_warning" />
         </LinearLayout>
 
         <TextView

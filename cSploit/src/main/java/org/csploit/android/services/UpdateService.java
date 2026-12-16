@@ -547,7 +547,7 @@ public class UpdateService extends IntentService
 
     if(mBuilder!=null&&mNotificationManager!=null) {
       mBuilder.setContentTitle(getString(R.string.checking))
-              .setSmallIcon(android.R.drawable.ic_popup_sync)
+              .setSmallIcon(R.drawable.ic_hex_updates)
               .setContentText("")
               .setContentInfo("")
               .setProgress(100, 0, true)
@@ -813,7 +813,7 @@ public class UpdateService extends IntentService
 
       mBuilder.setContentTitle(getString(R.string.downloading_update))
               .setContentText(getString(R.string.connecting))
-              .setSmallIcon(android.R.drawable.stat_sys_download)
+              .setSmallIcon(R.drawable.ic_hex_download)
               .setProgress(100, 0, true)
               .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
       Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
@@ -1017,7 +1017,7 @@ public class UpdateService extends IntentService
     mBuilder.setContentTitle(getString(R.string.extracting))
             .setContentText("")
             .setContentInfo("")
-            .setSmallIcon(android.R.drawable.ic_popup_sync)
+            .setSmallIcon(R.drawable.ic_hex_updates)
             .setProgress(100, 0, false)
             .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
     Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
@@ -1281,7 +1281,7 @@ public class UpdateService extends IntentService
     mBuilder.setContentTitle(getString(R.string.installing_gems))
             .setContentText(getString(R.string.installing_bundle))
             .setContentInfo("")
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_hex_download)
             .setProgress(100, 0, true)
             .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
     Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());

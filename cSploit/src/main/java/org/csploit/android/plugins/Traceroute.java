@@ -20,7 +20,7 @@ package org.csploit.android.plugins;
 
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import android.widget.ImageButton;
 import androidx.core.content.ContextCompat;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -40,7 +40,7 @@ import org.csploit.android.net.Target;
 import org.csploit.android.tools.NMap;
 
 public class Traceroute extends Plugin {
-	private FloatingActionButton mTraceFloatingActionButton = null;
+	private ImageButton mTraceImageButton = null;
 	private ProgressBar mTraceProgress = null;
 	private boolean mRunning = false;
 	private ArrayAdapter<String> mListAdapter = null;
@@ -51,7 +51,7 @@ public class Traceroute extends Plugin {
 		super(R.string.trace, R.string.trace_desc,
 
 		new Target.Type[] { Target.Type.ENDPOINT, Target.Type.REMOTE },
-				R.layout.plugin_traceroute, R.drawable.action_traceroute);
+				R.layout.plugin_traceroute, R.drawable.ic_hex_traceroute);
 
 		mTraceReceiver = new Receiver();
 	}
@@ -63,12 +63,12 @@ public class Traceroute extends Plugin {
     }
 		mTraceProgress.setVisibility(View.INVISIBLE);
 		mRunning = false;
-		mTraceFloatingActionButton.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_play_arrow_24dp));
+		mTraceImageButton.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_hex_play));
 	}
 
 	private void setStartedState() {
 		mListAdapter.clear();
-		mTraceFloatingActionButton.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_stop_24dp));
+		mTraceImageButton.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_hex_stop));
 
     try {
       System.getTools().nmap.trace(System.getCurrentTarget(), resolveNames, mTraceReceiver);
@@ -90,10 +90,10 @@ public class Traceroute extends Plugin {
 			setTheme(R.style.AppTheme);
 		super.onCreate(savedInstanceState);
 
-		mTraceFloatingActionButton = (FloatingActionButton) findViewById(R.id.traceToggleButton);
+		mTraceImageButton = (ImageButton) findViewById(R.id.traceToggleButton);
 		mTraceProgress = (ProgressBar) findViewById(R.id.traceActivity);
 
-		mTraceFloatingActionButton.setOnClickListener(new OnClickListener() {
+		mTraceImageButton.setOnClickListener(new OnClickListener() {
 			@Override
 			public void onClick(View v) {
 				if (mRunning) {

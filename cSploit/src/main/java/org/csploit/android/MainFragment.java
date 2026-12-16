@@ -1226,8 +1226,8 @@ public class MainFragment extends Fragment {
             MenuItem item = menu.findItem(R.id.multi_action);
             if (item != null) {
                 item.setIcon((visible > 1
-                        ? android.R.drawable.ic_dialog_dialer
-                        : android.R.drawable.ic_menu_edit));
+                        ? R.drawable.ic_hex_phone
+                        : R.drawable.ic_hex_edit));
                 item.setEnabled(visible > 0);
             }
             return false;
@@ -2140,58 +2140,37 @@ public class MainFragment extends Fragment {
                     : R.drawable.bg_card_ui);
 
             int iconRes;
-            int iconBg;
-            int iconTint;
             switch (kind) {
                 case KIND_NETWORK:
-                    iconRes = R.drawable.ic_ui_wifi;
-                    iconBg = R.drawable.bg_icon_green_ui;
-                    iconTint = ContextCompat.getColor(context,
-                            R.color.md_primary_dark);
+                    iconRes = R.drawable.ic_hex_wifi;
                     break;
                 case KIND_ROUTER:
-                    iconRes = R.drawable.ic_ui_router;
-                    iconBg = R.drawable.bg_icon_green_ui;
-                    iconTint = ContextCompat.getColor(context,
-                            R.color.md_primary_dark);
+                    iconRes = R.drawable.ic_hex_router;
                     break;
                 case KIND_MOBILE:
-                    iconRes = R.drawable.ic_ui_phone;
-                    iconBg = R.drawable.bg_icon_purple_ui;
+                    iconRes = R.drawable.ic_hex_phone;
                     // Sin morado en la paleta md_* compartida.
-                    iconTint = 0xFFC084FC;
                     break;
                 case KIND_TV:
-                    iconRes = R.drawable.ic_ui_tv;
-                    iconBg = R.drawable.bg_icon_orange_ui;
-                    iconTint = ContextCompat.getColor(context,
-                            R.color.md_warning);
+                    iconRes = R.drawable.ic_hex_tv;
                     break;
                 case KIND_REMOTE:
-                    iconRes = R.drawable.ic_ui_computer;
-                    iconBg = R.drawable.bg_icon_green_ui;
-                    iconTint = ContextCompat.getColor(context,
-                            R.color.md_primary_dark);
+                    iconRes = R.drawable.ic_hex_computer;
                     break;
                 case KIND_UNKNOWN:
                     // Sin evidencia de tipo: icono neutro, no una
                     // computadora inventada.
-                    iconRes = R.drawable.ic_ui_tools;
-                    iconBg = R.drawable.bg_icon_blue_ui;
-                    iconTint = ContextCompat.getColor(context,
-                            R.color.md_on_surface_variant_dark);
+                    iconRes = R.drawable.ic_hex_tools;
                     break;
                 case KIND_COMPUTER:
                 default:
-                    iconRes = R.drawable.ic_ui_computer;
-                    iconBg = R.drawable.bg_icon_blue_ui;
-                    iconTint = ContextCompat.getColor(context,
-                            R.color.md_secondary_dark);
+                    iconRes = R.drawable.ic_hex_computer;
                     break;
             }
-            holder.itemImage.setBackgroundResource(iconBg);
+            // Contorno hexagonal del propio icono, fondo transparente.
+            holder.itemImage.setBackgroundResource(0);
             holder.itemImage.setImageResource(iconRes);
-            holder.itemImage.setColorFilter(iconTint);
+            holder.itemImage.setColorFilter(null);
             holder.itemImage.setAlpha(connected ? 1f : 0.5f);
 
             holder.itemTitle.setText(target.hasAlias()

@@ -65,7 +65,7 @@ public class PacketForger extends Plugin implements OnClickListener {
 		super(R.string.packet_forger, R.string.packet_forger_desc,
 
 		new Target.Type[] { Target.Type.ENDPOINT, Target.Type.REMOTE },
-				R.layout.plugin_packet_forger, R.drawable.action_forge);
+				R.layout.plugin_packet_forger, R.drawable.ic_hex_packet_forger);
 	}
 
 	@Override

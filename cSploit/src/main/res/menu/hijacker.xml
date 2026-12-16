@@ -4,7 +4,7 @@
 
     <item
         android:id="@+id/load"
-        android:icon="@drawable/action_open"
+        android:icon="@drawable/ic_hex_open"
         csploit:showAsAction="ifRoom"
         android:title="@string/hijacker_load_from_file"/>
 

@@ -19,8 +19,11 @@
 
     <ProgressBar
         android:id="@+id/scanActivity"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@android:color/transparent"
+        android:padding="2dp"
+        android:scaleType="centerInside"
         android:layout_alignRight="@+id/scanListView"
         android:layout_below="@+id/scanDoc"
         android:layout_margin="16dp"
@@ -28,8 +31,11 @@
 
     <EditText
         android:id="@+id/scanParameters"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@android:color/transparent"
+        android:padding="2dp"
+        android:scaleType="centerInside"
         android:layout_alignParentEnd="true"
         android:layout_alignParentLeft="true"
         android:layout_alignParentRight="true"
@@ -42,8 +48,11 @@
 
     <TextView
         android:id="@+id/scanDoc"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@android:color/transparent"
+        android:padding="2dp"
+        android:scaleType="centerInside"
         android:layout_alignEnd="@+id/scanParameters"
         android:layout_alignParentBottom="false"
         android:layout_alignParentLeft="false"
@@ -62,17 +71,18 @@
         android:textAppearance="?android:attr/textAppearanceSmall"
         android:visibility="gone" />
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        app:backgroundTint="?attr/colorPrimary"
-        app:tint="?attr/colorOnPrimary"
+    <ImageButton
+        android:contentDescription="@string/ui_scan"
         android:id="@+id/scanToggleButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@android:color/transparent"
+        android:padding="2dp"
+        android:scaleType="centerInside"
         android:layout_alignParentBottom="true"
         android:layout_alignParentRight="true"
         android:layout_margin="16dp"
-        android:checked="false"
-        android:src="@drawable/ic_play_arrow_24dp"
+        android:src="@drawable/ic_hex_play"
         android:translationZ="8dp" />
 
 </RelativeLayout>

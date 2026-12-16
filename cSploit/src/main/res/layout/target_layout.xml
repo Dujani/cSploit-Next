@@ -32,8 +32,7 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:contentDescription="@string/ui_search_hint"
-                app:srcCompat="@drawable/ic_ui_search"
-                app:tint="?attr/colorOnSurfaceVariant" />
+                app:srcCompat="@drawable/ic_hex_search" />
 
             <EditText
                 android:id="@+id/searchInput"
@@ -60,8 +59,7 @@
                 android:contentDescription="@string/iface_dialog_title"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:padding="9dp"
-                app:srcCompat="@drawable/ic_ui_filter"
-                app:tint="?attr/colorOnSurface" />
+                app:srcCompat="@drawable/ic_hex_filter" />
         </LinearLayout>
 
         <!-- Tarjeta «Mi red local» con datos reales de la red -->
@@ -82,12 +80,10 @@
                 <ImageView
                     android:layout_width="@dimen/ui_icon_container"
                     android:layout_height="@dimen/ui_icon_container"
-                    android:background="@drawable/bg_icon_green_ui"
                     android:contentDescription="@string/ui_my_local_network"
                     android:padding="12dp"
                     android:scaleType="centerInside"
-                    app:srcCompat="@drawable/ic_ui_wifi"
-                    app:tint="@color/md_primary_dark" />
+                    app:srcCompat="@drawable/ic_hex_wifi" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -376,12 +372,10 @@
                     android:id="@+id/scanRadarIcon"
                     android:layout_width="@dimen/ui_icon_container"
                     android:layout_height="@dimen/ui_icon_container"
-                    android:background="@drawable/bg_icon_green_ui"
                     android:contentDescription="@string/ui_scanning"
-                    android:padding="10dp"
+                    android:padding="2dp"
                     android:scaleType="centerInside"
-                    app:srcCompat="@drawable/ic_ui_radar"
-                    app:tint="@color/md_primary_dark" />
+                    app:srcCompat="@drawable/ic_hex_radar" />
 
                 <LinearLayout
                     android:layout_width="0dp"

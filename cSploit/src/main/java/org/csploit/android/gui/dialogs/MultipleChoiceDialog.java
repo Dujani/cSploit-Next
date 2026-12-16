@@ -94,6 +94,8 @@ public class MultipleChoiceDialog extends AlertDialog{
     });
 
     this.setTitle(title);
+
+    setIcon(R.drawable.ic_hex_check);
     this.setView(mList);
 
     setButton(BUTTON_NEGATIVE, activity.getString(R.string.cancel_dialog), new OnClickListener(){

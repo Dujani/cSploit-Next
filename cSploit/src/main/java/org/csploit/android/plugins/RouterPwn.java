@@ -41,7 +41,7 @@ public class RouterPwn extends Plugin{
 
       new Target.Type[]{Target.Type.ENDPOINT},
       Plugin.NO_LAYOUT,
-      R.drawable.action_routerpwn
+      R.drawable.ic_hex_router_pwn
     );
   }
 

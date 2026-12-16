@@ -29,8 +29,7 @@
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:contentDescription="@string/app_name"
-                app:srcCompat="@drawable/ic_ui_logo"
-                app:tint="@color/md_primary_dark" />
+                app:srcCompat="@drawable/ic_hex_logo" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -77,11 +76,9 @@
                 <ImageView
                     android:layout_width="@dimen/ui_icon_container"
                     android:layout_height="@dimen/ui_icon_container"
-                    android:background="@drawable/bg_icon_green_ui"
                     android:contentDescription="@string/ui_current_wifi"
                     android:padding="13dp"
-                    app:srcCompat="@drawable/ic_ui_wifi"
-                    app:tint="@color/md_primary_dark" />
+                    app:srcCompat="@drawable/ic_hex_wifi" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -287,8 +284,7 @@
                     android:layout_width="22dp"
                     android:layout_height="22dp"
                     android:contentDescription="@string/ui_devices"
-                    app:srcCompat="@drawable/ic_ui_phone"
-                    app:tint="@color/md_primary_dark" />
+                    app:srcCompat="@drawable/ic_hex_phone" />
 
                 <TextView
                     android:id="@+id/devicesCountText"
@@ -304,8 +300,7 @@
                     android:layout_height="18dp"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
-                    app:srcCompat="@drawable/ic_ui_chevron"
-                    app:tint="@color/md_secondary_dark" />
+                    app:srcCompat="@drawable/ic_hex_chevron" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -338,8 +333,7 @@
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:contentDescription="@string/ui_search_wifi_hint"
-                    app:srcCompat="@drawable/ic_ui_search"
-                    app:tint="@color/md_on_surface_variant_dark" />
+                    app:srcCompat="@drawable/ic_hex_search" />
 
                 <EditText
                     android:id="@+id/searchInput"
@@ -369,8 +363,7 @@
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:padding="14dp"
-                app:srcCompat="@drawable/ic_ui_filter"
-                app:tint="@color/md_primary_dark" />
+                app:srcCompat="@drawable/ic_hex_filter" />
         </LinearLayout>
 
         <!-- Chips de filtro con conteo; scroll horizontal como en
@@ -489,8 +482,7 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/ui_scan_networks"
                 android:padding="6dp"
-                app:srcCompat="@drawable/ic_ui_refresh"
-                app:tint="@color/md_secondary_dark" />
+                app:srcCompat="@drawable/ic_hex_refresh" />
         </LinearLayout>
 
         <FrameLayout
@@ -572,12 +564,10 @@
                 android:id="@+id/redScanIcon"
                 android:layout_width="@dimen/ui_icon_container"
                 android:layout_height="@dimen/ui_icon_container"
-                android:background="@drawable/bg_icon_green_ui"
                 android:contentDescription="@string/ui_discovery_on"
-                android:padding="10dp"
+                android:padding="2dp"
                 android:scaleType="centerInside"
-                app:srcCompat="@drawable/ic_ui_radar"
-                app:tint="@color/md_primary_dark" />
+                app:srcCompat="@drawable/ic_hex_radar" />
 
             <LinearLayout
                 android:layout_width="0dp"

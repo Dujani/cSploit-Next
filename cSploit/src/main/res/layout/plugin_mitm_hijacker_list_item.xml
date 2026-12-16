@@ -11,10 +11,11 @@
 
     <ImageView
         android:id="@+id/sessionIcon"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
         android:background="@drawable/icon_container"
-        android:padding="8dp"
+        android:padding="13dp"
+        android:scaleType="centerInside"
         android:layout_marginRight="16dp"
         android:gravity="center_vertical"
         app:srcCompat="@drawable/favicon_generic"

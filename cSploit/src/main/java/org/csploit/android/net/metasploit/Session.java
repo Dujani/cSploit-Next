@@ -148,7 +148,7 @@ public class Session extends Thread {
   }
 
   public int getResourceId() {
-    return R.drawable.action_session;
+    return R.drawable.ic_hex_sessions;
   }
 
   // nothing to do here

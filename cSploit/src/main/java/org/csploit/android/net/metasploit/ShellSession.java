@@ -139,7 +139,7 @@ public class ShellSession extends Session {
   @Override
   public int getResourceId() {
     //TODO
-    return R.drawable.exploit_msf;
+    return R.drawable.ic_hex_exploit_msf;
   }
 
   @Override

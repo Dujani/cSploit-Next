@@ -18,6 +18,8 @@
  */
 package org.csploit.android.gui.dialogs;
 
+import org.csploit.android.R;
+
 import android.content.DialogInterface;
 import androidx.fragment.app.FragmentActivity;
 import androidx.appcompat.app.AlertDialog;
@@ -30,6 +32,8 @@ public class FatalDialog extends AlertDialog{
     super(activity);
 
     this.setTitle(title);
+
+    setIcon(R.drawable.ic_hex_warning);
 
     if(!html)
       this.setMessage(message);

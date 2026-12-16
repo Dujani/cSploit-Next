@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Pantalla 02: detalle del dispositivo y módulos.
      Cabecera degradada con datos reales del objetivo, pestañas
-     Resumen / Servicios / Herramientas, rejilla de módulos de
+     Resumen / Servicios / Herramientas, filas de módulos de
      2 columnas, registro de actividad con gráfica de
      datos reales y botón de exportar informe debajo, y
      navegación inferior compartida. Los datos los rellena
@@ -45,12 +45,10 @@
                         android:id="@+id/detailIcon"
                         android:layout_width="@dimen/ui_icon_container_large"
                         android:layout_height="@dimen/ui_icon_container_large"
-                        android:background="@drawable/bg_icon_blue_ui"
                         android:contentDescription="@string/image"
                         android:padding="15dp"
                         android:scaleType="centerInside"
-                        app:srcCompat="@drawable/ic_ui_computer"
-                        app:tint="?attr/colorSecondary" />
+                        app:srcCompat="@drawable/ic_hex_computer" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -143,8 +141,7 @@
                                 android:layout_width="15dp"
                                 android:layout_height="15dp"
                                 android:contentDescription="@null"
-                                app:srcCompat="@drawable/ic_ui_computer"
-                                app:tint="?attr/colorOnSurfaceVariant" />
+                                app:srcCompat="@drawable/ic_hex_computer" />
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -190,8 +187,7 @@
                                 android:layout_width="15dp"
                                 android:layout_height="15dp"
                                 android:contentDescription="@null"
-                                app:srcCompat="@drawable/ic_ui_globe"
-                                app:tint="?attr/colorOnSurfaceVariant" />
+                                app:srcCompat="@drawable/ic_hex_globe" />
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -237,8 +233,7 @@
                                 android:layout_width="15dp"
                                 android:layout_height="15dp"
                                 android:contentDescription="@null"
-                                app:srcCompat="@drawable/ic_ui_radar"
-                                app:tint="?attr/colorOnSurfaceVariant" />
+                                app:srcCompat="@drawable/ic_hex_radar" />
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -441,8 +436,7 @@
                             android:layout_height="20dp"
                             android:contentDescription="@null"
                             android:importantForAccessibility="no"
-                            app:srcCompat="@drawable/ic_ui_chevron"
-                            app:tint="?attr/colorOnSurfaceVariant" />
+                            app:srcCompat="@drawable/ic_hex_chevron" />
                     </LinearLayout>
 
                     <TextView
@@ -510,8 +504,7 @@
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:contentDescription="@null"
-                        app:srcCompat="@drawable/ic_ui_export"
-                        app:tint="?attr/colorOnSurface" />
+                        app:srcCompat="@drawable/ic_hex_export" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -618,8 +611,7 @@
                             android:layout_height="20dp"
                             android:contentDescription="@null"
                             android:importantForAccessibility="no"
-                            app:srcCompat="@drawable/ic_ui_chevron"
-                            app:tint="?attr/colorOnSurfaceVariant" />
+                            app:srcCompat="@drawable/ic_hex_chevron" />
                     </LinearLayout>
 
                     <TextView
@@ -687,8 +679,7 @@
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:contentDescription="@null"
-                        app:srcCompat="@drawable/ic_ui_export"
-                        app:tint="?attr/colorOnSurface" />
+                        app:srcCompat="@drawable/ic_hex_export" />
 
                     <TextView
                         android:layout_width="wrap_content"

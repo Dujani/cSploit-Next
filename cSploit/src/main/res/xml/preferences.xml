@@ -8,35 +8,41 @@
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="PREF_WAKE_LOCK"
+            android:icon="@drawable/ic_hex_signal"
             android:summary="@string/pref_wake_lock_desc"
             android:title="@string/pref_wake_lock" />
 
         <Preference
             android:key="PREF_SAVE_PATH"
+            android:icon="@drawable/ic_hex_save"
             android:summary="@string/pref_save_path_desc"
             android:title="@string/pref_save_path" />
 
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="PREF_DEBUG_ERROR_LOGGING"
+            android:icon="@drawable/ic_hex_bug"
             android:summary="@string/pref_debug_error_logging_desc"
             android:title="@string/pref_debug_error_logging" />
 
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="PREF_ENABLE_PROFILER"
+            android:icon="@drawable/ic_hex_radar"
             android:summary="@string/pref_enable_profiler_desc"
             android:title="@string/pref_enable_profiler" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="PREF_DARK_THEME"
+            android:icon="@drawable/ic_hex_moon"
             android:summary="@string/pref_choose_theme"
             android:title="@string/pref_theme" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="PREF_AUTO_PORTSCAN"
+            android:icon="@drawable/ic_hex_port_scanner"
             android:summary="@string/pref_auto_portscan_desc"
             android:title="@string/pref_auto_portscan" />
 
@@ -46,6 +52,7 @@
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="PREF_CHECK_UPDATES"
+            android:icon="@drawable/ic_hex_updates"
             android:summary="@string/pref_check_updates_desc"
             android:title="@string/pref_check_updates" />
 
@@ -53,6 +60,7 @@
             android:defaultValue="true"
             android:dependency="PREF_CHECK_UPDATES"
             android:key="PREF_UPDATES_APP"
+            android:icon="@drawable/ic_hex_logo"
             android:summary="@string/pref_updates_app_desc"
             android:title="@string/pref_updates_app" />
 
@@ -60,6 +68,7 @@
             android:defaultValue="true"
             android:dependency="PREF_CHECK_UPDATES"
             android:key="PREF_UPDATES_CORE"
+            android:icon="@drawable/ic_hex_shield"
             android:summary="@string/pref_updates_core_desc"
             android:title="@string/pref_updates_core" />
 
@@ -67,6 +76,7 @@
             android:defaultValue="true"
             android:dependency="PREF_CHECK_UPDATES"
             android:key="PREF_UPDATES_RUBY"
+            android:icon="@drawable/ic_hex_database"
             android:summary="@string/pref_updates_ruby_desc"
             android:title="@string/pref_updates_ruby" />
 
@@ -74,6 +84,7 @@
             android:defaultValue="true"
             android:dependency="PREF_CHECK_UPDATES"
             android:key="PREF_UPDATES_GEMS"
+            android:icon="@drawable/ic_hex_puzzle"
             android:summary="@string/pref_updates_gems_desc"
             android:title="@string/pref_updates_gems" />
 
@@ -81,6 +92,7 @@
             android:defaultValue="false"
             android:dependency="PREF_CHECK_UPDATES"
             android:key="PREF_UPDATES_AUTO_DOWNLOAD"
+            android:icon="@drawable/ic_hex_download"
             android:summary="@string/pref_updates_auto_download_desc"
             android:title="@string/pref_updates_auto_download" />
 
@@ -88,6 +100,7 @@
             android:defaultValue="true"
             android:dependency="PREF_CHECK_UPDATES"
             android:key="PREF_UPDATES_NOTIFY_INCOMPATIBLE"
+            android:icon="@drawable/ic_hex_warning"
             android:summary="@string/pref_updates_notify_incompatible_desc"
             android:title="@string/pref_updates_notify_incompatible" />
 
@@ -95,6 +108,7 @@
             android:defaultValue="true"
             android:dependency="PREF_CHECK_UPDATES"
             android:key="PREF_UPDATES_MSF"
+            android:icon="@drawable/ic_hex_exploit_msf"
             android:summary="@string/pref_updates_msf_desc"
             android:title="@string/pref_updates_msf" />
 
@@ -103,6 +117,7 @@
             android:dependency="PREF_CHECK_UPDATES"
             android:inputType="textUri"
             android:key="PREF_RELEASE_MANIFEST_URL"
+            android:icon="@drawable/ic_hex_globe"
             android:summary="@string/pref_release_manifest_url_desc"
             android:title="@string/pref_release_manifest_url" />
 
@@ -114,6 +129,7 @@
             android:defaultValue="1.0"
             android:inputType="numberDecimal"
             android:key="PREF_SNIFFER_SAMPLE_TIME"
+            android:icon="@drawable/ic_hex_mitm_sniffer"
             android:summary="@string/pref_sniffer_sample_time_desc"
             android:title="@string/pref_sniffer_sample_time" />
 
@@ -121,6 +137,7 @@
             android:defaultValue="8080"
             android:inputType="number"
             android:key="PREF_HTTP_PROXY_PORT"
+            android:icon="@drawable/ic_hex_globe"
             android:summary="@string/pref_http_proxy_port_desc"
             android:title="@string/pref_http_proxy_port" />
 
@@ -128,12 +145,14 @@
             android:defaultValue="8081"
             android:inputType="number"
             android:key="PREF_HTTP_SERVER_PORT"
+            android:icon="@drawable/ic_hex_service"
             android:summary="@string/pref_http_server_port_desc"
             android:title="@string/pref_http_server_port" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="PREF_HTTPS_REDIRECT"
+            android:icon="@drawable/ic_hex_mitm_redirect"
             android:summary="@string/pref_https_redirect_desc"
             android:title="@string/pref_https_redirect" />
 
@@ -141,6 +160,7 @@
             android:defaultValue="8082"
             android:inputType="number"
             android:key="PREF_HTTPS_REDIRECTOR_PORT"
+            android:icon="@drawable/ic_hex_lock"
             android:summary="@string/pref_https_redirector_port_desc"
             android:title="@string/pref_https_redirector_port" />
 
@@ -148,12 +168,14 @@
             android:defaultValue="10485760"
             android:inputType="number"
             android:key="PREF_HTTP_MAX_BUFFER_SIZE"
+            android:icon="@drawable/ic_hex_database"
             android:summary="@string/pref_http_max_buffer_size_desc"
             android:title="@string/pref_http_max_buffer_size" />
 
         <EditTextPreference
             android:defaultValue="csploit-password-sniff.log"
             android:key="PREF_PASSWORD_FILENAME"
+            android:icon="@drawable/ic_hex_key"
             android:summary="@string/pref_password_filename_desc"
             android:title="@string/pref_password_filename" />
     </PreferenceCategory>
@@ -165,12 +187,14 @@
             android:entries="@array/pref_performance_exploit"
             android:entryValues="@array/pref_performance_exploit_values"
             android:key="SEARCH_EXDB"
+            android:icon="@drawable/ic_hex_exploit_finder"
             android:summary="@string/choose_method"
             android:title="@string/pref_performance_exploit_desc" />
 
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="WIDE_SCAN"
+            android:icon="@drawable/ic_hex_radar"
             android:summary="@string/pref_performance_widescan_desc"
             android:title="@string/pref_performance_widescan" />
     </PreferenceCategory>
@@ -180,39 +204,46 @@
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="MSF_ENABLED"
+            android:icon="@drawable/ic_hex_exploit_msf"
             android:summary="@string/pref_msf_enable_desc"
             android:title="@string/pref_msf_enable" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="MSF_NOTIFICATIONS"
+            android:icon="@drawable/ic_hex_bell"
             android:summary="@string/pref_msf_notifications_desc"
             android:title="@string/pref_msf_notifications" />
 
         <Preference
             android:key="MSF_DIR"
+            android:icon="@drawable/ic_hex_save"
             android:summary="@string/pref_msfdir_desc"
             android:title="@string/pref_msfdir" />
 
         <Preference
             android:key="RUBY_DIR"
+            android:icon="@drawable/ic_hex_database"
             android:summary="@string/pref_rubydir_desc"
             android:title="@string/pref_rubydir" />
 
         <EditTextPreference
             android:defaultValue="msf"
             android:key="MSF_RPC_USER"
+            android:icon="@drawable/ic_hex_info"
             android:summary="@string/pref_rpc_user_desc"
             android:title="@string/pref_rpc_user" />
 
         <EditTextPreference
             android:key="MSF_RPC_PSWD"
+            android:icon="@drawable/ic_hex_lock"
             android:summary="@string/pref_rpc_pswd_desc"
             android:title="@string/pref_rpc_pswd" />
 
         <EditTextPreference
             android:defaultValue="127.0.0.1"
             android:key="MSF_RPC_HOST"
+            android:icon="@drawable/ic_hex_computer"
             android:summary="@string/pref_rpc_host_desc"
             android:title="@string/pref_rpc_host" />
 
@@ -220,17 +251,20 @@
             android:defaultValue="55553"
             android:inputType="number"
             android:key="MSF_RPC_PORT"
+            android:icon="@drawable/ic_hex_service"
             android:summary="@string/pref_rpc_port_desc"
             android:title="@string/pref_rpc_port" />
 
         <EditTextPreference
             android:defaultValue="NONE"
             android:key="MSF_MANIFEST_URL"
+            android:icon="@drawable/ic_hex_globe"
             android:summary="@string/pref_msf_manifest_desc"
             android:title="@string/pref_msf_manifest" />
 
         <Preference
             android:key="PREF_MSF_WIPE"
+            android:icon="@drawable/ic_hex_warning"
             android:summary="@string/pref_msf_delete_desc"
             android:title="@string/pref_msf_delete" />
     </PreferenceCategory>

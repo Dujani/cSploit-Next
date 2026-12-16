@@ -3,7 +3,7 @@ package org.csploit.android.gui;
 import android.content.Context;
 import android.os.Build;
 import android.os.Bundle;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import android.widget.ImageButton;
 import androidx.appcompat.app.AppCompatActivity;
 import android.text.Html;
 import android.view.KeyEvent;
@@ -30,7 +30,7 @@ public class Console extends AppCompatActivity {
     private EditText mInput;
     private TextView mOutput;
     private ScrollView mScrollView;
-    private FloatingActionButton runButton;
+    private ImageButton runButton;
     private ShellSession mSession;
     private ConsoleReceiver mReceiver;
 
@@ -90,7 +90,7 @@ public class Console extends AppCompatActivity {
         mInput = (EditText) findViewById(R.id.input);
         mOutput = (TextView) findViewById(R.id.output);
         mScrollView = (ScrollView) findViewById(R.id.outputscroll);
-        runButton = (FloatingActionButton) findViewById(R.id.myFAB);
+        runButton = (ImageButton) findViewById(R.id.myFAB);
 
         // make TextView scrollable
        // mOutput.setMovementMethod(ScrollingMovementMethod.getInstance());

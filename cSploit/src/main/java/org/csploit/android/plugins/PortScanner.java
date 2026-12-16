@@ -23,7 +23,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import android.widget.ImageButton;
 import androidx.core.content.ContextCompat;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -73,7 +73,7 @@ public class PortScanner extends Plugin {
           "PortScanner.EXTRA_PRESET_PORTS";
   private TextView mTextDoc = null;
   private EditText mTextParameters = null;
-  private FloatingActionButton mScanFloatingActionButton = null;
+  private ImageButton mScanImageButton = null;
   private ProgressBar mScanProgress = null;
   private boolean mRunning = false;
   private ArrayList<String> mPortList = new ArrayList<>();
@@ -92,7 +92,7 @@ public class PortScanner extends Plugin {
     super(R.string.port_scanner, R.string.port_scanner_desc,
 
             new Target.Type[]{Target.Type.ENDPOINT, Target.Type.REMOTE},
-            R.layout.plugin_portscanner, R.drawable.action_scanner);
+            R.layout.plugin_portscanner, R.drawable.ic_hex_port_scanner);
     urlFormats.put(80, "http://%s/");
     urlFormats.put(443, "https://%s/");
     urlFormats.put(21, "ftp://%s");
@@ -147,7 +147,7 @@ public class PortScanner extends Plugin {
 
     mScanProgress.setVisibility(View.INVISIBLE);
     mRunning = false;
-    mScanFloatingActionButton.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_play_arrow_24dp));
+    mScanImageButton.setImageDrawable(ContextCompat.getDrawable(this, R.drawable.ic_hex_play));
 
     if (mPortList.size() == 0)
       Toast.makeText(this, getString(R.string.no_open_ports),
@@ -172,8 +172,8 @@ public class PortScanner extends Plugin {
       mRunning = false;
       Toast.makeText(PortScanner.this, getString(R.string.child_not_started) + "\n" + e.getLocalizedMessage(), Toast.LENGTH_LONG).show();
     }
-    mScanFloatingActionButton.setImageDrawable(ContextCompat.getDrawable(this,
-            mRunning ? R.drawable.ic_stop_24dp : R.drawable.ic_play_arrow_24dp));
+    mScanImageButton.setImageDrawable(ContextCompat.getDrawable(this,
+            mRunning ? R.drawable.ic_hex_stop : R.drawable.ic_hex_play));
   }
 
   private void createPortList() {
@@ -208,7 +208,7 @@ public class PortScanner extends Plugin {
     mPreferences = System.getSettings();
     mTextDoc = (TextView) findViewById(R.id.scanDoc);
     mTextParameters = (EditText) findViewById(R.id.scanParameters);
-    mScanFloatingActionButton = (FloatingActionButton) findViewById(R.id.scanToggleButton);
+    mScanImageButton = (ImageButton) findViewById(R.id.scanToggleButton);
     mScanProgress = (ProgressBar) findViewById(R.id.scanActivity);
 
     mShowCustomParameters = mPreferences.getBoolean(CUSTOM_PARAMETERS, false);
@@ -218,7 +218,7 @@ public class PortScanner extends Plugin {
     else
       hideParametersField();
 
-    mScanFloatingActionButton.setOnClickListener(new OnClickListener() {
+    mScanImageButton.setOnClickListener(new OnClickListener() {
       @Override
       public void onClick(View v) {
         if (mRunning) {

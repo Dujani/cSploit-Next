@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono database: contorno hexagonal degradado verde a cian, simbolo dentro, fondo transparente sin relleno. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,1.8 L20.8,6.9 L20.8,17.1 L12,22.2 L3.2,17.1 L3.2,6.9 Z" android:fillColor="@android:color/transparent"
+        android:strokeWidth="1.6" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="3" android:startY="3" android:endX="21" android:endY="21" android:type="linear">
+                <item android:offset="0" android:color="#2EE6A8"/>
+                <item android:offset="1" android:color="#22D3EE"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group android:scaleX="0.58" android:scaleY="0.58" android:translateX="5.04" android:translateY="5.04">
+        <path android:pathData="M12,3C7.58,3 4,4.79 4,7v10c0,2.21 3.58,4 8,4s8,-1.79 8,-4V7c0,-2.21 -3.58,-4 -8,-4zM6,7c0,-1.1 2.69,-2 6,-2s6,0.9 6,2 -2.69,2 -6,2 -6,-0.9 -6,-2zm12,10c0,1.1 -2.69,2 -6,2s-6,-0.9 -6,-2v-2.23c1.51,0.74 3.58,1.23 6,1.23s4.49,-0.49 6,-1.23zM6,11.77C7.51,12.51 9.58,13 12,13s4.49,-0.49 6,-1.23V14c0,1.1 -2.69,2 -6,2s-6,-0.9 -6,-2z"><aapt:attr name="android:fillColor">
+            <gradient android:startX="3" android:startY="3" android:endX="21" android:endY="21" android:type="linear">
+                <item android:offset="0" android:color="#2EE6A8"/>
+                <item android:offset="1" android:color="#22D3EE"/>
+            </gradient>
+        </aapt:attr></path>
+    </group>
+</vector>

@@ -72,7 +72,7 @@ public class MsfRpcdServiceReceiver extends ManagedReceiver {
   private void updateNotificationForStatus(Context context, MsfRpcdService.Status status) {
     NotificationCompat.Builder mBuilder =
             new NotificationCompat.Builder(context, context.getString(R.string.csploitChannelId))
-            .setSmallIcon(R.drawable.exploit_msf)
+            .setSmallIcon(R.drawable.ic_hex_exploit_msf)
             .setContentTitle(context.getString(R.string.msf_status))
             .setProgress(0, 0, status.inProgress())
             .setContentText(context.getString(status.getText()))

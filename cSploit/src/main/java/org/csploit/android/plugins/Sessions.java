@@ -22,7 +22,11 @@ package org.csploit.android.plugins;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.ListView;
@@ -53,7 +57,7 @@ public class Sessions extends Plugin {
 		super(R.string.sessions, R.string.sessions_desc,
 
 		new Target.Type[] { Target.Type.ENDPOINT, Target.Type.REMOTE },
-				R.layout.plugin_sessions_layout, R.drawable.action_session);
+				R.layout.plugin_sessions_layout, R.drawable.ic_hex_sessions);
 	}
 
   private AdapterView.OnItemLongClickListener longClickListener = new AdapterView.OnItemLongClickListener() {
@@ -192,7 +196,26 @@ public class Sessions extends Plugin {
       mResults = new ArrayList<Session>();
 
     mListView = (ListView) findViewById(android.R.id.list);
-    mAdapter  = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, mResults);
+    mAdapter  = new ArrayAdapter<Session>(this, R.layout.plugin_sessions_list_item, mResults) {
+      @Override
+      public View getView(int position, View convertView, ViewGroup parent) {
+        View row = convertView;
+        if (row == null)
+          row = LayoutInflater.from(getContext()).inflate(
+                  R.layout.plugin_sessions_list_item, parent, false);
+        Session session = getItem(position);
+        ImageView icon = (ImageView) row.findViewById(R.id.itemIcon);
+        TextView title = (TextView) row.findViewById(R.id.itemTitle);
+        TextView description = (TextView) row.findViewById(R.id.itemDescription);
+        if (session != null) {
+          icon.setImageResource(session.getResourceId());
+          icon.setColorFilter(null);
+          title.setText(session.toString());
+        }
+        description.setVisibility(View.GONE);
+        return row;
+      }
+    };
 
     mListView.setAdapter(mAdapter);
 

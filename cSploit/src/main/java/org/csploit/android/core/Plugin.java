@@ -49,7 +49,7 @@ public abstract class Plugin extends AppCompatActivity {
   }
 
   public Plugin(int nameStringId, int descStringId, Target.Type[] allowedTargetTypes, int layoutId){
-    this(nameStringId, descStringId, allowedTargetTypes, layoutId, R.drawable.action_plugin);
+    this(nameStringId, descStringId, allowedTargetTypes, layoutId, R.drawable.ic_hex_plugin);
   }
 
   public int getName(){

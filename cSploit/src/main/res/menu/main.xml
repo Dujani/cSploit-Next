@@ -5,23 +5,23 @@
 
     <item
         android:id="@+id/add"
-        android:icon="@drawable/target_add"
+        android:icon="@drawable/ic_hex_add"
         csploit:showAsAction="ifRoom"
         android:title="@string/menu_add" />
     <item
         android:id="@+id/scan"
-        android:icon="@drawable/ic_refresh"
+        android:icon="@drawable/ic_hex_refresh"
         csploit:showAsAction="ifRoom"
         android:title="@string/menu_scan" />
     <item
         android:id="@+id/wifi_scan"
-        android:icon="@drawable/ic_wifi_signal_4"
+        android:icon="@drawable/ic_hex_signal"
         csploit:showAsAction="ifRoom"
         android:title="@string/menu_wifi_scan" />
 
     <item
         android:id="@+id/wifi_ifaces"
-        android:icon="@drawable/ic_refresh"
+        android:icon="@drawable/ic_hex_refresh"
         csploit:showAsAction="ifRoom"
         android:title="@string/menu_ifaces" />
 

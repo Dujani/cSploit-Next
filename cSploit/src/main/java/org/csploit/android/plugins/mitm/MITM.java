@@ -107,7 +107,7 @@ public class MITM extends Plugin
     }
 
     public Action(String name, String description, OnClickListener listener){
-      this(name, description, R.drawable.action_plugin, listener, null);
+      this(name, description, R.drawable.ic_hex_plugin, listener, null);
     }
 
     public interface ActionEnabler {
@@ -174,7 +174,7 @@ public class MITM extends Plugin
 
         new Target.Type[]{Target.Type.ENDPOINT, Target.Type.NETWORK},
         R.layout.plugin_mitm,
-        R.drawable.action_mitm
+        R.drawable.ic_hex_mitm
       );
   }
 
@@ -432,7 +432,7 @@ public class MITM extends Plugin
             (
                     getString(R.string.mitm_simple_sniff),
                     getString(R.string.mitm_simple_sniff_desc),
-                    R.drawable.action_sniffer,
+                    R.drawable.ic_hex_mitm_sniffer,
                     new OnClickListener() {
                       @Override
                       public void onClick(View v) {
@@ -457,7 +457,7 @@ public class MITM extends Plugin
     (
       getString(R.string.mitm_password_sniff),
       getString(R.string.mitm_password_sniff_desc),
-      R.drawable.action_passwords,
+      R.drawable.ic_hex_mitm_passwords,
       new OnClickListener(){
         @Override
         public void onClick(View v){
@@ -483,7 +483,7 @@ public class MITM extends Plugin
               (
                getString(R.string.mitm_dns_spoofing),
                getString(R.string.mitm_dns_spoofing_desc),
-               R.drawable.action_redirect,
+               R.drawable.ic_hex_mitm_dns,
                new OnClickListener() {
                @Override
                public void onClick(View v) {
@@ -508,7 +508,7 @@ public class MITM extends Plugin
     (
       getString(R.string.mitm_session_hijack),
       getString(R.string.mitm_session_hijack_desc),
-      R.drawable.action_hijack,
+      R.drawable.ic_hex_mitm_hijack,
       new OnClickListener(){
         @Override
         public void onClick(View v){
@@ -533,7 +533,7 @@ public class MITM extends Plugin
     (
       getString(R.string.mitm_connection_kill),
       getString(R.string.mitm_connection_kill_desc),
-      R.drawable.action_kill,
+      R.drawable.ic_hex_mitm_kill,
       new OnClickListener(){
         @Override
         public void onClick(View v){
@@ -608,7 +608,7 @@ public class MITM extends Plugin
     (
       getString(R.string.mitm_redirect),
       getString(R.string.mitm_redirect_desc),
-      R.drawable.action_redirect,
+      R.drawable.ic_hex_mitm_redirect,
       new OnClickListener(){
         @Override
         public void onClick(View v){
@@ -673,7 +673,7 @@ public class MITM extends Plugin
     (
       getString(R.string.mitm_image_replace),
       getString(R.string.mitm_image_replace_desc),
-      R.drawable.action_image,
+      R.drawable.ic_hex_mitm_image,
       new OnClickListener(){
         @Override
         public void onClick(View v){
@@ -775,7 +775,7 @@ public class MITM extends Plugin
     (
       getString(R.string.mitm_video_replace),
       getString(R.string.mitm_video_replace_desc),
-      R.drawable.action_youtube,
+      R.drawable.ic_hex_mitm_video,
       new OnClickListener(){
         @Override
         public void onClick(View v){
@@ -855,7 +855,7 @@ public class MITM extends Plugin
     (
       getString(R.string.mitm_script_injection),
       getString(R.string.mitm_script_injection_desc),
-      R.drawable.action_injection,
+      R.drawable.ic_hex_mitm_injection,
       new OnClickListener(){
         @Override
         public void onClick(View v){

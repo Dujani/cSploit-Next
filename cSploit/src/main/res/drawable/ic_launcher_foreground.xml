@@ -4,7 +4,7 @@
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M54,15 L87.8,34.5 L87.8,73.5 L54,93 L20.2,73.5 L20.2,34.5 Z" android:fillColor="#0B1114" android:strokeWidth="4" android:strokeLineJoin="round">
+    <path android:pathData="M54,15 L87.8,34.5 L87.8,73.5 L54,93 L20.2,73.5 L20.2,34.5 Z" android:fillColor="@android:color/transparent" android:strokeWidth="4" android:strokeLineJoin="round">
         <aapt:attr name="android:strokeColor"><gradient android:startX="20" android:startY="15" android:endX="88" android:endY="93" android:type="linear"><item android:offset="0" android:color="#2EE6A8"/><item android:offset="1" android:color="#22D3EE"/></gradient></aapt:attr>
     </path>
     <path android:pathData="M54,34a20,20 0,1 0,0.01 0M54,27a27,27 0,0 1,24,15M30,69a27,27 0,0 0,48,0" android:fillColor="@android:color/transparent" android:strokeColor="#22D3EE" android:strokeWidth="3" android:strokeLineCap="round"/>

@@ -46,6 +46,8 @@ public class ChangelogDialog extends AlertDialog
 
     this.setTitle("Changelog");
 
+    setIcon(R.drawable.ic_hex_info);
+
 
     TextView view = new TextView(activity);
 

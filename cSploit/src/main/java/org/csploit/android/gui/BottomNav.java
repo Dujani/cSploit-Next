@@ -130,7 +130,8 @@ public final class BottomNav {
         for (int i = 0; i < group.getChildCount(); i++) {
             View child = group.getChildAt(i);
             if (child instanceof ImageView)
-                ((ImageView) child).setColorFilter(color);
+                // Icono hexagonal degradado: sin tinte, que lo aplanaria.
+                ((ImageView) child).setColorFilter(null);
             else if (child instanceof TextView)
                 ((TextView) child).setTextColor(color);
         }

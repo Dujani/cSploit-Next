@@ -37,6 +37,8 @@ public class WifiCrackDialog extends AlertDialog{
     mEditText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
 
     this.setTitle(title);
+
+    setIcon(R.drawable.ic_hex_lock);
     this.setMessage(message);
     this.setView(mEditText);
 

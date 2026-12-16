@@ -39,8 +39,7 @@
                     android:alpha="0.10"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
-                    app:srcCompat="@drawable/ic_ui_settings"
-                    app:tint="?attr/colorOnSurfaceVariant" />
+                    app:srcCompat="@drawable/ic_hex_settings" />
 
                 <ImageView
                     android:id="@+id/btnNotificationsHeader"
@@ -52,9 +51,8 @@
                     android:contentDescription="@string/ui_notifications"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackgroundBorderless"
-                    android:padding="10dp"
-                    app:srcCompat="@drawable/ic_ui_bell"
-                    app:tint="?attr/colorOnSurface" />
+                    android:padding="2dp"
+                    app:srcCompat="@drawable/ic_hex_bell" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -110,12 +108,10 @@
                     <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_icon_green_ui"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
-                        app:srcCompat="@drawable/ic_ui_bell"
-                        app:tint="@android:color/white" />
+                        android:padding="2dp"
+                        app:srcCompat="@drawable/ic_hex_bell" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -179,12 +175,10 @@
                     <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_icon_green_ui"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
-                        app:srcCompat="@drawable/ic_ui_palette"
-                        app:tint="@android:color/white" />
+                        android:padding="2dp"
+                        app:srcCompat="@drawable/ic_hex_palette" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -245,12 +239,10 @@
                     <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_icon_purple_ui"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
-                        app:srcCompat="@drawable/ic_hex_radar"
-                        app:tint="@android:color/white" />
+                        android:padding="2dp"
+                        app:srcCompat="@drawable/ic_hex_radar" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -310,12 +302,10 @@
                     <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_icon_blue_ui"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
-                        app:srcCompat="@drawable/ic_ui_save"
-                        app:tint="@android:color/white" />
+                        android:padding="2dp"
+                        app:srcCompat="@drawable/ic_hex_save" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -375,12 +365,10 @@
                     <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_icon_green_ui"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
-                        app:srcCompat="@drawable/ic_ui_shield"
-                        app:tint="@android:color/white" />
+                        android:padding="2dp"
+                        app:srcCompat="@drawable/ic_hex_shield" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -437,12 +425,10 @@
                     <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_icon_purple_ui"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
-                        app:srcCompat="@drawable/ic_hex_shizuku"
-                        app:tint="@android:color/white" />
+                        android:padding="2dp"
+                        app:srcCompat="@drawable/ic_hex_shizuku" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -532,12 +518,10 @@
                     <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_icon_orange_ui"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
-                        app:srcCompat="@drawable/ic_hex_root"
-                        app:tint="@android:color/white" />
+                        android:padding="2dp"
+                        app:srcCompat="@drawable/ic_hex_root" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -671,12 +655,10 @@
                     <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_icon_green_ui"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
-                        app:srcCompat="@drawable/ic_hex_updates"
-                        app:tint="@android:color/white" />
+                        android:padding="2dp"
+                        app:srcCompat="@drawable/ic_hex_updates" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -708,8 +690,7 @@
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        app:srcCompat="@drawable/ic_ui_chevron"
-                        app:tint="?attr/colorOnSurfaceVariant" />
+                        app:srcCompat="@drawable/ic_hex_chevron" />
                 </LinearLayout>
 
                 <View
@@ -738,12 +719,10 @@
                     <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_icon_orange_ui"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
-                        app:srcCompat="@drawable/ic_ui_globe"
-                        app:tint="@android:color/white" />
+                        android:padding="2dp"
+                        app:srcCompat="@drawable/ic_hex_globe" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -776,8 +755,7 @@
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        app:srcCompat="@drawable/ic_ui_chevron"
-                        app:tint="?attr/colorOnSurfaceVariant" />
+                        app:srcCompat="@drawable/ic_hex_chevron" />
                 </LinearLayout>
 
                 <View
@@ -806,12 +784,10 @@
                     <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_icon_blue_ui"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
-                        app:srcCompat="@drawable/ic_ui_database"
-                        app:tint="@android:color/white" />
+                        android:padding="2dp"
+                        app:srcCompat="@drawable/ic_hex_database" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -844,8 +820,7 @@
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        app:srcCompat="@drawable/ic_ui_chevron"
-                        app:tint="?attr/colorOnSurfaceVariant" />
+                        app:srcCompat="@drawable/ic_hex_chevron" />
                 </LinearLayout>
 
                 <View
@@ -874,12 +849,10 @@
                     <ImageView
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_icon_blue_ui"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
-                        app:srcCompat="@drawable/ic_ui_info"
-                        app:tint="@android:color/white" />
+                        android:padding="2dp"
+                        app:srcCompat="@drawable/ic_hex_info" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -912,8 +885,7 @@
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        app:srcCompat="@drawable/ic_ui_chevron"
-                        app:tint="?attr/colorOnSurfaceVariant" />
+                        app:srcCompat="@drawable/ic_hex_chevron" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -930,11 +902,9 @@
                 <ImageView
                     android:layout_width="48dp"
                     android:layout_height="48dp"
-                    android:background="@drawable/bg_icon_green_ui"
                     android:contentDescription="@string/app_name"
-                    android:padding="10dp"
-                    app:srcCompat="@drawable/ic_ui_logo"
-                    app:tint="@color/md_primary_dark" />
+                    android:padding="2dp"
+                    app:srcCompat="@drawable/ic_hex_logo" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -999,12 +969,10 @@
                 <ImageView
                     android:layout_width="44dp"
                     android:layout_height="44dp"
-                    android:background="@drawable/bg_icon_green_ui"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
-                    android:padding="11dp"
-                    app:srcCompat="@drawable/ic_ui_settings"
-                    app:tint="@android:color/white" />
+                    android:padding="2dp"
+                    app:srcCompat="@drawable/ic_hex_settings" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -1022,8 +990,7 @@
                     android:layout_marginStart="8dp"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
-                    app:srcCompat="@drawable/ic_ui_chevron"
-                    app:tint="?attr/colorOnSurfaceVariant" />
+                    app:srcCompat="@drawable/ic_hex_chevron" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>
