@@ -26,6 +26,13 @@ import org.csploit.android.events.Newline;
 
 /**
  * the "Raw" tool, it simply read stdout line by line.
+ *
+ * <p>Fase 2: el daemon ya no ofrece sh; el handler {@code raw} solo
+ * acepta una allowlist de programas (iptables, ip, du, test, mount,
+ * rm, which, touch, chmod, sysctl y, desde el PATH validado del
+ * cliente, gem, bundle, ruby), sin metacaracteres de shell. Todo
+ * comando que pase por aquí debe ser un único programa de esa lista
+ * con sus argumentos; nada de {@code &&}, {@code |} ni redirecciones.</p>
  */
 public class Raw extends Tool {
 

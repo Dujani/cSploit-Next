@@ -6,25 +6,30 @@ package org.csploit.android.core;
  * <p>Fase 2 - contrato JNI de autenticación (frente nativo/daemon):</p>
  *
  * <pre>
- *   native static boolean Authenticate(String user, String secretHex);
- *   // JNI: Java_org_csploit_android_core_Client_Authenticate
- *   //      (JNIEnv*, jclass, jstring user, jstring secretHex) -&gt; jboolean
+ *   native static boolean Login(String user, String secretHex);
+ *   // JNI registrado con RegisterNatives como "Login"
+ *   //      (Ljava/lang/String;Ljava/lang/String;)Z en cSploitClient
  * </pre>
  *
  * <p>{@code secretHex} es el secreto por instalación de
  * {@link DaemonSecret}: 32 bytes de SecureRandom en hex minúscula
- * (64 caracteres), sin hash previo ni credencial fija. El lado nativo
- * debe enviarlo al daemon por el socket Unix ya conectado
- * ({@link #Connect(String)}) y el daemon debe compararlo en tiempo
- * constante contra {@code <core>/users} (línea
+ * (64 caracteres), sin hash previo ni credencial fija. El secreto
+ * nunca cruza el socket: el cliente nativo responde al desafío del
+ * daemon (nonce aleatorio de 32 bytes, un solo uso) con
+ * HMAC-SHA256(secreto, "cSploitd-auth-v2" || 0 || user || 0 || nonce)
+ * y el daemon lo verifica contra {@code <core>/users} (línea
  * {@code android:<secretoHex>}, fichero 600 escrito por Java al
- * instalar el core y antes de cada arranque), además de comprobar
- * SO_PEERCRED contra {@code allowed_uid} de {@code <core>/daemon.conf}
- * (600). El secreto no debe registrarse en logs en ningún lado.</p>
+ * instalar el core y antes de cada arranque). Además el daemon
+ * comprueba SO_PEERCRED contra el uid pasado al arrancar con
+ * {@code start_daemon.sh --app-uid=<Process.myUid()>}; ya no existe
+ * {@code daemon.conf}. El secreto no debe registrarse en logs en
+ * ningún lado.</p>
  *
- * <p>La antigua firma {@code Login(String, String)} con hash fijo se ha
- * retirado: un binario nativo antiguo ya no autentica contra un daemon
- * nuevo y viceversa, a proposito.</p>
+ * <p>Se mantiene el nombre JNI histórico {@code Login} (es el que
+ * registra el frente nativo), pero con semántica nueva: el segundo
+ * argumento ya no es el hash fijo antiguo sino el secreto por
+ * instalación, y un binario nativo antiguo ya no autentica contra un
+ * daemon nuevo y viceversa, a proposito.</p>
  */
 public class Client {
 
@@ -40,7 +45,7 @@ public class Client {
    * @param secretHex 64 caracteres hex minúscula (32 bytes)
    * @return true si el daemon aceptó la autenticación
    */
-  native static boolean Authenticate(String user, String secretHex);
+  native static boolean Login(String user, String secretHex);
 
   native static boolean isAuthenticated();
 

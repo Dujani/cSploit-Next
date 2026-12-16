@@ -66,22 +66,40 @@ public class ExecChecker {
    */
   private boolean root(String dir) {
 
-    if(dir==null)
+    if(dir==null || dir.contains("'") || dir.contains("\n")
+            || dir.contains("\r"))
       return false;
 
+    String tmpname = null;
+    boolean created = false;
     try {
-      String tmpname;
       do {
         tmpname = dir + "/" + UUID.randomUUID().toString();
       } while (System.getTools().raw.run(String.format("test -f '%s'", tmpname))==0);
 
-      return System.getTools().shell.run(
-              String.format("touch '%1$s' && chmod %2$o '%1$s' && test -x '%1$s' && rm '%1$s'",
-                      tmpname, 0755)) == 0;
+      // Fase 2: sin sh en el daemon (raw con allowlist: touch, chmod,
+      // test y rm están permitidos). Secuencia equivalente al antiguo
+      // "touch && chmod 755 && test -x && rm", con limpieza del
+      // temporal aunque un paso intermedio falle.
+      if (System.getTools().raw.run(String.format("touch '%s'", tmpname)) != 0)
+        return false;
+      created = true;
+      if (System.getTools().raw.run(
+              String.format("chmod %o '%s'", 0755, tmpname)) != 0)
+        return false;
+      return System.getTools().raw.run(
+              String.format("test -x '%s'", tmpname)) == 0;
     } catch (Exception e) {
       Logger.error(e.getMessage());
+      return false;
+    } finally {
+      if (created && tmpname != null) {
+        try {
+          System.getTools().raw.run(String.format("rm '%s'", tmpname));
+        } catch (Exception ignored) {
+        }
+      }
     }
-    return false;
   }
 
   private static void updateFuseBinds() {

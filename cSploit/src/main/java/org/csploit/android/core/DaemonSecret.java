@@ -1,7 +1,6 @@
 package org.csploit.android.core;
 
 import android.content.Context;
-import android.os.Process;
 
 import java.io.File;
 import java.io.IOException;
@@ -22,13 +21,16 @@ import java.io.IOException;
  *       desinstala.</li>
  *   <li>Al instalar el core y en cada arranque del daemon se escribe
  *       {@code <core>/users} (600) con una línea
- *       {@code android:<secretoHex>} y {@code <core>/daemon.conf} (600)
- *       con {@code allowed_uid=<uid de la app>}, para que el daemon
- *       (root) pueda comprobar SO_PEERCRED contra ese uid además del
- *       secreto. El uid nunca va por argv ni por el entorno.</li>
+ *       {@code android:<secretoHex>}. El uid de la app ya no va en
+ *       ningún fichero de configuración (fuera {@code daemon.conf}):
+ *       Java lo pasa al arrancar con
+ *       {@code start_daemon.sh --app-uid=<Process.myUid()>} y el
+ *       daemon (root) comprueba SO_PEERCRED contra ese uid además del
+ *       secreto; el uid no es secreto, así que argv es un canal seguro
+ *       y no puede quedar obsoleto como un fichero.</li>
  *   <li>El secreto se entrega al cliente nativo solo en memoria, vía
- *       {@link Client#Authenticate(String, String)}; nunca se registra
- *       en logs.</li>
+ *       {@link Client#Login(String, String)}; nunca se registra
+ *       en logs ni cruza el socket (challenge-response HMAC).</li>
  * </ul>
  *
  * <p>Formato de {@code users}: una línea por usuario,
@@ -42,7 +44,6 @@ public final class DaemonSecret {
 
   private static final String SECRET_FILENAME = "daemon-secret";
   private static final String USERS_FILENAME = "users";
-  private static final String CONFIG_FILENAME = "daemon.conf";
   private static final int SECRET_BYTES = 32;
   private static final int SECRET_HEX_LENGTH = SECRET_BYTES * 2;
 
@@ -77,11 +78,14 @@ public final class DaemonSecret {
   }
 
   /**
-   * Escribe {@code <corePath>/users} y {@code <corePath>/daemon.conf}
-   * (ambos 600) con el secreto actual y el uid de la app. Debe llamarse
-   * tras instalar/actualizar el core y antes de arrancar el daemon, para
-   * que una extracción del core nunca deje un {@code users} ajeno o
-   * pre-plantado: aquí siempre se sobrescribe con el secreto propio.
+   * Escribe {@code <corePath>/users} (600) con el secreto actual.
+   * Debe llamarse tras instalar/actualizar el core y antes de arrancar
+   * el daemon, para que una extracción del core nunca deje un
+   * {@code users} ajeno o pre-plantado: aquí siempre se sobrescribe
+   * con el secreto propio. También borra un {@code daemon.conf}
+   * residual de versiones anteriores: el uid ya viaja en
+   * {@code start_daemon.sh --app-uid=<Process.myUid()>} y ningún
+   * componente debe volver a depender de ese fichero.
    *
    * @return el secreto vigente (solo para entregarlo al JNI en memoria)
    */
@@ -95,10 +99,9 @@ public final class DaemonSecret {
     PrivateFiles.writePrivateFile(
             new File(coreDir, USERS_FILENAME), users.getBytes("UTF-8"));
 
-    String config = "allowed_uid=" + Process.myUid() + "\n"
-            + "users_file=" + USERS_FILENAME + "\n";
-    PrivateFiles.writePrivateFile(
-            new File(coreDir, CONFIG_FILENAME), config.getBytes("UTF-8"));
+    File staleConfig = new File(coreDir, "daemon.conf");
+    if (staleConfig.exists() && !PrivateFiles.isSymbolicLink(staleConfig))
+      staleConfig.delete();
 
     return secret;
   }

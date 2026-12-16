@@ -23,7 +23,6 @@ package org.csploit.android.tools;
  */
 public class ToolBox {
   public final Raw raw;
-  public final Shell shell;
   public final Ruby ruby;
   public final NMap nmap;
   public final Hydra hydra;
@@ -35,12 +34,10 @@ public class ToolBox {
   public final Msf msf;
   public final NetworkRadar networkRadar;
   public final MsfRpcd msfrpcd;
-  public final Logcat logcat;
   public final Ip ip;
 
   public ToolBox() {
     raw = new Raw();
-    shell = new Shell();
     ruby = new Ruby();
     nmap = new NMap();
     hydra = new Hydra();
@@ -52,13 +49,11 @@ public class ToolBox {
     msf = new Msf();
     networkRadar = new NetworkRadar();
     msfrpcd = new MsfRpcd();
-    logcat = new Logcat();
     ip = new Ip();
   }
 
   public void reload() {
     raw.setEnabled();
-    shell.setEnabled();
     nmap.setEnabled();
     hydra.setEnabled();
     arpSpoof.setEnabled();
@@ -67,7 +62,6 @@ public class ToolBox {
     ipTables.setEnabled();
     tcpDump.setEnabled();
     networkRadar.setEnabled();
-    logcat.setEnabled();
     ip.setEnabled();
 
     ruby.init();

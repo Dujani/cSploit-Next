@@ -200,8 +200,8 @@ public class System {
       uncaughtReloadNetworkMapping();
 
       if(isCoreInstalled()) {
-        // Fase 2: mantener users/daemon.conf (600) sincronizados con el
-        // secreto por instalación en cada arranque de la app.
+        // Fase 2: mantener users (600) sincronizado con el secreto por
+        // instalación en cada arranque de la app.
         try {
           DaemonSecret.installIntoCore(mContext, getCorePath());
         } catch (IOException e) {
@@ -229,8 +229,8 @@ public class System {
 
   public static void onCoreInstalled() {
     // Fase 2: tras instalar/actualizar el core, sobrescribir cualquier
-    // users/daemon.conf que trajera el archivo extraído con el secreto
-    // por instalación y el uid de la app (ambos 600).
+    // users que trajera el archivo extraído con el secreto por
+    // instalación (600) y borrar un daemon.conf residual.
     try {
       DaemonSecret.installIntoCore(mContext, getCorePath());
     } catch (IOException e) {
@@ -263,17 +263,19 @@ public class System {
     int ret = -1;
 
     try {
-      // Fase 2: users/daemon.conf (600) con secreto por instalación y
-      // uid de la app, escritos antes de que el daemon root arranque y
-      // los lea. Nunca van por argv ni por el entorno del shell.
+      // Fase 2: users (600) con el secreto por instalación, escrito
+      // antes de que el daemon root arranque y lo lea. El secreto nunca
+      // va por argv ni por el entorno; el uid de la app sí va por argv
+      // (--app-uid), porque no es secreto y así no puede quedar
+      // obsoleto en un fichero (fuera daemon.conf).
       DaemonSecret.installIntoCore(mContext, getCorePath());
 
       Process shell = Runtime.getRuntime().exec("su");
       writer = new DataOutputStream(shell.getOutputStream());
       String cmd;
 
-      cmd = String.format("{ echo 'ACCESS GRANTED' >&2; cd '%s' && exec ./start_daemon.sh ;} || exit 1\n",
-              System.getCorePath());
+      cmd = String.format("{ echo 'ACCESS GRANTED' >&2; cd '%s' && exec ./start_daemon.sh --app-uid=%d ;} || exit 1\n",
+              System.getCorePath(), android.os.Process.myUid());
 
       writer.write(cmd.getBytes());
       writer.flush();
@@ -332,19 +334,20 @@ public class System {
 
   /**
    * Fase 2: autentica contra el daemon con el secreto por instalación
-   * (DaemonSecret), nunca con una credencial fija. Antes de autenticar
-   * reescribe <core>/users y <core>/daemon.conf (600) con el secreto y
-   * el uid de la app, para que el daemon root compruebe secreto +
-   * SO_PEERCRED. Si el daemon ya estaba corriendo con un users anterior
-   * (p. ej. tras borrar datos de la app), la autenticación fallará y el
-   * llamante debe reiniciarlo; no hay fallback a ninguna clave fija.
+   * (DaemonSecret) vía Client.Login, nunca con una credencial fija.
+   * Antes de autenticar reescribe <core>/users (600) con el secreto;
+   * el daemon root comprueba el HMAC del desafío y SO_PEERCRED contra
+   * el --app-uid con el que arrancó. Si el daemon ya estaba corriendo
+   * con un users anterior (p. ej. tras borrar datos de la app), la
+   * autenticación fallará y el llamante debe reiniciarlo; no hay
+   * fallback a ninguna clave fija.
    */
   private static boolean authenticateDaemon() {
     if (Client.isAuthenticated())
       return true;
     try {
       String secret = DaemonSecret.installIntoCore(mContext, getCorePath());
-      return Client.Authenticate(DaemonSecret.DAEMON_USER, secret);
+      return Client.Login(DaemonSecret.DAEMON_USER, secret);
     } catch (IOException e) {
       Logger.error("cannot prepare daemon secret: " + e.getMessage());
       return false;
@@ -358,8 +361,14 @@ public class System {
     if (!Client.isConnected() && !Client.Connect(getCorePath() + "/cSploitd.sock")) {
       return; // daemon is not running
     }
+    // Shutdown exige sesión autenticada (Login con el secreto por
+    // instalación): sin ella el daemon lo rechazaría, así que no se
+    // finge un apagado que no ha ocurrido.
     if (!authenticateDaemon()) {
-      Logger.error("cannot login to daemon");
+      Logger.error("cannot login to daemon, not shutting it down");
+      Client.Disconnect();
+      mCoreInitialized = false;
+      return;
     }
     Client.Shutdown();
     Client.Disconnect();
@@ -1482,11 +1491,13 @@ public class System {
   public static void setForwarding(boolean enabled) {
     Logger.debug("Setting ipv4 forwarding to " + enabled);
 
+    // Fase 2: sin sh en el daemon (raw con allowlist); sysctl está en
+    // la allowlist y sustituye al antiguo "echo N > /proc/...".
     String status = (enabled ? "1" : "0"),
-            cmd = "echo " + status + " > " + IPV4_FORWARD_FILEPATH;
+            cmd = "sysctl -w net.ipv4.ip_forward=" + status;
 
     try {
-      getTools().shell.run(cmd);
+      getTools().raw.run(cmd);
     } catch (Exception e) {
       Logger.error(e.getMessage());
     }

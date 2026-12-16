@@ -33,15 +33,23 @@ public class MsfRpcd extends Msf {
    * instalación (ver MsfCredentials).</p>
    *
    * <p>Contrato con el handler {@code msfrpcd} del core (frente
-   * nativo/scripts): debe aceptar {@code --password-file <ruta>}, leer
-   * la contraseña de ese fichero (una línea hex, sin registrarla en
-   * logs) y arrancar msfrpcd con ella sin exponerla en argv del
-   * proceso final si es posible (p. ej. cargando el framework en el
-   * propio proceso Ruby); si el wrapper termina ejecutando
-   * {@code msfrpcd -P ...}, la contraseña quedará visible en el argv de
-   * ese proceso para root y para el mismo uid: riesgo residual a
-   * cerrar en el frente del core. El bind debe seguir siendo
-   * 127.0.0.1 y SSL debe quedar activado (sin {@code -S}).</p>
+   * nativo/scripts), único formato que emite Java:
+   * {@code --password-file '<ruta>' -U '<user>' -p '<port>'
+   * -a 127.0.0.1 -n [-S] -t Msg -f}. El handler/wrapper debe aceptar
+   * {@code --password-file <ruta>}, leer la contraseña de ese fichero
+   * (una línea hex de 64 caracteres, sin registrarla en logs),
+   * consumir ese argumento y arrancar el msfrpcd real con el resto
+   * sin exponerla en argv del proceso final si es posible (p. ej.
+   * cargando el framework en el propio proceso Ruby); si el wrapper
+   * termina ejecutando {@code msfrpcd -P ...}, la contraseña quedará
+   * visible en el argv de ese proceso para root y para el mismo uid:
+   * riesgo residual a cerrar en el frente del core. Ojo: el
+   * {@code msfrpcd} de Metasploit no conoce {@code --password-file};
+   * hasta que el frente nativo/scripts ponga el wrapper que lo
+   * consume (hoy el handler declara argv0="msfrpcd" a secas), el
+   * arranque local fallará cerrado en vez de filtrar la contraseña
+   * con {@code -P}. El bind debe seguir siendo 127.0.0.1 y SSL debe
+   * quedar activado (sin {@code -S}); Java siempre pasa ssl=true.</p>
    *
    * @param passwordFile ruta del fichero 600 con la contraseña
    * @param receiver     notified when the daemon is ready
@@ -49,7 +57,8 @@ public class MsfRpcd extends Msf {
   public Child async(String user, String passwordFile, int port, boolean ssl, MsfRpcdReceiver receiver) throws ChildManager.ChildNotStartedException {
     if (user == null || !user.matches("[A-Za-z0-9._-]{1,64}"))
       throw new IllegalArgumentException("invalid msfrpcd user");
-    if (passwordFile == null || passwordFile.contains("'")
+    if (passwordFile == null || !passwordFile.startsWith("/")
+            || passwordFile.contains("'") || passwordFile.contains(" ")
             || passwordFile.contains("\n") || passwordFile.contains("\r"))
       throw new IllegalArgumentException("invalid msfrpcd password file path");
     if (port <= 0 || port > 65535)
