@@ -1,0 +1,44 @@
+name: Android CI
+
+on:
+  push:
+    branches: ['fix/**', 'develop']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # NOTE: pin actions to full commit SHAs before relying on this in
+      # production; major-version tags are used here because verified SHAs
+      # were not available offline when this workflow was written.
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install SDK packages
+        run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Unit tests, lint and debug build
+        run: ./gradlew --no-daemon :cSploit:testDebugUnitTest :cSploit:lintDebug :cSploit:assembleDebug
+      - name: Upload debug APK and lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: csploit-debug
+          path: |
+            cSploit/build/outputs/apk/debug/*.apk
+            cSploit/build/reports/lint-results-debug.html
+          if-no-files-found: ignore

@@ -1,101 +1,106 @@
-buildscript {
-    repositories {
-        google()
-        jcenter()
-    }
-    dependencies {
-        classpath 'com.android.tools.build:gradle:3.3.0-alpha12'
-    }
+plugins {
+    id 'com.android.application'
 }
-
-allprojects {
-    repositories {
-        google()
-        jcenter()
-    }
-}
-apply plugin:  'com.android.application'
 
 dependencies {
-    implementation 'androidx.legacy:legacy-support-v4:1.0.0'
-    implementation 'androidx.appcompat:appcompat:1.0.0'
-    implementation 'androidx.preference:preference:1.0.0'
-    implementation 'androidx.multidex:multidex:2.0.0'
-    implementation 'com.google.android.material:material:1.0.0'
-    implementation 'org.apache.commons:commons-compress:1.18'
-    implementation 'commons-net:commons-net:3.6'
-    implementation 'com.github.zafarkhaja:java-semver:0.9.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.preference:preference:1.2.1'
+    implementation 'androidx.multidex:multidex:2.0.1'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'org.apache.commons:commons-compress:1.27.1'
+    implementation 'commons-net:commons-net:3.11.1'
+    implementation 'com.github.zafarkhaja:java-semver:0.10.2'
     implementation 'org.unbescape:unbescape:1.1.6.RELEASE'
     implementation 'org.msgpack:msgpack:0.6.12'
     implementation 'com.googlecode.juniversalchardet:juniversalchardet:1.0.3'
-    implementation 'org.tukaani:xz:1.8'
-    implementation 'ch.acra:acra-http:5.2.0'
-    implementation 'ch.acra:acra-notification:5.2.0'
-    testImplementation 'junit:junit:4.12'
+    implementation 'org.tukaani:xz:1.10'
+    // NOTE: ACRA is still used by CSploitApplication/CrashReporter. If the
+    // security front removes ACRA from code, delete these two lines too.
+    implementation 'ch.acra:acra-http:5.11.3'
+    implementation 'ch.acra:acra-notification:5.11.3'
+    testImplementation 'junit:junit:4.13.2'
 }
 
 android {
-    compileSdkVersion 28
-    buildToolsVersion '28.0.3'
-
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
-    }
-
-    packagingOptions {
-        exclude 'META-INF/LICENSE.txt'
-        exclude 'META-INF/NOTICE.txt'
-    }
+    namespace 'org.csploit.android'
+    // SDK 34 (not 35): current enough for modern devices/CI while avoiding
+    // the extra target-35 behaviour changes (edge-to-edge, FGS) in this phase.
+    compileSdk 34
 
     defaultConfig {
-        minSdkVersion 14
-        targetSdkVersion 28
-        versionCode 4
-        versionName "1.7.0-unstable"
-        if(System.getenv("NIGHTLY_BUILD")) {
-            versionName += "+" + System.getenv("NIGHTLY_BUILD_COMMIT").substring(0, 7)
+        applicationId 'org.csploit.android'
+        minSdk 24
+        targetSdk 34
+        versionCode 5
+        versionName '1.7.0-unstable'
+        if (System.getenv('NIGHTLY_BUILD') && System.getenv('NIGHTLY_BUILD_COMMIT')) {
+            versionName += '+' + System.getenv('NIGHTLY_BUILD_COMMIT').take(7)
+        }
+        multiDexEnabled true
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            excludes += ['META-INF/LICENSE.txt', 'META-INF/NOTICE.txt']
         }
     }
 
-    lintOptions {
-        if (System.getenv("NIGHTLY_BUILD")) {
-            checkReleaseBuilds false
-        }
-        abortOnError false
+    lint {
+        abortOnError true
+        checkReleaseBuilds true
     }
 
     signingConfigs {
         release {
-            if (System.getenv("KEYSTORE_FILE") != null) {
-                storeFile = file(System.getenv("KEYSTORE_FILE"))
-                storePassword = System.getenv("KEYSTORE_PWD")
-                keyAlias = System.getenv("KEYSTORE_ALIAS")
-                keyPassword = System.getenv("KEYSTORE_ALIAS_PWD")
+            if (System.getenv('KEYSTORE_FILE')) {
+                storeFile file(System.getenv('KEYSTORE_FILE'))
+                storePassword System.getenv('KEYSTORE_PWD')
+                keyAlias System.getenv('KEYSTORE_ALIAS')
+                keyPassword System.getenv('KEYSTORE_ALIAS_PWD')
             }
-            return true
         }
     }
 
     buildTypes {
         debug {
-            buildConfigField "java.util.Date", "BUILD_TIME", "new java.util.Date(" + Calendar.getInstance().getTimeInMillis() + "L)"
-            buildConfigField "String", "BUILD_NAME", "\"" + System.getenv("USER") + "\""
+            // No builder identity or build timestamp in the APK (reproducibility).
+            buildConfigField 'java.util.Date', 'BUILD_TIME', 'new java.util.Date(0L)'
+            buildConfigField 'String', 'BUILD_NAME', '"cSploit-Next"'
             minifyEnabled false
             shrinkResources false
             debuggable true
             jniDebuggable true
-            zipAlignEnabled true
-            multiDexEnabled true
         }
         release {
-            buildConfigField "java.util.Date", "BUILD_TIME", "new java.util.Date(" + Calendar.getInstance().getTimeInMillis() + "L)"
-            buildConfigField "String", "BUILD_NAME", "\"" + System.getenv("USER") + "\""
-            if (System.getenv("KEYSTORE_FILE") != null) {
+            buildConfigField 'java.util.Date', 'BUILD_TIME', 'new java.util.Date(0L)'
+            buildConfigField 'String', 'BUILD_NAME', '"cSploit-Next"'
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv('KEYSTORE_FILE')) {
                 signingConfig signingConfigs.release
             }
-            multiDexEnabled true
-            return true
         }
+    }
+}
+
+// A release build without a keystore must fail loudly instead of silently
+// producing an unsigned APK.
+gradle.taskGraph.whenReady { graph ->
+    def releaseTasks = graph.allTasks.findAll {
+        it.name in ['assembleRelease', 'bundleRelease', 'packageRelease']
+    }
+    if (releaseTasks && !System.getenv('KEYSTORE_FILE')) {
+        throw new GradleException(
+            'Release build requires KEYSTORE_FILE (and KEYSTORE_PWD/KEYSTORE_ALIAS/KEYSTORE_ALIAS_PWD); refusing to produce an unsigned APK.')
     }
 }
