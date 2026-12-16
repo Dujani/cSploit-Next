@@ -553,4 +553,17 @@
     <string name="saved">Guardado</string>
     <string name="show_full_description">Mostrar descripción completa</string>
     <string name="ui_no_action_selected">No se seleccionó ninguna acción</string>
+    <string name="ui_module_port_scan">Escaneo de puertos</string>
+    <string name="ui_module_port_scan_desc">TCP · 1000 puertos principales</string>
+    <string name="ui_module_fingerprint">Fingerprint</string>
+    <string name="ui_module_fingerprint_desc">SO, servicios y versiones</string>
+    <string name="ui_module_vulns">Vulnerabilidades</string>
+    <string name="ui_module_vulns_desc">Análisis básico de riesgos</string>
+    <string name="ui_module_findings">● %1$d hallazgos</string>
+    <string name="ui_module_remote_console">Consola remota</string>
+    <string name="ui_module_remote_console_desc">Sesiones y consola de Metasploit</string>
+    <string name="ui_module_discover">Descubrir servicios</string>
+    <string name="ui_module_discover_desc">SMB, HTTP, FTP, DNS</string>
+    <string name="ui_module_mitm">MitM</string>
+    <string name="ui_module_mitm_desc">ARP Spoofing</string>
 </resources>

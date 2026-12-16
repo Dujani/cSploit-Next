@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tarjeta de módulo de la rejilla (pantalla 02): icono en contenedor
-     coloreado, chevron, título y descripción corta. El ancho, los
-     márgenes entre columnas y el color del contenedor los fija
-     ActionFragment al construir la rejilla de 2 columnas. -->
+<!-- Tarjeta de módulo de la rejilla (pantalla 02): icono de color sin
+     contenedor como en la imagen, chevron (sin interruptores: ningún
+     módulo expone un estado conmutable comprobable desde aquí),
+     título, descripción corta y línea de hallazgos reales opcional.
+     El ancho y los márgenes entre columnas los fija ActionFragment
+     al construir la rejilla de 2 columnas. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="112dp"
+    android:layout_height="wrap_content"
+    android:minHeight="112dp"
     android:background="@drawable/bg_card_ui"
     android:foreground="?attr/selectableItemBackground"
     android:orientation="vertical"
@@ -20,11 +23,9 @@
 
         <ImageView
             android:id="@+id/actionIcon"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@drawable/bg_icon_green_ui"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:contentDescription="@string/image"
-            android:padding="9dp"
             android:scaleType="centerInside"
             app:srcCompat="@drawable/ic_ui_tools"
             app:tint="@color/md_primary_dark" />
@@ -48,7 +49,7 @@
         android:id="@+id/actionName"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:ellipsize="end"
         android:maxLines="2"
         android:textColor="?attr/colorOnSurface"
@@ -64,4 +65,17 @@
         android:maxLines="2"
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="12sp" />
+
+    <!-- Hallazgos reales (solo Vulnerabilidades y solo si constan) -->
+    <TextView
+        android:id="@+id/actionBadge"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/md_warning"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 </LinearLayout>

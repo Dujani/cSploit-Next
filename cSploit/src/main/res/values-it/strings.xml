@@ -631,4 +631,17 @@
     <string name="ui_not_installed">not installed</string>
     <string name="ui_filter_5ghz">5/6 GHz</string>
     <string name="ui_no_action_selected">No action selected</string>
+    <string name="ui_module_port_scan">Port scan</string>
+    <string name="ui_module_port_scan_desc">TCP · top 1000 ports</string>
+    <string name="ui_module_fingerprint">Fingerprint</string>
+    <string name="ui_module_fingerprint_desc">OS, services and versions</string>
+    <string name="ui_module_vulns">Vulnerabilities</string>
+    <string name="ui_module_vulns_desc">Basic risk analysis</string>
+    <string name="ui_module_findings">● %1$d findings</string>
+    <string name="ui_module_remote_console">Remote console</string>
+    <string name="ui_module_remote_console_desc">Metasploit sessions and shell</string>
+    <string name="ui_module_discover">Discover services</string>
+    <string name="ui_module_discover_desc">SMB, HTTP, FTP, DNS</string>
+    <string name="ui_module_mitm">MitM</string>
+    <string name="ui_module_mitm_desc">ARP Spoofing</string>
 </resources>

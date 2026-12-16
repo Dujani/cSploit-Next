@@ -63,6 +63,14 @@ public class PortScanner extends Plugin {
   /** «Escanear ahora» de Herramientas: arrancar al abrir. */
   public static final String EXTRA_AUTO_START_SCAN =
           "PortScanner.EXTRA_AUTO_START_SCAN";
+  /**
+   * «Descubrir servicios» de Herramientas: lista cerrada de puertos
+   * TCP a escanear (SMB, HTTP, FTP, DNS) en vez de los 1000
+   * principales. Se valida puerto a puerto antes de usarla; nunca
+   * se pasa texto libre a nmap por esta vía.
+   */
+  public static final String EXTRA_PRESET_PORTS =
+          "PortScanner.EXTRA_PRESET_PORTS";
   private TextView mTextDoc = null;
   private EditText mTextParameters = null;
   private FloatingActionButton mScanFloatingActionButton = null;
@@ -78,6 +86,7 @@ public class PortScanner extends Plugin {
   private SharedPreferences mPreferences = null;
   private Map<Integer, String> urlFormats = new HashMap<>();
   private boolean mShowCustomParameters = false;
+  private boolean mPresetPortsApplied = false;
 
   public PortScanner() {
     super(R.string.port_scanner, R.string.port_scanner_desc,
@@ -120,7 +129,11 @@ public class PortScanner extends Plugin {
    */
   private void saveCustomParameters() {
     SharedPreferences.Editor edit = mPreferences.edit();
-    edit.putBoolean(CUSTOM_PARAMETERS, mShowCustomParameters);
+    // Con preset («Descubrir servicios») el campo se oculta solo en
+    // esta apertura: no se pisa la preferencia guardada del usuario.
+    edit.putBoolean(CUSTOM_PARAMETERS, mPresetPortsApplied
+            ? mPreferences.getBoolean(CUSTOM_PARAMETERS, false)
+            : mShowCustomParameters);
     edit.putString(CUSTOM_PARAMETERS_TEXT, mTextParameters.getText().toString());
     edit.commit();
   }
@@ -271,13 +284,63 @@ public class PortScanner extends Plugin {
     });
   }
 
+  /**
+   * Valida y aplica la lista preset de puertos. Solo acepta enteros
+   * 1-65535 separados por comas y la reconstruye normalizada, para
+   * que ningún texto ajeno llegue a la línea de comandos de nmap.
+   */
+  private boolean applyPresetPorts(String preset) {
+    if (preset == null)
+      return false;
+    StringBuilder normalized = new StringBuilder();
+    for (String part : preset.split(",")) {
+      String trimmed = part.trim();
+      if (trimmed.isEmpty())
+        return false;
+      int port;
+      try {
+        port = Integer.parseInt(trimmed);
+      } catch (NumberFormatException e) {
+        return false;
+      }
+      if (port <= 0 || port > 65535)
+        return false;
+      if (normalized.length() > 0)
+        normalized.append(',');
+      normalized.append(port);
+    }
+    if (normalized.length() == 0)
+      return false;
+    mCustomPorts = normalized.toString();
+    mPresetPortsApplied = true;
+    // El preset manda sobre los parámetros personalizados guardados
+    // en esta apertura, sin borrar la preferencia del usuario.
+    mShowCustomParameters = false;
+    if (mTextDoc != null)
+      mTextDoc.setVisibility(View.GONE);
+    if (mTextParameters != null)
+      mTextParameters.setVisibility(View.GONE);
+    if (mMenu != null && mMenu.findItem(R.id.scanner_custom_parameters) != null)
+      mMenu.findItem(R.id.scanner_custom_parameters).setChecked(false);
+    return true;
+  }
+
   @Override
   protected void onResume() {
     super.onResume();
-    // «Escanear ahora»: arrancar de verdad al abrir, una sola vez.
+    // «Escanear ahora» / «Descubrir servicios»: arrancar de verdad
+    // al abrir, una sola vez. Con preset inválido no se escanea
+    // otra cosa en su lugar: se avisa y queda el botón de arranque.
     if (!mRunning && getIntent() != null
             && getIntent().getBooleanExtra(EXTRA_AUTO_START_SCAN, false)) {
       getIntent().removeExtra(EXTRA_AUTO_START_SCAN);
+      String preset = getIntent().getStringExtra(EXTRA_PRESET_PORTS);
+      getIntent().removeExtra(EXTRA_PRESET_PORTS);
+      if (preset != null && !applyPresetPorts(preset)) {
+        Toast.makeText(this, R.string.invalid_ports,
+                Toast.LENGTH_LONG).show();
+        return;
+      }
       setStartedState();
     }
   }

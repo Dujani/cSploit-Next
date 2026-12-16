@@ -56,9 +56,18 @@ import java.util.Locale;
  * fabricante y MAC del objetivo, tipo/sistema solo cuando se conocen
  * (router por puerta de enlace, tipo y SO detectados por el
  * Inspector), latencia medida en segundo plano, puertos abiertos
- * detectados y último escaneo lanzado desde esta pantalla. No hay
- * interruptores decorativos: ningún plugin expone un estado
- * conmutable comprobable, así que cada tarjeta lleva chevron.
+ * detectados y último escaneo lanzado desde esta pantalla.
+ *
+ * La rejilla muestra primero los seis módulos de la imagen de
+ * referencia, en su orden y con sus nombres (Escaneo de puertos,
+ * Fingerprint, Vulnerabilidades, Consola remota, Descubrir
+ * servicios y MitM), cableados a módulos reales; el resto de
+ * módulos reales sigue en «Ver todos» / pestaña Herramientas.
+ * No hay interruptores decorativos: Consola remota (sesiones de
+ * Metasploit) y MitM (sesión de spoofing interna de su actividad)
+ * no exponen un estado activo comprobable desde esta pantalla ni
+ * una acción segura de encendido sin configurar, así que ambas
+ * tarjetas llevan chevron como las demás.
  */
 public class ActionFragment extends Fragment {
 
@@ -70,6 +79,48 @@ public class ActionFragment extends Fragment {
     private static final int SUMMARY_MODULES = 6;
 
     private ArrayList<Plugin> mAvailable = null;
+    private ArrayList<ModuleEntry> mEntries = null;
+
+    /**
+     * Una tarjeta de la rejilla. La lista de entradas es extensible:
+     * para añadir tarjetas nuevas (p. ej. «Depuración inalámbrica» y
+     * «Conexión USB» de otro bloque) basta añadir su ModuleEntry en
+     * buildModuleEntries() tras los seis de la imagen y los módulos
+     * restantes; la rejilla, «Ver todos» y Herramientas las recogen
+     * sin más cambios. titleRes/descriptionRes a 0 usan el nombre y
+     * la descripción propios del plugin.
+     */
+    static final class ModuleEntry {
+        final Plugin plugin;
+        final int titleRes;
+        final int descriptionRes;
+        final int iconRes;
+        final int tintColorRes;
+        /** Puertos preset de PortScanner, o null para el escaneo normal. */
+        final String presetPorts;
+        /** Mostrar hallazgos reales del objetivo si constan. */
+        final boolean findingsBadge;
+
+        ModuleEntry(Plugin plugin, int titleRes, int descriptionRes,
+                    int iconRes, int tintColorRes, String presetPorts,
+                    boolean findingsBadge) {
+            this.plugin = plugin;
+            this.titleRes = titleRes;
+            this.descriptionRes = descriptionRes;
+            this.iconRes = iconRes;
+            this.tintColorRes = tintColorRes;
+            this.presetPorts = presetPorts;
+            this.findingsBadge = findingsBadge;
+        }
+
+        ModuleEntry(Plugin plugin) {
+            this(plugin, 0, 0, 0, 0, null, false);
+        }
+    }
+
+    /** Puertos TCP de «Descubrir servicios»: FTP, DNS, HTTP, SMB, HTTPS, SMB, HTTP alternativo. */
+    private static final String DISCOVER_SERVICES_PORTS =
+            "21,53,80,139,443,445,8080";
     private Target mTarget;
     private View mRoot;
     private boolean mLatencyMeasured = false;
@@ -129,11 +180,8 @@ public class ActionFragment extends Fragment {
         }
 
         mAvailable = System.getPluginsForTarget();
-
-        buildModuleGrid((LinearLayout) v.findViewById(R.id.modulesGridSummary),
-                Math.min(SUMMARY_MODULES, mAvailable.size()));
-        buildModuleGrid((LinearLayout) v.findViewById(R.id.modulesGridTools),
-                mAvailable.size());
+        mEntries = buildModuleEntries();
+        buildGrids();
 
         v.findViewById(R.id.tabSummary).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -190,8 +238,12 @@ public class ActionFragment extends Fragment {
         // Al volver de un módulo (escaneo de puertos, Inspector) los
         // puertos, el sistema detectado y el registro pueden haber
         // cambiado: se refrescan con los datos actuales del objetivo.
-        if (mRoot != null && mTarget != null)
+        if (mRoot != null && mTarget != null) {
             refreshDynamic();
+            // Al volver de Vulnerabilidades, el conteo de hallazgos
+            // de su tarjeta debe reflejar lo encontrado de verdad.
+            buildGrids();
+        }
     }
 
     @Override
@@ -646,6 +698,95 @@ public class ActionFragment extends Fragment {
         }
     }
 
+    private Plugin findPlugin(String className) {
+        if (mAvailable == null)
+            return null;
+        for (Plugin plugin : mAvailable) {
+            if (pluginClassName(plugin).equals(className))
+                return plugin;
+        }
+        return null;
+    }
+
+    private void addEntry(ArrayList<ModuleEntry> entries, ModuleEntry entry) {
+        if (entry != null && entry.plugin != null)
+            entries.add(entry);
+    }
+
+    /**
+     * Orden de la rejilla: primero los seis de la imagen, en su
+     * orden y solo si el módulo admite este tipo de objetivo
+     * (p. ej. en un objetivo de red solo MitM de los seis), y
+     * después el resto de módulos reales disponibles sin perder
+     * ninguno. «Descubrir servicios» no es un plugin aparte: es el
+     * escáner de puertos real lanzado sobre los puertos TCP de
+     * SMB/HTTP/FTP/DNS. «Consola remota» abre Sessions, la consola
+     * real existente (sesiones de Metasploit); no hay cliente
+     * SSH/Telnet en la app y la descripción lo dice tal cual.
+     */
+    private ArrayList<ModuleEntry> buildModuleEntries() {
+        ArrayList<ModuleEntry> entries = new ArrayList<ModuleEntry>();
+        Plugin portScanner = findPlugin("PortScanner");
+
+        addEntry(entries, portScanner == null ? null : new ModuleEntry(
+                portScanner, R.string.ui_module_port_scan,
+                R.string.ui_module_port_scan_desc, 0, 0, null, false));
+        Plugin inspector = findPlugin("Inspector");
+        addEntry(entries, inspector == null ? null : new ModuleEntry(
+                inspector, R.string.ui_module_fingerprint,
+                R.string.ui_module_fingerprint_desc, 0, 0, null, false));
+        Plugin exploitFinder = findPlugin("ExploitFinder");
+        addEntry(entries, exploitFinder == null ? null : new ModuleEntry(
+                exploitFinder, R.string.ui_module_vulns,
+                R.string.ui_module_vulns_desc, 0, 0, null, true));
+        Plugin sessions = findPlugin("Sessions");
+        addEntry(entries, sessions == null ? null : new ModuleEntry(
+                sessions, R.string.ui_module_remote_console,
+                R.string.ui_module_remote_console_desc, 0,
+                R.color.md_primary_dark, null, false));
+        addEntry(entries, portScanner == null ? null : new ModuleEntry(
+                portScanner, R.string.ui_module_discover,
+                R.string.ui_module_discover_desc, R.drawable.ic_ui_share,
+                R.color.md_secondary_dark, DISCOVER_SERVICES_PORTS, false));
+        Plugin mitm = findPlugin("MITM");
+        addEntry(entries, mitm == null ? null : new ModuleEntry(
+                mitm, R.string.ui_module_mitm,
+                R.string.ui_module_mitm_desc, 0, 0, null, false));
+
+        // Resto de módulos reales (Trazar ruta, Descifrador de
+        // inicios de sesión, Forjador de paquetes, Router PWN y
+        // cualquier plugin futuro registrado), en su orden de
+        // registro y sin duplicar los seis de arriba.
+        if (mAvailable != null) {
+            for (Plugin plugin : mAvailable) {
+                boolean alreadyListed = false;
+                for (ModuleEntry entry : entries) {
+                    if (entry.plugin == plugin) {
+                        alreadyListed = true;
+                        break;
+                    }
+                }
+                if (!alreadyListed)
+                    entries.add(new ModuleEntry(plugin));
+            }
+        }
+
+        // PUNTO DE EXTENSIÓN: las tarjetas nuevas de otro bloque
+        // («Depuración inalámbrica» y «Conexión USB») se añaden aquí,
+        // tras los seis de la imagen y los módulos restantes, con
+        // entries.add(new ModuleEntry(...)) o su propia entrada.
+        return entries;
+    }
+
+    private void buildGrids() {
+        if (mRoot == null || mEntries == null || getActivity() == null)
+            return;
+        buildModuleGrid((LinearLayout) mRoot.findViewById(R.id.modulesGridSummary),
+                Math.min(SUMMARY_MODULES, mEntries.size()));
+        buildModuleGrid((LinearLayout) mRoot.findViewById(R.id.modulesGridTools),
+                mEntries.size());
+    }
+
     private void buildModuleGrid(LinearLayout grid, int count) {
         grid.removeAllViews();
         LayoutInflater inflater = LayoutInflater.from(getActivity());
@@ -659,9 +800,9 @@ public class ActionFragment extends Fragment {
                 rowParams.topMargin = dp(10);
             row.setLayoutParams(rowParams);
 
-            row.addView(moduleCard(inflater, row, mAvailable.get(i), true));
+            row.addView(moduleCard(inflater, row, mEntries.get(i), true));
             if (i + 1 < count) {
-                row.addView(moduleCard(inflater, row, mAvailable.get(i + 1), false));
+                row.addView(moduleCard(inflater, row, mEntries.get(i + 1), false));
             } else {
                 View spacer = new View(getActivity());
                 LinearLayout.LayoutParams spacerParams = new LinearLayout.LayoutParams(
@@ -675,7 +816,8 @@ public class ActionFragment extends Fragment {
     }
 
     private View moduleCard(LayoutInflater inflater, ViewGroup parent,
-                            final Plugin plugin, boolean firstColumn) {
+                            final ModuleEntry entry, boolean firstColumn) {
+        final Plugin plugin = entry.plugin;
         View card = inflater.inflate(R.layout.actions_list_item, parent, false);
         // Altura de la fila: nombres largos (2 líneas) no dejan la
         // tarjeta vecina más baja que la suya.
@@ -688,17 +830,31 @@ public class ActionFragment extends Fragment {
         ImageView icon = (ImageView) card.findViewById(R.id.actionIcon);
         TextView name = (TextView) card.findViewById(R.id.actionName);
         TextView description = (TextView) card.findViewById(R.id.actionDescription);
+        TextView badge = (TextView) card.findViewById(R.id.actionBadge);
 
-        icon.setImageResource(moduleIcon(plugin));
-        icon.setBackgroundResource(moduleIconBackground(plugin));
-        icon.setColorFilter(moduleIconTint(plugin));
-        name.setText(plugin.getName());
-        description.setText(plugin.getDescription());
+        icon.setImageResource(entry.iconRes != 0
+                ? entry.iconRes : moduleIcon(plugin));
+        icon.setColorFilter(entry.tintColorRes != 0
+                ? ContextCompat.getColor(getActivity(), entry.tintColorRes)
+                : moduleIconTint(plugin));
+        name.setText(entry.titleRes != 0 ? entry.titleRes : plugin.getName());
+        description.setText(entry.descriptionRes != 0
+                ? entry.descriptionRes : plugin.getDescription());
+
+        int findings = (entry.findingsBadge && mTarget != null
+                && mTarget.getExploits() != null)
+                ? mTarget.getExploits().size() : 0;
+        if (findings > 0) {
+            badge.setText(getString(R.string.ui_module_findings, findings));
+            badge.setVisibility(View.VISIBLE);
+        } else {
+            badge.setVisibility(View.GONE);
+        }
 
         card.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                launchPlugin(plugin, null);
+                launchPlugin(entry);
             }
         });
         return card;
@@ -731,19 +887,6 @@ public class ActionFragment extends Fragment {
         return R.drawable.ic_ui_tools;
     }
 
-    private int moduleIconBackground(Plugin plugin) {
-        String name = pluginClassName(plugin);
-        if (name.equals("Inspector") || name.equals("Traceroute")
-                || name.equals("Sessions"))
-            return R.drawable.bg_icon_blue_ui;
-        if (name.equals("ExploitFinder") || name.equals("PacketForger")
-                || name.equals("LoginCracker"))
-            return R.drawable.bg_icon_purple_ui;
-        if (name.equals("MITM") || name.equals("RouterPwn"))
-            return R.drawable.bg_icon_orange_ui;
-        return R.drawable.bg_icon_green_ui;
-    }
-
     private int moduleIconTint(Plugin plugin) {
         String name = pluginClassName(plugin);
         if (name.equals("Inspector") || name.equals("Traceroute")
@@ -766,14 +909,31 @@ public class ActionFragment extends Fragment {
      * startActivity/onActionClick), con confirmación previa si el
      * ajuste real PREF_SAFE_MODE está activo.
      */
-    private void launchPlugin(final Plugin plugin,
-                              final Runnable beforeRun) {
-        launchPlugin(plugin, beforeRun, false);
+    /**
+     * Tarjeta de la rejilla: «Descubrir servicios» arranca el
+     * escaneo preset al abrir; el resto abre su módulo como siempre.
+     * El título de la confirmación es el de la tarjeta pulsada.
+     */
+    private void launchPlugin(final ModuleEntry entry) {
+        if (entry == null)
+            return;
+        launchPlugin(entry.plugin, null, entry.presetPorts != null,
+                entry.presetPorts,
+                entry.titleRes != 0 ? entry.titleRes : entry.plugin.getName());
     }
 
     private void launchPlugin(final Plugin plugin,
                               final Runnable beforeRun,
                               final boolean autoStartScan) {
+        launchPlugin(plugin, beforeRun, autoStartScan, null,
+                plugin == null ? 0 : plugin.getName());
+    }
+
+    private void launchPlugin(final Plugin plugin,
+                              final Runnable beforeRun,
+                              final boolean autoStartScan,
+                              final String presetPorts,
+                              final int titleRes) {
         final FragmentActivity activity = getActivity();
         if (activity == null || plugin == null)
             return;
@@ -789,25 +949,27 @@ public class ActionFragment extends Fragment {
 
         if (safeMode) {
             new AlertDialog.Builder(activity)
-                    .setTitle(plugin.getName())
+                    .setTitle(titleRes)
                     .setMessage(getString(R.string.ui_confirm_run,
-                            getString(plugin.getName()),
+                            getString(titleRes),
                             mTarget == null ? "" : mTarget.toString()))
                     .setPositiveButton(R.string.yes, new DialogInterface.OnClickListener() {
                         @Override
                         public void onClick(DialogInterface dialog, int which) {
-                            runPlugin(plugin, beforeRun, autoStartScan);
+                            runPlugin(plugin, beforeRun, autoStartScan,
+                                    presetPorts, titleRes);
                         }
                     })
                     .setNegativeButton(R.string.no, null)
                     .show();
         } else {
-            runPlugin(plugin, beforeRun, autoStartScan);
+            runPlugin(plugin, beforeRun, autoStartScan, presetPorts, titleRes);
         }
     }
 
     private void runPlugin(Plugin plugin, Runnable beforeRun,
-                           boolean autoStartScan) {
+                           boolean autoStartScan, String presetPorts,
+                           int titleRes) {
         Activity activity = getActivity();
         if (activity == null)
             return;
@@ -816,11 +978,13 @@ public class ActionFragment extends Fragment {
         System.setCurrentPlugin(plugin);
         if (plugin.hasLayoutToShow()) {
             Toast.makeText(activity,
-                    getString(R.string.selected) + getString(plugin.getName()),
+                    getString(R.string.selected) + getString(titleRes),
                     Toast.LENGTH_SHORT).show();
             Intent intent = new Intent(activity, plugin.getClass());
             if (autoStartScan)
                 intent.putExtra(PortScanner.EXTRA_AUTO_START_SCAN, true);
+            if (presetPorts != null)
+                intent.putExtra(PortScanner.EXTRA_PRESET_PORTS, presetPorts);
             startActivity(intent);
             activity.overridePendingTransition(R.anim.fadeout, R.anim.fadein);
         } else {
