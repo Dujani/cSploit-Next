@@ -47,6 +47,7 @@ public final class AdbKeyStore {
     private final PrivateKey mPrivateKey;
     private final PublicKey mPublicKey;
     private final Certificate mCertificate;
+    private Context mContext;
 
     private AdbKeyStore(PrivateKey privateKey, PublicKey publicKey,
                         Certificate certificate) {
@@ -57,8 +58,10 @@ public final class AdbKeyStore {
 
     public static synchronized AdbKeyStore get(Context context)
             throws Exception {
-        if (sInstance == null)
+        if (sInstance == null) {
             sInstance = loadOrCreate(context.getApplicationContext());
+            sInstance.mContext = context.getApplicationContext();
+        }
         return sInstance;
     }
 
@@ -68,6 +71,17 @@ public final class AdbKeyStore {
 
     public Certificate getCertificate() {
         return mCertificate;
+    }
+
+    /** Olvida el emparejamiento: borra la clave ADB local. */
+    public synchronized void reset() {
+        if (mContext != null) {
+            File dir = new File(mContext.getFilesDir(), "adb");
+            new File(dir, "adbkey.pkcs8").delete();
+            new File(dir, "adbkey.cert.der").delete();
+            new File(dir, "adbkey.pub.der").delete();
+        }
+        sInstance = null;
     }
 
     private static AdbKeyStore loadOrCreate(Context context)

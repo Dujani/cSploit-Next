@@ -97,6 +97,7 @@ public class ActionFragment extends Fragment {
     static final int ACTION_NONE = 0;
     static final int ACTION_WIRELESS_DEBUG = 1;
     static final int ACTION_USB = 2;
+    static final int ACTION_AI = 3;
 
     static final class ModuleEntry {
         final Plugin plugin;
@@ -868,6 +869,12 @@ public class ActionFragment extends Fragment {
                 R.drawable.ic_hex_usb,
                 R.color.md_secondary_dark, null, false,
                 ACTION_USB));
+        addEntry(entries, new ModuleEntry(null,
+                R.string.ui_module_ai,
+                R.string.ui_module_ai_desc,
+                R.drawable.ic_hex_ai,
+                R.color.md_primary_dark, null, false,
+                ACTION_AI));
 
         // Resto de módulos reales (Trazar ruta, Descifrador de
         // inicios de sesión, Forjador de paquetes, Router PWN y
@@ -1007,6 +1014,12 @@ public class ActionFragment extends Fragment {
             Activity activity = getActivity();
             if (activity == null)
                 return;
+            if (entry.action == ACTION_AI) {
+                startActivity(new Intent(activity, AiActivity.class));
+                activity.overridePendingTransition(R.anim.fadeout,
+                        R.anim.fadein);
+                return;
+            }
             Intent intent = new Intent(activity,
                     AdbToolsActivity.class);
             intent.putExtra(AdbToolsActivity.EXTRA_MODE,

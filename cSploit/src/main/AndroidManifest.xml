@@ -40,6 +40,8 @@
         android:required="false" />
 
 
+    <uses-sdk tools:overrideLibrary="net.ladenthin.llama.android" />
+
     <application
         android:name=".CSploitApplication"
         android:allowBackup="false"
@@ -119,6 +121,11 @@
             android:exported="false"
             android:configChanges="orientation|screenSize"
             android:label="@string/ui_module_wireless_debug" />
+        <activity
+            android:name=".AiActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize"
+            android:label="@string/ui_module_ai" />
         <activity
             android:name=".SavedReportsActivity"
             android:exported="false"

@@ -5,6 +5,7 @@ import android.os.Build;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
 import java.security.cert.Certificate;
@@ -136,6 +137,47 @@ public final class AdbWirelessManager extends AbsAdbConnectionManager {
             } catch (Exception e) {
                 // El cierre tras EOF es best-effort.
             }
+        }
+    }
+
+    /** Abre un servicio ADB (tcp:) para reenvio de puertos. */
+    public AdbStream openStreamPublic(String service) throws Exception {
+        return openStream(service);
+    }
+
+    /** Shell binario (captura, pull): bytes reales sin convertir. */
+    public byte[] shellBytes(String command, long maxBytes)
+            throws Exception {
+        AdbStream stream = openStream("shell:" + command);
+        try {
+            InputStream in = stream.openInputStream();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[32768];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+                if (out.size() > maxBytes)
+                    throw new IllegalStateException(
+                            "Salida mayor que el limite permitido");
+            }
+            return out.toByteArray();
+        } finally {
+            try { stream.close(); } catch (Exception e) { }
+        }
+    }
+
+    /** Push real: escribe bytes en una ruta del aparato autorizado. */
+    public void pushBytes(String remotePath, byte[] data)
+            throws Exception {
+        AdbStream stream = openStream(
+                "shell:cat > '" + remotePath.replace("'", "'\\''") + "'");
+        try {
+            OutputStream out = stream.openOutputStream();
+            out.write(data);
+            out.flush();
+            out.close();
+        } finally {
+            try { stream.close(); } catch (Exception e) { }
         }
     }
 }

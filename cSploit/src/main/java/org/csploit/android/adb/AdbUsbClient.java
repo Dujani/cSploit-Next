@@ -186,6 +186,13 @@ public final class AdbUsbClient {
 
     /** Comando shell real por USB; devuelve la salida completa. */
     public String shell(String command) throws Exception {
+        return new String(shellBytes(command, 512 * 1024),
+                StandardCharsets.UTF_8);
+    }
+
+    /** Shell binario por USB (captura, pull). */
+    public byte[] shellBytes(String command, long maxBytes)
+            throws Exception {
         if (mConnection == null)
             throw new UsbAdbException("USB not connected");
         int localId = mNextLocalId++;
@@ -194,7 +201,7 @@ public final class AdbUsbClient {
                         .getBytes(StandardCharsets.UTF_8));
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         int remoteId = 0;
-        long deadline = System.currentTimeMillis() + 30000;
+        long deadline = System.currentTimeMillis() + 180000;
         while (System.currentTimeMillis() < deadline) {
             Message message = receive(IO_TIMEOUT_MS);
             if (message == null)
@@ -207,16 +214,55 @@ public final class AdbUsbClient {
                 remoteId = message.arg0;
                 out.write(message.data);
                 send(CMD_OKAY, localId, remoteId, new byte[0]);
-                if (out.size() > 512 * 1024)
-                    break;
+                if (out.size() > maxBytes)
+                    throw new UsbAdbException(
+                            "Salida mayor que el limite permitido");
             } else if (message.command == CMD_CLSE) {
                 if (remoteId != 0)
                     send(CMD_CLSE, localId, remoteId, new byte[0]);
-                return new String(out.toByteArray(),
-                        StandardCharsets.UTF_8);
+                return out.toByteArray();
             }
         }
         throw new UsbAdbException("Shell command timed out");
+    }
+
+    /** Push real por USB: WRTE con acuse OKAY por bloque. */
+    public void pushBytes(String remotePath, byte[] data)
+            throws Exception {
+        if (mConnection == null)
+            throw new UsbAdbException("USB not connected");
+        int localId = mNextLocalId++;
+        send(CMD_OPEN, localId, 0,
+                ("shell:cat > '" + remotePath.replace("'", "'\\''")
+                        + "'\0").getBytes(StandardCharsets.UTF_8));
+        int remoteId = waitOkay(localId);
+        int offset = 0;
+        while (offset < data.length) {
+            int chunk = Math.min(16384, data.length - offset);
+            byte[] part = new byte[chunk];
+            System.arraycopy(data, offset, part, 0, chunk);
+            send(CMD_WRTE, localId, remoteId, part);
+            waitOkay(localId);
+            offset += chunk;
+        }
+        send(CMD_CLSE, localId, remoteId, new byte[0]);
+    }
+
+    private int waitOkay(int localId) throws Exception {
+        long deadline = System.currentTimeMillis() + 60000;
+        while (System.currentTimeMillis() < deadline) {
+            Message message = receive(IO_TIMEOUT_MS);
+            if (message == null)
+                continue;
+            if (message.arg1 != 0 && message.arg1 != localId)
+                continue;
+            if (message.command == CMD_OKAY)
+                return message.arg0;
+            if (message.command == CMD_CLSE)
+                throw new UsbAdbException(
+                        "Device closed the ADB stream");
+        }
+        throw new UsbAdbException("ADB stream timed out");
     }
 
     public void disconnect() {

@@ -26,6 +26,10 @@ dependencies {
     // Ver docs/ADB-INALAMBRICO-USB.md.
     implementation 'com.github.MuntashirAkon:libadb-android:3.1.0'
     implementation 'org.conscrypt:conscrypt-android:2.5.3'
+    // IA local GGUF en el telefono: llama.cpp Android ARM64/x86_64
+    // (net.ladenthin, MIT, AAR Maven Central). minSdk del AAR 28;
+    // la app mantiene 24 y solo carga el motor en Android 9+.
+    implementation 'net.ladenthin:llama-android:6.0.0'
     testImplementation 'junit:junit:4.13.2'
 }
 
