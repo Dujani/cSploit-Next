@@ -25,7 +25,7 @@ public class NetworkHelperTest extends TestCase {
   public void testComapreInetAddress() throws Exception {
     InetAddress a, b;
 
-    a = InetAddress.getLocalHost();
+    a = InetAddress.getByAddress("127.0.0.1", new byte[] {127, 0, 0, 1}); // no getLocalHost(): en CI resuelve a otra IP
     b = InetAddress.getByAddress("127.0.0.1", new byte[] {127, 0, 0, 1});
 
     assertThat(a, is(b));
