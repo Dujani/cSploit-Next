@@ -54,6 +54,9 @@ android {
     lint {
         abortOnError true
         checkReleaseBuilds true
+        // Baseline solo de errores heredados de traducción (Missing/ExtraTranslation);
+        // cualquier error nuevo fuera de esa lista pone la CI en rojo.
+        baseline file('lint-baseline.xml')
     }
 
     signingConfigs {

@@ -71,10 +71,12 @@ public class MainActivity extends AppCompatActivity {
         String[] perms = Build.VERSION.SDK_INT >= 33
                 ? new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE,
                         Manifest.permission.WAKE_LOCK,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
                         Manifest.permission.ACCESS_FINE_LOCATION,
                         Manifest.permission.POST_NOTIFICATIONS}
                 : new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE,
                         Manifest.permission.WAKE_LOCK,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
                         Manifest.permission.ACCESS_FINE_LOCATION};
         for (String perm : perms) {
             if (ContextCompat.checkSelfPermission(this, perm)
