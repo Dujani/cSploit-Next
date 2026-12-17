@@ -231,7 +231,7 @@ open class HijackerWebView : AppCompatActivity() {
                 }
 
                 progressVisible = true
-                this@HijackerWebView.progressValue = progressValue
+                this@HijackerWebView.progress = progressValue
                 if (progressValue == 100) {
                     progressVisible = false
                 }
