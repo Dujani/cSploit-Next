@@ -25,6 +25,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - name: Build pruebas debug APK
         run: ./gradlew --no-daemon :cSploit:assemblePruebasDebug
       - name: Capture 3 designs on emulator (never a real phone)
@@ -33,6 +38,9 @@ jobs:
           api-level: 34
           arch: x86_64
           profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -port 5556 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r cSploit/build/outputs/apk/pruebas/debug/*.apk
             mkdir -p screenshots
@@ -52,9 +60,22 @@ jobs:
               adb exec-out screencap -p > screenshots/red-diseno$d.png
             done
             adb shell dumpsys window displays | grep -E 'mCurrentFocus|DisplayFrames' | head -5 || true
+      - name: Compare captures vs references (SSIM/PSNR/LAB)
+        if: always()
+        run: |
+          python3 -m pip install --quiet pillow numpy
+          for d in 1 2 3; do
+            if [ -f screenshots/dispositivos-diseno$d.png ]; then
+              python3 tools/precision/compare.py \
+                tools/precision/refs/opcion$d.webp \
+                screenshots/dispositivos-diseno$d.png \
+                screenshots/comparacion-diseno$d || true
+            fi
+          done
+          ls -R screenshots || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: visual-screenshots
-          path: screenshots/*.png
+          path: screenshots/**
           if-no-files-found: ignore

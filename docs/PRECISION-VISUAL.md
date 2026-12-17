@@ -81,3 +81,28 @@ Captura CI → métricas por región → ajuste de tokens/
 geometría → nueva captura. Se minimiza la diferencia
 medible; no se afirma cero diferencia ni 100% si las
 mediciones no lo demuestran.
+
+## Análisis forense por imagen
+- Op.1 (baf10242): riel flotante izquierdo con destino
+  activo en degradado cian→violeta; héroe con anillo de
+  puntuación derecha; 2 tarjetas de estadística; acciones
+  rápidas 4 baldosas; CTA inferior degradado ancho.
+  Implementado: riel, héroe con icono derecha + stats,
+  acciones rápidas, CTA primario degradado.
+- Op.2 (46a7553e): muelle inferior, centro radar elevado,
+  activo píldora cian/violeta; héroe azul con anillo;
+  accesos circulares; filas de dispositivo icono izquierdo.
+  Implementado: muelle, héroe, tarjetas/filas 2 col y
+  lista agrupada (icono derecha en Dispositivos: diferencia
+  deliberada del rediseño estructural previo).
+- Op.3 (73952acf): muelle magenta→naranja, activo con
+  subrayado degradado; héroe magenta con escudo/puntuación;
+  buscador+filtro cuadrado; destacada ancha + tarjetas
+  2 col icono izquierdo. Implementado tal cual en lenguaje
+  visual; contenido real de cSploit, no RedGuard.
+
+## Clasificación de fidelidad A–E (por medición)
+A: SSIM ≥0,95 y ΔE medio ≤3 · B: ≥0,85 y ≤6 ·
+C: ≥0,70 y ≤10 · D: ≥0,50 y ≤16 · E: por debajo.
+La clase se asigna solo con captura CI comparada; sin
+captura comparable no se asigna clase ni se afirma A/100%.
