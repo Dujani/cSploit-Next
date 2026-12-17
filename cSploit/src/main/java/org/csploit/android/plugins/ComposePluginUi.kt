@@ -238,6 +238,7 @@ class ComposeSpinnerState<T>(initial: List<T> = emptyList()) {
     val selectedItem: T?
         get() = items.getOrNull(selectedItemPosition)
 
+    @JvmName("setItemsState")
     fun setItems(newItems: List<T>) {
         items = newItems
         if (selectedItemPosition >= newItems.size)
@@ -258,10 +259,12 @@ class ComposeRadarState {
     var blips: Int by mutableIntStateOf(0)
     var visibility: Int by mutableIntStateOf(View.VISIBLE)
 
+    @JvmName("setRunningState")
     fun setRunning(value: Boolean) {
         running = value
     }
 
+    @JvmName("setBlipsState")
     fun setBlips(count: Int) {
         blips = count.coerceIn(0, 12)
     }
@@ -273,6 +276,7 @@ class ComposeSparkState {
     var bars: Boolean by mutableStateOf(false)
     var visibility: Int by mutableIntStateOf(View.VISIBLE)
 
+    @JvmName("setBarsState")
     fun setBars(value: Boolean) {
         bars = value
     }
@@ -288,6 +292,7 @@ class ComposeRingState {
     var percent: Int by mutableIntStateOf(0)
     var visibility: Int by mutableIntStateOf(View.VISIBLE)
 
+    @JvmName("setPercentState")
     fun setPercent(value: Int) {
         percent = value.coerceIn(0, 100)
     }
@@ -317,6 +322,7 @@ class ComposeTraceMapState {
     var hopCount: Int by mutableIntStateOf(0)
     var visibility: Int by mutableIntStateOf(View.VISIBLE)
 
+    @JvmName("setHopCountState")
     fun setHopCount(count: Int) {
         hopCount = max(0, count)
     }

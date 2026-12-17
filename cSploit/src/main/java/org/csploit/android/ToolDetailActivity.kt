@@ -83,7 +83,7 @@ class ToolDetailActivity : AppCompatActivity() {
 
     private val logLines = mutableStateListOf<String>()
     private var status by mutableStateOf("")
-    private var progress by mutableIntStateOf(0)
+    private var progressValue by mutableIntStateOf(0)
     private var progressVisible by mutableStateOf(false)
     private var progressIndeterminate by mutableStateOf(false)
     private var lastCheck by mutableStateOf("Comprobando estado…")
@@ -312,7 +312,7 @@ class ToolDetailActivity : AppCompatActivity() {
                             )
                         } else {
                             LinearProgressIndicator(
-                                progress = { progress / 100f },
+                                progressValue = { progressValue / 100f },
                                 color = CfgPhosphor,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -408,7 +408,7 @@ class ToolDetailActivity : AppCompatActivity() {
         mBusy = true
         progressVisible = true
         progressIndeterminate = false
-        progress = 10
+        progressValue = 10
         status = "Comprobando " + mName + "…"
         if (again)
             log("Nueva comprobación pedida por el usuario.")
@@ -437,7 +437,7 @@ class ToolDetailActivity : AppCompatActivity() {
             val plugin: Plugin? = if (pluginClass == null) null
             else findPlugin(pluginClass)
 
-            runOnUiThread { progress = 55 }
+            runOnUiThread { progressValue = 55 }
             log("Objetivo: " + targetText)
             log(
                 if (component == null)
@@ -494,7 +494,7 @@ class ToolDetailActivity : AppCompatActivity() {
             val note = text(intent, EXTRA_NOTE, "")
             runOnUiThread {
                 mBusy = false
-                progress = 100
+                progressValue = 100
                 progressVisible = false
                 val checkedAt = SimpleDateFormat(
                     "HH:mm", Locale.ROOT

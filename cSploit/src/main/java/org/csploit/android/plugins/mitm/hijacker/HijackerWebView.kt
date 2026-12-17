@@ -73,7 +73,7 @@ open class HijackerWebView : AppCompatActivity() {
     private var mSettings: WebSettings? = null
     private var mWebView: WebView? = null
     private var urlText by mutableStateOf("")
-    private var progress by mutableIntStateOf(0)
+    private var progressValue by mutableIntStateOf(0)
     private var progressVisible by mutableStateOf(false)
 
     /** Carga manual desde la barra de URL: solo http/https. */
@@ -157,7 +157,7 @@ open class HijackerWebView : AppCompatActivity() {
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (progressVisible)
                             LinearProgressIndicator(
-                                progress = { progress / 100f },
+                                progressValue = { progressValue / 100f },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         val keyboard =
@@ -220,10 +220,10 @@ open class HijackerWebView : AppCompatActivity() {
 
         mWebView!!.setWebChromeClient(object : WebChromeClient() {
 
-            override fun onProgressChanged(view: WebView?, progress: Int) {
+            override fun onProgressChanged(view: WebView?, progressValue: Int) {
                 // Fiel al Java: el ';' tras el if lo dejaba vacio y el
                 // bloque siguiente se ejecutaba siempre.
-                if ((mWebView != null) && (progress == 0)) {
+                if ((mWebView != null) && (progressValue == 0)) {
                 }
                 run {
                     getSupportActionBar()?.setSubtitle(mWebView!!.getUrl())
@@ -231,8 +231,8 @@ open class HijackerWebView : AppCompatActivity() {
                 }
 
                 progressVisible = true
-                this@HijackerWebView.progress = progress
-                if (progress == 100) {
+                this@HijackerWebView.progressValue = progressValue
+                if (progressValue == 100) {
                     progressVisible = false
                 }
             }
