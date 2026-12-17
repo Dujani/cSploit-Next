@@ -590,4 +590,18 @@
     <string name="ui_terminal_delete_msg">Delete %1$s and all its files?</string>
     <string name="ui_terminal_install_pending">Install pending packages</string>
     <string name="ui_terminal_pending_confirm">When the package manager finishes without errors in the console, confirm to mark the pending packages as installed.</string>
+    <string name="ui_terminal_tap_hint">Tap here and write…</string>
+    <string name="ui_app_log">Log</string>
+    <string name="ui_app_log_desc">Startup, buttons, commands, results and errors</string>
+    <string name="ui_app_log_size">Log size: %1$s (rotates automatically, secrets redacted)</string>
+    <string name="ui_app_log_refresh">Refresh</string>
+    <string name="ui_app_log_share">Share</string>
+    <string name="ui_app_log_export">Export</string>
+    <string name="ui_app_log_clear">Delete log</string>
+    <string name="ui_app_log_clear_msg">Delete the whole persistent log? This cannot be undone.</string>
+    <string name="ui_app_log_empty">The log is empty.</string>
+    <string name="ui_app_log_failed">Could not prepare the log file.</string>
+    <string name="ui_app_log_exported">Log exported.</string>
+    <string name="checksum_failed">The download did not pass the signature/hash verification and was not installed. Tap Retry to download it again.</string>
+    <string name="no_core_found">There is no core installed on this device yet. Do you want to go to Updates to download it? Nothing is downloaded until you tap Update.</string>
 </resources>

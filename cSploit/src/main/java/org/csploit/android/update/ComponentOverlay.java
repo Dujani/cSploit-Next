@@ -40,7 +40,11 @@ import java.util.List;
  *   componente activado al arrancar.</li>
  * </ul>
  *
- * <p>Solo java.io: testeable en JVM.</p>
+ * <p>java.io más {@code android.system.Os} (API 21, minSdk 24)
+ * para leer/crear symlinks, con fallback canónico/copia si no
+ * está disponible (p. ej. tests JVM): testeable en JVM. Nada de
+ * {@code java.nio.file}: es API 26 y lint lo rechaza con
+ * minSdk 24.</p>
  */
 public final class ComponentOverlay {
 
@@ -162,12 +166,9 @@ public final class ComponentOverlay {
             else
               ok = false;
           } else if (type == 'A') {
-            boolean present = dest.exists();
-            try {
-              present = present || java.nio.file.Files
-                      .isSymbolicLink(dest.toPath());
-            } catch (Throwable ignored) {
-            }
+            // exists() es false en un enlace roto: isSymlink lo
+            // detecta igual para poder borrarlo.
+            boolean present = dest.exists() || isSymlink(dest);
             if (present && !dest.delete())
               ok = false;
           }
@@ -270,24 +271,15 @@ public final class ComponentOverlay {
             || rel.startsWith("components/")
             || rel.startsWith(".csploit-component-"))
       throw new IOException("ruta reservada en el paquete: " + rel);
-    String linkTarget;
-    try {
-      linkTarget = java.nio.file.Files.readSymbolicLink(
-              child.toPath()).toString();
-    } catch (Throwable e) {
-      linkTarget = null;
-    }
+    String linkTarget = readLinkTarget(child);
     if (linkTarget == null
             || !linkStaysInside(rel, linkTarget))
       throw new IOException("enlace inseguro en el paquete: "
               + rel + " -> " + linkTarget);
     File dest = new File(target, rel);
     // Sustituir un enlace anterior sin seguirlo.
-    try {
-      if (java.nio.file.Files.isSymbolicLink(dest.toPath()))
-        dest.delete();
-    } catch (Throwable ignored) {
-    }
+    if (isSymlink(dest))
+      dest.delete();
     dest = safeChild(target, rel);
     if (dest == null)
       throw new IOException("ruta fuera del destino: " + rel);
@@ -309,8 +301,10 @@ public final class ComponentOverlay {
             && !parent.mkdirs())
       throw new IOException("no se pudo crear " + parent);
     try {
-      java.nio.file.Files.createSymbolicLink(dest.toPath(),
-              java.nio.file.Paths.get(linkTarget));
+      // Os.symlink es API 21 (minSdk 24); el equivalente
+      // java.nio.file es API 26 y lint lo rechaza.
+      android.system.Os.symlink(linkTarget,
+              dest.getAbsolutePath());
     } catch (Throwable e) {
       // Sin symlinks: copiar el contenido apuntado si es archivo.
       File resolved = child.getCanonicalFile();
@@ -348,19 +342,87 @@ public final class ComponentOverlay {
     return !stack.isEmpty();
   }
 
+  /**
+   * true si el último componente de la ruta es un enlace
+   * simbólico (también roto, y también si apunta a un archivo
+   * del mismo directorio). En Android, {@code Os.lstat} +
+   * {@code S_ISLNK} (API 21): exacto incluso con enlaces
+   * rotos, que la comparación canónica no ve (la ruta
+   * canonicalizada de un enlace roto puede coincidir con la
+   * esperada). Sin Os (tests JVM), fallback canónico como
+   * UpdateService.isSymbolicLink: detecta enlaces válidos.
+   * Sin java.nio.file (API 26) por minSdk 24.
+   */
   private static boolean isSymlink(File file) throws IOException {
     try {
-      return java.nio.file.Files.isSymbolicLink(file.toPath());
+      return android.system.OsConstants.S_ISLNK(
+              android.system.Os.lstat(
+                      file.getAbsolutePath()).st_mode);
     } catch (Throwable e) {
-      File parent = file.getParentFile();
-      File canonicalParent = parent == null ? null
-              : parent.getCanonicalFile();
-      File canonical = file.getCanonicalFile();
-      return canonicalParent != null
-              && canonical.getParentFile() != null
-              && !canonical.getParentFile()
-                      .equals(canonicalParent);
+      // Sin Os (JVM) o ruta inexistente: fallback canónico.
+      // Una ruta que no existe tampoco es enlace: la
+      // comparación de abajo da false para ella.
     }
+    File absolute = file.getAbsoluteFile();
+    File parent = absolute.getParentFile();
+    if (parent == null)
+      return false;
+    File expected = new File(parent.getCanonicalFile(),
+            absolute.getName());
+    return !absolute.getCanonicalPath()
+            .equals(expected.getPath());
+  }
+
+  /**
+   * Destino tal cual de un symlink, o null si no se puede leer.
+   * En Android, {@code Os.readlink} (API 21). Sin él (tests
+   * JVM), se deriva relativizando la ruta canonicalizada del
+   * enlace contra su directorio padre canonicalizado: apunta
+   * al mismo archivo y {@link #linkStaysInside} sigue
+   * rechazando lo que salga del paquete.
+   */
+  private static String readLinkTarget(File child) {
+    try {
+      return android.system.Os.readlink(
+              child.getAbsolutePath());
+    } catch (Throwable e) {
+      // Sin Os (JVM) o enlace ilegible: fallback canónico.
+    }
+    try {
+      File parent = child.getAbsoluteFile().getParentFile();
+      if (parent == null)
+        return null;
+      return relativePath(parent.getCanonicalPath(),
+              child.getCanonicalPath());
+    } catch (IOException e) {
+      return null;
+    }
+  }
+
+  /** Ruta de {@code to} relativa a {@code fromDir}, con '/'. */
+  private static String relativePath(String fromDir, String to) {
+    String[] from = fromDir.split("/");
+    String[] dest = to.split("/");
+    int common = 0;
+    while (common < from.length && common < dest.length
+            && from[common].equals(dest[common]))
+      common++;
+    StringBuilder rel = new StringBuilder();
+    for (int i = common; i < from.length; i++) {
+      if (from[i].length() == 0)
+        continue;
+      if (rel.length() > 0)
+        rel.append('/');
+      rel.append("..");
+    }
+    for (int i = common; i < dest.length; i++) {
+      if (dest[i].length() == 0)
+        continue;
+      if (rel.length() > 0)
+        rel.append('/');
+      rel.append(dest[i]);
+    }
+    return rel.length() == 0 ? null : rel.toString();
   }
 
   /** Hijo de {@code base} si la ruta relativa no se sale de él. */

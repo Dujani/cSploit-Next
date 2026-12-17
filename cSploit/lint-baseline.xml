@@ -636,9 +636,6 @@
     <issue id="MissingTranslation" message="&quot;delete&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;delete&quot;&gt;Delete&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~">
         <location file="src/main/res/values/strings.xml" line="460" column="13" />
     </issue>
-    <issue id="MissingTranslation" message="&quot;checksum_failed&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;checksum_failed&quot;&gt;File is corrupted&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
-        <location file="src/main/res/values/strings.xml" line="461" column="13" />
-    </issue>
     <issue id="MissingTranslation" message="&quot;extraction_failed&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;fr&quot; (French), &quot;es&quot; (Spanish)" errorLine1="    &lt;string name=&quot;extraction_failed&quot;&gt;Extraction failed&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location file="src/main/res/values/strings.xml" line="462" column="13" />
     </issue>
@@ -719,9 +716,6 @@
     </issue>
     <issue id="MissingTranslation" message="&quot;no_core_no_connectivity&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;no_core_no_connectivity&quot;&gt;core is not installed, a network connection is needed for first initialization&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location file="src/main/res/values/strings.xml" line="488" column="13" />
-    </issue>
-    <issue id="MissingTranslation" message="&quot;no_core_found&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;no_core_found&quot;&gt;cannot find a core for this device&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
-        <location file="src/main/res/values/strings.xml" line="489" column="13" />
     </issue>
     <issue id="MissingTranslation" message="&quot;mandatory_update&quot; is not translated in &quot;fi&quot; (Finnish), &quot;el&quot; (Greek), &quot;hr&quot; (Croatian), &quot;it&quot; (Italian), &quot;fr&quot; (French), &quot;es&quot; (Spanish), &quot;ar&quot; (Arabic), &quot;pl&quot; (Polish), &quot;tr&quot; (Turkish)" errorLine1="    &lt;string name=&quot;mandatory_update&quot;&gt;this update is required&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
         <location file="src/main/res/values/strings.xml" line="490" column="13" />
