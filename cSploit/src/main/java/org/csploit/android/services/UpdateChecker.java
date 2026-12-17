@@ -72,7 +72,7 @@ public class UpdateChecker extends Thread
 
   /** Manifiesto de release firmado publicado junto a los assets. */
   public static final String DEFAULT_RELEASE_MANIFEST_URL =
-          "https://github.com/Dujani/cSploit-Next/releases/latest/download/release-manifest.txt";
+          "https://github.com/Dujani/android.native/releases/download/core-v2.0.0/release-manifest.txt";
 
   /** Intervalo mínimo entre comprobaciones automáticas (6 h). */
   static final long CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L;

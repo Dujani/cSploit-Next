@@ -30,14 +30,12 @@ import java.util.Map;
 public final class UpdateManifest {
 
   /**
-   * TODO-DUJANI: sustituir por la clave pública Ed25519 real (32 bytes
-   * en hex minúscula) generada según
-   * docs/GENERAR-CLAVE-ACTUALIZACIONES.md. Mientras siga el placeholder,
-   * ninguna actualización verificará y UpdateService las rechazará
-   * todas: es el comportamiento seguro por defecto, no un fallo.
+   * Clave pública Ed25519 de Dujani (32 bytes en hex minúscula),
+   * generada en su Termux según docs/GENERAR-CLAVE-ACTUALIZACIONES.md.
+   * Solo verifica firmas; la privada nunca va en la app ni en el repo.
    */
   public static final String UPDATE_PUBLIC_KEY_HEX =
-          "TODO-DUJANI-00000000000000000000000000000000000000000000000000";
+          "986f369bd51378999c0d32cf98c635cbd3246012c72ba45b3e5f0a5d3be30da6";
 
   private static final String HEADER = "csploit-update-manifest-v1";
   private static final int MAX_MANIFEST_BYTES = 8192;
