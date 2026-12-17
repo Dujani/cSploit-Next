@@ -28,6 +28,8 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 
 import org.csploit.android.core.ActivityLog;
+import org.csploit.android.core.AppLog;
+import org.csploit.android.core.ChildManager;
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
@@ -37,6 +39,9 @@ import org.csploit.android.gui.dialogs.FinishDialog;
 import org.csploit.android.net.DeviceState;
 import org.csploit.android.net.Target;
 import org.csploit.android.plugins.PortScanner;
+import org.csploit.android.tools.CoreToolCatalog;
+import org.csploit.android.tools.Raw;
+import org.csploit.android.update.InstalledVersions;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -51,6 +56,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Pantalla 02: detalle del dispositivo y módulos.
@@ -82,6 +88,8 @@ public class ActionFragment extends Fragment {
     private static final int SUMMARY_MODULES = 6;
 
     private ArrayList<Plugin> mAvailable = null;
+    /** Caché por construcción de rejilla (se limpia en buildGrids). */
+    private Map<String, String> mInstalledVersionsCache = null;
     private ArrayList<ModuleEntry> mEntries = null;
 
     /**
@@ -111,6 +119,8 @@ public class ActionFragment extends Fragment {
         final String presetPorts;
         /** Mostrar hallazgos reales del objetivo si constan. */
         final boolean findingsBadge;
+        /** Herramienta del core (catálogo), o null si es módulo. */
+        final CoreToolCatalog.Entry coreTool;
 
         ModuleEntry(Plugin plugin, int titleRes, int descriptionRes,
                     int iconRes, int tintColorRes, String presetPorts,
@@ -124,6 +134,7 @@ public class ActionFragment extends Fragment {
                     int iconRes, int tintColorRes, String presetPorts,
                     boolean findingsBadge, int action) {
             this.plugin = plugin;
+            this.coreTool = null;
             this.action = action;
             this.titleRes = titleRes;
             this.descriptionRes = descriptionRes;
@@ -135,6 +146,18 @@ public class ActionFragment extends Fragment {
 
         ModuleEntry(Plugin plugin) {
             this(plugin, 0, 0, 0, 0, null, false);
+        }
+
+        ModuleEntry(CoreToolCatalog.Entry coreTool, Plugin plugin) {
+            this.plugin = plugin;
+            this.coreTool = coreTool;
+            this.action = ACTION_NONE;
+            this.titleRes = 0;
+            this.descriptionRes = 0;
+            this.iconRes = 0;
+            this.tintColorRes = 0;
+            this.presetPorts = null;
+            this.findingsBadge = false;
         }
     }
 
@@ -811,6 +834,7 @@ public class ActionFragment extends Fragment {
 
     private void addEntry(ArrayList<ModuleEntry> entries, ModuleEntry entry) {
         if (entry != null && (entry.plugin != null
+                || entry.coreTool != null
                 || entry.action != ACTION_NONE))
             entries.add(entry);
     }
@@ -901,12 +925,27 @@ public class ActionFragment extends Fragment {
             }
         }
 
+        // Catálogo completo de herramientas del core
+        // (core-v2.0.0): cada una con su estado real para este
+        // objetivo. Van tras los módulos, así el Resumen (seis
+        // de la imagen) no cambia y Herramientas las muestra
+        // todas, funcionen o expliquen por qué no.
+        for (CoreToolCatalog.Entry tool : CoreToolCatalog.all()) {
+            Plugin plugin = tool.pluginClassName == null
+                    ? null : findPlugin(tool.pluginClassName);
+            entries.add(new ModuleEntry(tool, plugin));
+        }
+
         return entries;
     }
 
     private void buildGrids() {
         if (mRoot == null || mEntries == null || getActivity() == null)
             return;
+        // Estado de herramientas fresco en cada reconstrucción
+        // (p. ej. al volver de Actualizaciones), pero leído una
+        // sola vez para todas las tarjetas.
+        mInstalledVersionsCache = null;
         buildModuleGrid((LinearLayout) mRoot.findViewById(R.id.modulesGridSummary),
                 Math.min(SUMMARY_MODULES, mEntries.size()));
         buildModuleGrid((LinearLayout) mRoot.findViewById(R.id.modulesGridTools),
@@ -941,26 +980,42 @@ public class ActionFragment extends Fragment {
         TextView badge = (TextView) card.findViewById(R.id.actionBadge);
 
         icon.setImageResource(entry.iconRes != 0
-                ? entry.iconRes : moduleIcon(plugin));
+                ? entry.iconRes
+                : entry.coreTool != null
+                ? coreToolIcon(entry.coreTool)
+                : moduleIcon(plugin));
         // Icono hexagonal degradado: sin tinte que lo aplane.
         icon.setColorFilter(null);
-        if (entry.titleRes != 0)
-            name.setText(entry.titleRes);
-        else
-            name.setText(plugin.getName());
-        if (entry.descriptionRes != 0)
-            description.setText(entry.descriptionRes);
-        else
-            description.setText(plugin.getDescription());
-
-        int findings = (entry.findingsBadge && mTarget != null
-                && mTarget.getExploits() != null)
-                ? mTarget.getExploits().size() : 0;
-        if (findings > 0) {
-            badge.setText(getString(R.string.ui_module_findings, findings));
+        if (entry.coreTool != null) {
+            // Herramienta del core: nombre, qué hace y estado
+            // real (instalada / requiere root / interna / no
+            // viene en el core), sin fingir disponibilidad.
+            name.setText(entry.coreTool.name);
+            description.setMaxLines(4);
+            description.setText(entry.coreTool.description);
+            badge.setText(coreToolBadge(
+                    coreToolStatus(entry)));
             badge.setVisibility(View.VISIBLE);
         } else {
-            badge.setVisibility(View.GONE);
+            if (entry.titleRes != 0)
+                name.setText(entry.titleRes);
+            else
+                name.setText(plugin.getName());
+            if (entry.descriptionRes != 0)
+                description.setText(entry.descriptionRes);
+            else
+                description.setText(plugin.getDescription());
+
+            int findings = (entry.findingsBadge && mTarget != null
+                    && mTarget.getExploits() != null)
+                    ? mTarget.getExploits().size() : 0;
+            if (findings > 0) {
+                badge.setText(getString(
+                        R.string.ui_module_findings, findings));
+                badge.setVisibility(View.VISIBLE);
+            } else {
+                badge.setVisibility(View.GONE);
+            }
         }
 
         card.setOnClickListener(new View.OnClickListener() {
@@ -999,6 +1054,93 @@ public class ActionFragment extends Fragment {
         return R.drawable.ic_hex_tools;
     }
 
+    private int coreToolIcon(CoreToolCatalog.Entry tool) {
+        if ("nmap".equals(tool.id))
+            return R.drawable.ic_hex_port_scanner;
+        if ("hydra".equals(tool.id))
+            return R.drawable.ic_hex_login_cracker;
+        if ("ettercap".equals(tool.id) || "arpspoof".equals(tool.id))
+            return R.drawable.ic_hex_mitm;
+        if ("dnsspoof".equals(tool.id))
+            return R.drawable.ic_hex_mitm_dns;
+        if ("tcpdump".equals(tool.id))
+            return R.drawable.ic_hex_mitm_sniffer;
+        if ("msf".equals(tool.id) || "msfrpcd".equals(tool.id))
+            return R.drawable.ic_hex_sessions;
+        if ("network-radar".equals(tool.id))
+            return R.drawable.ic_hex_discover;
+        return R.drawable.ic_hex_tools;
+    }
+
+    /**
+     * ¿Está instalado el componente de esta herramienta? Versión
+     * registrada (puntero/marcador/VERSION) o carpeta real con
+     * contenido en tools/<id> (handlers: fichero en handlers/).
+     * Sin ninguna de las dos, no instalada de verdad.
+     */
+    private boolean coreToolInstalled(CoreToolCatalog.Entry tool) {
+        if (tool.componentId == null || getActivity() == null)
+            return false;
+        try {
+            if (mInstalledVersionsCache == null)
+                mInstalledVersionsCache = InstalledVersions.readAll(
+                        getActivity().getFilesDir(),
+                        new File(System.getRubyPath()),
+                        new File(System.getMsfPath()),
+                        System.getAppVersionName());
+            Map<String, String> versions = mInstalledVersionsCache;
+            if (versions.containsKey(tool.componentId))
+                return true;
+            File filesDir = getActivity().getFilesDir();
+            if (tool.componentId.startsWith("handler-")) {
+                File handlers = new File(filesDir, "handlers");
+                String[] names = handlers.list();
+                if (names != null) {
+                    String wanted = tool.componentId
+                            .substring("handler-".length());
+                    for (String name : names)
+                        if (name.contains(wanted))
+                            return true;
+                }
+                return false;
+            }
+            File dir = new File(filesDir,
+                    "tools/" + tool.componentId);
+            String[] names = dir.list();
+            return dir.isDirectory() && names != null
+                    && names.length > 0;
+        } catch (Exception e) {
+            AppLog.error("No se pudo comprobar si «" + tool.name
+                    + "» está instalada", e);
+            return false;
+        }
+    }
+
+    private CoreToolCatalog.Status coreToolStatus(
+            ModuleEntry entry) {
+        return CoreToolCatalog.evaluate(entry.coreTool,
+                coreToolInstalled(entry.coreTool),
+                PrivilegeProvider.isRootActive(),
+                entry.plugin != null);
+    }
+
+    private String coreToolBadge(CoreToolCatalog.Status status) {
+        switch (status.state) {
+            case READY:
+                return "● Lista para usar";
+            case NOT_INSTALLED:
+                return "● No instalada · ve a Actualizaciones";
+            case REQUIRES_ROOT:
+                return "● Instalada · requiere root/daemon";
+            case NO_PLUGIN_FOR_TARGET:
+                return "● No disponible para este objetivo";
+            case INTERNAL_ONLY:
+                return "● Servicio interno del daemon";
+            default:
+                return "● No viene en el core";
+        }
+    }
+
 
     // ------------------------------------------------------------------
     // Acciones: ejecutar módulo, botón central, exportar informe
@@ -1017,6 +1159,10 @@ public class ActionFragment extends Fragment {
     private void launchPlugin(final ModuleEntry entry) {
         if (entry == null)
             return;
+        if (entry.coreTool != null) {
+            launchCoreTool(entry);
+            return;
+        }
         if (entry.action != ACTION_NONE) {
             Activity activity = getActivity();
             if (activity == null)
@@ -1062,6 +1208,15 @@ public class ActionFragment extends Fragment {
                               final boolean autoStartScan,
                               final String presetPorts,
                               final int titleRes) {
+        launchPlugin(plugin, beforeRun, autoStartScan, presetPorts,
+                titleRes != 0 ? getString(titleRes) : "");
+    }
+
+    private void launchPlugin(final Plugin plugin,
+                              final Runnable beforeRun,
+                              final boolean autoStartScan,
+                              final String presetPorts,
+                              final String titleText) {
         final FragmentActivity activity = getActivity();
         if (activity == null || plugin == null)
             return;
@@ -1100,27 +1255,28 @@ public class ActionFragment extends Fragment {
 
         if (safeMode) {
             new AlertDialog.Builder(activity)
-                    .setTitle(titleRes)
+                    .setTitle(titleText)
                     .setMessage(getString(R.string.ui_confirm_run,
-                            getString(titleRes),
+                            titleText,
                             mTarget == null ? "" : mTarget.toString()))
                     .setPositiveButton(R.string.yes, new DialogInterface.OnClickListener() {
                         @Override
                         public void onClick(DialogInterface dialog, int which) {
                             runPlugin(plugin, beforeRun, autoStartScan,
-                                    presetPorts, titleRes);
+                                    presetPorts, titleText);
                         }
                     })
                     .setNegativeButton(R.string.no, null)
                     .show();
         } else {
-            runPlugin(plugin, beforeRun, autoStartScan, presetPorts, titleRes);
+            runPlugin(plugin, beforeRun, autoStartScan, presetPorts,
+                    titleText);
         }
     }
 
     private void runPlugin(Plugin plugin, Runnable beforeRun,
                            boolean autoStartScan, String presetPorts,
-                           int titleRes) {
+                           String titleText) {
         Activity activity = getActivity();
         if (activity == null)
             return;
@@ -1131,7 +1287,7 @@ public class ActionFragment extends Fragment {
         System.setCurrentPlugin(plugin);
         if (plugin.hasLayoutToShow()) {
             Toast.makeText(activity,
-                    getString(R.string.selected) + getString(titleRes),
+                    getString(R.string.selected) + titleText,
                     Toast.LENGTH_SHORT).show();
             Intent intent = new Intent(activity, plugin.getClass());
             if (autoStartScan)
@@ -1145,6 +1301,187 @@ public class ActionFragment extends Fragment {
             // startActivity desde aplicación sin
             // FLAG_ACTIVITY_NEW_TASK cierra la app (RouterPwn).
             plugin.onActionClick(activity);
+        }
+    }
+
+    /**
+     * Tarjeta de herramienta del core: si está lista se lanza de
+     * verdad (su módulo con el objetivo, o el comando fijo del
+     * daemon para Ruby); si no, diálogo en español con el motivo
+     * real y el botón que lo desbloquea (Actualizaciones si
+     * falta el componente, Ajustes si falta root). Las internas
+     * y sslstrip explican por qué no hay nada que lanzar.
+     */
+    private void launchCoreTool(final ModuleEntry entry) {
+        final Activity activity = getActivity();
+        if (activity == null)
+            return;
+        final CoreToolCatalog.Entry tool = entry.coreTool;
+        final CoreToolCatalog.Status status = coreToolStatus(entry);
+        AppLog.button("Herramientas: " + tool.name + " ("
+                + status.state + ")");
+        if (status.isReady()) {
+            if (tool.launch == CoreToolCatalog.Launch.PLUGIN
+                    && entry.plugin != null) {
+                launchPlugin(entry.plugin, null,
+                        "nmap".equals(tool.id), null, tool.name);
+                return;
+            }
+            if (tool.launch
+                    == CoreToolCatalog.Launch.DAEMON_COMMAND) {
+                runDaemonToolCommand(tool);
+                return;
+            }
+        }
+        StringBuilder message = new StringBuilder();
+        message.append(tool.description).append("\n\n")
+                .append(status.reason);
+        if (status.state == CoreToolCatalog.State.NOT_INSTALLED
+                && tool.requiresRoot
+                && !PrivilegeProvider.isRootActive())
+            message.append("\n\nAdemás, cuando esté instalada "
+                    + "necesitará root/daemon activo (Ajustes); "
+                    + "Shizuku (shell) no basta para esta "
+                    + "herramienta.");
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+                .setTitle(tool.name)
+                .setMessage(message.toString())
+                .setNegativeButton("Cerrar", null);
+        if (status.state == CoreToolCatalog.State.NOT_INSTALLED) {
+            builder.setPositiveButton("Ir a Actualizaciones",
+                    new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog,
+                                            int which) {
+                            startActivity(new Intent(activity,
+                                    UpdatesSettingsActivity.class));
+                        }
+                    });
+        } else if (status.state
+                == CoreToolCatalog.State.REQUIRES_ROOT) {
+            builder.setPositiveButton("Ir a Ajustes",
+                    new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog,
+                                            int which) {
+                            startActivity(new Intent(activity,
+                                    SettingsUiActivity.class));
+                        }
+                    });
+        }
+        builder.show();
+    }
+
+    /**
+     * Ruby del core: comando fijo «ruby -v» por el daemon
+     * (handler raw con allowlist, entorno Ruby del ToolBox) y
+     * salida real en un diálogo. Si el daemon no lo inicia, el
+     * error se dice en español y queda en el registro.
+     */
+    private void runDaemonToolCommand(
+            final CoreToolCatalog.Entry tool) {
+        final Activity activity = getActivity();
+        if (activity == null)
+            return;
+        ActivityLog.record(ActivityLog.Type.MODULE,
+                DeviceState.keyOf(mTarget), 0);
+        AppLog.command(tool.daemonCommand + "  [daemon, "
+                + tool.name + "]");
+        final StringBuilder output = new StringBuilder();
+        try {
+            System.getTools().ruby.async(tool.daemonCommand,
+                    new Raw.RawReceiver() {
+                        @Override
+                        public void onNewLine(String line) {
+                            synchronized (output) {
+                                if (output.length() > 0)
+                                    output.append('\n');
+                                output.append(line);
+                            }
+                        }
+
+                        @Override
+                        public void onEnd(final int exitCode) {
+                            activity.runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    String text;
+                                    synchronized (output) {
+                                        text = output.toString();
+                                    }
+                                    String result = exitCode == 0
+                                            ? (text.isEmpty()
+                                            ? "Ruby respondió sin "
+                                            + "salida (código 0)."
+                                            : text)
+                                            : "«" + tool.daemonCommand
+                                            + "» terminó con código "
+                                            + exitCode
+                                            + (text.isEmpty() ? "."
+                                            : ":\n" + text);
+                                    AppLog.result(tool.name + ": "
+                                            + result);
+                                    if (!activity.isFinishing())
+                                        new AlertDialog.Builder(
+                                                activity)
+                                                .setTitle(tool.name)
+                                                .setMessage(result)
+                                                .setPositiveButton(
+                                                        "Cerrar", null)
+                                                .show();
+                                }
+                            });
+                        }
+
+                        @Override
+                        public void onDeath(final int signal) {
+                            activity.runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    String result = "El proceso de "
+                                            + tool.name + " murió por "
+                                            + "la señal " + signal
+                                            + " en el daemon.";
+                                    AppLog.error(result);
+                                    if (!activity.isFinishing())
+                                        new AlertDialog.Builder(
+                                                activity)
+                                                .setTitle(tool.name)
+                                                .setMessage(result)
+                                                .setPositiveButton(
+                                                        "Cerrar", null)
+                                                .show();
+                                }
+                            });
+                        }
+                    });
+            Toast.makeText(activity,
+                    "Ejecutando «" + tool.daemonCommand
+                            + "» en el daemon…",
+                    Toast.LENGTH_SHORT).show();
+        } catch (ChildManager.ChildNotStartedException e) {
+            String msg = "El daemon no pudo iniciar «"
+                    + tool.daemonCommand + "». Comprueba que el "
+                    + "core está instalado (Actualizaciones) y "
+                    + "root/daemon activo (Ajustes).";
+            AppLog.error(tool.name + ": " + msg, e);
+            new AlertDialog.Builder(activity)
+                    .setTitle(tool.name)
+                    .setMessage(msg)
+                    .setPositiveButton("Ir a Actualizaciones",
+                            new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(
+                                        DialogInterface dialog,
+                                        int which) {
+                                    startActivity(new Intent(
+                                            activity,
+                                            UpdatesSettingsActivity
+                                                    .class));
+                                }
+                            })
+                    .setNegativeButton("Cerrar", null)
+                    .show();
         }
     }
 

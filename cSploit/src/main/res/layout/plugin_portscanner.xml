@@ -1,88 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="fill_parent"
-    android:layout_height="fill_parent"
-    android:orientation="vertical">
+<!-- Escáner de puertos: estado y progreso siempre visibles
+     (nunca pantalla vacía), resultados en la lista y botón
+     iniciar/detener. Los ids históricos se conservan. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
 
-    <ListView
-        android:divider="@android:color/transparent"
-        android:dividerHeight="0dp"
-        android:listSelector="@drawable/list_selector"
-        android:id="@+id/scanListView"
+    <TextView
+        android:id="@+id/scanStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_alignParentLeft="true"
-        android:layout_alignParentRight="true"
-        android:layout_below="@+id/scanDoc"
-        android:animateLayoutChanges="true" />
+        android:textAppearance="?android:attr/textAppearanceMedium" />
 
     <ProgressBar
         android:id="@+id/scanActivity"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:background="@android:color/transparent"
-        android:padding="2dp"
-        android:scaleType="centerInside"
-        android:layout_alignRight="@+id/scanListView"
-        android:layout_below="@+id/scanDoc"
-        android:layout_margin="16dp"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:max="100"
+        android:progress="0"
         android:visibility="invisible" />
+
+    <TextView
+        android:id="@+id/scanDoc"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:autoLink="web"
+        android:linksClickable="true"
+        android:text="Parámetros personalizados de nmap (solo con root/daemon). Sin root se aplica solo la lista -p si la escribes. Doc: https://nmap.org/book/man.html"
+        android:textAppearance="?android:attr/textAppearanceSmall"
+        android:visibility="gone" />
 
     <EditText
         android:id="@+id/scanParameters"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:background="@android:color/transparent"
-        android:padding="2dp"
-        android:scaleType="centerInside"
-        android:layout_alignParentEnd="true"
-        android:layout_alignParentLeft="true"
-        android:layout_alignParentRight="true"
-        android:layout_alignParentStart="true"
-        android:layout_marginLeft="16dp"
-        android:layout_marginRight="16dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
         android:hint="-sS -P0 --privileged --send-ip --system-dns"
+        android:inputType="text"
         android:textAppearance="?android:attr/textAppearanceSmall"
         android:visibility="gone" />
 
     <TextView
-        android:id="@+id/scanDoc"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:background="@android:color/transparent"
-        android:padding="2dp"
-        android:scaleType="centerInside"
-        android:layout_alignEnd="@+id/scanParameters"
-        android:layout_alignParentBottom="false"
-        android:layout_alignParentLeft="false"
-        android:layout_alignParentRight="false"
-        android:layout_alignParentStart="true"
-        android:layout_alignParentTop="false"
-        android:layout_alignRight="@+id/separator"
-        android:layout_below="@+id/scanParameters"
-        android:layout_marginLeft="16dp"
-        android:layout_marginRight="16dp"
-        android:autoLink="web"
+        android:id="@+id/scanEmpty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
         android:gravity="center_horizontal"
-        android:linksClickable="true"
-        android:text="doc: https://nmap.org/book/man.html"
-        android:textAlignment="center"
-        android:textAppearance="?android:attr/textAppearanceSmall"
-        android:visibility="gone" />
+        android:textAppearance="?android:attr/textAppearanceSmall" />
+
+    <ListView
+        android:id="@+id/scanListView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:animateLayoutChanges="true"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="0dp"
+        android:listSelector="@drawable/list_selector" />
 
     <ImageButton
-        android:contentDescription="@string/ui_scan"
         android:id="@+id/scanToggleButton"
         android:layout_width="56dp"
         android:layout_height="56dp"
+        android:layout_gravity="end"
+        android:layout_marginTop="8dp"
         android:background="@android:color/transparent"
+        android:contentDescription="@string/ui_scan"
         android:padding="2dp"
         android:scaleType="centerInside"
-        android:layout_alignParentBottom="true"
-        android:layout_alignParentRight="true"
-        android:layout_margin="16dp"
-        android:src="@drawable/ic_hex_play"
-        android:translationZ="8dp" />
+        android:src="@drawable/ic_hex_play" />
 
-</RelativeLayout>
+</LinearLayout>
