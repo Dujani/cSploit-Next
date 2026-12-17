@@ -7,6 +7,7 @@ import android.os.Build;
 
 import androidx.core.content.FileProvider;
 
+import org.csploit.android.BuildConfig;
 import org.csploit.android.R;
 import org.csploit.android.core.Logger;
 import org.csploit.android.core.System;
@@ -20,7 +21,7 @@ public class ApkUpdate extends Update {
 
   /** Debe coincidir con android:authorities del FileProvider del manifiesto. */
   public static final String FILE_PROVIDER_AUTHORITY =
-          "org.csploit.android.fileprovider";
+          BuildConfig.APPLICATION_ID + ".fileprovider";
 
   // Update es Serializable y viaja en intents: el Context no debe viajar.
   private transient Context mContext;

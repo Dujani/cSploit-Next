@@ -6,6 +6,8 @@ import android.net.Uri;
 
 import androidx.core.content.FileProvider;
 
+import org.csploit.android.BuildConfig;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -31,7 +33,7 @@ public final class PrivateFiles {
 
   /** Debe coincidir con android:authorities del FileProvider. */
   public static final String FILE_PROVIDER_AUTHORITY =
-          "org.csploit.android.fileprovider";
+          BuildConfig.APPLICATION_ID + ".fileprovider";
 
   private static final SecureRandom RANDOM = new SecureRandom();
   private static final char[] HEX = "0123456789abcdef".toCharArray();

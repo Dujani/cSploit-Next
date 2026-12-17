@@ -18,6 +18,8 @@
  */
 package org.csploit.android.services;
 
+import org.csploit.android.BuildConfig;
+
 import android.app.IntentService;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -73,13 +75,13 @@ import java.util.concurrent.CancellationException;
 public class UpdateService extends IntentService
 {
   // Intent defines
-  public static final String START    = "UpdateService.action.START";
-  public static final String ERROR    = "UpdateService.action.ERROR";
-  public static final String DONE     = "UpdateService.action.DONE";
+  public static final String START    = BuildConfig.APPLICATION_ID + ".UpdateService.action.START";
+  public static final String ERROR    = BuildConfig.APPLICATION_ID + ".UpdateService.action.ERROR";
+  public static final String DONE     = BuildConfig.APPLICATION_ID + ".UpdateService.action.DONE";
   public static final String UPDATE   = "UpdateService.data.UPDATE";
   public static final String MESSAGE  = "UpdateService.data.MESSAGE";
   /** Progreso real 0-100 para la pantalla de Actualizaciones. */
-  public static final String PROGRESS = "UpdateService.action.PROGRESS";
+  public static final String PROGRESS = BuildConfig.APPLICATION_ID + ".UpdateService.action.PROGRESS";
   public static final String PERCENT  = "UpdateService.data.PERCENT";
   public static final String PHASE    = "UpdateService.data.PHASE";
   /** Causa concreta en español (componente + motivo + reintento). */
@@ -90,12 +92,14 @@ public class UpdateService extends IntentService
   private static final int NOTIFICATION_ID = 1;
   private static final int DOWNLOAD_COMPLETE_CODE = 1;
   private static final int CANCEL_CODE = 2;
-  private static final String NOTIFICATION_CANCELLED = "org.csploit.android.services.UpdateService.CANCELLED";
+  private static final String NOTIFICATION_CANCELLED =
+      BuildConfig.APPLICATION_ID + ".services.UpdateService.CANCELLED";
 
   // Fase 1: permiso signature para los broadcasts internos. Se usa el
   // literal a propósito: el helper/manifest que lo define puede venir de
   // otro frente y este código no debe depender de él.
-  private static final String INTERNAL_PERMISSION = "org.csploit.android.permission.INTERNAL";
+  private static final String INTERNAL_PERMISSION =
+      BuildConfig.APPLICATION_ID + ".permission.INTERNAL";
 
   // Fase 1: límites duros de descarga y extracción.
   private static final int MAX_REDIRECTS = 5;

@@ -1,5 +1,7 @@
 package org.csploit.android.services;
 
+import org.csploit.android.BuildConfig;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -24,9 +26,9 @@ import java.net.InetAddress;
  * network-radar process manager
  */
 public class NetworkRadar extends NativeService implements MenuControllableService {
-  public static final String NRDR_STOPPED = "NetworkRadar.action.STOPPED";
-  public static final String NRDR_STARTED = "NetworkRadar.action.STARTED";
-  public static final String NRDR_START_FAILED = "NetworkRadar.action.START_FAILED";
+  public static final String NRDR_STOPPED = BuildConfig.APPLICATION_ID + ".NetworkRadar.action.STOPPED";
+  public static final String NRDR_STARTED = BuildConfig.APPLICATION_ID + ".NetworkRadar.action.STARTED";
+  public static final String NRDR_START_FAILED = BuildConfig.APPLICATION_ID + ".NetworkRadar.action.START_FAILED";
 
   private boolean autoScan = true;
 

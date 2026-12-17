@@ -65,7 +65,7 @@ public class AdbToolsActivity extends AppCompatActivity {
     public static final String MODE_USB = "usb";
 
     private static final String ACTION_USB_PERMISSION =
-            "org.csploit.android.USB_PERMISSION";
+            BuildConfig.APPLICATION_ID + ".USB_PERMISSION";
     private static final int[] COMMON_PORTS = new int[]{
             21, 22, 23, 53, 80, 139, 443, 445, 5037, 5555, 8080, 8443};
 
@@ -910,7 +910,7 @@ public class AdbToolsActivity extends AppCompatActivity {
             try {
                 android.net.Uri uri = androidx.core.content.FileProvider
                         .getUriForFile(this,
-                                "org.csploit.android.fileprovider", file);
+                                org.csploit.android.core.PrivateFiles.FILE_PROVIDER_AUTHORITY, file);
                 Intent intent = new Intent(Intent.ACTION_VIEW);
                 intent.setDataAndType(uri, type);
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);

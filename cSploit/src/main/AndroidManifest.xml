@@ -5,9 +5,9 @@
     <!-- Permiso propio para broadcasts internos: solo esta app (misma firma)
          puede enviar/recibir broadcasts internos (ver InternalBroadcasts). -->
     <permission
-        android:name="org.csploit.android.permission.INTERNAL"
+        android:name="${applicationId}.permission.INTERNAL"
         android:protectionLevel="signature" />
-    <uses-permission android:name="org.csploit.android.permission.INTERNAL" />
+    <uses-permission android:name="${applicationId}.permission.INTERNAL" />
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -248,7 +248,7 @@
              almacenamiento automatico de AppCompat. -->
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="org.csploit.android.fileprovider"
+            android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

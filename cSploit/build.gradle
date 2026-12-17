@@ -51,6 +51,23 @@ android {
         multiDexEnabled true
     }
 
+    // Clon de auditoria (docs/CLON-AUDITORIA.md): la variante 'normal'
+    // es la app de siempre (mismo applicationId, autoridades y permiso);
+    // 'pruebas' es un clon instalable en paralelo para auditar todas las
+    // herramientas con ADB sin tocar los datos de la normal.
+    flavorDimensions 'variante'
+    productFlavors {
+        normal {
+            dimension 'variante'
+            isDefault true
+        }
+        pruebas {
+            dimension 'variante'
+            applicationId 'org.csploit.android.pruebas'
+            versionNameSuffix '-pruebas'
+        }
+    }
+
     buildFeatures {
         buildConfig true
         // AIDL del UserService de Shizuku (IShizukuShellService).

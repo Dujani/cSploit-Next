@@ -70,7 +70,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class TerminalActivity extends AppCompatActivity {
 
     private static final String ACTION_USB_PERMISSION =
-            "org.csploit.android.TERMINAL_USB_PERMISSION";
+            BuildConfig.APPLICATION_ID + ".TERMINAL_USB_PERMISSION";
 
     private DistroManager distroManager;
     private TermuxRepo termuxRepo;

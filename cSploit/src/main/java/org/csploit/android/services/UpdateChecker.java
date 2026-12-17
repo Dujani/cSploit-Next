@@ -18,6 +18,8 @@
  */
 package org.csploit.android.services;
 
+import org.csploit.android.BuildConfig;
+
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -57,11 +59,11 @@ import java.util.Set;
 
 public class UpdateChecker extends Thread
 {
-  public static final String UPDATE_CHECKING = "UpdateChecker.action.CHECKING";
-  public static final String UPDATE_AVAILABLE = "UpdateChecker.action.UPDATE_AVAILABLE";
-  public static final String UPDATE_NOT_AVAILABLE = "UpdateChecker.action.UPDATE_NOT_AVAILABLE";
+  public static final String UPDATE_CHECKING = BuildConfig.APPLICATION_ID + ".UpdateChecker.action.CHECKING";
+  public static final String UPDATE_AVAILABLE = BuildConfig.APPLICATION_ID + ".UpdateChecker.action.UPDATE_AVAILABLE";
+  public static final String UPDATE_NOT_AVAILABLE = BuildConfig.APPLICATION_ID + ".UpdateChecker.action.UPDATE_NOT_AVAILABLE";
   /** Hay versión más nueva pero incompatible: solo aviso, no instalar. */
-  public static final String UPDATE_INCOMPATIBLE = "UpdateChecker.action.UPDATE_INCOMPATIBLE";
+  public static final String UPDATE_INCOMPATIBLE = BuildConfig.APPLICATION_ID + ".UpdateChecker.action.UPDATE_INCOMPATIBLE";
   /** Resumen legible de actualizaciones compatibles (actual -> nueva). */
   public static final String EXTRA_COMPATIBLE_SUMMARY = "compatible_summary";
   /** Resumen legible de versiones nuevas incompatibles y motivo. */

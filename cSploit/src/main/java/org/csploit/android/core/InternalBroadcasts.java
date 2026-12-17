@@ -7,6 +7,8 @@ import android.content.IntentFilter;
 
 import androidx.core.content.ContextCompat;
 
+import org.csploit.android.BuildConfig;
+
 import java.util.Iterator;
 
 /**
@@ -22,7 +24,8 @@ import java.util.Iterator;
  */
 public final class InternalBroadcasts {
 
-  public static final String PERMISSION = "org.csploit.android.permission.INTERNAL";
+  public static final String PERMISSION =
+      BuildConfig.APPLICATION_ID + ".permission.INTERNAL";
 
   private InternalBroadcasts() {
   }

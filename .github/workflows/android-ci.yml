@@ -36,15 +36,22 @@ jobs:
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;34.0.0'
       - name: Unit tests, lint and debug build
-        run: ./gradlew --no-daemon :cSploit:testDebugUnitTest :cSploit:lintDebug :cSploit:assembleDebug
+        # Todo de una vez: pruebas, lint y APK debug de la variante
+        # normal y del clon de auditoria (docs/CLON-AUDITORIA.md).
+        run: >-
+          ./gradlew --no-daemon
+          :cSploit:testNormalDebugUnitTest :cSploit:testPruebasDebugUnitTest
+          :cSploit:lintNormalDebug :cSploit:lintPruebasDebug
+          :cSploit:assembleNormalDebug :cSploit:assemblePruebasDebug
       - name: Upload debug APK and lint report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: csploit-debug
           path: |
-            cSploit/build/outputs/apk/debug/*.apk
-            cSploit/build/reports/lint-results-debug.html
-            cSploit/build/reports/lint-results-debug.xml
-            cSploit/build/reports/lint-results-debug.txt
+            cSploit/build/outputs/apk/normal/debug/*.apk
+            cSploit/build/outputs/apk/pruebas/debug/*.apk
+            cSploit/build/reports/lint-results-*.html
+            cSploit/build/reports/lint-results-*.xml
+            cSploit/build/reports/lint-results-*.txt
           if-no-files-found: ignore

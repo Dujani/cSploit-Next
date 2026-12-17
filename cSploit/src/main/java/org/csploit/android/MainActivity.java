@@ -37,7 +37,7 @@ public class MainActivity extends AppCompatActivity {
 
   /** Botón central: abrir Dispositivos escaneando la red. */
   public static final String EXTRA_START_NETWORK_SCAN =
-          "org.csploit.android.extra.START_NETWORK_SCAN";
+          BuildConfig.APPLICATION_ID + ".extra.START_NETWORK_SCAN";
 
   MainFragment f;
   final static int MY_PERMISSIONS_WANTED = 1;
