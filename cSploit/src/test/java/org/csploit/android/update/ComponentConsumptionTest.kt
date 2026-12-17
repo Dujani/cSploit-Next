@@ -34,7 +34,7 @@ class ComponentConsumptionTest : TestCase() {
       val `in` = java.io.FileInputStream(file)
       try {
         val read = `in`.read(buffer)
-        return String(buffer, 0, read, "UTF-8")
+        return String(buffer, 0, read, Charsets.UTF_8)
       } finally {
         `in`.close()
       }

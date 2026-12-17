@@ -31,7 +31,7 @@ class CoreInstallerTest : TestCase() {
       val `in` = FileInputStream(file)
       try {
         val read = `in`.read(buffer)
-        return String(buffer, 0, Math.max(read, 0), "UTF-8")
+        return String(buffer, 0, Math.max(read, 0), Charsets.UTF_8)
       } finally {
         `in`.close()
       }
