@@ -6,8 +6,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.HashMap
 import java.util.HashSet
-import java.util.Map
-import java.util.Set
 
 /**
  * Registro completo de componentes, instalación atómica con
@@ -115,11 +113,11 @@ class ComponentRegistryTest : TestCase() {
 
   fun testHandlerConfig() {
     val config = HandlerConfig.parse(
-            "handler_abi=2\n"
-                    + "tool=nmap\n"
-                    + "tool_version=>=7.90,<8.0\n"
-                    + "pattern.host=^Host: (\\S+)\n"
-                    + "pattern.port=^(\\d+)/(tcp|udp)\\s+open\n")
+            "handler_abi=2\n" +
+                    "tool=nmap\n" +
+                    "tool_version=>=7.90,<8.0\n" +
+                    "pattern.host=^Host: (\\S+)\n" +
+                    "pattern.port=^(\\d+)/(tcp|udp)\\s+open\n")
     assertNotNull(config)
     assertTrue(config!!.supportsToolVersion("7.95"))
     assertFalse(config!!.supportsToolVersion("8.1"))
@@ -134,26 +132,26 @@ class ComponentRegistryTest : TestCase() {
   }
 
   fun testDeviceAndApkIncompatibility() {
-    val body = "handler-nmap.version=2.0.0\n"
-            + "handler-nmap.url=https://github.com/Dujani/cSploit-Next/releases/download/v2/handler-nmap.tar.xz\n"
-            + "handler-nmap.sha256=" + SHA + "\n"
-            + "handler-nmap.size=1024\n"
-            + "handler-nmap.handler_abi=99\n"
-            + "nmap.version=7.95\n"
-            + "nmap.url=https://github.com/Dujani/cSploit-Next/releases/download/v2/nmap.tar.xz\n"
-            + "nmap.sha256=" + SHA + "\n"
-            + "nmap.size=1024\n"
-            + "nmap.abi=armeabi-v7a\n"
-            + "core.version=2.0.0\n"
-            + "core.url=https://github.com/Dujani/cSploit-Next/releases/download/v2/core.tar.xz\n"
-            + "core.sha256=" + SHA + "\n"
-            + "core.size=1024\n"
-            + "core.requires.apk=>=3.0.0\n"
+    val body = "handler-nmap.version=2.0.0\n" +
+            "handler-nmap.url=https://github.com/Dujani/cSploit-Next/releases/download/v2/handler-nmap.tar.xz\n" +
+            "handler-nmap.sha256=" + SHA + "\n" +
+            "handler-nmap.size=1024\n" +
+            "handler-nmap.handler_abi=99\n" +
+            "nmap.version=7.95\n" +
+            "nmap.url=https://github.com/Dujani/cSploit-Next/releases/download/v2/nmap.tar.xz\n" +
+            "nmap.sha256=" + SHA + "\n" +
+            "nmap.size=1024\n" +
+            "nmap.abi=armeabi-v7a\n" +
+            "core.version=2.0.0\n" +
+            "core.url=https://github.com/Dujani/cSploit-Next/releases/download/v2/core.tar.xz\n" +
+            "core.sha256=" + SHA + "\n" +
+            "core.size=1024\n" +
+            "core.requires.apk=>=3.0.0\n"
     val manifest = ReleaseManifest.parseSigned(
             ReleaseManifest.HEADER + "\n" + body)
     assertNotNull(manifest)
 
-    val current: Map<String, String> = HashMap<String, String>()
+    val current: MutableMap<String, String> = HashMap<String, String>()
     current.put("apk", "2.0.0")
     current.put("core", "1.0.0")
     current.put("nmap", "7.90")

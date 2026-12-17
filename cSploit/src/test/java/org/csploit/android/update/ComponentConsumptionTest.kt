@@ -42,12 +42,12 @@ class ComponentConsumptionTest : TestCase() {
 
     private fun component(id: String, version: String,
                                   extra: String?): String {
-      return id + ".version=" + version + "\n"
-              + id + ".url=https://github.com/Dujani/android.native/releases/download/core-v2.0.1/"
-              + id + "-" + version + ".tar.xz\n"
-              + id + ".sha256=" + SHA + "\n"
-              + id + ".size=1024\n"
-              + (if (extra == null) "" else extra)
+      return id + ".version=" + version + "\n" +
+              id + ".url=https://github.com/Dujani/android.native/releases/download/core-v2.0.1/" +
+              id + "-" + version + ".tar.xz\n" +
+              id + ".sha256=" + SHA + "\n" +
+              id + ".size=1024\n" +
+              (if (extra == null) "" else extra)
     }
   }
 
@@ -242,8 +242,8 @@ class ComponentConsumptionTest : TestCase() {
     write(File(filesDir, "VERSION"), "2.0.0\n")
     write(File(filesDir, "tools/nmap/VERSION"), "7.90\n")
     write(File(filesDir, "VERSIONS"),
-            "daemon=2.0.0\nhandler-nmap 1.0.0\nlibraries=1.0\n"
-                    + "no-existe=1.0\n")
+            "daemon=2.0.0\nhandler-nmap 1.0.0\nlibraries=1.0\n" +
+                    "no-existe=1.0\n")
     val rubyDir = File(filesDir, "ruby")
     // VERSION heredado viejo: no debe tapar el del core.
     write(File(rubyDir, "VERSION"), "3.0.0\n")
@@ -271,31 +271,31 @@ class ComponentConsumptionTest : TestCase() {
     // Daemon/handlers 2.0 y el conjunto ruby/msf/gemas con
     // requires circulares: compatibles en conjunto, no
     // «aún no lo consume la app».
-    val body = component("daemon", "2.0", null)
-            + component("client", "2.0",
-                    "client.requires.daemon=>=2.0\n")
-            + component("handler-nmap", "2.0",
-                    "handler-nmap.handler_abi=2\n"
-                            + "handler-nmap.requires.daemon=>=2.0\n")
-            + component("libraries", "1.0", null)
-            + component("ruby", "3.4.13", null)
-            + component("msf", "6.5.14",
-                    "msf.requires.ruby=>=3.4,<3.5\n"
-                            + "msf.requires.msf-gems=6.5.14-ruby3.4.13\n"
-                            + "msf.requires.msf-gems-pure=6.5.14-ruby3.4.13\n")
-            + component("msf-gems", "6.5.14-ruby3.4.13",
-                    "msf-gems.requires.ruby=3.4.13\n"
-                            + "msf-gems.requires.msf=6.5.14\n")
-            + component("msf-gems-pure", "6.5.14-ruby3.4.13",
-                    "msf-gems-pure.requires.ruby=3.4.13\n"
-                            + "msf-gems-pure.requires.msf=6.5.14\n")
-            + component("nmap", "7.992",
-                    "nmap.changelog=Mejora el escaneo\n")
-            + component("data-nmap", "7.992",
-                    "data-nmap.requires.nmap=>=7.0,<8.0\n")
-            + component("data-ettercap", "0.8.5.2",
-                    "data-ettercap.requires.ettercap=>=0.8,<0.9\n")
-            + component("ettercap", "0.8.5.2", null)
+    val body = component("daemon", "2.0", null) +
+            component("client", "2.0",
+                    "client.requires.daemon=>=2.0\n") +
+            component("handler-nmap", "2.0",
+                    "handler-nmap.handler_abi=2\n" +
+                            "handler-nmap.requires.daemon=>=2.0\n") +
+            component("libraries", "1.0", null) +
+            component("ruby", "3.4.13", null) +
+            component("msf", "6.5.14",
+                    "msf.requires.ruby=>=3.4,<3.5\n" +
+                            "msf.requires.msf-gems=6.5.14-ruby3.4.13\n" +
+                            "msf.requires.msf-gems-pure=6.5.14-ruby3.4.13\n") +
+            component("msf-gems", "6.5.14-ruby3.4.13",
+                    "msf-gems.requires.ruby=3.4.13\n" +
+                            "msf-gems.requires.msf=6.5.14\n") +
+            component("msf-gems-pure", "6.5.14-ruby3.4.13",
+                    "msf-gems-pure.requires.ruby=3.4.13\n" +
+                            "msf-gems-pure.requires.msf=6.5.14\n") +
+            component("nmap", "7.992",
+                    "nmap.changelog=Mejora el escaneo\n") +
+            component("data-nmap", "7.992",
+                    "data-nmap.requires.nmap=>=7.0,<8.0\n") +
+            component("data-ettercap", "0.8.5.2",
+                    "data-ettercap.requires.ettercap=>=0.8,<0.9\n") +
+            component("ettercap", "0.8.5.2", null)
     val manifest = ReleaseManifest.parseSigned(
             ReleaseManifest.HEADER + "\n" + body)
     assertNotNull(manifest)
@@ -318,8 +318,8 @@ class ComponentConsumptionTest : TestCase() {
     // Todo lo del manifiesto (incluidos datos con requires
     // satisfechos por el conjunto) es compatible e instalable.
     for (decision in decisions)
-      assertEquals(decision.componentId + ": "
-                      + decision.reason,
+      assertEquals(decision.componentId + ": " +
+                      decision.reason,
               CompatibilityChecker.Status.COMPATIBLE_UPDATE,
               decision.status)
   }

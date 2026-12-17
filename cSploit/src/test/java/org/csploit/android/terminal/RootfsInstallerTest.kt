@@ -44,9 +44,9 @@ class RootfsInstallerTest {
 
     private fun symlinks(): RootfsInstaller.SymlinkCreator {
         return object : RootfsInstaller.SymlinkCreator {
-            override fun create(target: String, link: File) {
-                Files.createSymbolicLink(link.toPath(),
-                        File(target).toPath())
+            override fun create(target: String?, link: File?) {
+                Files.createSymbolicLink(link!!.toPath(),
+                        File(target!!).toPath())
             }
         }
     }

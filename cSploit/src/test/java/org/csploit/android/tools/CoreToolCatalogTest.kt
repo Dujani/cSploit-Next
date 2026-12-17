@@ -4,8 +4,6 @@ import junit.framework.TestCase
 
 import org.csploit.android.update.ComponentRegistry
 
-import java.util.List
-
 /**
  * Catálogo de herramientas del core: cubre las herramientas y
  * runtimes reales del registro, no inventa sslstrip, dnsspoof
@@ -24,10 +22,10 @@ class CoreToolCatalogTest : TestCase() {
         // Toda herramienta/runtime del registro está cubierta.
         val covered: List<String> = CoreToolCatalog.coveredComponentIds()
         for (info in ComponentRegistry.all()) {
-            if (info.kind == ComponentRegistry.Kind.TOOL
-                    || (info.kind == ComponentRegistry.Kind.RUNTIME
-                    && ("ruby".equals(info.id)
-                    || "msf".equals(info.id))))
+            if (info.kind == ComponentRegistry.Kind.TOOL ||
+                    (info.kind == ComponentRegistry.Kind.RUNTIME &&
+                    ("ruby".equals(info.id) ||
+                    "msf".equals(info.id))))
                 assertTrue(info.id + " sin cubrir",
                         covered.contains(info.id))
         }

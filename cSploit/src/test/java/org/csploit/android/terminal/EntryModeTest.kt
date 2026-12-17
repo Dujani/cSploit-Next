@@ -15,8 +15,8 @@ class EntryModeTest {
                 EntryMode.Privilege.ROOT, true))
         assertEquals(EntryMode.Method.CHROOT, EntryMode.method(
                 EntryMode.Privilege.ROOT, false))
-        assertEquals("Root detectado: se entrará con chroot, "
-                + "privilegios reales.", EntryMode.notice(
+        assertEquals("Root detectado: se entrará con chroot, " +
+                "privilegios reales.", EntryMode.notice(
                 EntryMode.Privilege.ROOT, true))
     }
 
@@ -26,11 +26,11 @@ class EntryModeTest {
                 EntryMode.Privilege.SHIZUKU, true))
         assertEquals(EntryMode.Method.PROOT, EntryMode.method(
                 EntryMode.Privilege.NORMAL, true))
-        assertEquals("Sin root, con Shizuku: se entrará con proot "
-                + "y privilegios de shell.", EntryMode.notice(
+        assertEquals("Sin root, con Shizuku: se entrará con proot " +
+                "y privilegios de shell.", EntryMode.notice(
                 EntryMode.Privilege.SHIZUKU, true))
-        assertEquals("Modo normal: se entrará con proot, sin "
-                + "privilegios.", EntryMode.notice(
+        assertEquals("Modo normal: se entrará con proot, sin " +
+                "privilegios.", EntryMode.notice(
                 EntryMode.Privilege.NORMAL, true))
     }
 

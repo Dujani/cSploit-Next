@@ -12,8 +12,8 @@ class UpdateCheckerManifestUrlTest {
     fun legacyWrongDefaultMigratesToSignedManifest() {
         assertEquals(UpdateChecker.DEFAULT_RELEASE_MANIFEST_URL,
                 UpdateChecker.resolveManifestUrl(
-                        "https://github.com/Dujani/cSploit-Next/releases"
-                                + "/latest/download/release-manifest.txt"))
+                        "https://github.com/Dujani/cSploit-Next/releases" +
+                                "/latest/download/release-manifest.txt"))
     }
 
     @Test
@@ -22,9 +22,9 @@ class UpdateCheckerManifestUrlTest {
         // manifiesto completo core-v2.0.1.
         assertEquals(UpdateChecker.DEFAULT_RELEASE_MANIFEST_URL,
                 UpdateChecker.resolveManifestUrl(
-                        "https://github.com/Dujani/android.native"
-                                + "/releases/download/core-v2.0.0"
-                                + "/release-manifest.txt"))
+                        "https://github.com/Dujani/android.native" +
+                                "/releases/download/core-v2.0.0" +
+                                "/release-manifest.txt"))
         assertTrue(UpdateChecker.DEFAULT_RELEASE_MANIFEST_URL
                 .contains("core-v2.0.1"))
     }
@@ -39,8 +39,8 @@ class UpdateCheckerManifestUrlTest {
 
     @Test
     fun customUrlIsRespected() {
-        val custom = "https://github.com/Dujani/android.native"
-                + "/releases/download/core-v9/release-manifest.txt"
+        val custom = "https://github.com/Dujani/android.native" +
+                "/releases/download/core-v9/release-manifest.txt"
         assertEquals(custom, UpdateChecker.resolveManifestUrl(custom))
     }
 }

@@ -41,10 +41,10 @@ class AiPolicyTest {
 
     @Test
     fun structuredActionParsedAndUnknownIgnored() {
-        val text = "```csploit-action {\"tool\":\"query_devices\","
-                + "\"arguments\":{}}``` "
-                + "```csploit-action {\"tool\":\"inventada\","
-                + "\"arguments\":{}}```"
+        val text = "```csploit-action {\"tool\":\"query_devices\"," +
+                "\"arguments\":{}}``` " +
+                "```csploit-action {\"tool\":\"inventada\"," +
+                "\"arguments\":{}}```"
         assertEquals(1, AiActionParser.parse(text).size)
         assertEquals("query_devices",
                 AiActionParser.parse(text).get(0).tool)
@@ -90,8 +90,8 @@ class AiPolicyTest {
                     AiModelCatalog.formatSize(model.sizeBytes)))
             hasQ4 = hasQ4 or model.quantization!!.startsWith("Q4")
             hasQ5 = hasQ5 or model.quantization!!.startsWith("Q5")
-            hasHuggingFace = hasHuggingFace or (model.url!!.contains("huggingface.co/")
-                    && model.url!!.contains("/resolve/main/"))
+            hasHuggingFace = hasHuggingFace or (model.url!!.contains("huggingface.co/") &&
+                    model.url!!.contains("/resolve/main/"))
         }
         assertTrue(hasQ4)
         assertTrue(hasQ5)

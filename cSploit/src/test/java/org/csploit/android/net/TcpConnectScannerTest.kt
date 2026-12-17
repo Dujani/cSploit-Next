@@ -6,9 +6,7 @@ import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.util.ArrayList
 import java.util.Arrays
-import java.util.List
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -59,7 +57,7 @@ class TcpConnectScannerTest : TestCase() {
             val closedPort = closedSocket.localPort
             closedSocket.close()
 
-            val found: List<Int> = ArrayList<Int>()
+            val found: MutableList<Int> = ArrayList<Int>()
             val lastDone = AtomicInteger(0)
             val result = TcpConnectScanner().scan("127.0.0.1",
                             Arrays.asList(openPort, closedPort),

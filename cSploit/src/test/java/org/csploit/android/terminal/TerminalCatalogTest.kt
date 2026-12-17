@@ -8,8 +8,6 @@ import org.junit.Assert.assertTrue
 
 import org.junit.Test
 
-import java.util.List
-
 class TerminalCatalogTest {
 
     @Test
@@ -23,7 +21,7 @@ class TerminalCatalogTest {
             assertEquals(expected[i], distros.get(i).id)
         // Sin rootfs ARM64 oficial estable: no instalables con motivo.
         for (id in arrayOf("parrot", "blackarch", "debian")) {
-            val distro = DistroCatalog.byId(id)
+            val distro = DistroCatalog.byId(id)!!
             assertFalse(id, distro.installable)
             assertNotNull(id, distro.notInstallableReason)
             assertNull(id, distro.directUrl)
@@ -32,13 +30,13 @@ class TerminalCatalogTest {
             if (!distro.installable)
                 continue
             assertTrue(distro.id, distro.baseDownloadMb > 0)
-            assertTrue(distro.id, distro.directUrl != null
-                    || (distro.listingUrl != null
-                            && distro.listingPattern != null))
+            assertTrue(distro.id, distro.directUrl != null ||
+                    (distro.listingUrl != null &&
+                            distro.listingPattern != null))
             assertTrue(distro.id,
                     distro.approxDownloadMb(
-                            DistroCatalog.Variant.ULTRA)
-                            >= distro.approxDownloadMb(
+                            DistroCatalog.Variant.ULTRA) >=
+                            distro.approxDownloadMb(
                                     DistroCatalog.Variant.MINIMA))
         }
     }
@@ -80,62 +78,62 @@ class TerminalCatalogTest {
         }
         // Red cruda = root obligatorio.
         assertEquals(ToolCatalog.Privilege.ROOT_RAW,
-                ToolCatalog.byId("tcpdump").privilege)
+                ToolCatalog.byId("tcpdump")!!.privilege)
         assertEquals(ToolCatalog.Privilege.ROOT_RAW,
-                ToolCatalog.byId("ettercap").privilege)
+                ToolCatalog.byId("ettercap")!!.privilege)
         assertEquals(ToolCatalog.Privilege.NORMAL,
-                ToolCatalog.byId("sqlmap").privilege)
+                ToolCatalog.byId("sqlmap")!!.privilege)
         // Suite pesada -> Ultra; ligera -> Minima.
         assertEquals(DistroCatalog.Variant.ULTRA,
-                ToolCatalog.byId("metasploit").recommendedVariant)
+                ToolCatalog.byId("metasploit")!!.recommendedVariant)
         assertEquals(DistroCatalog.Variant.MINIMA,
-                ToolCatalog.byId("nmap").recommendedVariant)
+                ToolCatalog.byId("nmap")!!.recommendedVariant)
         // Metasploit solo consta en Kali/Parrot.
         assertEquals("metasploit-framework",
-                ToolCatalog.byId("metasploit").packageFor(
+                ToolCatalog.byId("metasploit")!!.packageFor(
                         DistroCatalog.byId("kali")))
-        assertNull(ToolCatalog.byId("metasploit").packageFor(
+        assertNull(ToolCatalog.byId("metasploit")!!.packageFor(
                 DistroCatalog.byId("ubuntu")))
         // Compatibilidad por familia para reutilizar instaladas.
-        assertTrue(ToolCatalog.byId("nmap").compatibleWith(
+        assertTrue(ToolCatalog.byId("nmap")!!.compatibleWith(
                 DistroCatalog.byId("alpine")))
-        assertTrue(ToolCatalog.byId("hashcat").compatibleWith(
+        assertTrue(ToolCatalog.byId("hashcat")!!.compatibleWith(
                 DistroCatalog.byId("arch")))
         // Herramientas pedidas desde Herramientas > Terminal.
         for (id in arrayOf("traceroute", "curl", "ruby",
                 "hping3")) {
             assertNotNull(id, ToolCatalog.byId(id))
-            assertTrue(id, ToolCatalog.byId(id).compatibleWith(
+            assertTrue(id, ToolCatalog.byId(id)!!.compatibleWith(
                     DistroCatalog.byId("kali")))
         }
         assertEquals(ToolCatalog.Privilege.ROOT_RAW,
-                ToolCatalog.byId("hping3").privilege)
+                ToolCatalog.byId("hping3")!!.privilege)
     }
 
     @Test
     fun listingPickerChoosesNewestStable() {
-        val alpine = "<a href=\"alpine-minirootfs-3.25.0-aarch64.tar.gz\">"
-                + "<a href=\"alpine-minirootfs-3.25.1-aarch64.tar.gz\">"
-                + "<a href=\"alpine-minirootfs-3.26.0_rc1-aarch64.tar.gz\">"
+        val alpine = "<a href=\"alpine-minirootfs-3.25.0-aarch64.tar.gz\">" +
+                "<a href=\"alpine-minirootfs-3.25.1-aarch64.tar.gz\">" +
+                "<a href=\"alpine-minirootfs-3.26.0_rc1-aarch64.tar.gz\">"
         assertEquals("alpine-minirootfs-3.25.1-aarch64.tar.gz",
                 RootfsInstaller.pickFromListing(alpine,
-                        DistroCatalog.byId("alpine").listingPattern))
-        val ubuntu = "ubuntu-base-24.04.9-base-arm64.tar.gz "
-                + "ubuntu-base-24.04.10-base-arm64.tar.gz"
+                        DistroCatalog.byId("alpine")!!.listingPattern))
+        val ubuntu = "ubuntu-base-24.04.9-base-arm64.tar.gz " +
+                "ubuntu-base-24.04.10-base-arm64.tar.gz"
         assertEquals("ubuntu-base-24.04.10-base-arm64.tar.gz",
                 RootfsInstaller.pickFromListing(ubuntu,
-                        DistroCatalog.byId("ubuntu").listingPattern))
+                        DistroCatalog.byId("ubuntu")!!.listingPattern))
         assertNull(RootfsInstaller.pickFromListing("sin nada",
-                DistroCatalog.byId("void").listingPattern))
+                DistroCatalog.byId("void")!!.listingPattern))
     }
 
     @Test
     fun ociDigestsInOrder() {
-        val manifest = "{\"config\":{\"digest\":\"sha256:"
-                + "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                + "\"},\"layers\":[{\"digest\":\"sha256:"
-                + "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-                + "\"}]}"
+        val manifest = "{\"config\":{\"digest\":\"sha256:" +
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" +
+                "\"},\"layers\":[{\"digest\":\"sha256:" +
+                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" +
+                "\"}]}"
         val digests: List<String> = RootfsInstaller.digestsIn(manifest)
         assertEquals(2, digests.size)
         assertTrue(digests.get(0).startsWith("aaaa"))

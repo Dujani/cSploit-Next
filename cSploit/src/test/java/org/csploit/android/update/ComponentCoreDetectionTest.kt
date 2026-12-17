@@ -15,14 +15,14 @@ class ComponentCoreDetectionTest : TestCase() {
 
   fun testAssetNameIsRealFileName() {
     assertEquals("hydra-9.9.tar.xz", Update.assetNameFor(
-            "https://github.com/Dujani/android.native/releases/"
-                    + "download/core-v2.0.0/hydra-9.9.tar.xz",
+            "https://github.com/Dujani/android.native/releases/" +
+                    "download/core-v2.0.0/hydra-9.9.tar.xz",
             "hydra.tar.xz"))
     assertEquals("msf-gems-pure-6.5.14-ruby3.4.13.tar.xz",
             Update.assetNameFor(
-                    "https://example.invalid/x/"
-                            + "msf-gems-pure-6.5.14-ruby3.4.13.tar.xz"
-                            + "?token=1",
+                    "https://example.invalid/x/" +
+                            "msf-gems-pure-6.5.14-ruby3.4.13.tar.xz" +
+                            "?token=1",
                     "msf-gems-pure.tar.xz"))
     assertEquals("hydra.tar.xz",
             Update.assetNameFor(null, "hydra.tar.xz"))

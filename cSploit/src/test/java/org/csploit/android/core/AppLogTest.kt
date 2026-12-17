@@ -38,16 +38,16 @@ class AppLogTest {
     fun redactsAdbPairCodeAndPem() {
         assertEquals("adb pair 192.168.1.5:37123 [redactado]",
                 AppLog.redact("adb pair 192.168.1.5:37123 123456"))
-        val pem = "-----BEGIN PRIVATE KEY-----\nabc\n"
-                + "-----END PRIVATE KEY-----"
+        val pem = "-----BEGIN PRIVATE KEY-----\nabc\n" +
+                "-----END PRIVATE KEY-----"
         assertEquals("[redactado]", AppLog.redact(pem))
     }
 
     @Test
     fun keepsNormalTextAndHashes() {
-        val line = "nmap -sV 192.168.1.1 · SHA-256 "
-                + "0123456789abcdef0123456789abcdef"
-                + "0123456789abcdef0123456789abcdef"
+        val line = "nmap -sV 192.168.1.1 · SHA-256 " +
+                "0123456789abcdef0123456789abcdef" +
+                "0123456789abcdef0123456789abcdef"
         assertEquals(line, AppLog.redact(line))
         assertFalse(AppLog.redact("comando terminado, código 0")
                 .contains("[redactado]"))

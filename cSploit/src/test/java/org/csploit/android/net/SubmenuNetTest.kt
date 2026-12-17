@@ -65,8 +65,8 @@ class SubmenuNetTest {
 
     @Test
     fun probeHelpersParseHttpAndSanitize() {
-        val http = "HTTP/1.1 200 OK\r\nServer: nginx/1.25\r\n"
-                + "Content-Length: 0\r\n\r\n"
+        val http = "HTTP/1.1 200 OK\r\nServer: nginx/1.25\r\n" +
+                "Content-Length: 0\r\n\r\n"
         assertEquals("nginx/1.25",
                 ServiceProbe.headerValue(http, "Server"))
         assertEquals("HTTP/1.1 200 OK",
@@ -80,11 +80,11 @@ class SubmenuNetTest {
 
     @Test
     fun parseHopTimeExceeded() {
-        val out = "PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.\n"
-                + "From 192.168.1.1 icmp_seq=1 Time to live "
-                + "exceeded\n\n--- 8.8.8.8 ping statistics ---\n"
-                + "1 packets transmitted, 0 received, +1 errors, "
-                + "100% packet loss, time 0ms\n"
+        val out = "PING 8.8.8.8 (8.8.8.8) 56(84) bytes of data.\n" +
+                "From 192.168.1.1 icmp_seq=1 Time to live " +
+                "exceeded\n\n--- 8.8.8.8 ping statistics ---\n" +
+                "1 packets transmitted, 0 received, +1 errors, " +
+                "100% packet loss, time 0ms\n"
         val hop = PingTraceroute.parseHop(1, out, 2.5)
         assertEquals(1, hop.ttl)
         assertEquals("192.168.1.1", hop.address)
@@ -94,8 +94,8 @@ class SubmenuNetTest {
 
     @Test
     fun parseHopReachedDestination() {
-        val out = "64 bytes from 8.8.8.8: icmp_seq=1 ttl=117 "
-                + "time=12.3 ms\n"
+        val out = "64 bytes from 8.8.8.8: icmp_seq=1 ttl=117 " +
+                "time=12.3 ms\n"
         val hop = PingTraceroute.parseHop(9, out, 13.0)
         assertTrue(hop.reached)
         assertEquals("8.8.8.8", hop.address)
@@ -106,26 +106,26 @@ class SubmenuNetTest {
     @Test
     fun parseHopNoResponseAndUnreachable() {
         val silent = PingTraceroute.parseHop(3,
-                "1 packets transmitted, 0 received, 100% packet "
-                        + "loss\n", 1000.0)
+                "1 packets transmitted, 0 received, 100% packet " +
+                        "loss\n", 1000.0)
         assertNull(silent.address)
         assertFalse(silent.reached)
         assertEquals("sin respuesta", silent.note)
 
         val unreachable = PingTraceroute.parseHop(2,
-                        "From 10.0.0.1 icmp_seq=1 Destination Host "
-                                + "Unreachable\n", 3.0)
+                        "From 10.0.0.1 icmp_seq=1 Destination Host " +
+                                "Unreachable\n", 3.0)
         assertEquals("10.0.0.1", unreachable.address)
-        assertTrue(unreachable.note.contains("inalcanzable"))
+        assertTrue(unreachable.note!!.contains("inalcanzable"))
     }
 
     @Test
     fun osGuessFromTtlIsLabelledEstimate() {
-        assertTrue(PingTraceroute.osGuessFromTtl(64)
+        assertTrue(PingTraceroute.osGuessFromTtl(64)!!
                 .contains("Linux"))
-        assertTrue(PingTraceroute.osGuessFromTtl(117)
+        assertTrue(PingTraceroute.osGuessFromTtl(117)!!
                 .contains("Windows"))
-        assertTrue(PingTraceroute.osGuessFromTtl(250)
+        assertTrue(PingTraceroute.osGuessFromTtl(250)!!
                 .contains("255"))
         assertNull(PingTraceroute.osGuessFromTtl(-1))
     }

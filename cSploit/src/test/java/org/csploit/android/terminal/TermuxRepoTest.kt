@@ -6,37 +6,33 @@ import org.junit.Assert.assertTrue
 
 import org.junit.Test
 
-import java.util.ArrayList
 import java.util.LinkedHashSet
-import java.util.List
-import java.util.Map
-import java.util.Set
 
 class TermuxRepoTest {
 
     companion object {
         private const val INDEX =
-            "Package: proot\n"
-            + "Version: 5.1.107.77\n"
-            + "Filename: pool/main/p/proot/proot_5.1.107.77_aarch64.deb\n"
-            + "SHA256: abc123\n"
-            + "Size: 123456\n"
-            + "Depends: libtalloc, libandroid-shmem (>= 0.7)\n"
-            + "Description: Emulate chroot, bind mount and binfmt_misc\n"
-            + " for non-root users\n"
-            + "\n"
-            + "Package: libtalloc\n"
-            + "Version: 2.4.2\n"
-            + "Filename: pool/main/libt/libtalloc/libtalloc_2.4.2_aarch64.deb\n"
-            + "SHA256: def456\n"
-            + "Size: 7890\n"
-            + "Description: Hierarchical memory allocator\n"
-            + "\n"
-            + "Package: nmap\n"
-            + "Version: 7.95\n"
-            + "Filename: pool/main/n/nmap/nmap_7.95_aarch64.deb\n"
-            + "Depends: libpcap | libpcap-dev, openssl (>= 3.0)\n"
-            + "Description: Network exploration tool\n"
+            "Package: proot\n" +
+            "Version: 5.1.107.77\n" +
+            "Filename: pool/main/p/proot/proot_5.1.107.77_aarch64.deb\n" +
+            "SHA256: abc123\n" +
+            "Size: 123456\n" +
+            "Depends: libtalloc, libandroid-shmem (>= 0.7)\n" +
+            "Description: Emulate chroot, bind mount and binfmt_misc\n" +
+            " for non-root users\n" +
+            "\n" +
+            "Package: libtalloc\n" +
+            "Version: 2.4.2\n" +
+            "Filename: pool/main/libt/libtalloc/libtalloc_2.4.2_aarch64.deb\n" +
+            "SHA256: def456\n" +
+            "Size: 7890\n" +
+            "Description: Hierarchical memory allocator\n" +
+            "\n" +
+            "Package: nmap\n" +
+            "Version: 7.95\n" +
+            "Filename: pool/main/n/nmap/nmap_7.95_aarch64.deb\n" +
+            "Depends: libpcap | libpcap-dev, openssl (>= 3.0)\n" +
+            "Description: Network exploration tool\n"
     }
 
     @Test
@@ -44,12 +40,12 @@ class TermuxRepoTest {
         val index: Map<String, TermuxRepo.PackageInfo> =
                 TermuxRepo.parseIndex(INDEX)
         assertEquals(3, index.size)
-        val proot = index.get("proot")
+        val proot = index.get("proot")!!
         assertEquals("5.1.107.77", proot.version)
         assertEquals("abc123", proot.sha256)
         assertEquals(123456L, proot.size)
-        assertTrue(proot.filename.endsWith("_aarch64.deb"))
-        assertTrue(proot.description.contains("non-root"))
+        assertTrue(proot.filename!!.endsWith("_aarch64.deb"))
+        assertTrue(proot.description!!.contains("non-root"))
     }
 
     @Test
@@ -68,8 +64,8 @@ class TermuxRepoTest {
     fun resolveOrdersDependenciesFirstAndReportsMissing() {
         val index: Map<String, TermuxRepo.PackageInfo> =
                 TermuxRepo.parseIndex(INDEX)
-        val missing: List<String> = ArrayList<String>()
-        val installed: Set<String> = LinkedHashSet<String>()
+        val missing: MutableList<String> = ArrayList<String>()
+        val installed: MutableSet<String> = LinkedHashSet<String>()
         val order: List<TermuxRepo.PackageInfo> =
                 TermuxRepo.resolve(index, "proot", installed, missing)
         assertEquals(2, order.size)
@@ -83,7 +79,7 @@ class TermuxRepoTest {
     fun resolveSkipsAlreadyInstalled() {
         val index: Map<String, TermuxRepo.PackageInfo> =
                 TermuxRepo.parseIndex(INDEX)
-        val installed: Set<String> = LinkedHashSet<String>()
+        val installed: MutableSet<String> = LinkedHashSet<String>()
         installed.add("libtalloc")
         val order: List<TermuxRepo.PackageInfo> = TermuxRepo.resolve(
                 index, "proot", installed, ArrayList<String>())

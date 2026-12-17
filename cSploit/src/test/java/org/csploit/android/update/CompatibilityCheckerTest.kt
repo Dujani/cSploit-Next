@@ -4,8 +4,6 @@ import junit.framework.TestCase
 
 import java.util.HashMap
 import java.util.HashSet
-import java.util.Map
-import java.util.Set
 
 /**
  * Comparación de versiones y compatibilidad entre componentes
@@ -26,12 +24,12 @@ class CompatibilityCheckerTest : TestCase() {
   }
 
   private fun component(id: String, version: String, extra: String?): String {
-    return id + ".version=" + version + "\n"
-            + id + ".url=https://github.com/Dujani/cSploit-Next/releases/download/v"
-            + version + "/" + id + ".tar.xz\n"
-            + id + ".sha256=" + SHA + "\n"
-            + id + ".size=1024\n"
-            + (if (extra == null) "" else extra)
+    return id + ".version=" + version + "\n" +
+            id + ".url=https://github.com/Dujani/cSploit-Next/releases/download/v" +
+            version + "/" + id + ".tar.xz\n" +
+            id + ".sha256=" + SHA + "\n" +
+            id + ".size=1024\n" +
+            (if (extra == null) "" else extra)
   }
 
   @Suppress("UNCHECKED_CAST")
@@ -46,8 +44,8 @@ class CompatibilityCheckerTest : TestCase() {
     return map as Map<String, String>
   }
 
-  private fun allEnabled(): Set<String> {
-    val enabled: Set<String> = HashSet<String>()
+  private fun allEnabled(): MutableSet<String> {
+    val enabled: MutableSet<String> = HashSet<String>()
     enabled.add("apk")
     enabled.add("core")
     enabled.add("ruby")
@@ -91,8 +89,8 @@ class CompatibilityCheckerTest : TestCase() {
 
   fun testCompatibleRubyUpdateOffered() {
     val manifest = manifest(
-            component("ruby", "3.4.1", "ruby.compatible_msf=>=6.4\n")
-                    + component("msf", "6.4.0",
+            component("ruby", "3.4.1", "ruby.compatible_msf=>=6.4\n") +
+                    component("msf", "6.4.0",
                             "msf.requires.ruby=>=3.3,<4.0\n"))
     val decisions: List<CompatibilityChecker.Decision> =
             CompatibilityChecker.evaluate(
@@ -108,8 +106,8 @@ class CompatibilityCheckerTest : TestCase() {
     // Ruby 4.x ofrecido pero el MSF instalado exige <4.0 a través
     // de la restricción declarada en el propio ruby.
     val manifest = manifest(
-            component("ruby", "4.0.1", "ruby.compatible_msf=>=7.0\n")
-                    + component("msf", "6.4.0",
+            component("ruby", "4.0.1", "ruby.compatible_msf=>=7.0\n") +
+                    component("msf", "6.4.0",
                             "msf.requires.ruby=>=3.3,<4.0\n"))
     val decisions: List<CompatibilityChecker.Decision> =
             CompatibilityChecker.evaluate(
@@ -125,10 +123,10 @@ class CompatibilityCheckerTest : TestCase() {
   fun testLatestIncompatibleAnnouncedNotOffered() {
     val manifest = manifest(
             component("ruby", "3.4.1",
-                    "ruby.compatible_msf=>=6.4\n"
-                            + "ruby.latest_version=4.0.1\n"
-                            + "ruby.latest_compatible=false\n"
-                            + "ruby.latest_reason=Ruby 4.x aún no compatible\n"))
+                    "ruby.compatible_msf=>=6.4\n" +
+                            "ruby.latest_version=4.0.1\n" +
+                            "ruby.latest_compatible=false\n" +
+                            "ruby.latest_reason=Ruby 4.x aún no compatible\n"))
     val decisions: List<CompatibilityChecker.Decision> =
             CompatibilityChecker.evaluate(
                     current("1.0.0", "1.0.0", "3.4.1", "6.4.0"),
@@ -144,8 +142,8 @@ class CompatibilityCheckerTest : TestCase() {
     // MSF nuevo exige ruby nuevo y ruby nuevo viene en el mismo
     // manifiesto: ambos compatibles en conjunto.
     val manifest = manifest(
-            component("ruby", "4.0.1", "ruby.compatible_msf=>=7.0\n")
-                    + component("msf", "7.0.0",
+            component("ruby", "4.0.1", "ruby.compatible_msf=>=7.0\n") +
+                    component("msf", "7.0.0",
                             "msf.requires.ruby=>=4.0,<5.0\n"))
     val decisions: List<CompatibilityChecker.Decision> =
             CompatibilityChecker.evaluate(
