@@ -575,6 +575,8 @@ public class System {
     }
 
     setLastError(message);
+    // Logger.error anota mensaje y traza en el registro
+    // persistente (AppLog, con redacción).
     Logger.error(message);
     Logger.error(trace);
   }
@@ -838,7 +840,40 @@ public class System {
    * @return the version of the core, null if not present.
    */
   public static String getCoreVersion() {
-    return readFirstLine(getCorePath() + "/VERSION");
+    String version = readFirstLine(getCorePath() + "/VERSION");
+    if (version != null)
+      return version;
+    // Core instalado por componentes (overlay sobre filesDir):
+    // no hay un paquete "core" único que escriba filesDir/VERSION
+    // (la release core-v2.0.0 publica daemon/client/herramientas
+    // por separado), así que la versión del core es la del daemon
+    // aplicado/activado. Sin esto, con todo instalado la app
+    // seguía diciendo "cannot find a core for this device".
+    return componentCoreVersion();
+  }
+
+  /**
+   * Versión del core instalado por componentes: marcador del
+   * overlay del daemon en filesDir o puntero
+   * {@code components/daemon/current}; como reserva, el cliente.
+   * Null si no hay core por componentes.
+   */
+  public static String componentCoreVersion() {
+    if (mContext == null)
+      return null;
+    File filesDir = mContext.getFilesDir();
+    String[] ids = new String[]{"daemon", "client"};
+    for (String id : ids) {
+      String version = readFirstLine(new File(filesDir,
+              ComponentOverlay.markerName(id)).getAbsolutePath());
+      if (version != null)
+        return version;
+      version = readFirstLine(new File(filesDir,
+              "components/" + id + "/current").getAbsolutePath());
+      if (version != null)
+        return version;
+    }
+    return null;
   }
 
   /**
@@ -1348,7 +1383,14 @@ public class System {
   }
 
   public static boolean isCoreInstalled() {
-    return new File(getCorePath() + "/VERSION").exists();
+    if (new File(getCorePath() + "/VERSION").isFile())
+      return true;
+    // Core por componentes: el daemon aplicado como overlay en
+    // filesDir (cSploitd presente) y su marcador/puntero de
+    // versión. Exigir ambas cosas evita dar por instalado un
+    // resto suelto sin versión conocida.
+    return new File(getCorePath(), "cSploitd").isFile()
+            && componentCoreVersion() != null;
   }
 
   public static boolean isCoreInitialized() {

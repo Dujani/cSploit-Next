@@ -10,16 +10,13 @@ import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.KeyEvent;
 import android.view.View;
-import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 
@@ -27,7 +24,9 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
+import org.csploit.android.core.AppLog;
 import org.csploit.android.core.PrivilegeProvider;
+import org.csploit.android.gui.TerminalView;
 import org.csploit.android.terminal.AdbBridge;
 import org.csploit.android.terminal.DistroCatalog;
 import org.csploit.android.terminal.DistroManager;
@@ -72,7 +71,6 @@ public class TerminalActivity extends AppCompatActivity {
 
     private static final String ACTION_USB_PERMISSION =
             "org.csploit.android.TERMINAL_USB_PERMISSION";
-    private static final int MAX_OUTPUT_CHARS = 200000;
 
     private DistroManager distroManager;
     private TermuxRepo termuxRepo;
@@ -92,10 +90,10 @@ public class TerminalActivity extends AppCompatActivity {
     private Button cancelInstallButton;
     private Spinner modeSpinner;
     private TextView modeInfo;
-    private TextView outputView;
-    private ScrollView outputScroll;
-    private EditText inputView;
+    private TerminalView outputView;
     private Button stopButton;
+    /** Último modo anotado, para no repetirlo al reconstruir. */
+    private String lastModeLogged;
 
     private List<DistroManager.Installed> installed =
             new ArrayList<DistroManager.Installed>();
@@ -126,6 +124,11 @@ public class TerminalActivity extends AppCompatActivity {
         registerUsbPermissionReceiver();
         setupToolSpinner();
         refreshAll();
+        AppLog.navigation("Terminal abierta · modo "
+                + privilegeLabel());
+        // Prompt visible desde el principio: la bienvenida se
+        // imprime encima y se escribe en la propia terminal.
+        outputView.showPrompt(promptText());
         appendOutput(EntryMode.notice(privilege(),
                 distroManager.findProot(this) != null));
         appendOutput("Terminal de cSploit. Escribe comandos libres; "
@@ -172,39 +175,41 @@ public class TerminalActivity extends AppCompatActivity {
         modeSpinner = findViewById(R.id.terminalModeSpinner);
         modeInfo = findViewById(R.id.terminalModeInfo);
         outputView = findViewById(R.id.terminalOutput);
-        outputScroll = findViewById(R.id.terminalOutputScroll);
-        inputView = findViewById(R.id.terminalInput);
         stopButton = findViewById(R.id.terminalStop);
+        outputView.setOnSubmitListener(
+                new TerminalView.OnSubmitListener() {
+                    @Override
+                    public boolean onSubmit(String line) {
+                        return submitInput(line);
+                    }
+
+                    @Override
+                    public void onInterrupt() {
+                        AppLog.button("Terminal: Ctrl+C");
+                        if (commandRunning)
+                            stopCurrentProcess();
+                        else
+                            appendOutput("^C");
+                    }
+
+                    @Override
+                    public void onClear() {
+                        clearConsole();
+                    }
+                });
 
         findViewById(R.id.terminalBack).setOnClickListener(
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
+                        AppLog.button("Terminal: atrás");
                         finish();
-                    }
-                });
-        findViewById(R.id.terminalRun).setOnClickListener(
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        submitInput();
-                    }
-                });
-        inputView.setOnEditorActionListener(
-                new TextView.OnEditorActionListener() {
-                    @Override
-                    public boolean onEditorAction(TextView v, int actionId,
-                                                  KeyEvent event) {
-                        if (actionId == EditorInfo.IME_ACTION_SEND) {
-                            submitInput();
-                            return true;
-                        }
-                        return false;
                     }
                 });
         stopButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                AppLog.button("Terminal: Detener");
                 stopCurrentProcess();
             }
         });
@@ -212,13 +217,15 @@ public class TerminalActivity extends AppCompatActivity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        outputView.setText("");
+                        clearConsole();
                     }
                 });
         findViewById(R.id.terminalRunTool).setOnClickListener(
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
+                        AppLog.button("Terminal: Ejecutar herramienta "
+                                + selectedTool().name);
                         runSelectedTool();
                     }
                 });
@@ -226,6 +233,8 @@ public class TerminalActivity extends AppCompatActivity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
+                        AppLog.button(
+                                "Terminal: Cancelar instalación");
                         installCancelled.set(true);
                         installStatus.setText(
                                 R.string.ui_terminal_cancelling);
@@ -235,6 +244,8 @@ public class TerminalActivity extends AppCompatActivity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
+                        AppLog.button(
+                                "Terminal: Actualizar índices");
                         packageManagerAction(true);
                     }
                 });
@@ -242,6 +253,8 @@ public class TerminalActivity extends AppCompatActivity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
+                        AppLog.button(
+                                "Terminal: Instalar paquete");
                         packageManagerAction(false);
                     }
                 });
@@ -341,6 +354,8 @@ public class TerminalActivity extends AppCompatActivity {
             use.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    AppLog.button("Terminal: Usar "
+                            + entry.label());
                     selectedDistro = entry;
                     userPickedInsideMode = true;
                     refreshModeSpinner();
@@ -355,6 +370,8 @@ public class TerminalActivity extends AppCompatActivity {
                 pending.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
+                        AppLog.button("Terminal: Instalar "
+                                + "pendientes en " + entry.label());
                         selectedDistro = entry;
                         refreshModeSpinner();
                         installPendingPackages(entry);
@@ -367,6 +384,8 @@ public class TerminalActivity extends AppCompatActivity {
             delete.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    AppLog.button("Terminal: Eliminar "
+                            + entry.label());
                     confirmDelete(entry);
                 }
             });
@@ -534,6 +553,8 @@ public class TerminalActivity extends AppCompatActivity {
                 install.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
+                        AppLog.button("Terminal: Instalar "
+                                + distro.name);
                         chooseVariant(distro);
                     }
                 });
@@ -732,6 +753,8 @@ public class TerminalActivity extends AppCompatActivity {
                         }
                     });
                 } catch (Exception e) {
+                    AppLog.error("Instalación de " + distro.name
+                            + " (" + variant.label + ") falló", e);
                     RootfsInstaller.deleteRecursively(partial);
                     appendOutput("Instalación de " + distro.name
                             + " falló: " + e.getMessage());
@@ -835,6 +858,15 @@ public class TerminalActivity extends AppCompatActivity {
                                 ? null : installed.get(position - 1);
                         userPickedInsideMode = position > 0;
                         refreshModeInfo();
+                        String mode = selectedDistro == null
+                                ? "shell de Android"
+                                : selectedDistro.label();
+                        if (!mode.equals(lastModeLogged)) {
+                            lastModeLogged = mode;
+                            AppLog.button("Terminal: modo " + mode);
+                        }
+                        if (!commandRunning)
+                            outputView.setPromptText(promptText());
                     }
 
                     @Override
@@ -873,26 +905,62 @@ public class TerminalActivity extends AppCompatActivity {
         }
     }
 
-    private void submitInput() {
-        String command = inputView.getText().toString().trim();
-        if (command.length() == 0)
-            return;
-        inputView.setText("");
+    /**
+     * Enter en la propia terminal. Devuelve true si la línea fue
+     * un comando (historial); la entrada estándar de un proceso
+     * en marcha devuelve false y nunca se anota su contenido
+     * (puede ser una contraseña): solo que se envió.
+     */
+    private boolean submitInput(String line) {
+        String command = line == null ? "" : line.trim();
+        if (command.length() == 0) {
+            if (!commandRunning) {
+                outputView.showPrompt(promptText());
+            } else if (currentStdin != null) {
+                // Enter vacío también es entrada para el proceso.
+                try {
+                    currentStdin.write("\n".getBytes("UTF-8"));
+                    currentStdin.flush();
+                } catch (Exception ignored) {
+                    // El proceso ya terminó; el prompt vuelve solo.
+                }
+            }
+            return false;
+        }
         if (commandRunning && currentStdin != null
                 && !AdbBridge.isAdbCommand(command)
                 && !TermuxRepo.isTermuxCommand(command)) {
-            // Proceso en marcha: la linea va a su entrada estandar.
             try {
                 currentStdin.write((command + "\n").getBytes("UTF-8"));
                 currentStdin.flush();
-                appendOutput("> " + command);
+                AppLog.log("ENTRADA",
+                        "Línea enviada a la entrada del proceso "
+                                + "(contenido oculto, "
+                                + command.length() + " caracteres)");
             } catch (Exception e) {
+                AppLog.error("No se pudo enviar la entrada", e);
                 appendOutput("No se pudo enviar la entrada: "
                         + e.getMessage());
             }
-            return;
+            return false;
         }
-        runCommand(command);
+        runCommand(command, null, false);
+        return true;
+    }
+
+    /** Prompt visible según el modo elegido. */
+    private String promptText() {
+        if (selectedDistro == null)
+            return "csploit@android:~$ ";
+        return "csploit@" + selectedDistro.distro.id + ":~"
+                + (privilege() == EntryMode.Privilege.ROOT
+                        ? "# " : "$ ");
+    }
+
+    private void clearConsole() {
+        AppLog.button("Terminal: Limpiar");
+        outputView.clearConsole(promptText());
+        outputView.requestFocusAndKeyboard();
     }
 
     /**
@@ -900,18 +968,35 @@ public class TerminalActivity extends AppCompatActivity {
      * (proot/chroot) o shell de Android, segun el modo elegido.
      */
     private void runCommand(String command) {
-        runCommand(command, null);
+        runCommand(command, null, true);
     }
 
     private void runCommand(final String command,
                             final Runnable onDone) {
+        runCommand(command, onDone, true);
+    }
+
+    /**
+     * @param echo true si el comando viene de un botón (se imprime
+     * en la consola); false si lo tecleó el usuario tras el
+     * prompt, porque ya se ve.
+     */
+    private void runCommand(final String command,
+                            final Runnable onDone, boolean echo) {
         if (commandRunning) {
             appendOutput("Ya hay un comando en marcha; deténlo con "
                     + "el botón Detener o envíale entrada.");
             return;
         }
         final DistroManager.Installed entry = selectedDistro;
-        appendOutput("$ " + command);
+        if (echo)
+            appendOutput("$ " + command);
+        // La línea tecleada ya se ve tras el prompt; al registro
+        // va redactada por AppLog.
+        AppLog.command(command + "  [modo: "
+                + (entry == null ? "shell de Android"
+                        : entry.label() + ", " + privilegeLabel())
+                + "]");
         commandRunning = true;
         stopButton.setEnabled(true);
         executor.execute(new Runnable() {
@@ -939,6 +1024,8 @@ public class TerminalActivity extends AppCompatActivity {
                         return;
                     runProcess(argv, entry);
                 } catch (Exception e) {
+                    AppLog.error("Comando de terminal falló: "
+                            + command, e);
                     appendOutput("Error: " + e.getMessage());
                 } finally {
                     commandRunning = false;
@@ -948,6 +1035,7 @@ public class TerminalActivity extends AppCompatActivity {
                         @Override
                         public void run() {
                             stopButton.setEnabled(false);
+                            outputView.showPrompt(promptText());
                             if (onDone != null)
                                 onDone.run();
                         }
@@ -1217,11 +1305,11 @@ public class TerminalActivity extends AppCompatActivity {
             return;
         }
         if (distroManager.toolPresent(compatible, tool)) {
-            inputView.setText(tool.exampleCommand);
             appendOutput(tool.name + " ya está dentro de "
                     + compatible.label() + ". Comando de ejemplo "
-                    + "preparado en la entrada: edítalo y pulsa "
-                    + "Ejecutar.");
+                    + "preparado en la terminal: edítalo y pulsa "
+                    + "Enter.");
+            outputView.setInputText(tool.exampleCommand);
             return;
         }
         String pkg = tool.packageFor(compatible.distro);
@@ -1372,21 +1460,12 @@ public class TerminalActivity extends AppCompatActivity {
     }
 
     private void appendOutput(final String text) {
+        // Resultado completo al registro persistente (redactado).
+        AppLog.log("TERMINAL", text);
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                CharSequence current = outputView.getText();
-                String next = current + text + "\n";
-                if (next.length() > MAX_OUTPUT_CHARS)
-                    next = next.substring(
-                            next.length() - MAX_OUTPUT_CHARS);
-                outputView.setText(next);
-                outputScroll.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        outputScroll.fullScroll(View.FOCUS_DOWN);
-                    }
-                });
+                outputView.appendOutputLine(text);
             }
         });
     }

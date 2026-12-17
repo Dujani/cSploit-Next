@@ -129,6 +129,16 @@
             android:textSize="14sp" />
     </LinearLayout>
 
+    <ProgressBar
+        android:id="@+id/usComponentProgress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:max="100"
+        android:progress="0"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/usComponentReason"
         android:layout_width="match_parent"

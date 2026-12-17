@@ -26,6 +26,7 @@ import androidx.core.os.LocaleListCompat;
 import androidx.multidex.MultiDex;
 import android.preference.PreferenceManager;
 
+import org.csploit.android.core.AppLog;
 import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
 import org.csploit.android.plugins.ExploitFinder;
@@ -50,6 +51,10 @@ public class CSploitApplication extends Application {
 
   @Override
   public void onCreate() {
+    // Registro persistente primero: arranque con hora y handler
+    // de crashes antes que cualquier otro subsistema.
+    try { AppLog.init(this); } catch (Throwable ignored) {}
+
     SharedPreferences themePrefs = getSharedPreferences("THEME", 0);
     Boolean isDark = themePrefs.getBoolean("isDark", true);
     if (isDark)
@@ -83,6 +88,7 @@ public class CSploitApplication extends Application {
     try {
       System.init(this);
     } catch (Throwable e) {
+      AppLog.error("System.init falló en el arranque", e);
       if (!(e instanceof NoRouteToHostException) && e instanceof Exception)
         System.errorLogging((Exception) e);
     }

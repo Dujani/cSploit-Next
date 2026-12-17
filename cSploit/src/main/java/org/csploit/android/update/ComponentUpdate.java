@@ -21,7 +21,7 @@ public class ComponentUpdate extends Update {
     this.componentId = componentId;
     this.url = url;
     this.version = version;
-    name = componentId + ".tar.xz";
+    name = assetNameFor(url, componentId + ".tar.xz");
     path = privateDownloadPath(context, name);
     manifestUrl = manifestUrlFor(url);
     archiver = Update.archiveAlgorithm.tar;

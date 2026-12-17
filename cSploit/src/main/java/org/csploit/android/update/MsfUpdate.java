@@ -14,7 +14,7 @@ public class MsfUpdate extends Update {
     this.url = url;
     this.version =  version;
 
-    name = "msf.tar.xz";
+    name = assetNameFor(url, "msf.tar.xz");
     path = privateDownloadPath(context, name);
     manifestUrl = manifestUrlFor(url);
     // MSF_MANIFEST_URL tenía interfaz sin efecto: si el usuario

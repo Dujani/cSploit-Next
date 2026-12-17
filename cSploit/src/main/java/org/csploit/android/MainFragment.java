@@ -2592,6 +2592,7 @@ public class MainFragment extends Fragment {
         private final ArrayDeque<Update> mQueue =
                 new ArrayDeque<Update>();
         private boolean mQueueStartedByUs = false;
+        private boolean mNoCoreOfferShown = false;
 
         public UpdateReceiver() {
             mFilter = new IntentFilter();
@@ -2684,13 +2685,9 @@ public class MainFragment extends Fragment {
                 });
                 return;
             }
-            // Auto-descarga solo si el usuario la activó en ajustes;
-            // el paquete sigue exigiendo firma verificada.
-            if (!mandatory && System.getSettings().getBoolean(
-                    "PREF_UPDATES_AUTO_DOWNLOAD", false)) {
-                startQueue(updates);
-                return;
-            }
+            // Sin descarga automática al abrir: solo aviso. La
+            // descarga empieza cuando Dujani pulsa Sí aquí o
+            // Actualizar en la pantalla de Actualizaciones.
             if (!canShowDialog()) {
                 // Sin actividad viva no hay diálogo que responder:
                 // el resultado queda persistido para Actualizaciones.
@@ -2868,7 +2865,9 @@ public class MainFragment extends Fragment {
                 startUpdateChecker(true);
         }
 
-        private void onUpdateError(final Update update, final int message) {
+        private void onUpdateError(final Update update,
+                                   final int message,
+                                   final String detail) {
 
             // Un fallo corta la cola: no se sigue instalando el
             // resto a ciegas ni queda el estado colgado.
@@ -2876,16 +2875,41 @@ public class MainFragment extends Fragment {
             mQueueStartedByUs = false;
             mIsUpdateDownloading = false;
 
-            if (update instanceof CoreUpdate) {
-                onInitializationError(getString(message));
+            final String text = detail != null ? detail
+                    : getString(message);
+            // Si la pantalla de Actualizaciones está delante, el
+            // diálogo con reintento lo muestra ella; aquí solo
+            // cuando Dispositivos tiene el foco (sin duplicar).
+            if (!canShowDialog()
+                    || !getActivity().hasWindowFocus()) {
+                System.reloadTools();
                 return;
             }
-
             getActivity().runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    new ErrorDialog(getString(R.string.error),
-                            getString(message), getActivity()).show();
+                    if (!canShowDialog())
+                        return;
+                    if (update == null) {
+                        new ErrorDialog(getString(R.string.error),
+                                text, getActivity()).show();
+                        return;
+                    }
+                    // Causa en español + reintento al pulsar Sí:
+                    // la descarga solo se repite si Dujani lo pide.
+                    new ConfirmDialog(getString(R.string.error),
+                            text + "\n\n¿Reintentarlo ahora?",
+                            getActivity(),
+                            new ConfirmDialogListener() {
+                        @Override
+                        public void onConfirm() {
+                            startUpdateDownload(update);
+                        }
+
+                        @Override
+                        public void onCancel() {
+                        }
+                    }).show();
                 }
             });
 
@@ -2923,8 +2947,37 @@ public class MainFragment extends Fragment {
                         mEmptyTextView.setText(EMPTY_LIST_MESSAGE.replace(
                                 "#STATUS#", getString(R.string.no_updates_available)));
 
-                    if (!System.isCoreInstalled()) {
-                        onInitializationError(getString(R.string.no_core_found));
+                    if (!System.isCoreInstalled()
+                            && !mNoCoreOfferShown
+                            && canShowDialog()) {
+                        // Sin core no hay error fatal en inglés:
+                        // aviso en español, una vez por sesión, y
+                        // descarga solo si Dujani acepta ir a
+                        // Actualizaciones y pulsa Actualizar.
+                        mNoCoreOfferShown = true;
+                        getActivity().runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!canShowDialog())
+                                    return;
+                                new ConfirmDialog(
+                                        getString(R.string.ui_updates_settings),
+                                        getString(R.string.no_core_found),
+                                        getActivity(),
+                                        new ConfirmDialogListener() {
+                                    @Override
+                                    public void onConfirm() {
+                                        startActivity(new Intent(
+                                                getActivity(),
+                                                UpdatesSettingsActivity.class));
+                                    }
+
+                                    @Override
+                                    public void onCancel() {
+                                    }
+                                }).show();
+                            }
+                        });
                     }
                     break;
                 case UPDATE_AVAILABLE:
@@ -2939,7 +2992,9 @@ public class MainFragment extends Fragment {
                     break;
                 case UpdateService.ERROR:
                     int message = intent.getIntExtra(UpdateService.MESSAGE, R.string.error_occured);
-                    onUpdateError(update, message);
+                    onUpdateError(update, message,
+                            intent.getStringExtra(
+                                    UpdateService.MESSAGE_TEXT));
                     break;
             }
         }

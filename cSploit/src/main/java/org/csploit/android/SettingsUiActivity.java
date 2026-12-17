@@ -42,6 +42,7 @@ import androidx.core.content.ContextCompat;
 
 import com.google.android.material.materialswitch.MaterialSwitch;
 
+import org.csploit.android.core.AppLog;
 import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.ActivityLog;
 import org.csploit.android.core.System;
@@ -189,8 +190,22 @@ public class SettingsUiActivity extends AppCompatActivity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
+                        AppLog.navigation(
+                                "Ajustes → Informes guardados");
                         startActivity(new Intent(SettingsUiActivity.this,
                                 SavedReportsActivity.class));
+                    }
+                });
+
+        // Registro persistente completo: ver/compartir/exportar/
+        // borrar (arranque, botones, comandos, resultados, errores).
+        findViewById(R.id.rowAppLog).setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        AppLog.navigation("Ajustes → Registro");
+                        startActivity(new Intent(SettingsUiActivity.this,
+                                LogActivity.class));
                     }
                 });
 
@@ -207,6 +222,8 @@ public class SettingsUiActivity extends AppCompatActivity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
+                        AppLog.navigation(
+                                "Ajustes → Actualizaciones");
                         startActivity(new Intent(SettingsUiActivity.this,
                                 UpdatesSettingsActivity.class));
                     }

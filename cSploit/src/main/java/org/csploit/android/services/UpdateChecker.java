@@ -395,8 +395,14 @@ public class UpdateChecker extends Thread
     else if (ComponentRegistry.isKnown(component.id))
       update = new ComponentUpdate(mContext, component.id,
               component.url, component.version);
-    if (update != null)
+    if (update != null) {
       update.changelog = component.changelog;
+      // Hash/tamaño del manifiesto de release firmado: la
+      // descarga debe coincidir con ellos además de con el
+      // manifiesto por asset.
+      update.expectedSha256 = component.sha256;
+      update.expectedSize = component.size;
+    }
     return update;
   }
 

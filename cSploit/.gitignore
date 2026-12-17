@@ -5,3 +5,8 @@ dist
 *.jks
 *.tar.*
 *.zip
+
+# Cliente JNI precompilado arm64 que debe viajar en el APK
+# (Client.loadLibrary cSploitCommon + cSploitClient).
+!src/main/jniLibs/arm64-v8a/libcSploitCommon.so
+!src/main/jniLibs/arm64-v8a/libcSploitClient.so

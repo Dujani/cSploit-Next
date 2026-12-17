@@ -16,6 +16,7 @@ import org.csploit.android.MainActivity;
 import org.csploit.android.R;
 import org.csploit.android.SettingsUiActivity;
 import org.csploit.android.WifiScannerActivity;
+import org.csploit.android.core.AppLog;
 import org.csploit.android.core.System;
 
 /**
@@ -58,6 +59,10 @@ public final class BottomNav {
                 public void onClick(View v) {
                     if (index == selected)
                         return;
+                    String[] names = new String[]{"Dispositivos",
+                            "Red", "Herramientas", "Ajustes"};
+                    AppLog.navigation("Barra inferior → "
+                            + names[index]);
                     switch (index) {
                         case DEVICES: {
                             Intent intent = new Intent(activity, MainActivity.class);
@@ -98,6 +103,7 @@ public final class BottomNav {
             center.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    AppLog.button("Barra inferior: escaneo central");
                     // El barrido del radar gira al pulsar, como
                     // escaneando de verdad; en Dispositivos sigue
                     // girando mientras el escaneo esté activo.

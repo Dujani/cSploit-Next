@@ -1,7 +1,19 @@
-Add prebuilt jni libraries here:
+Prebuilt JNI libraries shipped in the APK:
 
-./armeabi-v7a/libcSploitClient.so
-./armeabi-v7a/libcSploitCommon.so
-./armeabi/libcSploitClient.so
-./armeabi/libcSploitCommon.so
-etc.
+./arm64-v8a/libcSploitClient.so
+./arm64-v8a/libcSploitCommon.so
+
+Client.loadLibrary loads cSploitCommon first, then cSploitClient;
+without both in the APK the app dies with UnsatisfiedLinkError.
+
+Provenance (core-v2.0.0, Dujani/android.native):
+- libcSploitClient.so: asset client-2.0.tar.xz (lib/), SHA-256 of
+  the tarball f954c1cc9474bdf9d1c08431470d53f470652d90e3349b59627c4d80477950fb,
+  signed manifest verified. It already contains the common code
+  statically (recipes/17-own.sh links libcSploitCommon.a).
+- libcSploitCommon.so: linked as a shared library from the
+  libcSploitCommon.a inside the signed libraries-1.0.tar.xz
+  (tarball SHA-256 1fdac3eef907535541e59dddb0676755f87624e01a19a972b0c8bf6b7781fd78),
+  because no component publishes the shared variant.
+Both are ELF64 AArch64; NEEDED only system libraries
+(libc/libdl/libm, plus liblog for the client).

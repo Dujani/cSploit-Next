@@ -50,7 +50,19 @@ public final class InstalledVersions {
     if (filesDir == null)
       return versions;
     put(versions, "apk", apkVersion);
-    put(versions, "core", readFirstLine(new File(filesDir, "VERSION")));
+    String coreVersion = readFirstLine(new File(filesDir, "VERSION"));
+    if (coreVersion == null
+            && new File(filesDir, "cSploitd").isFile()) {
+      // Core instalado por componentes: no hay paquete "core"
+      // que escriba filesDir/VERSION; la versión es la del
+      // daemon aplicado (marcador) o activado (puntero).
+      coreVersion = readFirstLine(new File(filesDir,
+              ComponentOverlay.markerName("daemon")));
+      if (coreVersion == null)
+        coreVersion = readFirstLine(new File(filesDir,
+                "components/daemon/current"));
+    }
+    put(versions, "core", coreVersion);
 
     ComponentInstaller installer = new ComponentInstaller(
             new File(filesDir, "components"));

@@ -162,7 +162,13 @@ public final class ComponentOverlay {
             else
               ok = false;
           } else if (type == 'A') {
-            if (dest.exists() && !dest.delete())
+            boolean present = dest.exists();
+            try {
+              present = present || java.nio.file.Files
+                      .isSymbolicLink(dest.toPath());
+            } catch (Throwable ignored) {
+            }
+            if (present && !dest.delete())
               ok = false;
           }
         } catch (IOException e) {
@@ -207,10 +213,13 @@ public final class ComponentOverlay {
     if (children == null)
       throw new IOException("no se puede leer " + dir);
     for (File child : children) {
-      // Nunca seguir symlinks del paquete.
-      if (!child.getCanonicalPath().equals(child.getAbsolutePath())
-              && isSymlink(child))
+      // Symlinks del paquete (libraries trae 11): se recrean en
+      // el destino si apuntan dentro del paquete; nunca se
+      // siguen para copiar contenido de fuera.
+      if (isSymlink(child)) {
+        applySymlink(root, child, target, backup, entries);
         continue;
+      }
       String rel = root.toURI().relativize(child.toURI()).getPath();
       if (rel.endsWith("/"))
         rel = rel.substring(0, rel.length() - 1);
@@ -245,13 +254,113 @@ public final class ComponentOverlay {
     }
   }
 
+  /**
+   * Recrea en el destino un symlink del paquete cuyo destino
+   * relativo queda dentro del propio paquete. Si la plataforma
+   * no permite crear symlinks, materializa el contenido.
+   */
+  private static void applySymlink(File root, File child,
+                                   File target, File backup,
+                                   List<String> entries)
+          throws IOException {
+    String rel = root.toURI().relativize(child.toURI()).getPath();
+    if (rel.endsWith("/"))
+      rel = rel.substring(0, rel.length() - 1);
+    if ("VERSION".equals(rel) || rel.equals("components")
+            || rel.startsWith("components/")
+            || rel.startsWith(".csploit-component-"))
+      throw new IOException("ruta reservada en el paquete: " + rel);
+    String linkTarget;
+    try {
+      linkTarget = java.nio.file.Files.readSymbolicLink(
+              child.toPath()).toString();
+    } catch (Throwable e) {
+      linkTarget = null;
+    }
+    if (linkTarget == null
+            || !linkStaysInside(rel, linkTarget))
+      throw new IOException("enlace inseguro en el paquete: "
+              + rel + " -> " + linkTarget);
+    File dest = new File(target, rel);
+    // Sustituir un enlace anterior sin seguirlo.
+    try {
+      if (java.nio.file.Files.isSymbolicLink(dest.toPath()))
+        dest.delete();
+    } catch (Throwable ignored) {
+    }
+    dest = safeChild(target, rel);
+    if (dest == null)
+      throw new IOException("ruta fuera del destino: " + rel);
+    if (dest.isFile()) {
+      File backupFile = safeChild(backup, rel);
+      if (backupFile == null)
+        throw new IOException("ruta de backup inválida: " + rel);
+      copyFile(dest, backupFile);
+      entries.add("R " + rel);
+      dest.delete();
+    } else if (dest.isDirectory()) {
+      throw new IOException(
+              "enlace sobre un directorio existente: " + rel);
+    } else {
+      entries.add("A " + rel);
+    }
+    File parent = dest.getParentFile();
+    if (parent != null && !parent.isDirectory()
+            && !parent.mkdirs())
+      throw new IOException("no se pudo crear " + parent);
+    try {
+      java.nio.file.Files.createSymbolicLink(dest.toPath(),
+              java.nio.file.Paths.get(linkTarget));
+    } catch (Throwable e) {
+      // Sin symlinks: copiar el contenido apuntado si es archivo.
+      File resolved = child.getCanonicalFile();
+      if (!resolved.isFile())
+        throw new IOException("no se pudo crear el enlace "
+                + rel + " -> " + linkTarget);
+      copyFile(resolved, dest);
+    }
+  }
+
+  /** true si el destino relativo del enlace queda en la raíz. */
+  private static boolean linkStaysInside(String rel,
+                                         String linkTarget) {
+    if (linkTarget == null || linkTarget.length() == 0
+            || linkTarget.startsWith("/")
+            || linkTarget.indexOf('\\') >= 0)
+      return false;
+    java.util.ArrayDeque<String> stack =
+            new java.util.ArrayDeque<String>();
+    String[] parent = rel.split("/");
+    for (int i = 0; i + 1 < parent.length; i++)
+      if (parent[i].length() > 0)
+        stack.addLast(parent[i]);
+    for (String segment : linkTarget.split("/")) {
+      if (segment.length() == 0 || segment.equals("."))
+        continue;
+      if (segment.equals("..")) {
+        if (stack.isEmpty())
+          return false;
+        stack.removeLast();
+      } else {
+        stack.addLast(segment);
+      }
+    }
+    return !stack.isEmpty();
+  }
+
   private static boolean isSymlink(File file) throws IOException {
-    File parent = file.getParentFile();
-    File canonicalParent = parent == null ? null
-            : parent.getCanonicalFile();
-    File canonical = file.getCanonicalFile();
-    return canonicalParent != null
-            && !canonical.getParentFile().equals(canonicalParent);
+    try {
+      return java.nio.file.Files.isSymbolicLink(file.toPath());
+    } catch (Throwable e) {
+      File parent = file.getParentFile();
+      File canonicalParent = parent == null ? null
+              : parent.getCanonicalFile();
+      File canonical = file.getCanonicalFile();
+      return canonicalParent != null
+              && canonical.getParentFile() != null
+              && !canonical.getParentFile()
+                      .equals(canonicalParent);
+    }
   }
 
   /** Hijo de {@code base} si la ruta relativa no se sale de él. */

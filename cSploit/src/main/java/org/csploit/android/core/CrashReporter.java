@@ -11,6 +11,8 @@ public class CrashReporter {
   public static void notifyChildCrashed(int childID, int signal) {
     try {
       Logger.error("child #" + childID + " crashed (signal " + signal + ")");
+      AppLog.error("Proceso hijo #" + childID
+              + " caído (señal " + signal + ")");
     } catch (Exception ignored) {
       // nunca debe tumbar al llamante
     }
@@ -19,6 +21,7 @@ public class CrashReporter {
   public static void notifyNativeLibraryCrash() {
     try {
       Logger.error("JNI library crashed");
+      AppLog.error("Librería JNI caída");
     } catch (Exception ignored) {
       // nunca debe tumbar al llamante
     }

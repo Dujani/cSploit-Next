@@ -13,7 +13,7 @@ public class RubyUpdate extends Update {
   public RubyUpdate(Context context, String url, String version) {
     this.url = url;
     this.version = version;
-    name = "ruby.tar.xz";
+    name = assetNameFor(url, "ruby.tar.xz");
     path = privateDownloadPath(context, name);
     manifestUrl = manifestUrlFor(url);
     archiver = Update.archiveAlgorithm.tar;

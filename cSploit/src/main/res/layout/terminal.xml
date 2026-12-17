@@ -220,50 +220,25 @@
                     android:text="@string/ui_terminal_pkg_install" />
             </LinearLayout>
 
-            <ScrollView
-                android:id="@+id/terminalOutputScroll"
+            <!-- Consola interactiva: se escribe dentro de la propia
+                 terminal (tocar = teclado, Enter = ejecutar,
+                 flechas = historial). Sin campo ni botón aparte. -->
+            <org.csploit.android.gui.TerminalView
+                android:id="@+id/terminalOutput"
                 android:layout_width="match_parent"
-                android:layout_height="320dp"
+                android:layout_height="340dp"
                 android:layout_marginTop="10dp"
                 android:background="@color/md_surface_dark"
-                android:fillViewport="true">
-
-                <TextView
-                    android:id="@+id/terminalOutput"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:padding="10dp"
-                    android:textColor="@color/md_primary_dark"
-                    android:textIsSelectable="true"
-                    android:textSize="12sp" />
-            </ScrollView>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <EditText
-                    android:id="@+id/terminalInput"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:hint="@string/ui_terminal_input_hint"
-                    android:imeOptions="actionSend"
-                    android:inputType="text"
-                    android:maxLines="3"
-                    android:textColor="?attr/colorOnSurface" />
-
-                <Button
-                    android:id="@+id/terminalRun"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="@string/ui_terminal_run" />
-            </LinearLayout>
+                android:fontFamily="monospace"
+                android:gravity="top|start"
+                android:hint="@string/ui_terminal_tap_hint"
+                android:imeOptions="actionNone"
+                android:inputType="text|textNoSuggestions"
+                android:padding="10dp"
+                android:scrollbars="vertical"
+                android:textColor="@color/md_primary_dark"
+                android:textColorHint="@color/md_primary_dark"
+                android:textSize="12sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"

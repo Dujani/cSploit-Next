@@ -78,6 +78,13 @@ public class UpdateService extends IntentService
   public static final String DONE     = "UpdateService.action.DONE";
   public static final String UPDATE   = "UpdateService.data.UPDATE";
   public static final String MESSAGE  = "UpdateService.data.MESSAGE";
+  /** Progreso real 0-100 para la pantalla de Actualizaciones. */
+  public static final String PROGRESS = "UpdateService.action.PROGRESS";
+  public static final String PERCENT  = "UpdateService.data.PERCENT";
+  public static final String PHASE    = "UpdateService.data.PHASE";
+  /** Causa concreta en español (componente + motivo + reintento). */
+  public static final String MESSAGE_TEXT =
+          "UpdateService.data.MESSAGE_TEXT";
 
   // notification defines
   private static final int NOTIFICATION_ID = 1;
@@ -95,8 +102,29 @@ public class UpdateService extends IntentService
   private static final int CONNECT_TIMEOUT_MS = 15000;
   private static final int READ_TIMEOUT_MS = 60000;
   private static final long MAX_DOWNLOAD_BYTES = 1024L * 1024L * 1024L;        // 1 GiB
-  private static final int MAX_ARCHIVE_ENTRIES = 20000;
+  // Entradas reales del core firmado core-v2.0.0 (contadas sobre
+  // los assets publicados): msf 18.007, msf-gems-pure 18.166,
+  // msf-gems 4.443, ruby 1.674, libraries 477. El límite anterior
+  // (20.000) quedaba a un suspiro de rechazar msf/gemas en cuanto
+  // crecieran; 60.000 da margen sin abrir la puerta a una bomba
+  // de entradas, que además acotan los bytes descomprimidos y la
+  // ratio de compresión de abajo.
+  private static final int MAX_ARCHIVE_ENTRIES = 60000;
   private static final long MAX_EXTRACTED_BYTES = 2L * 1024L * 1024L * 1024L;   // 2 GiB
+  // Anti zip-bomb: lo descomprimido no puede pasar de 32 veces lo
+  // descargado (el core real va de 2,9x en gemas puras a ~3,6x en
+  // hydra), con un suelo para componentes pequeños.
+  private static final long MAX_COMPRESSION_RATIO = 32L;
+  private static final long MIN_EXTRACTED_ALLOWANCE =
+          256L * 1024L * 1024L;
+
+  /** Techo de bytes descomprimidos para un archivo dado. */
+  private static long extractedLimitFor(long compressedBytes) {
+    long byRatio = compressedBytes > 0
+            ? compressedBytes * MAX_COMPRESSION_RATIO : 0;
+    return Math.min(MAX_EXTRACTED_BYTES,
+            Math.max(MIN_EXTRACTED_ALLOWANCE, byRatio));
+  }
 
   /** Archivo de actualización rechazado por peligroso (Fase 1). */
   private static class UnsafeArchiveException extends IOException {
@@ -155,15 +183,60 @@ public class UpdateService extends IntentService
    * @param message an error message
    */
   private void sendError(int message) {
+    sendError(message, null);
+  }
+
+  /**
+   * Error con causa concreta en español: qué componente, por qué
+   * falló y que se puede reintentar. Nada de un genérico
+   * "File is corrupted" sin decir de qué archivo ni por qué.
+   */
+  private void sendError(int message, String detail) {
+    String component = mCurrentTask != null
+            ? UpdateFlow.componentIdOf(mCurrentTask) : null;
+    String text = detail != null ? detail : getString(message);
     if (mCurrentTask != null)
       UpdateHistory.record(System.getSettings(), "error",
-              UpdateFlow.componentIdOf(mCurrentTask) + " "
-                      + mCurrentTask.version + ": "
-                      + getString(message));
+              component + " " + mCurrentTask.version + ": " + text);
     Intent i = new Intent(ERROR);
     i.putExtra(MESSAGE, message);
+    i.putExtra(MESSAGE_TEXT, text);
+    if (mCurrentTask != null)
+      i.putExtra(UPDATE, mCurrentTask);
     // Fase 1: broadcast solo para esta app y solo para quien tenga el
     // permiso signature interno; nunca un broadcast implícito abierto.
+    i.setPackage(getPackageName());
+    sendBroadcast(i, INTERNAL_PERMISSION);
+  }
+
+  /** Nombre visible del componente en curso, para los errores. */
+  private String currentComponentLabel() {
+    if (mCurrentTask == null)
+      return "actualización";
+    String id = UpdateFlow.componentIdOf(mCurrentTask);
+    return (id != null ? id : mCurrentTask.name) + " "
+            + mCurrentTask.version;
+  }
+
+  private int mLastProgressSent = -1;
+  private String mLastPhaseSent = null;
+
+  /** Progreso real 0-100 (descarga/comprobación/instalación). */
+  private void sendProgress(int percent, String phase) {
+    if (percent < 0)
+      percent = 0;
+    if (percent > 100)
+      percent = 100;
+    if (percent == mLastProgressSent
+            && phase.equals(mLastPhaseSent))
+      return;
+    mLastProgressSent = percent;
+    mLastPhaseSent = phase;
+    Intent i = new Intent(PROGRESS);
+    i.putExtra(PERCENT, percent);
+    i.putExtra(PHASE, phase);
+    if (mCurrentTask != null)
+      i.putExtra(UPDATE, mCurrentTask);
     i.setPackage(getPackageName());
     sendBroadcast(i, INTERNAL_PERMISSION);
   }
@@ -233,23 +306,76 @@ public class UpdateService extends IntentService
   }
 
   /**
-   * Rechaza enlaces simbólicos y duros: en tar por su tipo de entrada y
-   * en zip por el modo Unix almacenado (0120000 = symlink). Extraerlos
-   * como archivos normales o seguirlos permitiría escribir fuera del
-   * directorio destino con entradas posteriores.
+   * Enlaces del tar: el core firmado los trae de verdad
+   * (libraries: 11 symlinks, p. ej. {@code lib/terminfo ->
+   * ../share/terminfo}, {@code include/mysql -> mariadb}), así
+   * que rechazarlos todos hacía imposible instalar ese
+   * componente. Se acepta un enlace solo si su destino es
+   * relativo y, normalizado desde el directorio de la entrada
+   * (symlink) o desde la raíz del archivo (hardlink), queda
+   * dentro del destino de extracción. Absolutos o que escapen
+   * se rechazan. En zip se sigue rechazando el symlink (ningún
+   * componente firmado va en zip).
+   *
+   * @param relativeName nombre de la entrada ya sin raíz (skipRoot)
    */
-  private static void validateEntryType(ArchiveEntry entry) throws UnsafeArchiveException {
+  private static void validateEntryType(ArchiveEntry entry,
+                                        String relativeName)
+          throws UnsafeArchiveException {
     if (entry instanceof TarArchiveEntry) {
       TarArchiveEntry tarEntry = (TarArchiveEntry) entry;
-      if (tarEntry.isSymbolicLink() || tarEntry.isLink())
-        throw new UnsafeArchiveException(
-                "archive contains a symbolic/hard link entry: '" + entry.getName() + "'");
+      if (tarEntry.isSymbolicLink() || tarEntry.isLink()) {
+        String target = tarEntry.getLinkName();
+        if (!isSafeLinkTarget(relativeName, target,
+                tarEntry.isLink()))
+          throw new UnsafeArchiveException(
+                  "enlace inseguro en el paquete: '"
+                          + entry.getName() + "' -> '" + target
+                          + "' (solo se aceptan destinos relativos "
+                          + "dentro del directorio de instalación)");
+      }
     } else if (entry instanceof ZipArchiveEntry) {
       int unixMode = ((ZipArchiveEntry) entry).getUnixMode();
       if ((unixMode & 0170000) == 0120000)
         throw new UnsafeArchiveException(
-                "archive contains a symbolic link entry: '" + entry.getName() + "'");
+                "enlace simbólico no aceptado en zip: '"
+                        + entry.getName() + "'");
     }
+  }
+
+  /** true si el destino del enlace queda dentro de la raíz. */
+  static boolean isSafeLinkTarget(String relativeName,
+                                  String target, boolean hardLink) {
+    if (target == null || target.length() == 0
+            || target.startsWith("/") || target.startsWith("\\")
+            || target.indexOf('\\') >= 0)
+      return false;
+    for (int i = 0; i < target.length(); i++) {
+      char c = target.charAt(i);
+      if (c < 0x20 || c == 0x7F)
+        return false;
+    }
+    java.util.ArrayDeque<String> stack =
+            new java.util.ArrayDeque<String>();
+    if (!hardLink && relativeName != null) {
+      // El symlink se resuelve desde su directorio padre.
+      String[] parent = relativeName.split("/");
+      for (int i = 0; i + 1 < parent.length; i++)
+        if (parent[i].length() > 0 && !parent[i].equals("."))
+          stack.addLast(parent[i]);
+    }
+    for (String segment : target.split("/")) {
+      if (segment.length() == 0 || segment.equals("."))
+        continue;
+      if (segment.equals("..")) {
+        if (stack.isEmpty())
+          return false;
+        stack.removeLast();
+      } else {
+        stack.addLast(segment);
+      }
+    }
+    return !stack.isEmpty();
   }
 
   /**
@@ -282,6 +408,94 @@ public class UpdateService extends IntentService
       throw new UnsafeArchiveException(
               "archive entry escapes destination directory: '" + relativeName + "'");
     return destination;
+  }
+
+  /**
+   * Borra un symlink preexistente en el propio destino (p. ej. de
+   * una versión anterior del componente) para sustituirlo sin
+   * seguirlo jamás. Los directorios padre deben ser reales: si
+   * alguno es un enlace, no se toca nada y la resolución
+   * posterior rechazará la entrada.
+   */
+  private static void deleteExistingLink(File canonicalOutputDir,
+                                         String relativeName)
+          throws IOException {
+    String[] segments = relativeName.split("/");
+    File current = canonicalOutputDir;
+    for (int i = 0; i + 1 < segments.length; i++) {
+      if (segments[i].length() == 0 || segments[i].equals("."))
+        continue;
+      current = new File(current, segments[i]);
+      if (!current.getCanonicalPath()
+              .equals(current.getAbsolutePath()))
+        return;
+    }
+    File destination = new File(canonicalOutputDir, relativeName);
+    if (isSymbolicLink(destination))
+      destination.delete();
+  }
+
+  /**
+   * Crea un enlace del tar ya validado: symlink tal cual (destino
+   * relativo dentro de la instalación) y hardlink como copia del
+   * archivo ya extraído dentro del destino.
+   */
+  private void extractLink(File canonicalOutputDir, String name,
+                           TarArchiveEntry entry)
+          throws IOException {
+    File destination = resolveEntryDestination(
+            canonicalOutputDir, name);
+    File parent = destination.getParentFile();
+    if (parent != null && !parent.exists() && !parent.mkdirs())
+      throw new IOException(
+              "no se pudo crear el directorio '" + parent + "'");
+    destination = resolveEntryDestination(canonicalOutputDir, name);
+    if (destination.isDirectory())
+      throw new UnsafeArchiveException(
+              "enlace sobre un directorio existente: '" + name + "'");
+    if (destination.exists() && !destination.delete())
+      throw new IOException(
+              "no se pudo sustituir '" + name + "'");
+    String target = entry.getLinkName();
+    if (entry.isSymbolicLink()) {
+      try {
+        android.system.Os.symlink(target,
+                destination.getAbsolutePath());
+      } catch (Exception e) {
+        throw new IOException("no se pudo crear el enlace '"
+                + name + "' -> '" + target + "': "
+                + e.getMessage());
+      }
+      return;
+    }
+    // Hardlink: copiar el contenido del destino ya extraído.
+    String sourceName = target.replaceFirst("^\\./", "");
+    if (mCurrentTask.skipRoot && sourceName.contains("/"))
+      sourceName = sourceName.substring(
+              sourceName.indexOf('/') + 1);
+    validateEntryName(sourceName);
+    File source = resolveEntryDestination(
+            canonicalOutputDir, sourceName);
+    if (!source.isFile())
+      throw new UnsafeArchiveException(
+              "enlace duro a un archivo aún no extraído: '"
+                      + name + "' -> '" + target + "'");
+    InputStream in = new FileInputStream(source);
+    try {
+      OutputStream out = new FileOutputStream(destination);
+      try {
+        byte[] buffer = new byte[8192];
+        int read;
+        while ((read = in.read(buffer)) != -1)
+          out.write(buffer, 0, read);
+      } finally {
+        out.close();
+      }
+    } finally {
+      in.close();
+    }
+    if (source.canExecute())
+      destination.setExecutable(true, false);
   }
 
   /**
@@ -570,6 +784,7 @@ public class UpdateService extends IntentService
       int read;
       buffer = new byte[8192];
       total = f.length();
+      long extractedLimit = extractedLimitFor(total);
       old_percentage = -1;
       rootDirectory = null;
 
@@ -581,7 +796,6 @@ public class UpdateService extends IntentService
                   "archive has more than " + MAX_ARCHIVE_ENTRIES + " entries");
 
         String name = entry.getName();
-        validateEntryType(entry);
         // "." / "./" es la entrada raíz habitual de tar: no es un destino.
         if(!name.equals(".") && !name.equals("./")) {
           validateEntryName(name);
@@ -610,11 +824,13 @@ public class UpdateService extends IntentService
             if(relativeName.length() > 0)
               validateEntryName(relativeName);
           }
+          // Enlaces solo con destino relativo dentro del destino.
+          validateEntryType(entry, relativeName);
         }
 
-        if(entry.getSize() > MAX_EXTRACTED_BYTES - extractedBytes)
+        if(entry.getSize() > extractedLimit - extractedBytes)
           throw new UnsafeArchiveException(
-                  "archive decompressed size exceeds " + MAX_EXTRACTED_BYTES + " bytes");
+                  "archive decompressed size exceeds " + extractedLimit + " bytes");
 
         // leer la entrada entera contando bytes reales, no el tamaño
         // declarado: un tamaño mentiroso no debe saltarse el límite.
@@ -622,12 +838,13 @@ public class UpdateService extends IntentService
           if (read == 0)
             continue;
           extractedBytes += read;
-          if(extractedBytes > MAX_EXTRACTED_BYTES)
+          if(extractedBytes > extractedLimit)
             throw new UnsafeArchiveException(
-                    "archive decompressed size exceeds " + MAX_EXTRACTED_BYTES + " bytes");
-          if(total > 0 && mBuilder!=null && mNotificationManager!=null) {
+                    "archive decompressed size exceeds " + extractedLimit + " bytes");
+          if(total > 0) {
             percentage = (short) (((double) counter.getBytesRead() / total) * 100);
-            if (percentage != old_percentage) {
+            sendProgress(percentage, "Comprobando");
+            if (percentage != old_percentage && mBuilder!=null && mNotificationManager!=null) {
               mBuilder.setProgress(100, percentage, false)
                       .setContentInfo(percentage + "%")
                       .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
@@ -641,7 +858,7 @@ public class UpdateService extends IntentService
       // archivo peligroso: se rechaza tal cual, no como "corrupto"
       throw e;
     } catch (IOException e) {
-      throw new KeyException("corrupted archive: "+e.getMessage());
+      throw new KeyException("el archivo descargado está dañado o incompleto ("+e.getMessage()+")");
     } finally {
       try {
         counter.close();
@@ -652,7 +869,7 @@ public class UpdateService extends IntentService
       throw new CancellationException("archive integrity check cancelled");
 
     if(mCurrentTask.skipRoot && rootDirectory == null)
-      throw new KeyException(String.format("archive '%s' is empty", mCurrentTask.path));
+      throw new KeyException("el paquete descargado está vacío");
   }
 
   /**
@@ -749,12 +966,45 @@ public class UpdateService extends IntentService
       UpdateManifest manifest =
               UpdateManifest.parseAndVerify(content.toByteArray());
       if (manifest == null)
-        throw new KeyException("update manifest signature verification failed");
-      if (!manifest.name.equals(mCurrentTask.name))
-        throw new KeyException("update manifest name mismatch");
-      if (mCurrentTask.version != null
+        throw new KeyException(
+                "la firma del manifiesto de '"
+                        + mCurrentTask.name + "' no verifica");
+      // El manifiesto firmado nombra el asset real
+      // (hydra-9.9.tar.xz), no un nombre genérico: comparar
+      // contra el nombre real de la URL. Antes se comparaba
+      // contra "hydra.tar.xz" y TODA instalación de componente
+      // caía aquí como "File is corrupted".
+      String assetName = Update.assetNameFor(mCurrentTask.url,
+              mCurrentTask.name);
+      if (!manifest.name.equals(assetName)
+              && !manifest.name.equals(mCurrentTask.name))
+        throw new KeyException(
+                "el manifiesto firmado es de '" + manifest.name
+                        + "' y se esperaba '" + assetName + "'");
+      // Si el manifiesto de release firmado ya fijó hash/tamaño,
+      // el manifiesto por asset debe coincidir con ellos; la
+      // versión puede venir con sufijo de empaquetado
+      // (6.5.14-ruby3.4.13) y no manda sobre el hash firmado.
+      if (mCurrentTask.expectedSha256 != null
+              && !mCurrentTask.expectedSha256
+                      .equalsIgnoreCase(manifest.sha256))
+        throw new KeyException(
+                "el SHA-256 firmado de '" + assetName
+                        + "' no coincide con el manifiesto de "
+                        + "la release");
+      if (mCurrentTask.expectedSize > 0
+              && manifest.size != mCurrentTask.expectedSize)
+        throw new KeyException(
+                "el tamaño firmado de '" + assetName
+                        + "' no coincide con el manifiesto de "
+                        + "la release");
+      if (mCurrentTask.expectedSha256 == null
+              && mCurrentTask.version != null
               && !manifest.version.equals(mCurrentTask.version))
-        throw new KeyException("update manifest version mismatch");
+        throw new KeyException(
+                "la versión firmada de '" + assetName + "' es "
+                        + manifest.version + " y se esperaba "
+                        + mCurrentTask.version);
 
       mCurrentTask.sha256 = manifest.sha256;
       Logger.info("update manifest verified for '" + manifest.name
@@ -926,6 +1176,7 @@ public class UpdateService extends IntentService
         if(total>0) {
           percentage = (short) (((double) downloaded / total) * 100);
 
+          sendProgress(percentage, "Descargando");
           if (percentage != previous_percentage) {
             mBuilder.setProgress(100, percentage, false)
                     .setContentInfo(percentage + "%")
@@ -948,9 +1199,9 @@ public class UpdateService extends IntentService
       // Fase 2: tamaño y SHA-256 deben coincidir con el manifiesto
       // firmado; si no, el archivo se borra en el finally.
       if (downloaded != manifest.size)
-        throw new KeyException("update size does not match signed manifest");
+        throw new KeyException("el tamaño descargado no coincide con el manifiesto firmado");
       if (!manifest.sha256.equals(digest2string(sha256.digest())))
-        throw new KeyException("wrong SHA-256 (signed manifest mismatch)");
+        throw new KeyException("el SHA-256 descargado no coincide con el manifiesto firmado");
       Logger.info("SHA-256 ok against signed manifest: '" + file.getName() + "'");
 
       if(mCurrentTask.archiver != null) {
@@ -1051,6 +1302,7 @@ public class UpdateService extends IntentService
 
       inFile = new File(mCurrentTask.path);
       total = inFile.length();
+      long extractedLimit = extractedLimitFor(total);
       counter = new CountingInputStream(new FileInputStream(inFile));
       is = openArchiveStream(counter);
       isTar = mCurrentTask.archiver.equals(archiveAlgorithm.tar);
@@ -1073,9 +1325,8 @@ public class UpdateService extends IntentService
         entryCount++;
         if (entryCount > MAX_ARCHIVE_ENTRIES)
           throw new UnsafeArchiveException(
-                  "archive has more than " + MAX_ARCHIVE_ENTRIES + " entries");
-
-        validateEntryType(entry);
+                  "el paquete tiene más de " + MAX_ARCHIVE_ENTRIES
+                          + " entradas");
 
         String rawName = entry.getName();
         // "." / "./" es la entrada raíz habitual de tar: no es un destino.
@@ -1098,10 +1349,21 @@ public class UpdateService extends IntentService
 
         // el nombre tras skipRoot también debe ser seguro por sí solo
         validateEntryName(name);
+        validateEntryType(entry, name);
 
+        // Un enlace anterior en el propio destino se sustituye,
+        // nunca se sigue (los padres sí deben ser reales).
+        deleteExistingLink(canonicalOutputDir, name);
         f = resolveEntryDestination(canonicalOutputDir, name);
 
         isElf = isScript = false;
+
+        if (isTar && (((TarArchiveEntry) entry).isSymbolicLink()
+                || ((TarArchiveEntry) entry).isLink())) {
+          extractLink(canonicalOutputDir, name,
+                  (TarArchiveEntry) entry);
+          continue;
+        }
 
         if (entry.isDirectory()) {
           if (f.exists()) {
@@ -1117,9 +1379,9 @@ public class UpdateService extends IntentService
           byte[] buffer = null;
           byte[] writeMe = null;
 
-          if (entry.getSize() > MAX_EXTRACTED_BYTES - extractedBytes)
+          if (entry.getSize() > extractedLimit - extractedBytes)
             throw new UnsafeArchiveException(
-                    "archive decompressed size exceeds " + MAX_EXTRACTED_BYTES + " bytes");
+                    "archive decompressed size exceeds " + extractedLimit + " bytes");
 
           // crear directorios padre que el archivo no traiga como entradas
           File parent = f.getParentFile();
@@ -1185,9 +1447,9 @@ public class UpdateService extends IntentService
 
           if(writeMe != null) {
             extractedBytes += writeMe.length;
-            if (extractedBytes > MAX_EXTRACTED_BYTES)
+            if (extractedBytes > extractedLimit)
               throw new UnsafeArchiveException(
-                      "archive decompressed size exceeds " + MAX_EXTRACTED_BYTES + " bytes");
+                      "archive decompressed size exceeds " + extractedLimit + " bytes");
             outputStream.write(writeMe);
           }
 
@@ -1199,9 +1461,9 @@ public class UpdateService extends IntentService
             if (read == 0)
               continue;
             extractedBytes += read;
-            if (extractedBytes > MAX_EXTRACTED_BYTES)
+            if (extractedBytes > extractedLimit)
               throw new UnsafeArchiveException(
-                      "archive decompressed size exceeds " + MAX_EXTRACTED_BYTES + " bytes");
+                      "archive decompressed size exceeds " + extractedLimit + " bytes");
             outputStream.write(copyBuffer, 0, read);
           }
           if (!mRunning)
@@ -1212,6 +1474,7 @@ public class UpdateService extends IntentService
 
           if (total > 0) {
             percentage = (short) (((double) counter.getBytesRead() / total) * 100);
+            sendProgress(percentage, "Instalando");
             if (percentage != old_percentage) {
               mBuilder.setProgress(100, percentage, false)
                       .setContentInfo(percentage + "%")
@@ -1379,9 +1642,12 @@ public class UpdateService extends IntentService
     }
 
     mRunning = true;
+    mLastProgressSent = -1;
+    mLastPhaseSent = null;
 
     try {
       setupNotification();
+      sendProgress(0, "Descargando");
 
       mCurrentTask.errorOccurred = true;
       if (mCurrentTask.url == null)
@@ -1411,18 +1677,47 @@ public class UpdateService extends IntentService
 
       mCurrentTask.errorOccurred = exitForError = false;
 
+      sendProgress(100, "Instalado");
       sendDone();
     } catch ( SecurityException e) {
-      sendError(R.string.bad_permissions);
+      sendError(R.string.bad_permissions,
+              "No se pudo instalar " + currentComponentLabel()
+                      + ": " + e.getMessage()
+                      + ". Pulsa Reintentar para volver a "
+                      + "descargarlo.");
       Logger.warning(e.getClass().getName() + ": " + e.getMessage());
     } catch (KeyException e) {
-      sendError(R.string.checksum_failed);
+      // Firma/hash/tamaño: causa exacta, no un genérico
+      // "File is corrupted".
+      sendError(R.string.checksum_failed,
+              "No se instaló " + currentComponentLabel()
+                      + " porque no pasó la verificación: "
+                      + e.getMessage()
+                      + ". Pulsa Reintentar para descargarlo "
+                      + "de nuevo.");
       Logger.warning(e.getClass().getName() + ": " + e.getMessage());
     } catch (CancellationException e) {
-      sendError(R.string.update_cancelled);
+      sendError(R.string.update_cancelled,
+              "Descarga de " + currentComponentLabel()
+                      + " cancelada. Pulsa Actualizar cuando "
+                      + "quieras reintentarlo.");
       Logger.warning(e.getClass().getName() + ": " + e.getMessage());
+    } catch (UnsafeArchiveException e) {
+      sendError(R.string.error_occured,
+              "No se instaló " + currentComponentLabel()
+                      + " porque el paquete no es seguro o no "
+                      + "cabe en los límites: " + e.getMessage()
+                      + ". Pulsa Reintentar; si se repite, el "
+                      + "paquete publicado hay que corregirlo.");
+      System.errorLogging(e);
     } catch (NoSuchAlgorithmException | RuntimeException | ChildManager.ChildDiedException | ChildManager.ChildNotStartedException | InterruptedException | IOException e) {
-      sendError(R.string.error_occured);
+      sendError(R.string.error_occured,
+              "No se pudo descargar o instalar "
+                      + currentComponentLabel() + ": "
+                      + (e.getMessage() != null ? e.getMessage()
+                              : e.getClass().getSimpleName())
+                      + ". Comprueba la conexión y pulsa "
+                      + "Reintentar.");
       System.errorLogging(e);
     } finally {
       if(exitForError) {

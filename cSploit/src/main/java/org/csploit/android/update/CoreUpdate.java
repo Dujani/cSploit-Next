@@ -12,7 +12,7 @@ public class CoreUpdate extends Update {
   public CoreUpdate(Context context, String url, String version) {
     this.url = url;
     this.version = version;
-    name = "core.tar.xz";
+    name = assetNameFor(url, "core.tar.xz");
     path = privateDownloadPath(context, name);
     manifestUrl = manifestUrlFor(url);
     archiver = Update.archiveAlgorithm.tar;

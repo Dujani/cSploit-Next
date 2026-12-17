@@ -23,7 +23,14 @@ public abstract class Update implements Serializable {
           // (lo rellena UpdateService tras verificar la firma Ed25519).
           // MD5/SHA-1 retirados: no autentican nada.
           sha256,
-          manifestUrl;
+          manifestUrl,
+          // SHA-256/tamaño según el manifiesto de release firmado
+          // ya verificado por UpdateChecker (null/0 si la fuente
+          // no los trae, p. ej. el camino heredado de GitHub).
+          // UpdateService los exige además del manifiesto por
+          // asset (<url>.manifest), también firmado.
+          expectedSha256;
+  public long expectedSize;
   public compressionAlgorithm
           compression;
   public archiveAlgorithm
@@ -46,7 +53,9 @@ public abstract class Update implements Serializable {
   public void reset() {
     synchronized (this) {
       url = name = sha256 = manifestUrl = version = path =
-              outputDir = executableOutputDir = changelog = null;
+              outputDir = executableOutputDir = changelog =
+              expectedSha256 = null;
+      expectedSize = 0;
       version = null;
       compression = null;
       archiver = null;
@@ -70,6 +79,26 @@ public abstract class Update implements Serializable {
   /** URL del manifiesto firmado hermano del asset (<url>.manifest). */
   protected static String manifestUrlFor(String url) {
     return url != null ? url + ".manifest" : null;
+  }
+
+  /**
+   * Nombre real del asset según su URL (p. ej.
+   * {@code hydra-9.9.tar.xz}). Es el {@code name=} que firma el
+   * manifiesto por asset; usar un nombre inventado
+   * ({@code hydra.tar.xz}) hacía que toda instalación de
+   * componente fallara como "File is corrupted" por no coincidir
+   * con el manifiesto firmado.
+   */
+  public static String assetNameFor(String url, String fallback) {
+    if (url == null)
+      return fallback;
+    String clean = url;
+    int query = clean.indexOf('?');
+    if (query >= 0)
+      clean = clean.substring(0, query);
+    int slash = clean.lastIndexOf('/');
+    String base = slash >= 0 ? clean.substring(slash + 1) : clean;
+    return base.length() > 0 ? base : fallback;
   }
 
   public boolean haveIntent() {

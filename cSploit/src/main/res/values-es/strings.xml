@@ -723,4 +723,18 @@
     <string name="ui_terminal_delete_msg">¿Eliminar %1$s y todos sus archivos?</string>
     <string name="ui_terminal_install_pending">Instalar paquetes pendientes</string>
     <string name="ui_terminal_pending_confirm">Cuando el gestor de paquetes termine sin errores en la consola, confirma para marcar los paquetes pendientes como instalados.</string>
+    <string name="ui_terminal_tap_hint">Toca aquí y escribe…</string>
+    <string name="ui_app_log">Registro</string>
+    <string name="ui_app_log_desc">Arranque, botones, comandos, resultados y errores</string>
+    <string name="ui_app_log_size">Tamaño del registro: %1$s (rota solo, secretos redactados)</string>
+    <string name="ui_app_log_refresh">Actualizar</string>
+    <string name="ui_app_log_share">Compartir</string>
+    <string name="ui_app_log_export">Exportar</string>
+    <string name="ui_app_log_clear">Borrar registro</string>
+    <string name="ui_app_log_clear_msg">¿Borrar todo el registro persistente? No se puede deshacer.</string>
+    <string name="ui_app_log_empty">El registro está vacío.</string>
+    <string name="ui_app_log_failed">No se pudo preparar el fichero del registro.</string>
+    <string name="ui_app_log_exported">Registro exportado.</string>
+    <string name="checksum_failed">La descarga no pasó la verificación de firma/hash y no se instaló. Pulsa Reintentar para descargarla de nuevo.</string>
+    <string name="no_core_found">Todavía no hay un core instalado en este dispositivo. ¿Quieres ir a Actualizaciones para descargarlo? Nada se descarga hasta que pulses Actualizar.</string>
 </resources>

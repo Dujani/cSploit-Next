@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -20,6 +21,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
+import org.csploit.android.core.AppLog;
 import org.csploit.android.core.ManagedReceiver;
 import org.csploit.android.gui.BottomNav;
 import org.csploit.android.core.System;
@@ -64,6 +66,18 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     private static final String[] PRIORITY_IDS = new String[]{
             "apk", "core", "nmap", "ruby", "msf", "data-cve"};
 
+    /**
+     * Tarjetas de datos que sin manifiesto firmado serían tarjetas
+     * muertas («aún no lo consume la app» / «sin manifiesto»): se
+     * ocultan hasta que una comprobación traiga un manifiesto
+     * firmado verificado, y entonces aparecen con su estado real.
+     */
+    private static final java.util.Set<String>
+            HIDDEN_UNTIL_SIGNED_MANIFEST =
+            new java.util.HashSet<String>(java.util.Arrays.asList(
+                    "data-rapid7", "data-routerpwn", "data-ettercap",
+                    "data-wifi-keygens"));
+
     private TextView mBannerTitle;
     private TextView mBannerSubtitle;
     private TextView mReviewButton;
@@ -82,6 +96,14 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
             new HashMap<String, Update>();
     private boolean mChecking;
     private boolean mInstalling;
+    // Componente que Dujani ya pidió actualizar pero cuyo Update
+    // aún no estaba en memoria (pantalla reabierta): al llegar la
+    // comprobación se descarga ese, sin exigir un segundo toque.
+    // Sin este toque previo nunca se descarga nada al abrir.
+    private String mInstallAfterCheckId;
+    private String mInstallingId;
+    private int mInstallPercent;
+    private String mInstallPhase;
     private boolean mHasResult;
     private final Set<String> mCompatibleIds = new HashSet<String>();
     private final Set<String> mIncompatibleIds = new HashSet<String>();
@@ -95,6 +117,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     private final UpdateReceiver mReceiver = new UpdateReceiver();
 
     private static class Holder {
+        View card;
         ComponentRegistry.Info info;
         String installed;
         ImageView icon;
@@ -104,6 +127,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         TextView chipText;
         TextView updateButton;
         TextView changesButton;
+        ProgressBar progress;
         TextView reason;
     }
 
@@ -137,6 +161,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         mReviewButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                AppLog.button("Actualizaciones: Revisar ahora");
                 startCheck();
             }
         });
@@ -144,10 +169,13 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
+                        AppLog.button(
+                                "Actualizaciones: Ver historial");
                         showHistory();
                     }
                 });
 
+        AppLog.navigation("Actualizaciones abierta");
         loadPersistedState();
         buildComponentCards();
         applyState();
@@ -204,6 +232,8 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     private void startCheck() {
         if (mChecking || mInstalling)
             return;
+        AppLog.log("ACTUALIZACIONES",
+                "Comprobación de actualizaciones iniciada");
         mChecking = true;
         refreshBanner();
         new UpdateChecker(this, true).start();
@@ -220,6 +250,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
             mFilter.addAction(UpdateChecker.UPDATE_INCOMPATIBLE);
             mFilter.addAction(UpdateService.DONE);
             mFilter.addAction(UpdateService.ERROR);
+            mFilter.addAction(UpdateService.PROGRESS);
         }
 
         @Override
@@ -234,12 +265,20 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                 return;
             if (UpdateChecker.UPDATE_CHECKING.equals(action)) {
                 mChecking = true;
+                AppLog.log("ACTUALIZACIONES", "Comprobando…");
             } else if (UpdateChecker.UPDATE_AVAILABLE.equals(action)) {
                 mChecking = false;
                 mInstalling = false;
                 // El comprobador persistió el resultado antes de
                 // anunciar: se lee de ahí (única fuente).
                 loadPersistedState();
+                AppLog.result("Actualizaciones: disponibles"
+                        + (mCompatibleSummary != null
+                                ? "\n" + mCompatibleSummary : "")
+                        + (mIncompatibleSummary != null
+                                ? "\n" + mIncompatibleSummary : "")
+                        + (mStatus != null
+                                ? "\n" + mStatus : ""));
                 Object extra = intent.getSerializableExtra(
                         UpdateService.UPDATE);
                 mPendingUpdate = extra instanceof Update
@@ -273,23 +312,78 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                     if (id != null)
                         mChangelogs.put(id, mPendingUpdate.changelog);
                 }
+                // Dujani ya pulsó Actualizar en esta tarjeta: con
+                // el Update ya en memoria se descarga ahora, sin
+                // exigirle un segundo toque. Sin ese toque previo
+                // (mInstallAfterCheckId == null) no se descarga
+                // nada al abrir/comprobar, solo se avisa.
+                if (mInstallAfterCheckId != null) {
+                    String wanted = mInstallAfterCheckId;
+                    mInstallAfterCheckId = null;
+                    Update pending = mPendingUpdates.get(wanted);
+                    ComponentRegistry.Info info =
+                            ComponentRegistry.get(wanted);
+                    if (pending != null && info != null) {
+                        applyState();
+                        refreshBanner();
+                        refreshComponents();
+                        startInstall(info, pending);
+                        return;
+                    }
+                    Toast.makeText(UpdatesSettingsActivity.this,
+                            "Ese componente ya no está disponible "
+                                    + "para actualizar.",
+                            Toast.LENGTH_LONG).show();
+                }
             } else if (UpdateChecker.UPDATE_INCOMPATIBLE.equals(action)
                     || UpdateChecker.UPDATE_NOT_AVAILABLE
                             .equals(action)) {
                 mChecking = false;
                 mPendingUpdate = null;
                 mPendingUpdates.clear();
+                if (mInstallAfterCheckId != null) {
+                    mInstallAfterCheckId = null;
+                    Toast.makeText(UpdatesSettingsActivity.this,
+                            mStatus != null ? mStatus
+                                    : "No hay una actualización "
+                                            + "compatible para ese "
+                                            + "componente.",
+                            Toast.LENGTH_LONG).show();
+                }
                 loadPersistedState();
+                AppLog.result("Actualizaciones: "
+                        + (UpdateChecker.UPDATE_INCOMPATIBLE
+                                .equals(action)
+                                ? "hay no compatibles" : "sin novedades")
+                        + (mIncompatibleSummary != null
+                                ? "\n" + mIncompatibleSummary : "")
+                        + (mStatus != null
+                                ? "\n" + mStatus : ""));
             } else if (UpdateService.DONE.equals(action)) {
                 // La activación (puntero + overlay + salud) ya la
                 // hizo UpdateService vía UpdateFlow antes de DONE.
                 // Se retira solo el instalado: el resto de
                 // compatibles sigue instalable desde su tarjeta.
                 mInstalling = false;
+                mInstallingId = null;
+                mInstallPercent = 100;
                 Object done = intent.getSerializableExtra(
                         UpdateService.UPDATE);
                 String doneId = done instanceof Update
                         ? componentIdOf((Update) done) : null;
+                if (doneId != null) {
+                    // Ya está instalado: fuera de compatibles y
+                    // del detalle "actual -> nueva"; la tarjeta
+                    // muestra la versión instalada real de disco.
+                    mCompatibleIds.remove(doneId);
+                    mDetailById.remove(doneId);
+                    Toast.makeText(UpdatesSettingsActivity.this,
+                            "Instalado: " + doneId + " "
+                                    + ((Update) done).version,
+                            Toast.LENGTH_LONG).show();
+                }
+                AppLog.result("Actualizaciones: instalado "
+                        + (doneId != null ? doneId : "componente"));
                 if (doneId != null)
                     mPendingUpdates.remove(doneId);
                 if (mPendingUpdate != null
@@ -298,11 +392,60 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                                 componentIdOf(mPendingUpdate)))
                     mPendingUpdate = null;
                 refreshInstalledVersions();
+            } else if (UpdateService.PROGRESS.equals(action)) {
+                Object current = intent.getSerializableExtra(
+                        UpdateService.UPDATE);
+                mInstalling = true;
+                mInstallingId = current instanceof Update
+                        ? componentIdOf((Update) current) : null;
+                mInstallPercent = intent.getIntExtra(
+                        UpdateService.PERCENT, 0);
+                mInstallPhase = intent.getStringExtra(
+                        UpdateService.PHASE);
+                refreshBanner();
+                refreshComponents();
+                return;
             } else if (UpdateService.ERROR.equals(action)) {
-                // Sin diálogo propio: el aviso de error es solo de
-                // MainFragment (un único manejo); el fallo queda en
-                // el historial persistente.
+                String detail = intent.getStringExtra(
+                        UpdateService.MESSAGE_TEXT);
+                AppLog.error("Actualizaciones: la instalación "
+                        + "falló: " + detail);
                 mInstalling = false;
+                mInstallingId = null;
+                Object failed = intent.getSerializableExtra(
+                        UpdateService.UPDATE);
+                final Update retry = failed instanceof Update
+                        ? (Update) failed : null;
+                if (!isFinishing()) {
+                    new AlertDialog.Builder(
+                            UpdatesSettingsActivity.this)
+                            .setTitle("No se pudo actualizar")
+                            .setMessage(detail != null ? detail
+                                    : getString(
+                                            R.string.error_occured))
+                            .setPositiveButton(
+                                    retry != null ? "Reintentar"
+                                            : "Aceptar",
+                                    retry != null
+                                            ? new android.content.DialogInterface.OnClickListener() {
+                                                @Override
+                                                public void onClick(
+                                                        android.content.DialogInterface dialog,
+                                                        int which) {
+                                                    String id =
+                                                            componentIdOf(retry);
+                                                    ComponentRegistry.Info info =
+                                                            ComponentRegistry.get(id);
+                                                    if (info != null)
+                                                        startInstall(info,
+                                                                retry);
+                                                }
+                                            } : null)
+                            .setNegativeButton(
+                                    retry != null ? "Cancelar" : null,
+                                    null)
+                            .show();
+                }
             } else {
                 return;
             }
@@ -340,6 +483,23 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         mReasonById.clear();
         parseSummary(mCompatibleSummary, true);
         parseSummary(mIncompatibleSummary, false);
+        // El resumen persistido puede ser anterior a una
+        // instalación: si la versión instalada real ya alcanza la
+        // ofrecida, no se sigue ofreciendo Actualizar.
+        Map<String, String> installedNow = readInstalledVersions();
+        java.util.Iterator<String> it =
+                mCompatibleIds.iterator();
+        while (it.hasNext()) {
+            String id = it.next();
+            String offered = offeredVersion(mDetailById.get(id));
+            String installed = installedNow.get(id);
+            if (offered != null && installed != null
+                    && org.csploit.android.update.VersionCompare
+                            .compare(installed, offered) >= 0) {
+                it.remove();
+                mDetailById.remove(id);
+            }
+        }
         // Camino heredado sin manifiesto: el Update recibido es la
         // única actualización compatible conocida.
         if (mPendingUpdate != null && mCompatibleSummary == null) {
@@ -404,7 +564,13 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         if (mBannerTitle == null)
             return;
         mBannerSubtitle.setText(lastCheckText());
-        if (mChecking)
+        if (mInstalling)
+            mBannerTitle.setText((mInstallPhase != null
+                    ? mInstallPhase : "Descargando")
+                    + (mInstallingId != null
+                            ? " " + mInstallingId : "")
+                    + "… " + mInstallPercent + "%");
+        else if (mChecking)
             mBannerTitle.setText(R.string.ui_checking);
         else if (!mCompatibleIds.isEmpty())
             mBannerTitle.setText(getString(
@@ -493,6 +659,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
             View card = inflater.inflate(R.layout.component_card_ui,
                     mComponentsContainer, false);
             final Holder holder = new Holder();
+            holder.card = card;
             holder.info = info;
             holder.installed = installed.get(info.id);
             holder.icon = (ImageView) card.findViewById(
@@ -510,6 +677,8 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                     R.id.usComponentChangesButton);
             holder.reason = (TextView) card.findViewById(
                     R.id.usComponentReason);
+            holder.progress = (ProgressBar) card.findViewById(
+                    R.id.usComponentProgress);
             ((TextView) card.findViewById(R.id.usComponentName))
                     .setText(ComponentNames.displayName(this, info));
             styleComponentIcon(holder);
@@ -570,8 +739,30 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         holder.icon.setColorFilter(null);
     }
 
+    /**
+     * true si la última comprobación trajo un manifiesto firmado
+     * verificado: clave configurada, resultado guardado y sin
+     * estado de «sin manifiesto» (UpdateChecker solo deja el
+     * estado a null en el camino firmado).
+     */
+    private boolean hasSignedManifest() {
+        return UpdateManifest.isPublicKeyConfigured()
+                && mHasResult && mStatus == null;
+    }
+
     private void refreshComponents() {
+        boolean signedManifest = hasSignedManifest();
         for (Holder holder : mHolderList) {
+            // Sin manifiesto firmado no hay tarjetas muertas de
+            // datos: Rapid7/RouterPwn/Ettercap/keygens aparecen
+            // cuando el manifiesto firmado las ofrezca de verdad.
+            boolean hidden = !signedManifest
+                    && HIDDEN_UNTIL_SIGNED_MANIFEST.contains(
+                            holder.info.id);
+            holder.card.setVisibility(hidden
+                    ? View.GONE : View.VISIBLE);
+            if (hidden)
+                continue;
             boolean compatible =
                     mCompatibleIds.contains(holder.info.id);
             boolean incompatible = !compatible
@@ -596,15 +787,29 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                 holder.chip.setVisibility(View.GONE);
             }
 
-            holder.updateButton.setVisibility(compatible
-                    ? View.VISIBLE : View.GONE);
+            boolean installingThis = mInstalling
+                    && holder.info.id.equals(mInstallingId);
+            holder.updateButton.setVisibility(
+                    compatible || installingThis
+                            ? View.VISIBLE : View.GONE);
             boolean updateEnabled = !mInstalling && !mChecking;
             holder.updateButton.setEnabled(updateEnabled);
             holder.updateButton.setAlpha(updateEnabled ? 1f : 0.5f);
+            if (installingThis) {
+                holder.updateButton.setText(
+                        (mInstallPhase != null ? mInstallPhase
+                                : "Descargando")
+                                + "… " + mInstallPercent + "%");
+                holder.progress.setVisibility(View.VISIBLE);
+                holder.progress.setProgress(mInstallPercent);
+            } else {
+                holder.updateButton.setText(R.string.ui_update);
+                holder.progress.setVisibility(View.GONE);
+            }
             ViewGroup.MarginLayoutParams params =
                     (ViewGroup.MarginLayoutParams) holder.changesButton
                             .getLayoutParams();
-            params.setMarginStart(compatible ? dp(10) : 0);
+            params.setMarginStart(compatible || installingThis ? dp(10) : 0);
             holder.changesButton.setLayoutParams(params);
 
             String reason = incompatible
@@ -649,10 +854,18 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     }
 
     private void onUpdateClicked(ComponentRegistry.Info info) {
+        AppLog.button("Actualizaciones: Actualizar "
+                + ComponentNames.displayName(this, info)
+                + " (" + info.id + ")");
         if (mInstalling || mChecking)
             return;
+        Update pending = mPendingUpdates.get(info.id);
+        // mStatus es el estado de la última comprobación sin
+        // manifiesto; si ya hay un Update firmado en memoria, un
+        // estado viejo no debe bloquear el botón (era una causa
+        // de "Actualizar no descarga nada").
         if (!UpdateManifest.isPublicKeyConfigured()
-                || mStatus != null) {
+                || (mStatus != null && pending == null)) {
             // Sin firma verificable no se promete instalación:
             // se dice exactamente qué falta.
             String message = getString(UpdateManifest
@@ -661,36 +874,54 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                     : R.string.ui_install_blocked_no_key);
             if (mStatus != null)
                 message = message + "\n\n" + mStatus;
+            AppLog.result("Actualizaciones: instalación de "
+                    + info.id + " bloqueada sin manifiesto firmado");
             showDialog(getString(R.string.ui_install_blocked_title),
                     message);
             return;
         }
-        Update pending = mPendingUpdates.get(info.id);
         if (pending != null) {
-            // Único camino de instalación (para RPC, historial y
-            // activación con overlay/salud en UpdateService).
-            // Cada tarjeta instala su componente, no solo el
-            // primero de la cola.
-            UpdateFlow.startDownload(this, pending);
-            mInstalling = true;
-            Toast.makeText(this,
-                    getString(R.string.ui_update) + ": "
-                            + ComponentNames.displayName(this, info),
-                    Toast.LENGTH_SHORT).show();
-            refreshBanner();
-            refreshComponents();
+            startInstall(info, pending);
         } else {
             // Compatible según el resumen persistido, pero sin
             // Update en esta sesión (p. ej. tras reabrir la
-            // pantalla): se relanza forzado y se indica, sin
-            // simular nada.
-            Toast.makeText(this, R.string.ui_checking,
+            // pantalla): se comprueba y, al llegar el resultado,
+            // se descarga este componente porque Dujani ya lo
+            // pidió. Antes solo se comprobaba y el botón parecía
+            // no descargar nada.
+            mInstallAfterCheckId = info.id;
+            Toast.makeText(this,
+                    "Comprobando y descargando "
+                            + ComponentNames.displayName(this, info)
+                            + "…",
                     Toast.LENGTH_SHORT).show();
             startCheck();
         }
     }
 
+    /** Descarga e instala de verdad, con progreso 0-100. */
+    private void startInstall(ComponentRegistry.Info info,
+                              Update pending) {
+        AppLog.log("ACTUALIZACIONES", "Descargando e "
+                + "instalando " + info.id + " " + pending.version);
+        mInstalling = true;
+        mInstallingId = info.id;
+        mInstallPercent = 0;
+        mInstallPhase = "Descargando";
+        UpdateFlow.startDownload(this, pending);
+        Toast.makeText(this,
+                "Descargando "
+                        + ComponentNames.displayName(this, info)
+                        + " " + pending.version + "…",
+                Toast.LENGTH_SHORT).show();
+        refreshBanner();
+        refreshComponents();
+    }
+
     private void onChangesClicked(Holder holder) {
+        AppLog.button("Actualizaciones: Cambios de "
+                + ComponentNames.displayName(this, holder.info)
+                + " (" + holder.info.id + ")");
         StringBuilder message = new StringBuilder(versionText(holder));
         String detail = mDetailById.get(holder.info.id);
         message.append("\n\n").append(detail != null ? detail

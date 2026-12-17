@@ -38,9 +38,13 @@ public class Logger
 
   public static void warning( String message ){
     log( Log.WARN, message );
+    // Avisos y errores también al registro persistente
+    // (AppLog redacta secretos y no usa Logger: sin recursión).
+    AppLog.log("AVISO", message);
   }
 
   public static void error( String message ){
     log( Log.ERROR, message );
+    AppLog.error(message);
   }
 }

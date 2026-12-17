@@ -469,7 +469,7 @@
     <string name="msfrpc_disconnected">MSF RPC disconnected</string>
     <string name="no_opened_sessions">there is no opened sessions for this target</string>
     <string name="delete">Delete</string>
-    <string name="checksum_failed">File is corrupted</string>
+    <string name="checksum_failed">La descarga no pasó la verificación de firma/hash y no se instaló. Pulsa Reintentar para descargarla de nuevo.</string>
     <string name="extraction_failed">Extraction failed</string>
     <string name="extracting">Extracting&#8230;</string>
     <string name="click_here_to_upgrade">Click here to upgrade</string>
@@ -497,7 +497,7 @@
     <string name="cannot_download_core">cannot download the core for your device</string>
     <string name="unable_to_start_updateservice">unable to start update service</string>
     <string name="no_core_no_connectivity">core is not installed, a network connection is needed for first initialization</string>
-    <string name="no_core_found">cannot find a core for this device</string>
+    <string name="no_core_found">Todavía no hay un core instalado en este dispositivo. ¿Quieres ir a Actualizaciones para descargarlo? Nada se descarga hasta que pulses Actualizar.</string>
     <string name="mandatory_update">this update is required</string>
     <string name="new_core_found">Core version %s is available, do you want to upgrade ?</string>
     <string name="pref_updates">Updates</string>
@@ -915,4 +915,16 @@
     <string name="ui_terminal_delete_msg">Delete %1$s and all its files?</string>
     <string name="ui_terminal_install_pending">Install pending packages</string>
     <string name="ui_terminal_pending_confirm">When the package manager finishes without errors in the console, confirm to mark the pending packages as installed.</string>
+    <string name="ui_terminal_tap_hint">Tap here and write…</string>
+    <string name="ui_app_log">Log</string>
+    <string name="ui_app_log_desc">Startup, buttons, commands, results and errors</string>
+    <string name="ui_app_log_size">Log size: %1$s (rotates automatically, secrets redacted)</string>
+    <string name="ui_app_log_refresh">Refresh</string>
+    <string name="ui_app_log_share">Share</string>
+    <string name="ui_app_log_export">Export</string>
+    <string name="ui_app_log_clear">Delete log</string>
+    <string name="ui_app_log_clear_msg">Delete the whole persistent log? This cannot be undone.</string>
+    <string name="ui_app_log_empty">The log is empty.</string>
+    <string name="ui_app_log_failed">Could not prepare the log file.</string>
+    <string name="ui_app_log_exported">Log exported.</string>
 </resources>

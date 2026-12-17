@@ -150,5 +150,44 @@ public final class UpdateFlow {
     UpdateHistory.record(System.getSettings(), "activado",
             update.componentId + " " + update.version
                     + " aplicado en " + info.overlayTarget);
+    writeCoreVersionFile(filesDir);
+  }
+
+  /**
+   * Con el daemon aplicado por componentes, deja también
+   * {@code filesDir/VERSION} (versión del daemon): es el archivo
+   * que el camino heredado mira para saber si hay core, y la
+   * release por componentes no trae un paquete "core" que lo
+   * escriba. Sin daemon no se inventa ninguna versión.
+   */
+  static void writeCoreVersionFile(File filesDir) {
+    try {
+      if (!new File(filesDir, "cSploitd").isFile())
+        return;
+      String version = ComponentOverlay.appliedVersion(
+              filesDir, "daemon");
+      if (version == null)
+        version = new ComponentInstaller(
+                new File(filesDir, "components"))
+                .currentVersion("daemon");
+      if (version == null)
+        return;
+      File tmp = new File(filesDir, "VERSION.tmp");
+      java.io.FileOutputStream out =
+              new java.io.FileOutputStream(tmp);
+      try {
+        out.write((version + "\n").getBytes("UTF-8"));
+      } finally {
+        out.close();
+      }
+      File target = new File(filesDir, "VERSION");
+      if (!tmp.renameTo(target)) {
+        target.delete();
+        tmp.renameTo(target);
+      }
+    } catch (IOException e) {
+      Logger.warning("No se pudo escribir filesDir/VERSION: "
+              + e.getMessage());
+    }
   }
 }

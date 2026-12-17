@@ -29,7 +29,8 @@ public class ApkUpdate extends Update {
     this.url = url;
     this.version = version;
     this.mContext = context;
-    name = String.format("cSploit-%s.apk", version);
+    name = assetNameFor(url,
+            String.format("cSploit-%s.apk", version));
     path = privateDownloadPath(context, name);
     manifestUrl = manifestUrlFor(url);
     prompt = String.format(context.getString(R.string.new_apk_found), version);
