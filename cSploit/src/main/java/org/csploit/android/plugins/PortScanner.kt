@@ -341,33 +341,33 @@ open class PortScanner : Plugin(
                         else network.getNetworkRepresentation()
                     val connected = network != null &&
                         network.getLocalAddress() != null
-                        mTargetName.setText(
-                            if (ssid == null || ssid.isEmpty())
-                                "Mi red local" else ssid
-                        )
-                        mTargetIp.setText(
-                            if (cidr == null || cidr.isEmpty())
-                                host else cidr
-                        )
-                        mHeaderSubtitle.setText(
-                            "Mi red local" +
-                                (if (cidr == null || cidr.isEmpty())
-                                    "" else " • " + cidr)
-                        )
-                        mOnlineChip.setText(
-                            if (connected)
-                                "Conectado" else "Sin conexión"
-                        )
-                        mMode.setText(
-                            "Objetivo del descubrimiento: " + name +
-                                " (" + host + ") · " + modeLabel() +
-                                ". La lista reúne los servicios activos ya " +
-                                "conocidos en la red local."
-                        )
+                    mTargetName.setText(
+                        if (ssid == null || ssid.isEmpty())
+                            "Mi red local" else ssid
+                    )
+                    mTargetIp.setText(
+                        if (cidr == null || cidr.isEmpty())
+                            host else cidr
+                    )
+                    mHeaderSubtitle.setText(
+                        "Mi red local" +
+                            (if (cidr == null || cidr.isEmpty())
+                                "" else " • " + cidr)
+                    )
+                    mOnlineChip.setText(
+                        if (connected)
+                            "Conectado" else "Sin conexión"
+                    )
+                    mMode.setText(
+                        "Objetivo del descubrimiento: " + name +
+                            " (" + host + ") · " + modeLabel() +
+                            ". La lista reúne los servicios activos ya " +
+                            "conocidos en la red local."
+                    )
                 } else {
-                        mTargetName.setText(name)
-                        mTargetIp.setText(host)
-                        mHeaderSubtitle.setText(name + " • " + host)
+                    mTargetName.setText(name)
+                    mTargetIp.setText(host)
+                    mHeaderSubtitle.setText(name + " • " + host)
                     if (mOnlineChip != null) {
                         var open = 0
                         for (row in mPortList)
@@ -378,7 +378,7 @@ open class PortScanner : Plugin(
                             else "● Sin confirmar"
                         )
                     }
-                        mMode.setText("Modo: " + modeLabel())
+                    mMode.setText("Modo: " + modeLabel())
                     run {
                         var open = 0
                         for (row in mPortList)
