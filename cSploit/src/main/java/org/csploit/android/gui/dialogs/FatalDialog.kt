@@ -26,10 +26,11 @@ class FatalDialog(
 
         // Compose puro en ambos casos; el HTML se muestra como
         // texto (seleccionable), sin enlaces pulsables.
-        val shown = if (!html) message
-        else Html.fromHtml(message!!).toString()
         setView(DialogMessages.composeView(activity) {
-            DialogMessages.MessageText(shown)
+            DialogMessages.MessageText(
+                if (!html) message
+                else Html.fromHtml(message!!).toString()
+            )
         })
 
         setCancelable(false)
