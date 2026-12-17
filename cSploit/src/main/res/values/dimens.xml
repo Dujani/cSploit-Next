@@ -1,19 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="ui_screen_padding">16dp</dimen>
-    <dimen name="ui_card_radius">18dp</dimen>
-    <dimen name="ui_card_padding">14dp</dimen>
-    <dimen name="ui_card_gap">10dp</dimen>
-    <dimen name="ui_icon_container">52dp</dimen>
-    <dimen name="ui_icon_container_large">64dp</dimen>
-    <dimen name="ui_button_height">44dp</dimen>
+    <!-- Escala unica compacta de toda la interfaz: mismos iconos,
+         letra, descripciones, botones y cuadros en cada pantalla. -->
+    <dimen name="ui_screen_padding">14dp</dimen>
+    <dimen name="ui_card_radius">16dp</dimen>
+    <dimen name="ui_card_padding">12dp</dimen>
+    <dimen name="ui_card_gap">8dp</dimen>
+    <!-- Icono de fila/tarjeta (contenedor) y su glifo interior -->
+    <dimen name="ui_icon_container">40dp</dimen>
+    <dimen name="ui_icon_container_large">48dp</dimen>
+    <dimen name="ui_icon_button">36dp</dimen>
+    <dimen name="ui_icon_size">22dp</dimen>
+    <dimen name="ui_icon_small">16dp</dimen>
+    <dimen name="ui_icon_padding">9dp</dimen>
+    <dimen name="ui_button_height">42dp</dimen>
+    <dimen name="ui_input_height">48dp</dimen>
     <dimen name="ui_button_radius">12dp</dimen>
-    <dimen name="ui_chip_height">32dp</dimen>
-    <dimen name="ui_search_height">52dp</dimen>
-    <dimen name="ui_bottom_nav_height">68dp</dimen>
-    <dimen name="ui_center_button">58dp</dimen>
-    <dimen name="ui_title_size">17sp</dimen>
-    <dimen name="ui_section_size">17sp</dimen>
+    <dimen name="ui_chip_height">30dp</dimen>
+    <dimen name="ui_search_height">44dp</dimen>
+    <dimen name="ui_row_min_height">60dp</dimen>
+    <dimen name="ui_bottom_nav_height">52dp</dimen>
+    <dimen name="ui_center_button">52dp</dimen>
+    <!-- Letra unica: pantalla / cabecera / titulo / boton / descripcion / pequena / etiqueta -->
+    <dimen name="ui_screen_title_size">24sp</dimen>
+    <dimen name="ui_header_size">18sp</dimen>
+    <dimen name="ui_title_size">16sp</dimen>
+    <dimen name="ui_section_size">16sp</dimen>
+    <dimen name="ui_button_size">14sp</dimen>
     <dimen name="ui_body_size">13sp</dimen>
     <dimen name="ui_small_size">12sp</dimen>
+    <dimen name="ui_label_size">11sp</dimen>
 </resources>

@@ -32,7 +32,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/ui_saved_reports"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="28sp"
+                android:textSize="@dimen/ui_screen_title_size"
                 android:textStyle="bold" />
 
             <TextView

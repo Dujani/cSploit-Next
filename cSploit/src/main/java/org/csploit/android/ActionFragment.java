@@ -678,7 +678,7 @@ public class ActionFragment extends Fragment {
             icon.setColorFilter(null);
             icon.setPadding(dp(2), dp(2), dp(2), dp(2));
             icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            row.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
+            row.addView(icon, new LinearLayout.LayoutParams(dp(40), dp(40)));
 
             LinearLayout texts = new LinearLayout(getActivity());
             texts.setOrientation(LinearLayout.VERTICAL);
@@ -694,7 +694,7 @@ public class ActionFragment extends Fragment {
                 title.append(" · ").append(port.getService().trim());
             TextView titleView = new TextView(getActivity());
             titleView.setText(title.toString());
-            titleView.setTextSize(15);
+            titleView.setTextSize(14);
             titleView.setTypeface(Typeface.DEFAULT_BOLD);
             titleView.setTextColor(resolveAttrColor(R.attr.colorOnSurface,
                     R.color.md_on_surface_dark));
@@ -1424,7 +1424,7 @@ public class ActionFragment extends Fragment {
         System.setCurrentPlugin(plugin);
         if (plugin.hasLayoutToShow()) {
             Toast.makeText(activity,
-                    getString(R.string.selected) + titleText,
+                    getString(R.string.selected).trim() + " " + titleText,
                     Toast.LENGTH_SHORT).show();
             Intent intent = new Intent(activity, plugin.getClass());
             if (autoStartScan)

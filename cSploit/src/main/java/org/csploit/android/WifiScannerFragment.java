@@ -370,11 +370,14 @@ public class WifiScannerFragment extends ListFragment
         }
         // Tarjeta de red actual siempre refrescada al volver a la pantalla.
         updateCurrentNetworkCard();
+        // Cache real al volver: redes cercanas visibles ya, sin
+        // esperar a un escaneo nuevo ni quedarse con datos viejos.
+        showCachedScanResults();
         refreshEmptyState();
         // Si se resolvió el bloqueo (permiso/WiFi/ubicación) fuera de la app
-        // y aún no hay resultados, escanear al volver.
-        if(mBlockedCause != EMPTY_NONE && currentBlocker() == EMPTY_NONE
-                && !mScanning && (mAdapter == null || !mAdapter.hasResults())) {
+        // o aun no hay resultados, escanear al volver.
+        if(currentBlocker() == EMPTY_NONE && !mScanning
+                && (mAdapter == null || !mAdapter.hasResults())) {
             mBlockedCause = EMPTY_NONE;
             startWifiScan();
         }
@@ -416,8 +419,12 @@ public class WifiScannerFragment extends ListFragment
         }
         if(mRedScanStopButton != null) {
             boolean canStop = running || radar.isUserScanActive();
-            mRedScanStopButton.setEnabled(canStop);
-            mRedScanStopButton.setAlpha(canStop ? 1f : 0.4f);
+            // Siempre accionable: Detener si corre, Escanear si no
+            // (antes quedaba deshabilitado y el apartado parecia muerto).
+            mRedScanStopButton.setEnabled(true);
+            mRedScanStopButton.setAlpha(1f);
+            mRedScanStopButton.setText(canStop
+                    ? R.string.ui_stop_scan : R.string.ui_scan);
         }
     }
 
@@ -546,7 +553,7 @@ public class WifiScannerFragment extends ListFragment
         final Runnable scanAction = new Runnable() {
             @Override
             public void run() {
-                startWifiScan();
+                startWifiScan(true);
                 Intent intent = new Intent(getActivity(),
                         MainActivity.class);
                 intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -567,7 +574,7 @@ public class WifiScannerFragment extends ListFragment
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View view) {
-                            startWifiScan();
+                            startWifiScan(true);
                         }
                     });
         View bellButton = v.findViewById(
@@ -602,7 +609,7 @@ public class WifiScannerFragment extends ListFragment
             refreshButton.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
-                    startWifiScan();
+                    startWifiScan(true);
                 }
             });
 
@@ -616,7 +623,13 @@ public class WifiScannerFragment extends ListFragment
                     new View.OnClickListener() {
                         @Override
                         public void onClick(View view) {
-                            stopDiscoveryFromRed();
+                            NetworkRadar radar =
+                                    Services.getNetworkRadar();
+                            if(radar.isRunning()
+                                    || radar.isUserScanActive())
+                                stopDiscoveryFromRed();
+                            else
+                                scanAction.run();
                         }
                     });
         updateDiscoveryPanel();
@@ -969,15 +982,14 @@ public class WifiScannerFragment extends ListFragment
             if(result.timestamp > newest)
                 newest = result.timestamp;
         }
-        if(!results.isEmpty()) {
-            mAdapter.reset();
-            for(ScanResult result : results)
-                mAdapter.addResult(result);
-            mAdapter.notifyDataSetChanged();
-            updateCurrentNetworkCard();
-            updateFoundCount();
-            updateFilterChips();
-        }
+        mAdapter.reset();
+        for(ScanResult result : results)
+            mAdapter.addResult(result);
+        mAdapter.notifyDataSetChanged();
+        updateCurrentNetworkCard();
+        updateFoundCount();
+        updateFilterChips();
+        refreshEmptyState();
         return newest;
     }
 
@@ -1154,6 +1166,10 @@ public class WifiScannerFragment extends ListFragment
      * automatico espaciado sin bloquear la pantalla.
      */
     private void startWifiScan() {
+        startWifiScan(false);
+    }
+
+    private void startWifiScan(boolean userInitiated) {
         if(mWifiManager == null || getActivity() == null)
             return;
         if(mScanning) {
@@ -1165,7 +1181,7 @@ public class WifiScannerFragment extends ListFragment
                 mScanAttempt = 0;
                 if(currentBlocker() != EMPTY_NONE) {
                     finishScanUi();
-                    startWifiScan();
+                    startWifiScan(userInitiated);
                 } else {
                     attemptWifiScan(mScanGeneration);
                 }
@@ -1193,6 +1209,10 @@ public class WifiScannerFragment extends ListFragment
                                     ? getString(R.string.wifi_off_title)
                                     : getString(R.string.wifi_location_off_title));
                 refreshEmptyState();
+                // Toque del usuario con bloqueo: abrir directamente
+                // el permiso/panel que lo resuelve, no solo avisar.
+                if(userInitiated)
+                    onEmptyAction();
                 return;
             }
         }
@@ -1270,7 +1290,12 @@ public class WifiScannerFragment extends ListFragment
                 bssid = info.getBSSID();
                 frequency = info.getFrequency();
                 rssi = info.getRssi();
-                connected = ssid != null && info.getNetworkId() != -1;
+                connected = ssid != null && (info.getNetworkId() != -1
+                        || info.getSupplicantState()
+                                == SupplicantState.COMPLETED
+                        || (bssid != null && !bssid.isEmpty()
+                                && !"02:00:00:00:00:00".equals(bssid)
+                                && rssi != 0 && rssi != -127));
             }
         } catch(Exception e) {
             System.errorLogging(e);
@@ -1834,9 +1859,14 @@ public class WifiScannerFragment extends ListFragment
         }
 
         public void addResult(ScanResult result){
-            for(ScanResult res : mResults){
-                if(res.BSSID != null && res.BSSID.equals(result.BSSID))
+            for(int i = 0; i < mResults.size(); i++){
+                ScanResult res = mResults.get(i);
+                if(res.BSSID != null && res.BSSID.equals(result.BSSID)) {
+                    if(result.level > res.level)
+                        mResults.set(i, result);
+                    applyFilter();
                     return;
+                }
             }
 
             mResults.add(result);
@@ -1844,14 +1874,15 @@ public class WifiScannerFragment extends ListFragment
             Collections.sort(mResults, new Comparator<ScanResult>(){
                 @Override
                 public int compare(ScanResult lhs, ScanResult rhs){
-                    if(lhs.level > rhs.level)
-                        return -1;
-
-                    else if(rhs.level > lhs.level)
-                        return 1;
-
-                    else
-                        return 0;
+                    boolean lhsCurrent = isCurrentNetwork(lhs);
+                    boolean rhsCurrent = isCurrentNetwork(rhs);
+                    if(lhsCurrent != rhsCurrent)
+                        return lhsCurrent ? -1 : 1;
+                    if(lhs.level != rhs.level)
+                        return rhs.level - lhs.level;
+                    String a = lhs.SSID == null ? "" : lhs.SSID;
+                    String b = rhs.SSID == null ? "" : rhs.SSID;
+                    return a.compareToIgnoreCase(b);
                 }
             });
 

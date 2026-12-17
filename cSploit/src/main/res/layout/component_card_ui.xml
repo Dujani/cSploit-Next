@@ -20,8 +20,8 @@
 
         <ImageView
             android:id="@+id/usComponentIcon"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="@dimen/ui_icon_container"
+            android:layout_height="@dimen/ui_icon_container"
             android:contentDescription="@null"
             android:padding="2dp"
             app:srcCompat="@drawable/ic_csploit_logo" />
@@ -40,7 +40,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="15sp"
+                android:textSize="@dimen/ui_button_size"
                 android:textStyle="bold" />
 
             <TextView
@@ -68,8 +68,8 @@
 
             <ImageView
                 android:id="@+id/usComponentChipIcon"
-                android:layout_width="12dp"
-                android:layout_height="12dp"
+                android:layout_width="@dimen/ui_icon_small"
+                android:layout_height="@dimen/ui_icon_small"
                 android:contentDescription="@null"
                 app:srcCompat="@drawable/ic_hex_check" />
 
@@ -93,7 +93,7 @@
         <TextView
             android:id="@+id/usComponentUpdateButton"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="@dimen/ui_button_height"
             android:layout_weight="1"
             android:background="@drawable/bg_button_primary_ui"
             android:clickable="true"
@@ -106,13 +106,13 @@
             android:text="@string/ui_update"
             android:textAllCaps="false"
             android:textColor="@color/md_on_primary_dark"
-            android:textSize="14sp"
+            android:textSize="@dimen/ui_button_size"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/usComponentChangesButton"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="@dimen/ui_button_height"
             android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:background="@drawable/bg_button_outline_ui"
@@ -123,7 +123,7 @@
             android:text="@string/ui_view_changes"
             android:textAllCaps="false"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="14sp" />
+            android:textSize="@dimen/ui_button_size" />
     </LinearLayout>
 
     <ProgressBar

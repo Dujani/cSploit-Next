@@ -22,8 +22,8 @@
 
         <ImageView
             android:id="@+id/terminalBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="@dimen/ui_icon_container"
+            android:layout_height="@dimen/ui_icon_container"
             android:clickable="true"
             android:contentDescription="@string/ui_close"
             android:focusable="true"
@@ -32,8 +32,8 @@
             app:srcCompat="@drawable/ic_hex_back" />
 
         <ImageView
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="@dimen/ui_icon_button"
+            android:layout_height="@dimen/ui_icon_button"
             android:layout_marginStart="14dp"
             android:contentDescription="@null"
             android:importantForAccessibility="no"
@@ -53,7 +53,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/ui_terminal_title"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="20sp"
+                android:textSize="@dimen/ui_header_size"
                 android:textStyle="bold" />
 
             <TextView
@@ -62,7 +62,7 @@
                 android:layout_marginTop="2dp"
                 android:text="@string/ui_terminal_subtitle"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="13sp" />
+                android:textSize="@dimen/ui_body_size" />
         </LinearLayout>
     </LinearLayout>
 
@@ -74,7 +74,7 @@
         android:fontFamily="sans-serif-medium"
         android:text="@string/ui_terminal_shell_type"
         android:textColor="?attr/colorOnSurface"
-        android:textSize="15sp"
+        android:textSize="@dimen/ui_button_size"
         android:textStyle="bold" />
 
     <Spinner
@@ -89,7 +89,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="12sp" />
+        android:textSize="@dimen/ui_small_size" />
 
     <TextView
         android:id="@+id/terminalStatus"
@@ -97,7 +97,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="12sp" />
+        android:textSize="@dimen/ui_small_size" />
 
     <!-- Consola interactiva a altura completa disponible:
          scroll vertical propio, líneas ajustadas al ancho. -->
@@ -118,45 +118,86 @@
         android:scrollbars="vertical"
         android:textColor="@color/md_primary_dark"
         android:textColorHint="@color/md_primary_dark"
-        android:textSize="12sp" />
+        android:textSize="@dimen/ui_small_size" />
 
+    <!-- Botones en 2x2: el texto no se parte en dos lineas -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:orientation="horizontal">
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
 
         <Button
             android:id="@+id/terminalStop"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="@dimen/ui_button_height"
             android:layout_weight="1"
             android:enabled="false"
-            android:text="@string/ui_terminal_stop" />
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="@string/ui_terminal_stop"
+            android:textAllCaps="false"
+            android:textSize="@dimen/ui_button_size" />
 
         <Button
             android:id="@+id/terminalClear"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_height="@dimen/ui_button_height"
             android:layout_weight="1"
-            android:text="@string/ui_terminal_clear" />
+            android:layout_marginStart="8dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="@string/ui_terminal_clear"
+            android:textAllCaps="false"
+            android:textSize="@dimen/ui_button_size" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
 
         <Button
             android:id="@+id/terminalPkgUpdate"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_height="@dimen/ui_button_height"
             android:layout_weight="1"
-            android:text="@string/ui_terminal_pkg_update" />
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="@string/ui_terminal_pkg_update"
+            android:textAllCaps="false"
+            android:textSize="@dimen/ui_button_size" />
 
         <Button
             android:id="@+id/terminalPkgInstall"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_height="@dimen/ui_button_height"
             android:layout_weight="1"
-            android:text="@string/ui_terminal_pkg_install" />
+            android:layout_marginStart="8dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="@string/ui_terminal_pkg_install"
+            android:textAllCaps="false"
+            android:textSize="@dimen/ui_button_size" />
+        </LinearLayout>
     </LinearLayout>
 
     <TextView
@@ -166,7 +207,7 @@
         android:fontFamily="sans-serif-medium"
         android:text="@string/ui_terminal_tools_distros"
         android:textColor="?attr/colorOnSurface"
-        android:textSize="15sp"
+        android:textSize="@dimen/ui_button_size"
         android:textStyle="bold" />
 
     <ScrollView
@@ -188,7 +229,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/ui_terminal_installed"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="16sp"
+                android:textSize="@dimen/ui_title_size"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -205,7 +246,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/ui_terminal_tools"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="16sp"
+                android:textSize="@dimen/ui_title_size"
                 android:textStyle="bold" />
 
             <Spinner
@@ -220,12 +261,12 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="13sp" />
+                android:textSize="@dimen/ui_body_size" />
 
             <Button
                 android:id="@+id/terminalRunTool"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="@dimen/ui_button_height"
                 android:layout_marginTop="8dp"
                 android:text="@string/ui_terminal_run_tool" />
 
@@ -237,7 +278,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/ui_terminal_distros"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="16sp"
+                android:textSize="@dimen/ui_title_size"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -262,13 +303,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="13sp"
+                android:textSize="@dimen/ui_body_size"
                 android:visibility="gone" />
 
             <Button
                 android:id="@+id/terminalCancelInstall"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="@dimen/ui_button_height"
                 android:layout_marginTop="6dp"
                 android:text="@string/ui_terminal_cancel_install"
                 android:visibility="gone" />

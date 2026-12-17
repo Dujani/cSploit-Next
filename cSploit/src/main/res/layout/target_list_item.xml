@@ -15,7 +15,7 @@
         android:background="@drawable/bg_card_ui"
         android:foreground="@drawable/list_selector"
         android:gravity="center_vertical"
-        android:minHeight="82dp"
+        android:minHeight="64dp"
         android:orientation="horizontal"
         android:padding="@dimen/ui_card_padding">
 
@@ -51,7 +51,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="16sp"
+                    android:textSize="@dimen/ui_title_size"
                     android:textStyle="bold" />
 
                 <TextView
@@ -66,7 +66,7 @@
                     android:paddingBottom="3dp"
                     android:text="@string/ui_online"
                     android:textColor="@color/md_primary_dark"
-                    android:textSize="11sp" />
+                    android:textSize="@dimen/ui_label_size" />
             </LinearLayout>
 
             <TextView
@@ -77,7 +77,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="?attr/colorSecondary"
-                android:textSize="13sp" />
+                android:textSize="@dimen/ui_body_size" />
 
             <TextView
                 android:id="@+id/itemDescription"
@@ -87,7 +87,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="12sp" />
+                android:textSize="@dimen/ui_small_size" />
         </LinearLayout>
 
         <LinearLayout
@@ -97,8 +97,8 @@
             android:orientation="vertical">
 
             <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="@dimen/ui_icon_size"
+                android:layout_height="@dimen/ui_icon_size"
                 android:layout_gravity="end"
                 android:contentDescription="@null"
                 android:importantForAccessibility="no"
@@ -116,7 +116,7 @@
                 android:paddingEnd="8dp"
                 android:paddingBottom="3dp"
                 android:textColor="?attr/colorSecondary"
-                android:textSize="11sp"
+                android:textSize="@dimen/ui_label_size"
                 android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>

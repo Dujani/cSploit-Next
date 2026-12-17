@@ -39,7 +39,7 @@
         android:letterSpacing="0.04"
         android:textAllCaps="true"
         android:textColor="?attr/colorOnSurface"
-        android:textSize="15sp"
+        android:textSize="@dimen/ui_button_size"
         android:textStyle="bold" />
 
 </RelativeLayout>

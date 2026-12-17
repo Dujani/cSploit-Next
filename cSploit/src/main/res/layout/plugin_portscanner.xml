@@ -67,7 +67,7 @@
     <ImageButton
         android:id="@+id/scanToggleButton"
         android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/ui_input_height"
         android:layout_gravity="end"
         android:layout_marginTop="8dp"
         android:background="@android:color/transparent"

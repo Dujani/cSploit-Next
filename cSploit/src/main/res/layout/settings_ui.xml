@@ -39,7 +39,6 @@
                     android:contentDescription="@string/app_name"
                     android:scaleType="fitStart"
                     app:srcCompat="@drawable/ic_csploit_lockup" />
-
             </LinearLayout>
 
             <!-- Cabecera: campana, titulo grande y subtitulo, engranaje tenue -->
@@ -59,15 +58,15 @@
 
                 <ImageView
                     android:id="@+id/btnNotificationsHeader"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="@dimen/ui_icon_container"
+                    android:layout_height="@dimen/ui_icon_container"
                     android:layout_gravity="top|end"
                     android:background="@drawable/bg_card_ui"
                     android:clickable="true"
                     android:contentDescription="@string/ui_notifications"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackgroundBorderless"
-                    android:padding="11dp"
+                    android:padding="@dimen/ui_icon_padding"
                     app:srcCompat="@drawable/ic_ui_bell" />
 
                 <LinearLayout
@@ -83,7 +82,7 @@
                         android:fontFamily="sans-serif-medium"
                         android:text="@string/ui_settings_short"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="28sp"
+                        android:textSize="@dimen/ui_screen_title_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -114,7 +113,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:minHeight="68dp"
+                    android:minHeight="@dimen/ui_row_min_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/ui_card_padding"
                     android:paddingTop="12dp"
@@ -122,11 +121,11 @@
                     android:paddingBottom="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="@dimen/ui_icon_container"
+                        android:layout_height="@dimen/ui_icon_container"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
+                        android:padding="@dimen/ui_icon_padding"
                         android:background="@drawable/bg_device_green_ui"
                         app:srcCompat="@drawable/ic_ui_moon" />
 
@@ -143,7 +142,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/ui_theme"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp" />
+                            android:textSize="@dimen/ui_title_size" />
 
                         <TextView
                             android:id="@+id/txtThemeValue"
@@ -160,6 +159,8 @@
                         android:switchTextOn=""
                         android:switchTextOff=""
                         app:showText="false"
+                        app:thumbTint="@color/switch_thumb_tint"
+                        app:trackTint="@color/switch_track_tint"
                         android:id="@+id/switchDarkTheme"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -183,7 +184,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:minHeight="68dp"
+                    android:minHeight="@dimen/ui_row_min_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/ui_card_padding"
                     android:paddingTop="12dp"
@@ -191,11 +192,11 @@
                     android:paddingBottom="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="@dimen/ui_icon_container"
+                        android:layout_height="@dimen/ui_icon_container"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
+                        android:padding="@dimen/ui_icon_padding"
                         android:background="@drawable/bg_device_blue_ui"
                         app:srcCompat="@drawable/ic_ui_bell" />
 
@@ -212,7 +213,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/ui_notifications"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp" />
+                            android:textSize="@dimen/ui_title_size" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -230,6 +231,8 @@
                         android:switchTextOn=""
                         android:switchTextOff=""
                         app:showText="false"
+                        app:thumbTint="@color/switch_thumb_tint"
+                        app:trackTint="@color/switch_track_tint"
                         android:id="@+id/switchNotifications"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -255,7 +258,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:minHeight="68dp"
+                    android:minHeight="@dimen/ui_row_min_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/ui_card_padding"
                     android:paddingTop="12dp"
@@ -263,11 +266,11 @@
                     android:paddingBottom="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="@dimen/ui_icon_container"
+                        android:layout_height="@dimen/ui_icon_container"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
+                        android:padding="@dimen/ui_icon_padding"
                         android:background="@drawable/bg_device_green_ui"
                         app:srcCompat="@drawable/ic_ui_refresh" />
 
@@ -284,7 +287,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/ui_auto_scan"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp" />
+                            android:textSize="@dimen/ui_title_size" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -300,6 +303,8 @@
                         android:switchTextOn=""
                         android:switchTextOff=""
                         app:showText="false"
+                        app:thumbTint="@color/switch_thumb_tint"
+                        app:trackTint="@color/switch_track_tint"
                         android:id="@+id/switchAutoScan"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -323,7 +328,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:minHeight="68dp"
+                    android:minHeight="@dimen/ui_row_min_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/ui_card_padding"
                     android:paddingTop="12dp"
@@ -331,11 +336,11 @@
                     android:paddingBottom="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="@dimen/ui_icon_container"
+                        android:layout_height="@dimen/ui_icon_container"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
+                        android:padding="@dimen/ui_icon_padding"
                         android:background="@drawable/bg_device_blue_ui"
                         app:srcCompat="@drawable/ic_ui_save" />
 
@@ -352,7 +357,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/ui_save_results"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp" />
+                            android:textSize="@dimen/ui_title_size" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -378,12 +383,13 @@
                         android:switchTextOn=""
                         android:switchTextOff=""
                         app:showText="false"
+                        app:thumbTint="@color/switch_thumb_tint"
+                        app:trackTint="@color/switch_track_tint"
                         android:id="@+id/switchSaveResults"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:contentDescription="@string/ui_save_results"
-                        android:minWidth="52dp"
                         android:visibility="visible" />
                 </LinearLayout>
 
@@ -403,7 +409,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:minHeight="68dp"
+                    android:minHeight="@dimen/ui_row_min_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/ui_card_padding"
                     android:paddingTop="12dp"
@@ -411,11 +417,11 @@
                     android:paddingBottom="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="@dimen/ui_icon_container"
+                        android:layout_height="@dimen/ui_icon_container"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
+                        android:padding="@dimen/ui_icon_padding"
                         android:background="@drawable/bg_device_purple_ui"
                         app:srcCompat="@drawable/ic_ui_shield" />
 
@@ -432,7 +438,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/ui_safe_mode"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp" />
+                            android:textSize="@dimen/ui_title_size" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -458,12 +464,13 @@
                         android:switchTextOn=""
                         android:switchTextOff=""
                         app:showText="false"
+                        app:thumbTint="@color/switch_thumb_tint"
+                        app:trackTint="@color/switch_track_tint"
                         android:id="@+id/switchSafeMode"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:contentDescription="@string/ui_safe_mode"
-                        android:minWidth="52dp"
                         android:visibility="visible" />
                 </LinearLayout>
 
@@ -480,7 +487,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
-                    android:minHeight="68dp"
+                    android:minHeight="@dimen/ui_row_min_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/ui_card_padding"
                     android:paddingTop="12dp"
@@ -488,8 +495,8 @@
                     android:paddingBottom="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="@dimen/ui_icon_container"
+                        android:layout_height="@dimen/ui_icon_container"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
                         android:padding="2dp"
@@ -508,7 +515,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/ui_shizuku"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp" />
+                            android:textSize="@dimen/ui_title_size" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -548,7 +555,7 @@
                     <Button
                         android:id="@+id/btnShizukuAction"
                         android:layout_width="wrap_content"
-                        android:layout_height="40dp"
+                        android:layout_height="@dimen/ui_button_height"
                         android:layout_marginStart="10dp"
                         android:background="@drawable/bg_button_primary_ui"
                         android:minWidth="0dp"
@@ -573,7 +580,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
-                    android:minHeight="68dp"
+                    android:minHeight="@dimen/ui_row_min_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/ui_card_padding"
                     android:paddingTop="12dp"
@@ -581,8 +588,8 @@
                     android:paddingBottom="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="@dimen/ui_icon_container"
+                        android:layout_height="@dimen/ui_icon_container"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
                         android:padding="2dp"
@@ -601,7 +608,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/ui_root"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp" />
+                            android:textSize="@dimen/ui_title_size" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -629,7 +636,7 @@
                     <Button
                         android:id="@+id/btnRootAction"
                         android:layout_width="wrap_content"
-                        android:layout_height="40dp"
+                        android:layout_height="@dimen/ui_button_height"
                         android:layout_marginStart="10dp"
                         android:background="@drawable/bg_button_primary_ui"
                         android:minWidth="0dp"
@@ -710,7 +717,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:minHeight="68dp"
+                    android:minHeight="@dimen/ui_row_min_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/ui_card_padding"
                     android:paddingTop="12dp"
@@ -718,8 +725,8 @@
                     android:paddingBottom="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="@dimen/ui_icon_container"
+                        android:layout_height="@dimen/ui_icon_container"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
                         android:padding="11dp"
@@ -738,7 +745,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/ui_updates"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp" />
+                            android:textSize="@dimen/ui_title_size" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -750,8 +757,8 @@
                     </LinearLayout>
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="@dimen/ui_icon_size"
+                        android:layout_height="@dimen/ui_icon_size"
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
@@ -774,7 +781,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:minHeight="68dp"
+                    android:minHeight="@dimen/ui_row_min_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/ui_card_padding"
                     android:paddingTop="12dp"
@@ -782,11 +789,11 @@
                     android:paddingBottom="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="@dimen/ui_icon_container"
+                        android:layout_height="@dimen/ui_icon_container"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
+                        android:padding="@dimen/ui_icon_padding"
                         android:background="@drawable/bg_device_orange_ui"
                         app:srcCompat="@drawable/ic_ui_globe" />
 
@@ -803,7 +810,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/ui_language"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp" />
+                            android:textSize="@dimen/ui_title_size" />
 
                         <!-- Idioma real del dispositivo, puesto en Java. -->
                         <TextView
@@ -816,8 +823,8 @@
                     </LinearLayout>
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="@dimen/ui_icon_size"
+                        android:layout_height="@dimen/ui_icon_size"
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
@@ -840,7 +847,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:minHeight="68dp"
+                    android:minHeight="@dimen/ui_row_min_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/ui_card_padding"
                     android:paddingTop="12dp"
@@ -848,8 +855,8 @@
                     android:paddingBottom="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="@dimen/ui_icon_container"
+                        android:layout_height="@dimen/ui_icon_container"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
                         android:padding="11dp"
@@ -868,7 +875,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/ui_saved_reports"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp" />
+                            android:textSize="@dimen/ui_title_size" />
 
                         <TextView
                             android:id="@+id/txtSavedReportsValue"
@@ -881,8 +888,8 @@
                     </LinearLayout>
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="@dimen/ui_icon_size"
+                        android:layout_height="@dimen/ui_icon_size"
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
@@ -905,7 +912,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:minHeight="68dp"
+                    android:minHeight="@dimen/ui_row_min_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/ui_card_padding"
                     android:paddingTop="12dp"
@@ -913,11 +920,11 @@
                     android:paddingBottom="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="@dimen/ui_icon_container"
+                        android:layout_height="@dimen/ui_icon_container"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
+                        android:padding="@dimen/ui_icon_padding"
                         android:background="@drawable/bg_device_purple_ui"
                         app:srcCompat="@drawable/ic_ui_terminal" />
 
@@ -934,7 +941,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/ui_app_log"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp" />
+                            android:textSize="@dimen/ui_title_size" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -946,8 +953,8 @@
                     </LinearLayout>
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="@dimen/ui_icon_size"
+                        android:layout_height="@dimen/ui_icon_size"
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
@@ -970,7 +977,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:minHeight="68dp"
+                    android:minHeight="@dimen/ui_row_min_height"
                     android:orientation="horizontal"
                     android:paddingStart="@dimen/ui_card_padding"
                     android:paddingTop="12dp"
@@ -978,11 +985,11 @@
                     android:paddingBottom="12dp">
 
                     <ImageView
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="@dimen/ui_icon_container"
+                        android:layout_height="@dimen/ui_icon_container"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        android:padding="11dp"
+                        android:padding="@dimen/ui_icon_padding"
                         android:background="@drawable/bg_device_blue_ui"
                         app:srcCompat="@drawable/ic_ui_info" />
 
@@ -999,7 +1006,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:text="@string/ui_about_csploit"
                             android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp" />
+                            android:textSize="@dimen/ui_title_size" />
 
                         <!-- Version real, puesta en Java con ui_version_real. -->
                         <TextView
@@ -1012,8 +1019,8 @@
                     </LinearLayout>
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="@dimen/ui_icon_size"
+                        android:layout_height="@dimen/ui_icon_size"
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
@@ -1032,8 +1039,8 @@
                 android:padding="@dimen/ui_card_padding">
 
                 <ImageView
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
+                    android:layout_width="@dimen/ui_icon_container"
+                    android:layout_height="@dimen/ui_icon_container"
                     android:contentDescription="@string/app_name"
                     android:padding="2dp"
                     app:srcCompat="@drawable/ic_csploit_logo" />
@@ -1091,7 +1098,7 @@
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
-                android:minHeight="68dp"
+                android:minHeight="@dimen/ui_row_min_height"
                 android:orientation="horizontal"
                 android:paddingStart="@dimen/ui_card_padding"
                 android:paddingTop="12dp"
@@ -1099,8 +1106,8 @@
                 android:paddingBottom="12dp">
 
                 <ImageView
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    android:layout_width="@dimen/ui_icon_container"
+                    android:layout_height="@dimen/ui_icon_container"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
                     android:padding="2dp"
@@ -1114,11 +1121,11 @@
                     android:fontFamily="sans-serif-medium"
                     android:text="@string/ui_all_settings"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="16sp" />
+                    android:textSize="@dimen/ui_title_size" />
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="@dimen/ui_icon_size"
+                    android:layout_height="@dimen/ui_icon_size"
                     android:layout_marginStart="8dp"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"

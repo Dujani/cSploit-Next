@@ -22,7 +22,7 @@
     <ProgressBar
         android:id="@+id/traceActivity"
         android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/ui_input_height"
         android:background="@android:color/transparent"
         android:padding="2dp"
         android:scaleType="centerInside"
@@ -33,7 +33,7 @@
         android:contentDescription="@string/ui_scan"
         android:id="@+id/traceToggleButton"
         android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/ui_input_height"
         android:background="@android:color/transparent"
         android:padding="2dp"
         android:scaleType="centerInside"

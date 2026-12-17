@@ -37,8 +37,8 @@
                 android:padding="@dimen/ui_card_padding">
 
                 <ImageView
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    android:layout_width="@dimen/ui_icon_container"
+                    android:layout_height="@dimen/ui_icon_container"
                     android:contentDescription="@null"
                     android:padding="2dp"
                     app:srcCompat="@drawable/ic_hex_download" />
@@ -56,7 +56,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/ui_no_manifest"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="15sp"
+                        android:textSize="@dimen/ui_button_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -71,7 +71,7 @@
                 <TextView
                     android:id="@+id/usReviewButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="38dp"
+                    android:layout_height="@dimen/ui_button_height"
                     android:layout_marginStart="10dp"
                     android:background="@drawable/bg_button_outline_ui"
                     android:clickable="true"
@@ -83,7 +83,7 @@
                     android:text="@string/ui_review"
                     android:textAllCaps="false"
                     android:textColor="@color/md_secondary_dark"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/ui_button_size"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -118,7 +118,7 @@
                     android:paddingBottom="4dp"
                     android:text="@string/ui_view_history"
                     android:textColor="?attr/colorSecondary"
-                    android:textSize="13sp" />
+                    android:textSize="@dimen/ui_body_size" />
             </LinearLayout>
 
             <LinearLayout

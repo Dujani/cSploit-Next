@@ -10,7 +10,7 @@
     <ProgressBar
         android:id="@+id/inspectActivity"
         android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/ui_input_height"
         android:background="@android:color/transparent"
         android:padding="2dp"
         android:scaleType="centerInside"
@@ -22,7 +22,7 @@
     <TextView
         android:id="@+id/deviceTypeLabel"
         android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/ui_input_height"
         android:background="@android:color/transparent"
         android:padding="2dp"
         android:scaleType="centerInside"
@@ -35,7 +35,7 @@
     <TextView
         android:id="@+id/textView2"
         android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/ui_input_height"
         android:background="@android:color/transparent"
         android:padding="2dp"
         android:scaleType="centerInside"
@@ -50,7 +50,7 @@
     <TextView
         android:id="@+id/textView3"
         android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/ui_input_height"
         android:background="@android:color/transparent"
         android:padding="2dp"
         android:scaleType="centerInside"
@@ -128,7 +128,7 @@
     <TextView
         android:id="@+id/textView1"
         android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/ui_input_height"
         android:background="@android:color/transparent"
         android:padding="2dp"
         android:scaleType="centerInside"
@@ -152,7 +152,7 @@
     <TextView
         android:id="@+id/deviceName"
         android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/ui_input_height"
         android:background="@android:color/transparent"
         android:padding="2dp"
         android:scaleType="centerInside"
@@ -171,7 +171,7 @@
         android:contentDescription="@string/ui_scan"
         android:id="@+id/inspectToggleButton"
         android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/ui_input_height"
         android:background="@android:color/transparent"
         android:padding="2dp"
         android:scaleType="centerInside"

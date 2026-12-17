@@ -29,14 +29,14 @@
             android:textAppearance="?android:attr/textAppearanceMedium"
             android:textColor="@color/md_primary_dark"
             android:textIsSelectable="true"
-            android:textSize="14sp"
+            android:textSize="@dimen/ui_button_size"
             android:typeface="monospace" />
     </ScrollView>
 
     <EditText
         android:id="@+id/input"
         android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/ui_input_height"
         android:background="@android:color/transparent"
         android:padding="2dp"
         android:scaleType="centerInside"
@@ -61,14 +61,14 @@
         android:inputType="textNoSuggestions"
         android:longClickable="true"
         android:textAppearance="?android:attr/textAppearanceMedium"
-        android:textSize="14sp"
+        android:textSize="@dimen/ui_button_size"
         android:typeface="monospace" />
 
     <ImageButton
         android:contentDescription="@string/ui_scan"
         android:id="@+id/myFAB"
         android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/ui_input_height"
         android:background="@android:color/transparent"
         android:padding="2dp"
         android:scaleType="centerInside"
