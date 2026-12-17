@@ -124,7 +124,7 @@
                 android:ems="10"
                 android:gravity="left|top"
                 android:fontFamily="monospace"
-                android:textSize="14sp"
+                android:textSize="@dimen/ui_button_size"
                 android:inputType="text"/>
 
         <EditText
@@ -136,7 +136,7 @@
                 android:ems="10"
                 android:gravity="left|top"
                 android:fontFamily="monospace"
-                android:textSize="14sp"
+                android:textSize="@dimen/ui_button_size"
                 android:inputType="text"/>
 
     </LinearLayout>

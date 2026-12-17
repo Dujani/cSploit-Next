@@ -337,7 +337,7 @@ public class TerminalActivity extends AppCompatActivity {
             TextView title = new TextView(this);
             title.setText(entry.label() + " · "
                     + entry.distro.family.manager);
-            title.setTextSize(15);
+            title.setTextSize(14);
             row.addView(title);
             TextView detail = new TextView(this);
             long usage = distroManager.diskUsageBytes(entry.rootfsDir);
@@ -537,7 +537,7 @@ public class TerminalActivity extends AppCompatActivity {
                         .append(distro.baseDownloadMb)
                         .append(" MiB de descarga base");
             title.setText(titleText.toString());
-            title.setTextSize(15);
+            title.setTextSize(14);
             row.addView(title);
             TextView detail = new TextView(this);
             StringBuilder text = new StringBuilder();

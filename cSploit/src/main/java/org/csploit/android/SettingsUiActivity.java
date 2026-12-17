@@ -771,19 +771,22 @@ public class SettingsUiActivity extends AppCompatActivity {
                 new int[]{android.R.attr.state_checked},
                 new int[]{}
         };
-        // Pista apagada bien visible sobre la tarjeta (antes se
-        // confundía con el fondo y el interruptor parecía no estar).
-        int trackUnchecked = ContextCompat.getColor(this, isDark
-                ? R.color.md_on_surface_variant_dark
-                : R.color.md_outline_light);
+        // Pulgar siempre visible: oscuro sobre la pista verde
+        // encendida y blanco sobre la pista gris oscura apagada
+        // (blanco sobre verde claro / gris claro se perdia, y en
+        // Guardar resultados y Modo seguro no se veia el pulgar).
+        int trackUnchecked = isDark ? 0xFF3D545C
+                : ContextCompat.getColor(this,
+                        R.color.md_on_surface_variant_light);
         materialSwitch.setTrackTintList(new ColorStateList(states, new int[]{
                 ContextCompat.getColor(this, R.color.md_primary_dark),
                 trackUnchecked
         }));
         materialSwitch.setThumbTintList(new ColorStateList(states, new int[]{
-                Color.WHITE,
+                ContextCompat.getColor(this, R.color.md_on_primary_dark),
                 Color.WHITE
         }));
+        materialSwitch.setVisibility(android.view.View.VISIBLE);
     }
 
     private void openNotificationSettings() {

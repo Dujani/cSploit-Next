@@ -28,8 +28,8 @@
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="@dimen/ui_icon_container"
+                android:layout_height="@dimen/ui_icon_container"
                 android:background="@android:color/transparent"
                 android:contentDescription="@string/app_name"
                 android:padding="2dp"
@@ -52,7 +52,7 @@
                         android:layout_height="wrap_content"
                         android:text="c"
                         android:textColor="#35FF0A"
-                        android:textSize="20sp"
+                        android:textSize="@dimen/ui_header_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -61,7 +61,7 @@
                         android:layout_height="wrap_content"
                         android:text="Sploit"
                         android:textColor="@color/md_secondary_dark"
-                        android:textSize="20sp"
+                        android:textSize="@dimen/ui_header_size"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -70,13 +70,13 @@
                     android:layout_height="wrap_content"
                     android:text="@string/ui_local_network"
                     android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="12sp" />
+                    android:textSize="@dimen/ui_small_size" />
             </LinearLayout>
 
             <ImageView
                 android:id="@+id/headerAddButton"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="@dimen/ui_icon_container"
+                android:layout_height="@dimen/ui_icon_container"
                 android:background="@drawable/bg_card_ui"
                 android:clickable="true"
                 android:contentDescription="@string/menu_add"
@@ -87,8 +87,8 @@
 
             <ImageView
                 android:id="@+id/headerOverflowButton"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="@dimen/ui_icon_container"
+                android:layout_height="@dimen/ui_icon_container"
                 android:layout_marginStart="8dp"
                 android:background="@drawable/bg_card_ui"
                 android:clickable="true"
@@ -110,8 +110,8 @@
             android:paddingEnd="8dp">
 
             <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="@dimen/ui_icon_size"
+                android:layout_height="@dimen/ui_icon_size"
                 android:contentDescription="@string/ui_search_hint"
                 app:srcCompat="@drawable/ic_hex_search" />
 
@@ -128,18 +128,18 @@
                 android:maxLines="1"
                 android:textColor="?attr/colorOnSurface"
                 android:textColorHint="?attr/colorOnSurfaceVariant"
-                android:textSize="14sp" />
+                android:textSize="@dimen/ui_button_size" />
 
             <ImageView
                 android:id="@+id/searchFilter"
                 android:clickable="true"
                 android:focusable="true"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="@dimen/ui_icon_container"
+                android:layout_height="@dimen/ui_icon_container"
                 android:background="@drawable/bg_chip_ui"
                 android:contentDescription="@string/iface_dialog_title"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:padding="9dp"
+                android:padding="@dimen/ui_icon_padding"
                 app:srcCompat="@drawable/ic_hex_filter" />
         </LinearLayout>
 
@@ -180,7 +180,7 @@
                         android:maxLines="1"
                         android:text="@string/ui_my_local_network"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="16sp"
+                        android:textSize="@dimen/ui_title_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -192,7 +192,7 @@
                         android:maxLines="1"
                         android:text="@string/ui_unknown"
                         android:textColor="?attr/colorSecondary"
-                        android:textSize="13sp" />
+                        android:textSize="@dimen/ui_body_size" />
                 </LinearLayout>
 
                 <TextView
@@ -207,7 +207,7 @@
                     android:paddingBottom="4dp"
                     android:text="@string/ui_connected"
                     android:textColor="@color/md_primary_dark"
-                    android:textSize="12sp" />
+                    android:textSize="@dimen/ui_small_size" />
             </LinearLayout>
 
             <View
@@ -236,7 +236,7 @@
                         android:layout_height="wrap_content"
                         android:text="0"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="17sp"
+                        android:textSize="@dimen/ui_title_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -245,7 +245,7 @@
                         android:layout_marginTop="2dp"
                         android:text="@string/ui_devices"
                         android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="12sp" />
+                        android:textSize="@dimen/ui_small_size" />
                 </LinearLayout>
 
                 <View
@@ -268,7 +268,7 @@
                         android:maxLines="1"
                         android:text="@string/ui_unknown"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="15sp"
+                        android:textSize="@dimen/ui_button_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -277,7 +277,7 @@
                         android:layout_marginTop="2dp"
                         android:text="@string/ui_gateway"
                         android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="12sp" />
+                        android:textSize="@dimen/ui_small_size" />
                 </LinearLayout>
 
                 <View
@@ -298,7 +298,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/ui_unknown"
                         android:textColor="?attr/colorSecondary"
-                        android:textSize="17sp"
+                        android:textSize="@dimen/ui_title_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -307,7 +307,7 @@
                         android:layout_marginTop="2dp"
                         android:text="@string/ui_mask"
                         android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="12sp" />
+                        android:textSize="@dimen/ui_small_size" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -340,7 +340,7 @@
                     android:paddingEnd="14dp"
                     android:text="@string/ui_all"
                     android:textColor="@color/md_on_primary_dark"
-                    android:textSize="13sp"
+                    android:textSize="@dimen/ui_body_size"
                     android:textStyle="bold" />
 
                 <TextView
@@ -357,7 +357,7 @@
                     android:paddingEnd="14dp"
                     android:text="@string/ui_online"
                     android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp" />
+                    android:textSize="@dimen/ui_body_size" />
 
                 <TextView
                     android:id="@+id/chipRouters"
@@ -373,7 +373,7 @@
                     android:paddingEnd="14dp"
                     android:text="@string/ui_routers"
                     android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp" />
+                    android:textSize="@dimen/ui_body_size" />
 
                 <TextView
                     android:id="@+id/chipMobiles"
@@ -389,7 +389,7 @@
                     android:paddingEnd="14dp"
                     android:text="@string/ui_mobiles"
                     android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp" />
+                    android:textSize="@dimen/ui_body_size" />
 
                 <TextView
                     android:id="@+id/chipEquipment"
@@ -404,7 +404,7 @@
                     android:paddingEnd="14dp"
                     android:text="@string/ui_equipment"
                     android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp" />
+                    android:textSize="@dimen/ui_body_size" />
             </LinearLayout>
         </HorizontalScrollView>
 
@@ -473,7 +473,7 @@
                         android:maxLines="1"
                         android:text="@string/ui_scanning"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="16sp"
+                        android:textSize="@dimen/ui_title_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -482,7 +482,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:textColor="?attr/colorSecondary"
-                        android:textSize="13sp" />
+                        android:textSize="@dimen/ui_body_size" />
 
                     <TextView
                         android:id="@+id/scanElapsed"
@@ -504,7 +504,7 @@
                 <TextView
                     android:id="@+id/scanStopButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="38dp"
+                    android:layout_height="@dimen/ui_button_height"
                     android:layout_marginStart="10dp"
                     android:background="@drawable/bg_button_outline_ui"
                     android:clickable="true"
@@ -516,7 +516,7 @@
                     android:text="@string/ui_stop_scan"
                     android:textAllCaps="false"
                     android:textColor="@color/md_secondary_dark"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/ui_button_size"
                     android:textStyle="bold" />
             </LinearLayout>
 

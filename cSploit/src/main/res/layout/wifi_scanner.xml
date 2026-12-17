@@ -14,9 +14,9 @@
         android:layout_weight="1"
         android:orientation="vertical"
         android:paddingStart="@dimen/ui_screen_padding"
-        android:paddingTop="12dp"
+        android:paddingTop="8dp"
         android:paddingEnd="@dimen/ui_screen_padding"
-        android:paddingBottom="12dp">
+        android:paddingBottom="8dp">
 
         <!-- Cabecera: logo cSploit -->
         <LinearLayout
@@ -26,8 +26,8 @@
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="@dimen/ui_icon_button"
+                android:layout_height="@dimen/ui_icon_button"
                 android:contentDescription="@string/app_name"
                 app:srcCompat="@drawable/ic_csploit_logo" />
 
@@ -37,7 +37,7 @@
                 android:layout_marginStart="8dp"
                 android:text="c"
                 android:textColor="#35FF0A"
-                android:textSize="20sp"
+                android:textSize="@dimen/ui_header_size"
                 android:textStyle="bold" />
 
             <TextView
@@ -47,29 +47,29 @@
                 android:layout_weight="1"
                 android:text="Sploit"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="20sp"
+                android:textSize="@dimen/ui_header_size"
                 android:textStyle="bold" />
 
             <ImageView
                 android:id="@+id/btnNotificationsHeader"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="@dimen/ui_icon_container"
+                android:layout_height="@dimen/ui_icon_container"
                 android:background="@drawable/bg_card_ui"
                 android:clickable="true"
                 android:contentDescription="@string/ui_notifications"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:padding="9dp"
+                android:padding="@dimen/ui_icon_padding"
                 app:srcCompat="@drawable/ic_ui_bell" />
         </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="10dp"
             android:text="@string/ui_network"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="28sp"
+            android:textSize="@dimen/ui_screen_title_size"
             android:textStyle="bold" />
 
         <TextView
@@ -78,13 +78,13 @@
             android:layout_marginTop="2dp"
             android:text="@string/ui_network_subtitle"
             android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="14sp" />
+            android:textSize="@dimen/ui_button_size" />
 
         <!-- Tarjeta de la red WiFi actual -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="10dp"
             android:background="@drawable/bg_card_gradient_ui"
             android:orientation="vertical"
             android:padding="@dimen/ui_card_padding">
@@ -117,7 +117,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="17sp"
+                        android:textSize="@dimen/ui_title_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -127,7 +127,7 @@
                         android:layout_marginTop="2dp"
                         android:text="@string/ui_current_wifi"
                         android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="13sp" />
+                        android:textSize="@dimen/ui_body_size" />
                 </LinearLayout>
 
                 <TextView
@@ -141,7 +141,7 @@
                     android:paddingBottom="5dp"
                     android:text="@string/ui_connected"
                     android:textColor="@color/md_primary_dark"
-                    android:textSize="12sp"
+                    android:textSize="@dimen/ui_small_size"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -149,8 +149,8 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:layout_marginTop="12dp"
-                android:layout_marginBottom="12dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="8dp"
                 android:background="?attr/colorOutline" />
 
             <!-- Datos reales de la red: IP local / Subred / Puerta / Máscara -->
@@ -170,7 +170,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/ui_local_ip"
                         android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="11sp" />
+                        android:textSize="@dimen/ui_label_size" />
 
                     <TextView
                         android:id="@+id/localIpValue"
@@ -181,7 +181,7 @@
                         android:maxLines="1"
                         android:text="@string/ui_unknown"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="12sp"
+                        android:textSize="@dimen/ui_small_size"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -203,7 +203,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/ui_subnet"
                         android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="11sp" />
+                        android:textSize="@dimen/ui_label_size" />
 
                     <TextView
                         android:id="@+id/subnetValue"
@@ -214,7 +214,7 @@
                         android:maxLines="1"
                         android:text="@string/ui_unknown"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="12sp"
+                        android:textSize="@dimen/ui_small_size"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -236,7 +236,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/ui_gateway"
                         android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="11sp" />
+                        android:textSize="@dimen/ui_label_size" />
 
                     <TextView
                         android:id="@+id/gatewayValue"
@@ -247,7 +247,7 @@
                         android:maxLines="1"
                         android:text="@string/ui_unknown"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="12sp"
+                        android:textSize="@dimen/ui_small_size"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -269,7 +269,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/ui_mask"
                         android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="11sp" />
+                        android:textSize="@dimen/ui_label_size" />
 
                     <TextView
                         android:id="@+id/maskValue"
@@ -280,7 +280,7 @@
                         android:maxLines="1"
                         android:text="@string/ui_unknown"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="12sp"
+                        android:textSize="@dimen/ui_small_size"
                         android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
@@ -288,8 +288,8 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:layout_marginTop="12dp"
-                android:layout_marginBottom="12dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="8dp"
                 android:background="?attr/colorOutline" />
 
             <!-- Dispositivos en la red + Ver detalle -->
@@ -304,8 +304,8 @@
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="@dimen/ui_icon_size"
+                    android:layout_height="@dimen/ui_icon_size"
                     android:contentDescription="@string/ui_devices"
                     app:srcCompat="@drawable/ic_hex_phone" />
 
@@ -316,11 +316,11 @@
                     android:layout_marginStart="10dp"
                     android:layout_weight="1"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="14sp" />
+                    android:textSize="@dimen/ui_button_size" />
 
                 <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
+                    android:layout_width="@dimen/ui_icon_small"
+                    android:layout_height="@dimen/ui_icon_small"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
                     app:srcCompat="@drawable/ic_hex_chevron" />
@@ -331,7 +331,7 @@
                     android:layout_marginStart="2dp"
                     android:text="@string/ui_view_detail"
                     android:textColor="@color/md_secondary_dark"
-                    android:textSize="13sp" />
+                    android:textSize="@dimen/ui_body_size" />
             </LinearLayout>
         </LinearLayout>
 
@@ -339,7 +339,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="@dimen/ui_search_height"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="10dp"
             android:orientation="horizontal">
 
             <LinearLayout
@@ -353,8 +353,8 @@
                 android:paddingEnd="14dp">
 
                 <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
+                    android:layout_width="@dimen/ui_icon_size"
+                    android:layout_height="@dimen/ui_icon_size"
                     android:contentDescription="@string/ui_search_wifi_hint"
                     app:srcCompat="@drawable/ic_hex_search" />
 
@@ -372,7 +372,7 @@
                     android:singleLine="true"
                     android:textColor="?attr/colorOnSurface"
                     android:textColorHint="?attr/colorOnSurfaceVariant"
-                    android:textSize="14sp" />
+                    android:textSize="@dimen/ui_button_size" />
             </LinearLayout>
 
             <ImageView
@@ -385,7 +385,7 @@
                 android:contentDescription="@string/custom_filter"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:padding="14dp"
+                android:padding="11dp"
                 app:srcCompat="@drawable/ic_hex_filter" />
         </LinearLayout>
 
@@ -395,7 +395,7 @@
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="8dp"
             android:clipToPadding="false"
             android:overScrollMode="never"
             android:scrollbars="none">
@@ -414,11 +414,12 @@
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
+                android:maxLines="1"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:text="@string/ui_filter_all"
                 android:textColor="@color/md_on_primary_dark"
-                android:textSize="13sp"
+                android:textSize="@dimen/ui_body_size"
                 android:textStyle="bold" />
 
             <TextView
@@ -431,11 +432,12 @@
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
+                android:maxLines="1"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:text="@string/ui_filter_open"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="13sp" />
+                android:textSize="@dimen/ui_body_size" />
 
             <TextView
                 android:id="@+id/chipSecure"
@@ -447,11 +449,12 @@
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
+                android:maxLines="1"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:text="@string/ui_filter_secure"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="13sp" />
+                android:textSize="@dimen/ui_body_size" />
 
             <TextView
                 android:id="@+id/chip5Ghz"
@@ -463,11 +466,12 @@
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
+                android:maxLines="1"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:text="@string/ui_filter_5ghz"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="13sp" />
+                android:textSize="@dimen/ui_body_size" />
         </LinearLayout>
         </HorizontalScrollView>
 
@@ -475,7 +479,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="10dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -485,7 +489,7 @@
                 android:layout_weight="1"
                 android:text="@string/ui_nearby_networks"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="16sp"
+                android:textSize="@dimen/ui_title_size"
                 android:textStyle="bold" />
 
             <TextView
@@ -493,18 +497,18 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="12sp" />
+                android:textSize="@dimen/ui_small_size" />
 
             <ImageView
                 android:id="@+id/refreshButton"
                 android:clickable="true"
                 android:focusable="true"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="@dimen/ui_icon_button"
+                android:layout_height="@dimen/ui_icon_button"
                 android:layout_marginStart="4dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/ui_scan_networks"
-                android:padding="6dp"
+                android:padding="7dp"
                 app:srcCompat="@drawable/ic_hex_refresh" />
         </LinearLayout>
 
@@ -541,7 +545,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="16sp"
+                    android:textSize="@dimen/ui_title_size"
                     android:textStyle="bold" />
 
                 <TextView
@@ -551,13 +555,13 @@
                     android:layout_marginTop="6dp"
                     android:gravity="center"
                     android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp" />
+                    android:textSize="@dimen/ui_body_size" />
 
                 <TextView
                     android:id="@+id/wifiEmptyButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="10dp"
                     android:background="@drawable/bg_button_primary_ui"
                     android:gravity="center"
                     android:paddingStart="20dp"
@@ -565,7 +569,7 @@
                     android:paddingEnd="20dp"
                     android:paddingBottom="10dp"
                     android:textColor="@color/md_on_primary_dark"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/ui_button_size"
                     android:textStyle="bold" />
             </LinearLayout>
         </FrameLayout>
@@ -607,7 +611,7 @@
                     android:maxLines="1"
                     android:text="@string/ui_discovery_off"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="16sp"
+                    android:textSize="@dimen/ui_title_size"
                     android:textStyle="bold" />
 
                 <TextView
@@ -616,25 +620,26 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:textColor="?attr/colorSecondary"
-                    android:textSize="13sp" />
+                    android:textSize="@dimen/ui_body_size" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/redScanStopButton"
                 android:layout_width="wrap_content"
-                android:layout_height="38dp"
+                android:layout_height="@dimen/ui_button_height"
                 android:layout_marginStart="10dp"
                 android:background="@drawable/bg_button_outline_ui"
                 android:clickable="true"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
                 android:gravity="center"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
+                android:maxLines="1"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:text="@string/ui_stop_scan"
                 android:textAllCaps="false"
                 android:textColor="@color/md_secondary_dark"
-                android:textSize="14sp"
+                android:textSize="@dimen/ui_button_size"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -648,7 +653,7 @@
             android:gravity="center"
             android:maxLines="2"
             android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="12sp" />
+            android:textSize="@dimen/ui_small_size" />
 
         <!-- Botón Escanear redes degradado de la imagen: escaneo
              WiFi real (el central sigue con el descubrimiento LAN) -->
@@ -657,16 +662,16 @@
             android:clickable="true"
             android:focusable="true"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="12dp"
+            android:layout_height="@dimen/ui_button_height"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_button_primary_ui"
             android:foreground="?attr/selectableItemBackground"
             android:gravity="center"
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="@dimen/ui_icon_size"
+                android:layout_height="@dimen/ui_icon_size"
                 android:contentDescription="@null"
                 android:importantForAccessibility="no"
                 app:srcCompat="@drawable/ic_hex_radar" />
@@ -677,7 +682,7 @@
                 android:layout_marginStart="8dp"
                 android:text="@string/ui_scan_networks"
                 android:textColor="@color/md_on_primary_dark"
-                android:textSize="15sp"
+                android:textSize="@dimen/ui_button_size"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>

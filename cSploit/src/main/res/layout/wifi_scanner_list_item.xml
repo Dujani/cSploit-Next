@@ -8,9 +8,9 @@
     android:background="@drawable/bg_card_ui"
     android:foreground="?attr/selectableItemBackground"
     android:gravity="center_vertical"
-    android:minHeight="72dp"
+    android:minHeight="64dp"
     android:orientation="horizontal"
-    android:padding="12dp">
+    android:padding="@dimen/ui_card_padding">
 
     <ImageView
         android:id="@+id/wifiIconContainer"
@@ -36,7 +36,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="16sp"
+            android:textSize="@dimen/ui_title_size"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -53,12 +53,12 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="13sp" />
+                android:textSize="@dimen/ui_body_size" />
 
             <ImageView
                 android:id="@+id/lockIcon"
-                android:layout_width="14dp"
-                android:layout_height="14dp"
+                android:layout_width="@dimen/ui_icon_small"
+                android:layout_height="@dimen/ui_icon_small"
                 android:layout_marginStart="4dp"
                 android:contentDescription="@string/ui_chip_secure"
                 android:focusable="false"
@@ -68,8 +68,8 @@
             <!-- Indicador existente: clave generable / red abierta -->
             <ImageView
                 android:id="@+id/supported"
-                android:layout_width="15dp"
-                android:layout_height="15dp"
+                android:layout_width="@dimen/ui_icon_small"
+                android:layout_height="@dimen/ui_icon_small"
                 android:layout_marginStart="4dp"
                 android:contentDescription="@string/image"
                 android:focusable="false"
@@ -84,7 +84,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="11sp" />
+            android:textSize="@dimen/ui_label_size" />
     </LinearLayout>
 
     <!-- Barras de señal reales según el nivel dBm -->
@@ -130,6 +130,6 @@
         android:paddingEnd="10dp"
         android:paddingBottom="5dp"
         android:textColor="?attr/colorOnSurface"
-        android:textSize="12sp"
+        android:textSize="@dimen/ui_small_size"
         android:textStyle="bold" />
 </LinearLayout>

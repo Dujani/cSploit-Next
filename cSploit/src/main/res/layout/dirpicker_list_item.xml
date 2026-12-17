@@ -7,5 +7,5 @@
           android:foreground="@drawable/list_selector"
           android:padding="16dp"
           android:textColor="?attr/colorOnSurface"
-          android:textSize="16sp"
+          android:textSize="@dimen/ui_title_size"
           android:fontFamily="sans-serif-condensed"/>
