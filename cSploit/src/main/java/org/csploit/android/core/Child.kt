@@ -1,0 +1,115 @@
+package org.csploit.android.core
+
+import java.io.IOException
+import org.csploit.android.events.Event
+
+/**
+ * class to hold info about a spawned child
+ */
+open class Child {
+    @JvmField
+    var id: Int = -1
+
+    @JvmField
+    var exitValue: Int = 0
+
+    @JvmField
+    var signal: Int = -1
+
+    @JvmField
+    var receiver: EventReceiver? = null
+
+    @JvmField
+    var running: Boolean = false
+
+    abstract class EventReceiver {
+        /**
+         * callback function called whence a child has been successfully started
+         *
+         * this method is called before any other in this class,
+         * and before receiving any event from the associated child.
+         * @param cmd the command that this child is executing
+         */
+        open fun onStart(cmd: String?) {
+        }
+
+        /**
+         * callback function called whence the child exit
+         * @param exitValue the child exit value
+         */
+        open fun onEnd(exitValue: Int) {
+        }
+
+        /**
+         * callback function called whence the child get terminated by a signal
+         * @param signal the signal that killed the child
+         */
+        open fun onDeath(signal: Int) {
+        }
+
+        /**
+         * callback function called whence the child print something on the stderr
+         * @param line  the printed line
+         */
+        open fun onStderr(line: String?) {
+        }
+
+        /**
+         * callback function called whence the child generate an evant
+         * @param e the generated {@link org.csploit.android.events.Event}
+         */
+        abstract fun onEvent(e: Event?)
+    }
+
+    /**
+     * send bytes to this child's stdin
+     * @param data the bytes to send
+     */
+    @Synchronized
+    @Throws(IOException::class)
+    open fun send(data: ByteArray?) {
+        if (!Client.SendTo(this.id, data))
+            throw IOException("cannot send bytes to child")
+    }
+
+    /**
+     * send a string to this child's stdin
+     * @param s the string to send
+     */
+    @Throws(IOException::class)
+    open fun send(s: String?) {
+        send(s!!.toByteArray())
+    }
+
+    /**
+     * send a signal to this child
+     * @param signal the signal to send
+     */
+    open fun kill(signal: Int) {
+        Client.Kill(this.id, signal)
+    }
+
+    /**
+     * kill this child by sending a SIGKILL
+     */
+    open fun kill() {
+        Client.Kill(this.id, 9)
+    }
+
+    /**
+     * join a child by waiting it's termination
+     */
+    @Throws(InterruptedException::class)
+    open fun join() {
+        ChildManager.join(this)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (other !is Child)
+            return false
+
+        val c = other
+
+        return c.id == this.id
+    }
+}

@@ -73,7 +73,7 @@ import java.util.Locale
 
 /**
  * Informes guardados al exportar desde Herramientas con «Guardar
- * resultados» activo (filesDir/reports/*.txt), migrado a Kotlin +
+ * resultados» activo (filesDir/reports, archivos .txt), migrado a Kotlin +
  * Jetpack Compose. Conserva diseño 03, marca aprobada y funciones
  * reales: abrir (contenido), compartir (FileProvider) y borrar con
  * confirmación; sin informes de ejemplo. La barra inferior reutiliza

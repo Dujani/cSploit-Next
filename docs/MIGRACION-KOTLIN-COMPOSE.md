@@ -31,3 +31,19 @@ herramientas del core, en sus repositorios).
 
 Ninguna fase se declara completa sin CI verde; lo no migrado se lista
 como Java restante, sin fingir el 100 %.
+
+## Estado tras fases 2-5 (2026-12-17)
+
+- Comentario anidado de SavedReportsActivity corregido.
+- Cero archivos `.java` en `cSploit/src` (app y tests): 261 `.kt`.
+  Core nativo C intacto en sus repositorios.
+- Compilación Kotlin local verificada: `compileNormalDebugKotlin`
+  BUILD SUCCESSFUL. La compilación Java generada (BuildConfig/AIDL),
+  tests, lint y APK se verifican en CI (worker de Gradle local sin
+  loopback en esta máquina).
+- Compose: infraestructura, tema diseño 03, Registro e Informes
+  guardados en Compose; actividades contenedoras con Compose +
+  AndroidView. El resto de pantallas conserva sus layouts XML
+  inflados desde Kotlin (diseños elegidos intactos); pasar cada
+  layout a composables puros queda como trabajo posterior sin
+  Java restante.

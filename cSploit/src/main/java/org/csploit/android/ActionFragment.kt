@@ -1,0 +1,2657 @@
+package org.csploit.android
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.DialogInterface
+import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.ActionBar
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentActivity
+import org.csploit.android.core.ActivityLog
+import org.csploit.android.core.AppLog
+import org.csploit.android.core.Plugin
+import org.csploit.android.core.PrivilegeProvider
+import org.csploit.android.core.System
+import org.csploit.android.gui.ActivityChartView
+import org.csploit.android.gui.BottomNav
+import org.csploit.android.gui.dialogs.FinishDialog
+import org.csploit.android.net.DeviceState
+import org.csploit.android.net.Target
+import org.csploit.android.plugins.PortScanner
+import org.csploit.android.tools.CoreToolCatalog
+import org.csploit.android.update.InstalledVersions
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.InetAddress
+import java.nio.charset.StandardCharsets
+import java.text.DateFormat
+import java.text.SimpleDateFormat
+import java.util.ArrayList
+import java.util.Collections
+import java.util.Comparator
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Pantalla 02: detalle del dispositivo y módulos.
+ *
+ * Todos los datos mostrados son reales: estado de conexión, IP,
+ * fabricante y MAC del objetivo, tipo/sistema solo cuando se conocen
+ * (router por puerta de enlace, tipo y SO detectados por el
+ * Inspector), latencia medida en segundo plano, puertos abiertos
+ * detectados y último escaneo lanzado desde esta pantalla.
+ *
+ * La lista muestra primero los seis módulos de la imagen de
+ * referencia, en su orden y con sus nombres (Escaneo de puertos,
+ * Fingerprint, Vulnerabilidades, Consola remota, Descubrir
+ * servicios y MitM), cableados a módulos reales; el resto de
+ * módulos reales sigue en «Ver todos» de Herramientas (todos).
+ * Sin pestaña Resumen: solo Servicios y Herramientas.
+ * No hay interruptores decorativos: Consola remota (sesiones de
+ * Metasploit) y MitM (sesión de spoofing interna de su actividad)
+ * no exponen un estado activo comprobable desde esta pantalla ni
+ * una acción segura de encendido sin configurar, así que ambas
+ * tarjetas llevan chevron como las demás.
+ */
+open class ActionFragment : Fragment() {
+
+    /** Módulos de la imagen; «Ver todos» muestra TODOS. */
+    private var mShowAllModules: Boolean = true // TODOS por defecto
+
+    private var mAvailable: ArrayList<Plugin>? = null
+
+    /** Buscador/filtro del catálogo Core (imagen 04). */
+    private var mCatalogQuery: String = ""
+    private var mCatalogFilter: CoreToolCatalog.Filter =
+        CoreToolCatalog.Filter.TODOS
+
+    /** Caché por construcción de rejilla (se limpia en buildGrids). */
+    private var mInstalledVersionsCache: Map<String, String>? = null
+    private var mEntries: ArrayList<ModuleEntry>? = null
+
+    /**
+     * Una fila de la lista. La lista de entradas es extensible:
+     * para añadir tarjetas nuevas (p. ej. «Depuración inalámbrica» y
+     * «Conexión USB» de otro bloque) basta añadir su ModuleEntry en
+     * buildModuleEntries() tras los seis de la imagen y los módulos
+     * restantes; la lista, «Ver todos» y Herramientas las recogen
+     * sin más cambios. titleRes/descriptionRes a 0 usan el nombre y
+     * la descripción propios del plugin.
+     *
+     * En Java era package-private (clase, campos y constructores);
+     * Kotlin no tiene package-private, así que queda internal
+     * (público en bytecode, restringido al módulo en Kotlin).
+     */
+    internal class ModuleEntry private constructor(
+        @JvmField val plugin: Plugin?,
+        @JvmField val action: Int,
+        @JvmField val titleRes: Int,
+        @JvmField val descriptionRes: Int,
+        @JvmField val iconRes: Int,
+        @JvmField val tintColorRes: Int,
+        /** Puertos preset de PortScanner, o null para el escaneo normal. */
+        @JvmField val presetPorts: String?,
+        /** Mostrar hallazgos reales del objetivo si constan. */
+        @JvmField val findingsBadge: Boolean,
+        /** Herramienta del core (catálogo), o null si es módulo. */
+        @JvmField val coreTool: CoreToolCatalog.Entry?
+    ) {
+
+        internal constructor(
+            plugin: Plugin?, titleRes: Int, descriptionRes: Int,
+            iconRes: Int, tintColorRes: Int, presetPorts: String?,
+            findingsBadge: Boolean
+        ) : this(
+            plugin, titleRes, descriptionRes, iconRes,
+            tintColorRes, presetPorts, findingsBadge,
+            ActionFragment.ACTION_NONE
+        )
+
+        internal constructor(
+            plugin: Plugin?, titleRes: Int, descriptionRes: Int,
+            iconRes: Int, tintColorRes: Int, presetPorts: String?,
+            findingsBadge: Boolean, action: Int
+        ) : this(
+            plugin, action, titleRes, descriptionRes, iconRes,
+            tintColorRes, presetPorts, findingsBadge, null
+        )
+
+        internal constructor(plugin: Plugin?) : this(
+            plugin, 0, 0, 0, 0, null, false
+        )
+
+        internal constructor(
+            coreTool: CoreToolCatalog.Entry, plugin: Plugin?
+        ) : this(
+            plugin, ActionFragment.ACTION_NONE, 0, 0, 0, 0, null, false, coreTool
+        )
+    }
+
+    private var mTarget: Target? = null
+    private var mRoot: View? = null
+    private var mLatencyMeasured: Boolean = false
+    private var mTypeLabel: String? = null
+    private var mSystemLabel: String? = null
+
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View? {
+        super.onCreate(savedInstanceState)
+        setHasOptionsMenu(true)
+        return inflater.inflate(R.layout.actions_layout, container, false)
+    }
+
+    override fun onViewCreated(v: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(v, savedInstanceState)
+        mRoot = v
+
+        val activity: FragmentActivity? = getActivity()
+        if (activity == null)
+            return
+
+        val themePrefs: SharedPreferences =
+            activity.getSharedPreferences("THEME", 0)
+        if (themePrefs.getBoolean("isDark", true)) {
+            activity.setTheme(R.style.DarkTheme)
+            v.setBackgroundColor(
+                ContextCompat.getColor(
+                    activity,
+                    R.color.background_window_dark
+                )
+            )
+        } else {
+            activity.setTheme(R.style.AppTheme)
+            v.setBackgroundColor(
+                ContextCompat.getColor(
+                    activity,
+                    R.color.background_window
+                )
+            )
+        }
+
+        activity.setTitle(R.string.ui_device_detail)
+        if (activity is AppCompatActivity) {
+            val actionBar: ActionBar? = activity.getSupportActionBar()
+            if (actionBar != null) {
+                actionBar.setTitle(R.string.ui_device_detail)
+                actionBar.setDisplayHomeAsUpEnabled(true)
+            }
+        }
+
+        // Botón central: escaneo de red en Dispositivos, no el
+        // escáner de puertos (ese queda en su tarjeta).
+        BottomNav.setup(activity, v, BottomNav.TOOLS, null)
+
+        mTarget = System.getCurrentTarget()
+        if (mTarget == null) {
+            FinishDialog(
+                getString(R.string.warning),
+                getString(R.string.something_went_wrong), activity
+            ).show()
+            return
+        }
+
+        // TODOS los módulos registrados (plugins/*: RouterPwn,
+        // Traceroute, PortScanner, Inspector, ExploitFinder,
+        // LoginCracker, Sessions, MITM y PacketForger), sin
+        // filtrar por objetivo: el que no aplique a este objetivo
+        // o requiera root/core se muestra con su motivo real.
+        mAvailable = ArrayList<Plugin>(System.getPlugins()!!)
+        mEntries = buildModuleEntries()
+        setupCatalogPanel()
+        buildGrids()
+
+        v.findViewById<View>(R.id.tabServices).setOnClickListener {
+            selectTab(TAB_SERVICES)
+        }
+        v.findViewById<View>(R.id.tabTools).setOnClickListener {
+            selectTab(TAB_TOOLS)
+        }
+        v.findViewById<View>(R.id.viewAllModules).setOnClickListener { view ->
+            // Ver todos: TODOS los módulos en la cuadrícula;
+            // Ver menos vuelve a los seis de la imagen.
+            mShowAllModules = !mShowAllModules
+            (view as TextView).setText(
+                if (mShowAllModules)
+                    R.string.ui_view_less
+                else
+                    R.string.ui_view_all
+            )
+            buildGrids()
+        }
+        // Acciones rápidas de la imagen: Escanear ahora (escáner
+        // de puertos real de este objetivo) y Exportar informe.
+        // El botón central sigue escaneando la red.
+        val exportListener = View.OnClickListener {
+            exportReport()
+        }
+        v.findViewById<View>(R.id.toolsExportReportButton)
+            .setOnClickListener(exportListener)
+        // El chevron del registro abre el detalle real de eventos.
+        val activityListener = View.OnClickListener {
+            showActivityDetail()
+        }
+        v.findViewById<View>(R.id.toolsActivityLogCard)
+            .setOnClickListener(activityListener)
+
+        v.findViewById<View>(R.id.scanNowButton)
+            .setOnClickListener {
+                val scanner: Plugin? = findPlugin("PortScanner")
+                val blocked: String? = if (scanner == null) null
+                else blockedReason(
+                    ModuleEntry(scanner)
+                )
+                if (blocked != null) {
+                    openBlockedModuleDetail(
+                        ModuleEntry(scanner),
+                        blocked
+                    )
+                    return@setOnClickListener
+                }
+                if (scanner == null) {
+                    Toast.makeText(
+                        getActivity()!!,
+                        R.string.something_went_wrong,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@setOnClickListener
+                }
+                launchPlugin(
+                    scanner, null, true, null,
+                    R.string.ui_module_port_scan
+                )
+            }
+
+        // Como la imagen central: Herramientas (módulos) primero
+        // a la vista; Servicios queda en su pestaña.
+        selectTab(TAB_TOOLS)
+        refreshDynamic()
+        measureLatency()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Al volver de un módulo (escaneo de puertos, Inspector) los
+        // puertos, el sistema detectado y el registro pueden haber
+        // cambiado: se refrescan con los datos actuales del objetivo.
+        if (mRoot != null && mTarget != null) {
+            refreshDynamic()
+            // Al volver de Vulnerabilidades, el conteo de hallazgos
+            // de su tarjeta debe reflejar lo encontrado de verdad.
+            buildGrids()
+        }
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.getItemId() == android.R.id.home) {
+            val activity: Activity? = getActivity()
+            if (activity != null)
+                activity.onBackPressed()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
+    }
+
+    open fun onBackPressed() {
+        val activity: Activity? = getActivity()
+        if (activity == null)
+            return
+        activity.finish()
+        activity.overridePendingTransition(R.anim.fadeout, R.anim.fadein)
+    }
+
+    // ------------------------------------------------------------------
+    // Cabecera, servicios y registro (datos reales del objetivo)
+    // ------------------------------------------------------------------
+
+    private fun refreshDynamic() {
+        if (mRoot == null || mTarget == null || getActivity() == null)
+            return
+
+        val name: TextView = mRoot!!.findViewById(R.id.detailName)
+        val status: TextView = mRoot!!.findViewById(R.id.detailStatus)
+        val address: TextView = mRoot!!.findViewById(R.id.detailAddress)
+        val vendorMac: TextView = mRoot!!.findViewById(R.id.detailVendorMac)
+        val type: TextView = mRoot!!.findViewById(R.id.detailType)
+        val system: TextView = mRoot!!.findViewById(R.id.detailSystem)
+        val icon: ImageView = mRoot!!.findViewById(R.id.detailIcon)
+
+        name.setText(mTarget!!.toString())
+        address.setText(mTarget!!.getDisplayAddress())
+
+        if (mTarget!!.getType() == Target.Type.REMOTE) {
+            // Remoto: no se comprueba si esta en linea.
+            status.setText(R.string.ui_remote)
+            status.setBackgroundResource(R.drawable.bg_chip_ui)
+            status.setTextColor(
+                ContextCompat.getColor(
+                    getActivity()!!,
+                    R.color.md_secondary_dark
+                )
+            )
+        } else if (mTarget!!.isConnected()) {
+            status.setText(R.string.ui_online)
+            status.setBackgroundResource(R.drawable.bg_chip_online_ui)
+            status.setTextColor(
+                ContextCompat.getColor(
+                    getActivity()!!,
+                    R.color.md_primary_dark
+                )
+            )
+        } else {
+            status.setText(R.string.ui_offline)
+            status.setBackgroundResource(R.drawable.bg_chip_ui)
+            status.setTextColor(
+                resolveAttrColor(
+                    android.R.attr.textColorSecondary,
+                    R.color.gray_text
+                )
+            )
+        }
+
+        val vendorMacText: String? = vendorMacText()
+        if (vendorMacText == null || vendorMacText.isEmpty()) {
+            vendorMac.setVisibility(View.GONE)
+        } else {
+            vendorMac.setVisibility(View.VISIBLE)
+            vendorMac.setText(vendorMacText)
+        }
+
+        mTypeLabel = typeLabel()
+        type.setText(mTypeLabel)
+        // Tarjeta de dispositivo como la imagen: glifo dentro de
+        // cuadrado redondeado de color según el tipo.
+        icon.setImageResource(typeGlyph())
+        icon.setBackgroundResource(typeBackground())
+        icon.setColorFilter(null)
+        icon.setPadding(dp(14), dp(14), dp(14), dp(14))
+
+        val os: String? = mTarget!!.getDeviceOS()
+        mSystemLabel = if (os != null && !os.trim().isEmpty())
+            os.trim() else getString(R.string.ui_unknown)
+        system.setText(mSystemLabel)
+
+        buildServices()
+        refreshActivityLog()
+    }
+
+    /** Fabricante y MAC reales, o descripción real si no hay MAC. */
+    private fun vendorMacText(): String? {
+        if (mTarget!!.getType() == Target.Type.ENDPOINT
+            && mTarget!!.getEndpoint() != null
+        ) {
+            val vendor: String? =
+                System.getMacVendor(mTarget!!.getEndpoint()!!.getHardware())
+            val mac: String? = mTarget!!.getEndpoint()!!.getHardwareAsString()
+            val hasVendor: Boolean = vendor != null && !vendor.trim().isEmpty()
+            val hasMac: Boolean = mac != null && !mac.isEmpty()
+            if (hasVendor && hasMac)
+                return vendor!!.trim() + " · " + mac
+            if (hasVendor)
+                return vendor!!.trim()
+            if (hasMac)
+                return mac
+            return null
+        }
+        val description: String? = mTarget!!.getDescription()
+        if (description == null || description.trim().isEmpty()
+            || description.trim() == mTarget!!.getDisplayAddress()
+        )
+            return null
+        return description.trim()
+    }
+
+    private fun deviceTypeLower(): String {
+        val deviceType: String? = mTarget!!.getDeviceType()
+        return if (deviceType == null) "" else deviceType.lowercase(Locale.US)
+    }
+
+    private fun aliasLower(): String {
+        return if (mTarget!!.hasAlias())
+            mTarget!!.getAlias()!!.lowercase(Locale.US) else ""
+    }
+
+    private fun vendorLower(): String {
+        if (mTarget!!.getType() != Target.Type.ENDPOINT
+            || mTarget!!.getEndpoint() == null
+        )
+            return ""
+        val vendor: String? = System.getMacVendor(
+            mTarget!!.getEndpoint()!!.getHardware()
+        )
+        return if (vendor == null) "" else vendor.lowercase(Locale.US)
+    }
+
+    private fun looksMobile(): Boolean {
+        val deviceType: String = deviceTypeLower()
+        val os: String? = mTarget!!.getDeviceOS()
+        val osLower: String = if (os == null) "" else os.lowercase(Locale.US)
+        if (deviceType.contains("phone") || deviceType.contains("mobile")
+            || deviceType.contains("smartphone")
+            || deviceType.contains("tablet")
+            || osLower.contains("android") || osLower.contains("ios")
+            || osLower.contains("iphone")
+        )
+            return true
+        if (containsAny(
+                aliasLower(), arrayOf(
+                    "iphone", "ipad",
+                    "galaxy", "pixel", "redmi", "poco", "oneplus", "xperia",
+                    "android", "movil", "mobile", "phone", "telefono",
+                    "tablet"
+                )
+            )
+        )
+            return true
+        return containsAny(
+            vendorLower(), arrayOf(
+                "xiaomi",
+                "redmi", "poco", "huawei", "honor", "oppo", "vivo",
+                "realme", "oneplus", "motorola", "nokia", "zte",
+                "alcatel", "infinix", "tecno", "nothing", "fairphone",
+                "meizu", "wiko", "ulefone", "doogee", "cubot",
+                "oukitel", "itel", "coolpad", "nubia", "iqoo",
+                "samsung"
+            )
+        )
+    }
+
+    private fun looksTv(): Boolean {
+        val deviceType: String = deviceTypeLower()
+        if (deviceType.contains("tv")
+            || deviceType.contains("television")
+        )
+            return true
+        val tv: Array<String> = arrayOf(
+            "lg electronics", "vizio", "tcl",
+            "hisense", "philips", "panasonic", "sharp", "toshiba",
+            "roku", "bravia", "smart tv", "fire tv", "chromecast",
+            "oled", "qled", " tv", "television", "android tv",
+            "apple tv", "shield tv"
+        )
+        return containsAny(aliasLower(), tv)
+                || containsAny(vendorLower(), tv)
+    }
+
+    private fun looksRouter(): Boolean {
+        if (mTarget!!.isRouter())
+            return true
+        val deviceType: String = deviceTypeLower()
+        if (deviceType.contains("router")
+            || deviceType.contains("gateway")
+            || deviceType.contains("access point")
+        )
+            return true
+        if (containsAny(
+                aliasLower(), arrayOf(
+                    "router", "gateway",
+                    "puerta de enlace", "access point", "punto de acceso",
+                    "repetidor", "extender"
+                )
+            )
+        )
+            return true
+        return containsAny(
+            vendorLower(), arrayOf(
+                "ubiquiti",
+                "mikrotik", "netgear", "tp-link", "tplink", "d-link",
+                "linksys", "aruba", "ruckus", "zyxel", "fritz", "avm",
+                "mercusys", "tenda", "edimax", "cudy", "gl.inet"
+            )
+        )
+    }
+
+    private fun looksComputer(): Boolean {
+        val computer: Array<String> = arrayOf(
+            "computer", "laptop",
+            "desktop", "workstation", "notebook", "macbook",
+            "imac", "thinkpad", "windows", "linux", "mac os",
+            "macos", "ordenador", "computadora", "portatil", "pc-"
+        )
+        val os: String? = mTarget!!.getDeviceOS()
+        val osLower: String = if (os == null) "" else os.lowercase(Locale.US)
+        return containsAny(deviceTypeLower(), computer)
+                || containsAny(osLower, computer)
+                || containsAny(aliasLower(), computer)
+    }
+
+    private fun typeLabel(): String {
+        if (mTarget!!.getType() == Target.Type.REMOTE)
+            return getString(R.string.ui_remote)
+        if (mTarget!!.getType() == Target.Type.NETWORK)
+            return getString(R.string.ui_my_local_network)
+        if (looksRouter())
+            return getString(R.string.ui_router)
+        if (looksTv()) {
+            val deviceType: String? = mTarget!!.getDeviceType()
+            return if (deviceType != null && !deviceType.trim().isEmpty())
+                deviceType.trim()
+            else
+                getString(R.string.ui_equipment)
+        }
+        if (looksMobile())
+            return getString(R.string.ui_mobile)
+        if (looksComputer())
+            return getString(R.string.ui_computer)
+        // Sin evidencia suficiente no se inventa una computadora.
+        return getString(R.string.ui_unknown)
+    }
+
+    private fun typeIcon(): Int {
+        if (mTarget!!.getType() == Target.Type.REMOTE)
+            return R.drawable.ic_hex_globe
+        if (mTarget!!.getType() == Target.Type.NETWORK)
+            return R.drawable.ic_hex_wifi
+        if (looksRouter())
+            return R.drawable.ic_hex_router
+        if (looksTv())
+            return R.drawable.ic_hex_tv
+        if (looksMobile())
+            return R.drawable.ic_hex_phone
+        if (looksComputer())
+            return R.drawable.ic_hex_computer
+        return R.drawable.ic_ui_tools
+    }
+
+
+
+    private fun typeGlyph(): Int {
+        if (mTarget!!.getType() == Target.Type.REMOTE)
+            return R.drawable.ic_ui_globe
+        if (mTarget!!.getType() == Target.Type.NETWORK)
+            return R.drawable.ic_ui_wifi
+        if (looksRouter())
+            return R.drawable.ic_ui_router
+        if (looksTv())
+            return R.drawable.ic_ui_tv
+        if (looksMobile())
+            return R.drawable.ic_ui_phone
+        if (looksComputer())
+            return R.drawable.ic_ui_computer
+        return R.drawable.ic_ui_tools
+    }
+
+    private fun typeBackground(): Int {
+        if (looksTv())
+            return R.drawable.bg_device_orange_ui
+        if (looksComputer()
+            && mTarget!!.getType() != Target.Type.NETWORK
+        )
+            return R.drawable.bg_device_blue_ui
+        if (mTarget!!.getType() == Target.Type.REMOTE)
+            return R.drawable.bg_device_purple_ui
+        return R.drawable.bg_device_green_ui
+    }
+
+    /**
+     * Latencia real: tiempo de respuesta de InetAddress.isReachable
+     * medido en un hilo de fondo. Si no responde, se muestra
+     * «Desconocido», nunca un valor de ejemplo.
+     */
+    private fun measureLatency() {
+        if (mLatencyMeasured || mTarget == null)
+            return
+        mLatencyMeasured = true
+        val address: InetAddress? = mTarget!!.getAddress()
+        val latency: TextView = mRoot!!.findViewById(R.id.detailLatency)
+        if (address == null) {
+            latency.setText(R.string.ui_unknown)
+            return
+        }
+        Thread {
+            var measured: Long = -1
+            try {
+                val start: Long = java.lang.System.currentTimeMillis()
+                if (address.isReachable(2000))
+                    measured = java.lang.System.currentTimeMillis() - start
+            } catch (e: Exception) {
+                measured = -1
+            }
+            val result: Long = measured
+            latency.post {
+                if (!isAdded || getActivity() == null)
+                    return@post
+                if (result >= 0) {
+                    latency.setText(result.toString() + " ms")
+                    latency.setTextColor(
+                        ContextCompat.getColor(
+                            getActivity()!!, R.color.md_primary_dark
+                        )
+                    )
+                } else {
+                    latency.setText(R.string.ui_unknown)
+                }
+            }
+        }.start()
+    }
+
+    private fun sortedOpenPorts(): List<Target.Port> {
+        val ports: ArrayList<Target.Port> =
+            ArrayList<Target.Port>(mTarget!!.getOpenPorts())
+        Collections.sort(ports, Comparator<Target.Port> { a, b ->
+            if (a.getNumber() != b.getNumber())
+                a.getNumber() - b.getNumber()
+            else
+                a.getProtocol()!!.name.compareTo(b.getProtocol()!!.name)
+        })
+        return ports
+    }
+
+    private fun buildServices() {
+        val list: LinearLayout = mRoot!!.findViewById(R.id.servicesList)
+        val empty: TextView = mRoot!!.findViewById(R.id.servicesEmpty)
+        list.removeAllViews()
+
+        val ports: List<Target.Port> = sortedOpenPorts()
+        empty.setVisibility(if (ports.isEmpty()) View.VISIBLE else View.GONE)
+        if (ports.isEmpty())
+            empty.setText(
+                if (DeviceState.hasCompletedPortScan(mTarget))
+                    R.string.ui_no_open_ports
+                else
+                    R.string.ui_not_scanned
+            )
+
+        for (port in ports) {
+            val row = LinearLayout(getActivity()!!)
+            row.setOrientation(LinearLayout.HORIZONTAL)
+            row.setGravity(Gravity.CENTER_VERTICAL)
+            row.setBackgroundResource(R.drawable.bg_card_ui)
+            row.setPadding(dp(14), dp(12), dp(14), dp(12))
+            val rowParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            rowParams.bottomMargin = dp(10)
+            row.setLayoutParams(rowParams)
+
+            val icon = ImageView(getActivity()!!)
+            icon.setImageResource(R.drawable.ic_hex_service)
+            icon.setBackgroundResource(0)
+            icon.setColorFilter(null)
+            icon.setPadding(dp(2), dp(2), dp(2), dp(2))
+            icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
+            row.addView(icon, LinearLayout.LayoutParams(dp(40), dp(40)))
+
+            val texts = LinearLayout(getActivity()!!)
+            texts.setOrientation(LinearLayout.VERTICAL)
+            val textsParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+            textsParams.setMarginStart(dp(12))
+            texts.setLayoutParams(textsParams)
+
+            val title = StringBuilder()
+            title.append(port.getNumber()).append('/')
+                .append(port.getProtocol()!!.name.lowercase(Locale.US))
+            if (port.haveService())
+                title.append(" · ").append(port.getService()!!.trim())
+            val titleView = TextView(getActivity()!!)
+            titleView.setText(title.toString())
+            titleView.setTextSize(14f)
+            titleView.setTypeface(Typeface.DEFAULT_BOLD)
+            titleView.setTextColor(
+                resolveAttrColor(
+                    R.attr.colorOnSurface,
+                    R.color.md_on_surface_dark
+                )
+            )
+            texts.addView(titleView)
+
+            if (port.haveVersion()) {
+                val versionView = TextView(getActivity()!!)
+                versionView.setText(port.getVersion()!!.trim())
+                versionView.setTextSize(12f)
+                versionView.setTextColor(
+                    resolveAttrColor(
+                        R.attr.colorOnSurfaceVariant, R.color.gray_text
+                    )
+                )
+                val versionParams =
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                versionParams.topMargin = dp(3)
+                versionView.setLayoutParams(versionParams)
+                texts.addView(versionView)
+            }
+
+            row.addView(texts)
+            list.addView(row)
+        }
+    }
+
+    private fun lastScanKey(): String {
+        return "UI_LAST_SCAN_" + mTarget!!.getCommandLineRepresentation()
+    }
+
+    private fun lastScanTimestamp(): Long {
+        try {
+            return System.getSettings().getLong(lastScanKey(), 0L)
+        } catch (e: Exception) {
+            return 0L
+        }
+    }
+
+    private fun refreshActivityLog() {
+        val targetKey: String? = DeviceState.keyOf(mTarget)
+        val timestamp: Long = Math.max(
+            lastScanTimestamp(),
+            Math.max(
+                ActivityLog.lastScanTimestamp(targetKey),
+                DeviceState.lastPortScanTimestamp(mTarget)
+            )
+        )
+        val lastScanText: String
+        if (timestamp > 0) {
+            lastScanText = getString(
+                R.string.ui_last_scan_ago,
+                relativeTime(timestamp)
+            )
+        } else {
+            lastScanText = getString(R.string.ui_no_activity)
+        }
+
+        val count: Int = mTarget!!.getOpenPorts().size
+        val openPortsText: String
+        if (count > 0)
+            openPortsText = getString(R.string.ui_open_ports, count)
+        else if (DeviceState.hasCompletedPortScan(mTarget))
+            openPortsText = getString(R.string.ui_ports_count, 0)
+        else
+            openPortsText = getString(R.string.ui_not_scanned)
+
+        val daily: IntArray = ActivityLog.dailyCounts(targetKey, 7)
+        updateActivityViews(
+            R.id.toolsDetailLastScan,
+            R.id.toolsDetailOpenPorts, R.id.toolsActivityChart,
+            R.id.toolsActivityChartEmpty,
+            lastScanText, openPortsText, daily
+        )
+    }
+
+    private fun updateActivityViews(
+        lastScanId: Int, openPortsId: Int,
+        chartId: Int, emptyId: Int,
+        lastScanText: String,
+        openPortsText: String, daily: IntArray
+    ) {
+        val lastScan: TextView? = mRoot!!.findViewById(lastScanId)
+        val openPorts: TextView? = mRoot!!.findViewById(openPortsId)
+        val chart: ActivityChartView? =
+            mRoot!!.findViewById(chartId)
+        val empty: TextView? = mRoot!!.findViewById(emptyId)
+        if (lastScan != null)
+            lastScan.setText(lastScanText)
+        if (openPorts != null)
+            openPorts.setText(openPortsText)
+        if (chart != null) {
+            chart.setValues(daily)
+            if (empty != null)
+                empty.setVisibility(
+                    if (chart.hasActivity())
+                        View.GONE else View.VISIBLE
+                )
+        }
+    }
+
+    /** «hace X» con el tiempo real desde el ultimo escaneo. */
+    private fun relativeTime(timestamp: Long): String {
+        val diffMs: Long = Math.max(
+            0L,
+            java.lang.System.currentTimeMillis() - timestamp
+        )
+        val minutes: Long = diffMs / 60000L
+        if (minutes < 1)
+            return getString(R.string.ui_time_just_now)
+        if (minutes < 60)
+            return getString(R.string.ui_time_minutes, minutes)
+        val hours: Long = minutes / 60L
+        if (hours < 24)
+            return getString(R.string.ui_time_hours, hours)
+        return getString(R.string.ui_time_days, hours / 24L)
+    }
+
+    /** Detalle real del registro: ultimos eventos guardados. */
+    private fun showActivityDetail() {
+        val activity: Activity? = getActivity()
+        if (activity == null || mTarget == null)
+            return
+        val events: List<ActivityLog.Event> =
+            ActivityLog.eventsFor(DeviceState.keyOf(mTarget))
+        val message = StringBuilder()
+        if (events.isEmpty()) {
+            message.append(getString(R.string.ui_activity_empty_chart))
+        } else {
+            var shown: Int = 0
+            var i: Int = events.size - 1
+            while (i >= 0 && shown < 20) {
+                val event: ActivityLog.Event = events[i]
+                if (message.length > 0)
+                    message.append("\n")
+                message.append(
+                    DateFormat.getDateTimeInstance(
+                        DateFormat.MEDIUM, DateFormat.SHORT
+                    )
+                        .format(Date(event.timestamp))
+                )
+                    .append(" · ")
+                    .append(getString(activityEventLabel(event.type)))
+                if (event.type == ActivityLog.Type.SCAN)
+                    message.append(" · ")
+                        .append(
+                            getString(
+                                R.string.ui_ports_count,
+                                event.value
+                            )
+                        )
+                i--
+                shown++
+            }
+        }
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.ui_activity_log)
+            .setMessage(message.toString())
+            .setPositiveButton(R.string.ui_close, null)
+            .show()
+    }
+
+    private fun activityEventLabel(type: ActivityLog.Type?): Int {
+        return when (type) {
+            ActivityLog.Type.SCAN ->
+                R.string.ui_activity_event_scan
+            ActivityLog.Type.MODULE ->
+                R.string.ui_activity_event_module
+            ActivityLog.Type.EXPORT ->
+                R.string.ui_activity_event_export
+            ActivityLog.Type.ADB ->
+                R.string.ui_activity_event_adb
+            ActivityLog.Type.ROOT ->
+                R.string.ui_activity_event_root
+            ActivityLog.Type.SHIZUKU ->
+                R.string.ui_activity_event_shizuku
+            else ->
+                R.string.ui_activity_log
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Pestañas y lista de módulos
+    // ------------------------------------------------------------------
+
+    private fun selectTab(tab: Int) {
+        if (mRoot == null)
+            return
+        val sections: IntArray = intArrayOf(
+            R.id.servicesSection,
+            R.id.toolsSection
+        )
+        val texts: IntArray = intArrayOf(
+            R.id.tabServicesText,
+            R.id.tabToolsText
+        )
+        val indicators: IntArray = intArrayOf(
+            R.id.tabServicesIndicator,
+            R.id.tabToolsIndicator
+        )
+        val activeColor: Int = resolveAttrColor(
+            R.attr.colorOnSurface,
+            R.color.md_on_surface_dark
+        )
+        val inactiveColor: Int = resolveAttrColor(
+            R.attr.colorOnSurfaceVariant,
+            R.color.gray_text
+        )
+        val indicatorColor: Int = ContextCompat.getColor(
+            getActivity()!!,
+            R.color.md_primary_dark
+        )
+
+        for (i in sections.indices) {
+            mRoot!!.findViewById<View>(sections[i]).setVisibility(
+                if (i == tab) View.VISIBLE else View.GONE
+            )
+            val text: TextView = mRoot!!.findViewById(texts[i])
+            text.setTextColor(if (i == tab) activeColor else inactiveColor)
+            text.setTypeface(
+                if (i == tab) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            )
+            mRoot!!.findViewById<View>(indicators[i]).setBackgroundColor(
+                if (i == tab) indicatorColor else Color.TRANSPARENT
+            )
+        }
+    }
+
+    private fun findPlugin(className: String): Plugin? {
+        if (mAvailable == null)
+            return null
+        for (plugin in mAvailable!!) {
+            if (pluginClassName(plugin) == className)
+                return plugin
+        }
+        return null
+    }
+
+    private fun addEntry(
+        entries: ArrayList<ModuleEntry>, entry: ModuleEntry?
+    ) {
+        if (entry != null && (entry.plugin != null
+                    || entry.coreTool != null
+                    || entry.action != ACTION_NONE)
+        )
+            entries.add(entry)
+    }
+
+    /**
+     * Orden de la lista: primero los seis de la imagen, en su
+     * orden y solo si el módulo admite este tipo de objetivo
+     * (p. ej. en un objetivo de red solo MitM de los seis), y
+     * después el resto de módulos reales disponibles sin perder
+     * ninguno. «Descubrir servicios» no es un plugin aparte: es el
+     * escáner de puertos real lanzado sobre los puertos TCP de
+     * SMB/HTTP/FTP/DNS. «Consola remota» abre Sessions, la consola
+     * real existente (sesiones de Metasploit); no hay cliente
+     * SSH/Telnet en la app y la descripción lo dice tal cual.
+     */
+    private fun buildModuleEntries(): ArrayList<ModuleEntry> {
+        val entries = ArrayList<ModuleEntry>()
+        val portScanner: Plugin? = findPlugin("PortScanner")
+
+        addEntry(
+            entries, if (portScanner == null) null else ModuleEntry(
+                portScanner, R.string.ui_module_port_scan,
+                R.string.ui_module_port_scan_desc, 0, 0, null, false
+            )
+        )
+        val inspector: Plugin? = findPlugin("Inspector")
+        addEntry(
+            entries, if (inspector == null) null else ModuleEntry(
+                inspector, R.string.ui_module_fingerprint,
+                R.string.ui_module_fingerprint_desc, 0, 0, null, false
+            )
+        )
+        val exploitFinder: Plugin? = findPlugin("ExploitFinder")
+        addEntry(
+            entries, if (exploitFinder == null) null else ModuleEntry(
+                exploitFinder, R.string.ui_module_vulns,
+                R.string.ui_module_vulns_desc, 0, 0, null, true
+            )
+        )
+        val sessions: Plugin? = findPlugin("Sessions")
+        addEntry(
+            entries, if (sessions == null) null else ModuleEntry(
+                sessions, R.string.ui_module_remote_console,
+                R.string.ui_module_remote_console_desc, 0,
+                R.color.md_primary_dark, null, false
+            )
+        )
+        addEntry(
+            entries, if (portScanner == null) null else ModuleEntry(
+                portScanner, R.string.ui_module_discover,
+                R.string.ui_module_discover_desc, R.drawable.ic_ui_radar,
+                R.color.md_secondary_dark, DISCOVER_SERVICES_PORTS, false
+            )
+        )
+        val mitm: Plugin? = findPlugin("MITM")
+        addEntry(
+            entries, if (mitm == null) null else ModuleEntry(
+                mitm, R.string.ui_module_mitm,
+                R.string.ui_module_mitm_desc, 0, 0, null, false
+            )
+        )
+
+        // Bloque G: tras los seis de la imagen, depuración
+        // inalámbrica y conexión USB (sin plugin: abren su pantalla
+        // de opciones). Visibles en Herramientas / «Ver todos».
+        addEntry(
+            entries, ModuleEntry(
+                null,
+                R.string.ui_module_wireless_debug,
+                R.string.ui_module_wireless_debug_desc,
+                R.drawable.ic_hex_wireless_debug,
+                R.color.md_primary_dark, null, false,
+                ACTION_WIRELESS_DEBUG
+            )
+        )
+        addEntry(
+            entries, ModuleEntry(
+                null,
+                R.string.ui_module_usb,
+                R.string.ui_module_usb_desc,
+                R.drawable.ic_hex_usb,
+                R.color.md_secondary_dark, null, false,
+                ACTION_USB
+            )
+        )
+        addEntry(
+            entries, ModuleEntry(
+                null,
+                R.string.ui_module_ai,
+                R.string.ui_module_ai_desc,
+                R.drawable.ic_hex_ai,
+                R.color.md_primary_dark, null, false,
+                ACTION_AI
+            )
+        )
+        addEntry(
+            entries, ModuleEntry(
+                null,
+                R.string.ui_module_terminal,
+                R.string.ui_module_terminal_desc,
+                R.drawable.ic_hex_terminal,
+                R.color.md_secondary_dark, null, false,
+                ACTION_TERMINAL
+            )
+        )
+
+        // Resto de módulos reales (Trazar ruta, Descifrador de
+        // inicios de sesión, Forjador de paquetes, Router PWN y
+        // cualquier plugin futuro registrado), en su orden de
+        // registro y sin duplicar los seis de arriba.
+        if (mAvailable != null) {
+            for (plugin in mAvailable!!) {
+                var alreadyListed: Boolean = false
+                for (entry in entries) {
+                    if (entry.plugin == plugin) {
+                        alreadyListed = true
+                        break
+                    }
+                }
+                if (!alreadyListed)
+                    entries.add(ModuleEntry(plugin))
+            }
+        }
+
+        // Catálogo completo de herramientas del core
+        // (core-v2.0.1): cada una con su estado real para este
+        // objetivo. Van tras los módulos, así el Resumen (seis
+        // de la imagen) no cambia y Herramientas las muestra
+        // todas, funcionen o expliquen por qué no.
+        for (tool in CoreToolCatalog.all()) {
+            val plugin: Plugin? = if (tool.pluginClassName == null)
+                null else findPlugin(tool.pluginClassName!!)
+            entries.add(ModuleEntry(tool, plugin))
+        }
+
+        return entries
+    }
+
+    private fun buildGrids() {
+        if (mRoot == null || mEntries == null || getActivity() == null)
+            return
+        // Estado de herramientas fresco en cada reconstrucción
+        // (p. ej. al volver de Actualizaciones), pero leído una
+        // sola vez para todas las tarjetas. Sin apartado Resumen:
+        // Herramientas muestra todos los módulos.
+        mInstalledVersionsCache = null
+        refreshCatalogPanel()
+        val visible: ArrayList<ModuleEntry> = visibleCatalogEntries()
+        val filtering: Boolean = mCatalogFilter !=
+                CoreToolCatalog.Filter.TODOS ||
+                !mCatalogQuery.trim().isEmpty()
+        val count: Int = if (mShowAllModules || filtering)
+            visible.size
+        else
+            Math.min(INITIAL_MODULES, visible.size)
+        buildModuleGrid(
+            mRoot!!.findViewById(R.id.modulesGridTools), visible, count
+        )
+        val empty: View? = mRoot!!.findViewById(R.id.catalogEmpty)
+        if (empty != null)
+            empty.setVisibility(
+                if (visible.isEmpty())
+                    View.VISIBLE else View.GONE
+            )
+    }
+
+    /** Buscador, chips de estado y héroe del catálogo Core. */
+    private fun setupCatalogPanel() {
+        if (mRoot == null)
+            return
+        val search: EditText? = mRoot!!.findViewById(
+            R.id.catalogSearch
+        )
+        if (search != null)
+            search.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(
+                    text: CharSequence?,
+                    start: Int, count: Int,
+                    after: Int
+                ) {
+                }
+
+                override fun onTextChanged(
+                    text: CharSequence?,
+                    start: Int, before: Int,
+                    count: Int
+                ) {
+                    mCatalogQuery = if (text == null) ""
+                    else text.toString()
+                    buildGrids()
+                }
+
+                override fun afterTextChanged(editable: Editable?) {
+                }
+            })
+        bindCatalogChip(
+            R.id.catalogFilterAll,
+            CoreToolCatalog.Filter.TODOS
+        )
+        bindCatalogChip(
+            R.id.catalogFilterInstalled,
+            CoreToolCatalog.Filter.INSTALADAS
+        )
+        bindCatalogChip(
+            R.id.catalogFilterReady,
+            CoreToolCatalog.Filter.LISTAS
+        )
+        bindCatalogChip(
+            R.id.catalogFilterNotInstalled,
+            CoreToolCatalog.Filter.NO_INSTALADAS
+        )
+        val hero: View? = mRoot!!.findViewById(R.id.coreHeroCard)
+        if (hero != null)
+            hero.setOnClickListener {
+                // El héroe abre Actualizaciones: ahí se
+                // instala/actualiza el core de verdad.
+                AppLog.button("Catálogo: cSploit Core")
+                startActivity(
+                    Intent(
+                        getActivity()!!,
+                        UpdatesSettingsActivity::class.java
+                    )
+                )
+                getActivity()!!.overridePendingTransition(
+                    R.anim.fadeout, R.anim.fadein
+                )
+            }
+        updateCatalogChips()
+    }
+
+    private fun bindCatalogChip(
+        id: Int,
+        filter: CoreToolCatalog.Filter
+    ) {
+        val chip: View? = mRoot!!.findViewById(id)
+        if (chip == null)
+            return
+        chip.setOnClickListener {
+            mCatalogFilter = filter
+            updateCatalogChips()
+            buildGrids()
+        }
+    }
+
+    private fun updateCatalogChips() {
+        if (mRoot == null)
+            return
+        val ids: IntArray = intArrayOf(
+            R.id.catalogFilterAll,
+            R.id.catalogFilterInstalled,
+            R.id.catalogFilterReady,
+            R.id.catalogFilterNotInstalled
+        )
+        val filters: Array<CoreToolCatalog.Filter> =
+            CoreToolCatalog.Filter.values()
+        for (i in ids.indices) {
+            val chip: TextView? = mRoot!!.findViewById(ids[i])
+            if (chip == null)
+                continue
+            val selected: Boolean = filters[i] == mCatalogFilter
+            chip.setBackgroundResource(
+                if (selected)
+                    R.drawable.bg_chip_filter_selected_ui
+                else
+                    R.drawable.bg_chip_filter_ui
+            )
+            chip.setTextColor(
+                if (selected) 0xFF02140A.toInt() else 0xFFFFFFFF.toInt()
+            )
+            chip.setTypeface(
+                null, if (selected)
+                    Typeface.BOLD else Typeface.NORMAL
+            )
+        }
+    }
+
+    /** Instalada: core en disco; módulo integrado en la app. */
+    private fun entryInstalled(entry: ModuleEntry): Boolean {
+        return entry.coreTool == null
+                || coreToolInstalled(entry.coreTool!!)
+    }
+
+    private fun entryReady(entry: ModuleEntry): Boolean {
+        return if (entry.coreTool != null)
+            coreToolStatus(entry).isReady()
+        else
+            blockedReason(entry) == null
+    }
+
+    private fun visibleCatalogEntries(): ArrayList<ModuleEntry> {
+        val visible =
+            ArrayList<ModuleEntry>()
+        for (entry in mEntries!!) {
+            val searchOk: Boolean = if (entry.coreTool != null)
+                CoreToolCatalog.matchesSearch(
+                    entry.coreTool, mCatalogQuery
+                )
+            else
+                mCatalogQuery.trim().isEmpty()
+                        || (entryName(entry) + " "
+                        + entryDescription(entry))
+                        .lowercase(Locale.ROOT).contains(
+                            mCatalogQuery.trim()
+                                .lowercase(
+                                    Locale.ROOT
+                                )
+                        )
+            if (!searchOk)
+                continue
+            val filterOk: Boolean
+            if (entry.coreTool != null) {
+                filterOk = CoreToolCatalog.matchesFilter(
+                    entry.coreTool, mCatalogFilter,
+                    coreToolInstalled(entry.coreTool!!),
+                    coreToolStatus(entry)
+                )
+            } else if (mCatalogFilter
+                == CoreToolCatalog.Filter.INSTALADAS
+            ) {
+                filterOk = true // integrada en la app
+            } else if (mCatalogFilter
+                == CoreToolCatalog.Filter.LISTAS
+            ) {
+                filterOk = entryReady(entry)
+            } else if (mCatalogFilter
+                == CoreToolCatalog.Filter.NO_INSTALADAS
+            ) {
+                filterOk = false
+            } else {
+                filterOk = true
+            }
+            if (filterOk)
+                visible.add(entry)
+        }
+        return visible
+    }
+
+    /** Héroe y conteos del catálogo, todo medido ahora. */
+    private fun refreshCatalogPanel() {
+        if (mRoot == null || mEntries == null)
+            return
+        var installed: Int = 0
+        var ready: Int = 0
+        var coreWithComponent: Int = 0
+        var coreInstalled: Int = 0
+        for (entry in mEntries!!) {
+            if (entryInstalled(entry))
+                installed++
+            if (entryReady(entry))
+                ready++
+            if (entry.coreTool != null
+                && entry.coreTool!!.componentId != null
+            ) {
+                coreWithComponent++
+                if (coreToolInstalled(entry.coreTool!!))
+                    coreInstalled++
+            }
+        }
+        val coreVersion: String? = System.getCoreVersion()
+        val coreInstalledNow: Boolean = System.isCoreInstalled()
+        val version: TextView? = mRoot!!.findViewById(
+            R.id.coreVersionText
+        )
+        if (version != null)
+            version.setText(
+                if (coreInstalledNow)
+                    (if (coreVersion == null)
+                        "Core instalado · versión no registrada"
+                    else
+                        "v" + coreVersion + " · Instalado")
+                else
+                    "Core no instalado · toca para instalarlo"
+            )
+        val chip: TextView? = mRoot!!.findViewById(
+            R.id.coreStateChip
+        )
+        if (chip != null) {
+            chip.setText(
+                if (coreInstalledNow)
+                    "● Núcleo activo" else "○ Núcleo no instalado"
+            )
+            chip.setTextColor(
+                if (coreInstalledNow)
+                    0xFF39FF6A.toInt() else 0xFFFFB020.toInt()
+            )
+        }
+        val percent: TextView? = mRoot!!.findViewById(
+            R.id.corePercentText
+        )
+        if (percent != null)
+            percent.setText(
+                if (coreWithComponent == 0) "—"
+                else
+                    Math.round(
+                        100f * coreInstalled
+                                / coreWithComponent
+                    ).toString() + "%"
+            )
+        setCatalogStat(R.id.catalogStatTools, mEntries!!.size)
+        setCatalogStat(R.id.catalogStatInstalled, installed)
+        setCatalogStat(R.id.catalogStatReady, ready)
+    }
+
+    private fun setCatalogStat(id: Int, value: Int) {
+        val stat: TextView? = mRoot!!.findViewById(id)
+        if (stat != null)
+            stat.setText(value.toString())
+    }
+
+    /** Versión instalada real del componente, o null. */
+    private fun coreToolVersion(entry: ModuleEntry): String? {
+        val coreTool: CoreToolCatalog.Entry? = entry.coreTool
+        val componentId: String? = coreTool?.componentId
+        if (coreTool == null
+            || componentId == null
+            || !coreToolInstalled(coreTool)
+            || mInstalledVersionsCache == null
+        )
+            return null
+        return mInstalledVersionsCache!!.get(
+            componentId
+        )
+    }
+
+    // Cuadrícula de 2 columnas como la imagen central.
+    private fun buildModuleGrid(
+        grid: LinearLayout,
+        entries: ArrayList<ModuleEntry>,
+        count: Int
+    ) {
+        grid.removeAllViews()
+        val inflater: LayoutInflater = LayoutInflater.from(getActivity()!!)
+        var i: Int = 0
+        while (i < count) {
+            val row = LinearLayout(getActivity()!!)
+            row.setOrientation(LinearLayout.HORIZONTAL)
+            val rowParams =
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            if (i > 0)
+                rowParams.topMargin = dp(10)
+            row.setLayoutParams(rowParams)
+            var j: Int = i
+            while (j < Math.min(i + 2, count)) {
+                val card: View = moduleCard(
+                    inflater, row,
+                    entries[j]
+                )
+                val params =
+                    LinearLayout.LayoutParams(
+                        0,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        1f
+                    )
+                if (j > i)
+                    params.setMarginStart(dp(10))
+                card.setLayoutParams(params)
+                row.addView(card)
+                j++
+            }
+            if (count - i == 1) {
+                // Hueco para que la última tarjeta no se estire.
+                val spacer = View(getActivity()!!)
+                val params =
+                    LinearLayout.LayoutParams(
+                        0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        1f
+                    )
+                params.setMarginStart(dp(10))
+                spacer.setLayoutParams(params)
+                row.addView(spacer)
+            }
+            grid.addView(row)
+            i += 2
+        }
+    }
+
+    /**
+     * Motivo real por el que un módulo no puede ejecutarse ahora
+     * con este objetivo, o null si puede. Nunca se oculta el
+     * módulo: Herramientas los muestra todos con su estado.
+     */
+    private fun blockedReason(entry: ModuleEntry?): String? {
+        if (entry == null || entry.plugin == null
+            || mTarget == null
+        )
+            return null
+        val className: String = pluginClassName(entry.plugin!!)
+        if (!entry.plugin!!.isAllowedTarget(mTarget)) {
+            if ("RouterPwn" == className)
+                return getString(R.string.ui_module_requires_router)
+            return getString(R.string.ui_module_not_for_target)
+        }
+        if (PrivilegeProvider.requiresRoot(className)
+            && !PrivilegeProvider.isRootActive()
+        )
+            return getString(R.string.ui_module_requires_root)
+        if (requiresCore(className) && !System.isCoreInstalled())
+            return getString(R.string.ui_module_requires_core)
+        return null
+    }
+
+    /**
+     * Módulos que de verdad ejecutan herramientas del core
+     * descargable. Escaneo de puertos, Fingerprint, Trazar ruta
+     * y Vulnerabilidades ya funcionan sin core ni root (TCP
+     * connect + banner, ICMP/TTL y búsqueda por servicios), así
+     * que sus tarjetas nunca quedan muertas por falta de core.
+     */
+    private fun requiresCore(className: String): Boolean {
+        return "LoginCracker" == className
+                || "Sessions" == className
+                || "MITM" == className
+                || "PacketForger" == className
+        // RouterPwn es web: no requiere core.
+    }
+
+    private fun moduleCard(
+        inflater: LayoutInflater, parent: ViewGroup,
+        entry: ModuleEntry
+    ): View {
+        val plugin: Plugin? = entry.plugin
+        val card: View =
+            inflater.inflate(R.layout.actions_list_item, parent, false)
+
+        val icon: ImageView = card.findViewById(R.id.actionIcon)
+        val name: TextView = card.findViewById(R.id.actionName)
+        val description: TextView =
+            card.findViewById(R.id.actionDescription)
+        val badge: TextView = card.findViewById(R.id.actionBadge)
+
+        icon.setImageResource(
+            if (entry.iconRes != 0)
+                entry.iconRes
+            else if (entry.coreTool != null)
+                coreToolIcon(entry.coreTool!!)
+            else
+                moduleIcon(plugin!!)
+        )
+        // Icono hexagonal degradado: sin tinte que lo aplane.
+        icon.setColorFilter(null)
+        if (entry.coreTool != null) {
+            // Herramienta del core: nombre, qué hace y estado
+            // real (instalada / requiere root / interna / no
+            // viene en el core), sin fingir disponibilidad.
+            name.setText(entry.coreTool!!.name)
+            description.setMaxLines(4)
+            description.setText(
+                entry.coreTool!!.category.label
+                        + " · " + entry.coreTool!!.description
+            )
+            val status: CoreToolCatalog.Status =
+                coreToolStatus(entry)
+            badge.setText(coreToolBadge(status))
+            badge.setTextColor(
+                if (status.isReady()) 0xFF39FF6A.toInt()
+                else if (status.state
+                    == CoreToolCatalog.State.NOT_IN_CORE
+                )
+                    0xFFB9D8C0.toInt() else 0xFFFFB020.toInt()
+            )
+            badge.setVisibility(View.VISIBLE)
+        } else {
+            if (entry.titleRes != 0)
+                name.setText(entry.titleRes)
+            else
+                name.setText(plugin!!.getName())
+            if (entry.descriptionRes != 0)
+                description.setText(entry.descriptionRes)
+            else
+                description.setText(plugin!!.getDescription())
+
+            val blocked: String? = blockedReason(entry)
+            card.setAlpha(if (blocked != null) 0.65f else 1f)
+            val findings: Int = if (entry.findingsBadge && mTarget != null
+                && mTarget!!.getExploits() != null
+            )
+                mTarget!!.getExploits().size else 0
+            if (blocked != null) {
+                badge.setText(blocked)
+                badge.setVisibility(View.VISIBLE)
+            } else if (findings > 0) {
+                badge.setText(
+                    getString(
+                        R.string.ui_module_findings, findings
+                    )
+                )
+                badge.setVisibility(View.VISIBLE)
+            } else {
+                badge.setVisibility(View.GONE)
+            }
+        }
+
+        card.setOnClickListener {
+            showToolModeDialog(entry)
+        }
+        return card
+    }
+
+    private fun pluginClassName(plugin: Plugin): String {
+        return plugin.javaClass.simpleName
+    }
+
+    private fun moduleIcon(plugin: Plugin): Int {
+        val name: String = pluginClassName(plugin)
+        if (name == "PortScanner")
+            return R.drawable.ic_ui_radar
+        if (name == "Inspector")
+            return R.drawable.ic_ui_fingerprint
+        if (name == "ExploitFinder")
+            return R.drawable.ic_ui_bug
+        if (name == "MITM")
+            return R.drawable.ic_ui_lock
+        if (name == "Sessions")
+            return R.drawable.ic_ui_terminal
+        if (name == "Traceroute")
+            return R.drawable.ic_ui_share
+        if (name == "RouterPwn")
+            return R.drawable.ic_ui_router
+        if (name == "PacketForger")
+            return R.drawable.ic_ui_cube
+        if (name == "LoginCracker")
+            return R.drawable.ic_ui_key
+        return R.drawable.ic_ui_tools
+    }
+
+    private fun coreToolIcon(tool: CoreToolCatalog.Entry): Int {
+        if ("nmap" == tool.id)
+            return R.drawable.ic_ui_radar
+        if ("hydra" == tool.id)
+            return R.drawable.ic_ui_key
+        if ("ettercap" == tool.id || "arpspoof" == tool.id)
+            return R.drawable.ic_ui_lock
+        if ("dnsspoof" == tool.id)
+            return R.drawable.ic_ui_globe
+        if ("tcpdump" == tool.id)
+            return R.drawable.ic_ui_signal
+        if ("msf" == tool.id || "msfrpcd" == tool.id)
+            return R.drawable.ic_ui_terminal
+        if ("network-radar" == tool.id)
+            return R.drawable.ic_ui_radar
+        return R.drawable.ic_ui_tools
+    }
+
+    /**
+     * ¿Está instalado el componente de esta herramienta? Versión
+     * registrada (puntero/marcador/VERSION) o carpeta real con
+     * contenido en tools/<id> (handlers: fichero en handlers/).
+     * Sin ninguna de las dos, no instalada de verdad.
+     */
+    private fun coreToolInstalled(tool: CoreToolCatalog.Entry): Boolean {
+        val componentId: String? = tool.componentId
+        if (componentId == null || getActivity() == null)
+            return false
+        try {
+            if (mInstalledVersionsCache == null)
+                mInstalledVersionsCache = InstalledVersions.readAll(
+                    getActivity()!!.getFilesDir(),
+                    File(System.getRubyPath()!!),
+                    File(System.getMsfPath()!!),
+                    System.getAppVersionName()
+                )
+            val versions: Map<String, String> = mInstalledVersionsCache!!
+            if (versions.containsKey(componentId))
+                return true
+            val filesDir: File = getActivity()!!.getFilesDir()
+            if (componentId.startsWith("handler-")) {
+                val handlers = File(filesDir, "handlers")
+                val names: Array<String>? = handlers.list()
+                if (names != null) {
+                    val wanted: String = componentId
+                        .substring("handler-".length)
+                    for (name in names)
+                        if (name.contains(wanted))
+                            return true
+                }
+                return false
+            }
+            val dir = File(
+                filesDir,
+                "tools/" + componentId
+            )
+            val names: Array<String>? = dir.list()
+            return dir.isDirectory && names != null
+                    && names.size > 0
+        } catch (e: Exception) {
+            AppLog.error(
+                "No se pudo comprobar si «" + tool.name
+                        + "» está instalada", e
+            )
+            return false
+        }
+    }
+
+    private fun coreToolStatus(
+        entry: ModuleEntry
+    ): CoreToolCatalog.Status {
+        return CoreToolCatalog.evaluate(
+            entry.coreTool,
+            coreToolInstalled(entry.coreTool!!),
+            PrivilegeProvider.isRootActive(),
+            entry.plugin != null
+        )
+    }
+
+    private fun coreToolBadge(status: CoreToolCatalog.Status): String {
+        return when (status.state) {
+            CoreToolCatalog.State.READY ->
+                "● Lista para usar"
+            CoreToolCatalog.State.NOT_INSTALLED ->
+                "● No instalada · ve a Actualizaciones"
+            CoreToolCatalog.State.REQUIRES_ROOT ->
+                "● Instalada · requiere root/daemon"
+            CoreToolCatalog.State.NO_PLUGIN_FOR_TARGET ->
+                "● No disponible para este objetivo"
+            CoreToolCatalog.State.INTERNAL_ONLY ->
+                "● Servicio interno del daemon"
+            else ->
+                "● No viene en el core"
+        }
+    }
+
+
+    // ------------------------------------------------------------------
+    // Acciones: ejecutar módulo, botón central, exportar informe
+    // ------------------------------------------------------------------
+
+    /**
+     * Comportamiento de siempre (checkNetworking, setCurrentPlugin,
+     * startActivity/onActionClick), con confirmación previa si el
+     * ajuste real PREF_SAFE_MODE está activo.
+     */
+    /**
+     * Tarjeta de la rejilla: «Descubrir servicios» arranca el
+     * escaneo preset al abrir; el resto abre su módulo como siempre.
+     * El título de la confirmación es el de la tarjeta pulsada.
+     */
+    /** Nombre visible de una tarjeta de Herramientas. */
+    private fun entryName(entry: ModuleEntry): String {
+        if (entry.coreTool != null)
+            return entry.coreTool!!.name
+        if (entry.titleRes != 0)
+            return getString(entry.titleRes)
+        return if (entry.plugin != null)
+            getString(entry.plugin!!.getName()) else "Herramienta"
+    }
+
+    private fun entryDescription(entry: ModuleEntry): String {
+        if (entry.coreTool != null)
+            return entry.coreTool!!.description
+        if (entry.descriptionRes != 0)
+            return getString(entry.descriptionRes)
+        return if (entry.plugin != null)
+            getString(entry.plugin!!.getDescription()) else ""
+    }
+
+    private fun targetHost(): String {
+        if (mTarget == null || mTarget!!.getAddress() == null)
+            return ""
+        return mTarget!!.getAddress()!!.getHostAddress()
+    }
+
+    /** Herramienta de terminal equivalente en ToolCatalog. */
+    private fun terminalToolId(entry: ModuleEntry): String {
+        if (entry.coreTool != null) {
+            val id: String = entry.coreTool!!.id
+            if ("dnsspoof" == id || "arpspoof" == id)
+                return "ettercap"
+            if ("msf" == id || "msfrpcd" == id)
+                return "metasploit"
+            if ("network-radar" == id)
+                return "nmap"
+            if ("fusemounts" == id)
+                return "python3"
+            if ("sslstrip" == id)
+                return "nikto"
+            return id
+        }
+        if (entry.action == ACTION_WIRELESS_DEBUG
+            || entry.action == ACTION_USB
+        )
+            return "netcat"
+        val className: String = if (entry.plugin == null) ""
+        else pluginClassName(entry.plugin!!)
+        if ("PortScanner" == className
+            || "Inspector" == className
+        )
+            return "nmap"
+        if ("ExploitFinder" == className)
+            return "nikto"
+        if ("Sessions" == className)
+            return "metasploit"
+        if ("MITM" == className)
+            return "ettercap"
+        if ("Traceroute" == className)
+            return "traceroute"
+        if ("LoginCracker" == className)
+            return "hydra"
+        if ("PacketForger" == className)
+            return "hping3"
+        if ("RouterPwn" == className)
+            return "curl"
+        return "nmap"
+    }
+
+    private fun shellQuote(value: String): String {
+        return "'" + value.replace("'", "'\\''") + "'"
+    }
+
+    /** Comando real que arranca al elegir Terminal. */
+    private fun terminalCommand(entry: ModuleEntry): String {
+        val host: String = targetHost()
+        val quoted: String = shellQuote(host)
+        if (entry.action == ACTION_WIRELESS_DEBUG
+            || entry.action == ACTION_USB
+        )
+            return "adb devices"
+        if (entry.coreTool != null) {
+            val id: String = entry.coreTool!!.id
+            if ("ruby" == id)
+                return "ruby -v"
+            if ("msf" == id || "msfrpcd" == id)
+                return "msfconsole -q"
+            if ("network-radar" == id) {
+                var subnet: String = host
+                val dot: Int = host.lastIndexOf('.')
+                if (dot > 0)
+                    subnet = host.substring(0, dot) + ".0/24"
+                return "nmap -sn " + shellQuote(subnet)
+            }
+            if ("fusemounts" == id)
+                return "mount | grep -i fuse || echo 'Sin montajes FUSE visibles'"
+            if ("sslstrip" == id)
+                return "echo 'sslstrip no viene en el core; se comprueba el servicio web con Nikto'; nikto -h http://" + host
+            if ("dnsspoof" == id || "arpspoof" == id
+                || "ettercap" == id
+            )
+                return "ettercap -T -M arp:remote /" + host + "//"
+            if ("tcpdump" == id)
+                return "tcpdump -n host " + quoted
+            if ("hydra" == id)
+                return "hydra -h"
+            if ("nmap" == id)
+                return "nmap -sV " + quoted
+        }
+        val className: String = if (entry.plugin == null) ""
+        else pluginClassName(entry.plugin!!)
+        if ("PortScanner" == className) {
+            return if (entry.presetPorts == null)
+                "nmap -sV " + quoted
+            else
+                "nmap -sV -p " + entry.presetPorts + " " + quoted
+        }
+        if ("Inspector" == className)
+            return "nmap -sV " + quoted
+        if ("ExploitFinder" == className)
+            return "nikto -h http://" + host
+        if ("Sessions" == className)
+            return "msfconsole -q"
+        if ("MITM" == className)
+            return "ettercap -T -M arp:remote /" + host + "//"
+        if ("Traceroute" == className)
+            return "traceroute " + quoted
+        if ("LoginCracker" == className)
+            return "hydra -h"
+        if ("PacketForger" == className)
+            return "hping3 -S -p 80 " + quoted
+        if ("RouterPwn" == className)
+            return "curl -I http://" + host
+        return "nmap -sV " + quoted
+    }
+
+    /** Petición real que se envía a la IA al elegir IA. */
+    private fun aiToolPrompt(entry: ModuleEntry): String {
+        val name: String = entryName(entry)
+        val host: String = targetHost()
+        val base: String = "Usa la herramienta «" + name + "» sobre el objetivo " +
+                host + ". Ejecuta el proceso adecuado con las " +
+                "herramientas internas disponibles y el permiso que " +
+                "tengo elegido; no inventes resultados. Si la acción " +
+                "es intrusiva o necesita datos que faltan, pide mi " +
+                "confirmación o esos datos antes de actuar. "
+        val className: String = if (entry.plugin == null) ""
+        else pluginClassName(entry.plugin!!)
+        if (entry.presetPorts != null)
+            return base + "Descubre servicios con discover_services " +
+                    "para ese host y resume puerto, servicio, estado " +
+                    "y versión real si aparece."
+        if ("PortScanner" == className
+            || (entry.coreTool != null
+                    && "nmap" == entry.coreTool!!.id)
+        )
+            return base + "Haz port_scan de los puertos comunes " +
+                    "21,22,23,25,53,80,110,139,143,443,445,3306,3389,5900,8080 " +
+                    "y resume puerto, servicio, estado y detalle."
+        if ("Inspector" == className)
+            return base + "Haz fingerprint de ese host y resume " +
+                    "servicios y versiones reales detectadas."
+        if ("ExploitFinder" == className)
+            return base + "Consulta vulnerabilities del objetivo actual " +
+                    "y fingerprint si hace falta; separa hallazgos " +
+                    "reales de posibilidades sin confirmar."
+        if (entry.action == ACTION_WIRELESS_DEBUG
+            || entry.action == ACTION_USB
+        )
+            return base + "Consulta adb_status y usb_info y dime el " +
+                    "estado real y el siguiente paso."
+        return base + "Si no hay una herramienta interna equivalente, " +
+                "dilo claramente, consulta lo que sí puedas " +
+                "(dispositivos, privilegios o vulnerabilidades) y " +
+                "prepara los pasos exactos sin fingir que la " +
+                "herramienta ya se ejecutó."
+    }
+
+    /**
+     * Al seleccionar una herramienta: IA, Terminal o Manualmente.
+     * Las tarjetas IA y Terminal se abren directo para no pedir
+     * el modo dentro de sí mismas.
+     */
+    private fun showToolModeDialog(entry: ModuleEntry) {
+        val activity: Activity? = getActivity()
+        if (activity == null)
+            return
+        if (entry.action == ACTION_AI || entry.action == ACTION_TERMINAL) {
+            launchPlugin(entry)
+            return
+        }
+        val layout = LinearLayout(activity)
+        layout.setOrientation(LinearLayout.VERTICAL)
+        layout.setPadding(dp(20), dp(8), dp(20), dp(4))
+        val message = TextView(activity)
+        message.setText(
+            entryDescription(entry)
+                    + "\n\nElige cómo usarla sobre " + targetHost() + ":"
+        )
+        layout.addView(message)
+
+        val dialog: AlertDialog = AlertDialog.Builder(activity)
+            .setTitle(entryName(entry))
+            .setView(layout)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+
+        val ai = Button(activity)
+        ai.setText("IA")
+        ai.setAllCaps(false)
+        ai.setBackgroundResource(R.drawable.bg_button_primary_ui)
+        ai.setOnClickListener {
+            dialog.dismiss()
+            AppLog.button("Herramientas: " + entryName(entry) + " con IA")
+            val intent = Intent(activity, AiActivity::class.java)
+            intent.putExtra(AiActivity.EXTRA_TOOL_NAME, entryName(entry))
+            intent.putExtra(
+                AiActivity.EXTRA_TOOL_PROMPT,
+                aiToolPrompt(entry)
+            )
+            intent.putExtra(AiActivity.EXTRA_AUTO_SEND, true)
+            startActivity(intent)
+            activity.overridePendingTransition(
+                R.anim.fadeout,
+                R.anim.fadein
+            )
+        }
+        val aiParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        aiParams.topMargin = dp(14)
+        ai.setLayoutParams(aiParams)
+        layout.addView(ai)
+
+        val terminal = Button(activity)
+        terminal.setText("Terminal")
+        terminal.setAllCaps(false)
+        terminal.setBackgroundResource(R.drawable.bg_button_outline_ui)
+        terminal.setOnClickListener {
+            dialog.dismiss()
+            AppLog.button(
+                "Herramientas: " + entryName(entry)
+                        + " con Terminal"
+            )
+            val intent = Intent(activity, TerminalActivity::class.java)
+            intent.putExtra(
+                TerminalActivity.EXTRA_TOOL_NAME,
+                entryName(entry)
+            )
+            intent.putExtra(
+                TerminalActivity.EXTRA_TERMINAL_TOOL_ID,
+                terminalToolId(entry)
+            )
+            intent.putExtra(
+                TerminalActivity.EXTRA_COMMAND,
+                terminalCommand(entry)
+            )
+            intent.putExtra(
+                TerminalActivity.EXTRA_TARGET_HOST,
+                targetHost()
+            )
+            startActivity(intent)
+            activity.overridePendingTransition(
+                R.anim.fadeout,
+                R.anim.fadein
+            )
+        }
+        val terminalParams =
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        terminalParams.topMargin = dp(10)
+        terminal.setLayoutParams(terminalParams)
+        layout.addView(terminal)
+
+        val manual = Button(activity)
+        manual.setText("Manualmente")
+        manual.setAllCaps(false)
+        manual.setBackgroundResource(R.drawable.bg_button_outline_ui)
+        manual.setOnClickListener {
+            dialog.dismiss()
+            AppLog.button(
+                "Herramientas: " + entryName(entry)
+                        + " manualmente"
+            )
+            launchPlugin(entry)
+        }
+        val manualParams =
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        manualParams.topMargin = dp(10)
+        manual.setLayoutParams(manualParams)
+        layout.addView(manual)
+
+        dialog.show()
+    }
+
+    private fun launchPlugin(entry: ModuleEntry?) {
+        if (entry == null)
+            return
+        if (entry.coreTool != null) {
+            launchCoreTool(entry)
+            return
+        }
+        val activity: Activity? = getActivity()
+        if (activity == null)
+            return
+        if (entry.action != ACTION_NONE) {
+            if (activity == null)
+                return
+            if (entry.action == ACTION_AI) {
+                startActivity(Intent(activity, AiActivity::class.java))
+                activity.overridePendingTransition(
+                    R.anim.fadeout,
+                    R.anim.fadein
+                )
+                return
+            }
+            if (entry.action == ACTION_TERMINAL) {
+                startActivity(
+                    Intent(
+                        activity,
+                        TerminalActivity::class.java
+                    )
+                )
+                activity.overridePendingTransition(
+                    R.anim.fadeout,
+                    R.anim.fadein
+                )
+                return
+            }
+            val intent = Intent(
+                activity,
+                AdbToolsActivity::class.java
+            )
+            intent.putExtra(
+                AdbToolsActivity.EXTRA_MODE,
+                if (entry.action == ACTION_USB)
+                    AdbToolsActivity.MODE_USB
+                else
+                    AdbToolsActivity.MODE_WIRELESS
+            )
+            startActivity(intent)
+            activity.overridePendingTransition(
+                R.anim.fadeout,
+                R.anim.fadein
+            )
+            return
+        }
+        val blocked: String? = blockedReason(entry)
+        if (blocked != null) {
+            openBlockedModuleDetail(entry, blocked)
+            return
+        }
+        launchPlugin(
+            entry.plugin, null, entry.presetPorts != null,
+            entry.presetPorts,
+            if (entry.titleRes != 0) entry.titleRes else entry.plugin!!.getName()
+        )
+    }
+
+    private fun launchPlugin(
+        plugin: Plugin?,
+        beforeRun: Runnable?,
+        autoStartScan: Boolean
+    ) {
+        launchPlugin(
+            plugin, beforeRun, autoStartScan, null,
+            if (plugin == null) 0 else plugin.getName()
+        )
+    }
+
+    private fun launchPlugin(
+        plugin: Plugin?,
+        beforeRun: Runnable?,
+        autoStartScan: Boolean,
+        presetPorts: String?,
+        titleRes: Int
+    ) {
+        launchPlugin(
+            plugin, beforeRun, autoStartScan, presetPorts,
+            if (titleRes != 0) getString(titleRes) else ""
+        )
+    }
+
+    private fun launchPlugin(
+        plugin: Plugin?,
+        beforeRun: Runnable?,
+        autoStartScan: Boolean,
+        presetPorts: String?,
+        titleText: String
+    ) {
+        val activity: FragmentActivity? = getActivity()
+        if (activity == null || plugin == null)
+            return
+        if (!System.checkNetworking(activity))
+            return
+
+        // MITM/PacketForger exigen root (CAP_NET_RAW/CAP_NET_ADMIN):
+        // con solo Shizuku (shell) o sin privilegios se abre su
+        // pantalla detallada diseño 03 con el motivo, la acción
+        // que desbloquea y alternativa sin root. Nada muerto.
+        if (PrivilegeProvider.requiresRoot(pluginClassName(plugin))
+            && !PrivilegeProvider.isRootActive()
+        ) {
+            openBlockedModuleDetail(
+                ModuleEntry(plugin),
+                getString(R.string.ui_module_requires_root)
+            )
+            return
+        }
+
+        var safeMode: Boolean = false
+        try {
+            safeMode = System.getSettings().getBoolean("PREF_SAFE_MODE", false)
+        } catch (e: Exception) {
+            safeMode = false
+        }
+
+        if (safeMode) {
+            AlertDialog.Builder(activity)
+                .setTitle(titleText)
+                .setMessage(
+                    getString(
+                        R.string.ui_confirm_run,
+                        titleText,
+                        if (mTarget == null) "" else mTarget!!.toString()
+                    )
+                )
+                .setPositiveButton(
+                    R.string.yes,
+                    DialogInterface.OnClickListener { dialog, which ->
+                        runPlugin(
+                            plugin, beforeRun, autoStartScan,
+                            presetPorts, titleText
+                        )
+                    }
+                )
+                .setNegativeButton(R.string.no, null)
+                .show()
+        } else {
+            runPlugin(
+                plugin, beforeRun, autoStartScan, presetPorts,
+                titleText
+            )
+        }
+    }
+
+    private fun runPlugin(
+        plugin: Plugin, beforeRun: Runnable?,
+        autoStartScan: Boolean, presetPorts: String?,
+        titleText: String
+    ) {
+        val activity: Activity? = getActivity()
+        if (activity == null)
+            return
+        if (beforeRun != null)
+            beforeRun.run()
+        ActivityLog.record(
+            ActivityLog.Type.MODULE,
+            DeviceState.keyOf(mTarget), 0
+        )
+        System.setCurrentPlugin(plugin)
+        if (plugin.hasLayoutToShow()) {
+            Toast.makeText(
+                activity,
+                getString(R.string.selected).trim() + " " + titleText,
+                Toast.LENGTH_SHORT
+            ).show()
+            val intent = Intent(activity, plugin.javaClass)
+            if (autoStartScan)
+                intent.putExtra(PortScanner.EXTRA_AUTO_START_SCAN, true)
+            if (presetPorts != null)
+                intent.putExtra(PortScanner.EXTRA_PRESET_PORTS, presetPorts)
+            startActivity(intent)
+            activity.overridePendingTransition(R.anim.fadeout, R.anim.fadein)
+        } else {
+            // Respaldo sin layout propio: pantalla detallada
+            // con proceso/resultado y botón que abre la web.
+            // RouterPwn ya tiene su panel propio (layout).
+            openToolDetail(
+                titleText,
+                getString(plugin.getDescription()),
+                moduleIcon(plugin), "● Lista para usar",
+                "Herramienta web para routers: se abre en el " +
+                        "navegador con el objetivo actual " +
+                        "como referencia. No requiere root " +
+                        "ni core.",
+                null, System.isCoreInstalled(), false, null,
+                "web", "Abrir RouterPwn",
+                pluginClassName(plugin), null,
+                "https://routerpwn.com/", null, null
+            )
+        }
+    }
+
+    /**
+     * Abre la pantalla detallada diseño 03 de una herramienta:
+     * proceso de comprobación en vivo, tabla, resultado y botón
+     * con la acción real. Sustituye a los diálogos pelados para
+     * que ninguna tarjeta de Herramientas quede muerta.
+     */
+    private fun openToolDetail(
+        name: String, description: String,
+        iconRes: Int, state: String,
+        reason: String?, note: String?,
+        installed: Boolean,
+        requiresRoot: Boolean,
+        component: String?, action: String,
+        actionLabel: String,
+        pluginClass: String?,
+        daemonCommand: String?, url: String?,
+        altPluginClass: String?,
+        altLabel: String?
+    ) {
+        openToolDetail(
+            name, description, iconRes, state, reason,
+            note, installed, requiresRoot, component, action,
+            actionLabel, pluginClass, daemonCommand, url,
+            altPluginClass, altLabel, null
+        )
+    }
+
+    private fun openToolDetail(
+        name: String, description: String,
+        iconRes: Int, state: String,
+        reason: String?, note: String?,
+        installed: Boolean,
+        requiresRoot: Boolean,
+        component: String?, action: String,
+        actionLabel: String,
+        pluginClass: String?,
+        daemonCommand: String?, url: String?,
+        altPluginClass: String?,
+        altLabel: String?, version: String?
+    ) {
+        val activity: Activity? = getActivity()
+        if (activity == null)
+            return
+        val intent = Intent(
+            activity,
+            ToolDetailActivity::class.java
+        )
+        intent.putExtra(
+            ToolDetailActivity.EXTRA_VERSION,
+            version
+        )
+        intent.putExtra(ToolDetailActivity.EXTRA_NAME, name)
+        intent.putExtra(
+            ToolDetailActivity.EXTRA_DESCRIPTION,
+            description
+        )
+        intent.putExtra(ToolDetailActivity.EXTRA_ICON, iconRes)
+        intent.putExtra(ToolDetailActivity.EXTRA_STATE, state)
+        intent.putExtra(ToolDetailActivity.EXTRA_REASON, reason)
+        intent.putExtra(ToolDetailActivity.EXTRA_NOTE, note)
+        intent.putExtra(
+            ToolDetailActivity.EXTRA_INSTALLED,
+            installed
+        )
+        intent.putExtra(
+            ToolDetailActivity.EXTRA_REQUIRES_ROOT,
+            requiresRoot
+        )
+        intent.putExtra(
+            ToolDetailActivity.EXTRA_COMPONENT,
+            component
+        )
+        intent.putExtra(ToolDetailActivity.EXTRA_ACTION, action)
+        intent.putExtra(
+            ToolDetailActivity.EXTRA_ACTION_LABEL,
+            actionLabel
+        )
+        intent.putExtra(
+            ToolDetailActivity.EXTRA_PLUGIN_CLASS,
+            pluginClass
+        )
+        intent.putExtra(
+            ToolDetailActivity.EXTRA_DAEMON_COMMAND,
+            daemonCommand
+        )
+        intent.putExtra(ToolDetailActivity.EXTRA_URL, url)
+        intent.putExtra(
+            ToolDetailActivity.EXTRA_ALT_PLUGIN_CLASS,
+            altPluginClass
+        )
+        intent.putExtra(
+            ToolDetailActivity.EXTRA_ALT_LABEL,
+            altLabel
+        )
+        startActivity(intent)
+        activity.overridePendingTransition(
+            R.anim.fadeout,
+            R.anim.fadein
+        )
+    }
+
+    /** Detalle de un módulo bloqueado, con acción que desbloquea. */
+    private fun openBlockedModuleDetail(
+        entry: ModuleEntry,
+        blocked: String
+    ) {
+        val plugin: Plugin? = entry.plugin
+        val className: String = pluginClassName(plugin!!)
+        val rootBlocked: Boolean =
+            PrivilegeProvider.requiresRoot(className)
+                    && !PrivilegeProvider.isRootActive()
+        val coreBlocked: Boolean = requiresCore(className)
+                && !System.isCoreInstalled()
+        val action: String = if (coreBlocked) "updates"
+        else if (rootBlocked) "settings" else "recheck"
+        val actionLabel: String = if (coreBlocked)
+            "Ir a Actualizaciones"
+        else if (rootBlocked) "Ir a Ajustes (root/daemon)"
+        else "Comprobar de nuevo"
+        var alt: String? = null
+        var altLabel: String? = null
+        if ("MITM" == className
+            || "PacketForger" == className
+        ) {
+            alt = "PortScanner"
+            altLabel = "Alternativa sin root: puertos"
+        } else if ("LoginCracker" == className
+            || "Sessions" == className
+        ) {
+            alt = "Inspector"
+            altLabel = "Alternativa sin root: fingerprint"
+        }
+        openToolDetail(
+            if (entry.titleRes != 0) getString(entry.titleRes)
+            else getString(plugin.getName()),
+            if (entry.descriptionRes != 0)
+                getString(entry.descriptionRes)
+            else
+                getString(plugin.getDescription()),
+            if (entry.iconRes != 0) entry.iconRes
+            else moduleIcon(plugin),
+            "● " + blocked, blocked,
+            if (rootBlocked)
+                "La red cruda (CAP_NET_RAW/CAP_NET_ADMIN) " +
+                        "exige root/daemon; Shizuku (shell) no " +
+                        "basta. Mientras tanto, la alternativa " +
+                        "sin root sí funciona de verdad."
+            else if (coreBlocked)
+                "Este módulo ejecuta una herramienta del " +
+                        "core descargable: instálala en " +
+                        "Actualizaciones y vuelve aquí."
+            else
+                "Elige un objetivo compatible en " +
+                        "Dispositivos y vuelve a intentarlo.",
+            System.isCoreInstalled(),
+            PrivilegeProvider.requiresRoot(className),
+            null, action, actionLabel, className, null, null,
+            alt, altLabel
+        )
+    }
+
+    /**
+     * Tarjeta de herramienta del core: si está lista se lanza de
+     * verdad (su módulo con el objetivo, o el comando fijo del
+     * daemon para Ruby); si no, diálogo en español con el motivo
+     * real y el botón que lo desbloquea (Actualizaciones si
+     * falta el componente, Ajustes si falta root). Las internas
+     * y sslstrip explican por qué no hay nada que lanzar.
+     */
+    private fun launchCoreTool(entry: ModuleEntry) {
+        val activity: Activity? = getActivity()
+        if (activity == null)
+            return
+        val tool: CoreToolCatalog.Entry = entry.coreTool!!
+        val status: CoreToolCatalog.Status = coreToolStatus(entry)
+        AppLog.button(
+            "Herramientas: " + tool.name + " ("
+                    + status.state + ")"
+        )
+        if (status.isReady()) {
+            if (tool.launch == CoreToolCatalog.Launch.PLUGIN
+                && entry.plugin != null
+            ) {
+                launchPlugin(
+                    entry.plugin, null,
+                    "nmap" == tool.id, null, tool.name
+                )
+                return
+            }
+            if (tool.launch
+                == CoreToolCatalog.Launch.DAEMON_COMMAND
+            ) {
+                openToolDetail(
+                    tool.name, tool.description,
+                    coreToolIcon(tool),
+                    coreToolBadge(status), status.reason,
+                    tool.note, coreToolInstalled(tool),
+                    tool.requiresRoot, tool.componentId,
+                    "daemon",
+                    "Ejecutar \u00ab" + tool.daemonCommand
+                            + "\u00bb",
+                    null, tool.daemonCommand, null, null, null,
+                    coreToolVersion(entry)
+                )
+                return
+            }
+        }
+        val action: String
+        val actionLabel: String
+        var alt: String? = null
+        var altLabel: String? = null
+        when (status.state) {
+            CoreToolCatalog.State.NOT_INSTALLED -> {
+                action = "updates"
+                actionLabel = "Ir a Actualizaciones"
+            }
+            CoreToolCatalog.State.REQUIRES_ROOT -> {
+                action = "settings"
+                actionLabel = "Ir a Ajustes (root/daemon)"
+            }
+            CoreToolCatalog.State.NOT_IN_CORE -> {
+                action = "updates"
+                actionLabel = "Comprobar en Actualizaciones"
+            }
+            else -> {
+                action = "recheck"
+                actionLabel = "Comprobar estado"
+            }
+        }
+        if (tool.pluginClassName != null
+            && ("MITM" == tool.pluginClassName
+                    || "LoginCracker" == tool.pluginClassName
+                    || "Sessions" == tool.pluginClassName)
+        ) {
+            alt = if ("MITM" == tool.pluginClassName)
+                "PortScanner" else "Inspector"
+            altLabel = "Alternativa sin root"
+        }
+        var note: String? = tool.note
+        if (status.state == CoreToolCatalog.State.NOT_INSTALLED
+            && tool.requiresRoot
+            && !PrivilegeProvider.isRootActive()
+        )
+            note = (if (note == null) "" else note + "\n\n") +
+                    "Además, cuando esté instalada necesitará " +
+                    "root/daemon activo (Ajustes); Shizuku " +
+                    "(shell) no basta para esta herramienta."
+        openToolDetail(
+            tool.name, tool.description,
+            coreToolIcon(tool), coreToolBadge(status),
+            status.reason, note, coreToolInstalled(tool),
+            tool.requiresRoot, tool.componentId, action,
+            actionLabel, tool.pluginClassName,
+            tool.daemonCommand, null, alt, altLabel,
+            coreToolVersion(entry)
+        )
+    }
+
+    private fun buildReport(): String {
+        val report = StringBuilder()
+        report.append(getString(R.string.ui_report_title)).append('\n')
+        report.append('\n')
+        report.append(mTarget!!.toString()).append('\n')
+        report.append(mTarget!!.getDisplayAddress()).append('\n')
+        val vendorMac: String? = vendorMacText()
+        if (vendorMac != null && !vendorMac.isEmpty())
+            report.append(vendorMac).append('\n')
+        report.append(getString(R.string.ui_type)).append(": ")
+            .append(if (mTypeLabel == null) typeLabel() else mTypeLabel)
+            .append('\n')
+        report.append(getString(R.string.ui_system)).append(": ")
+            .append(
+                if (mSystemLabel == null) getString(R.string.ui_unknown)
+                else mSystemLabel
+            ).append('\n')
+        val timestamp: Long = lastScanTimestamp()
+        if (timestamp > 0) {
+            val `when`: String = DateFormat.getDateTimeInstance(
+                DateFormat.MEDIUM, DateFormat.SHORT
+            ).format(Date(timestamp))
+            report.append(getString(R.string.ui_last_scan, `when`)).append('\n')
+        }
+        report.append('\n')
+        report.append(getString(R.string.ui_services)).append(":\n")
+        val ports: List<Target.Port> = sortedOpenPorts()
+        if (ports.isEmpty()) {
+            report.append(
+                getString(
+                    if (DeviceState.hasCompletedPortScan(mTarget))
+                        R.string.ui_no_open_ports
+                    else
+                        R.string.ui_not_scanned
+                )
+            ).append('\n')
+        } else {
+            for (port in ports) {
+                report.append(port.getNumber()).append('/')
+                    .append(port.getProtocol()!!.name.lowercase(Locale.US))
+                if (port.haveService())
+                    report.append(' ').append(port.getService()!!.trim())
+                if (port.haveVersion())
+                    report.append(" - ").append(port.getVersion()!!.trim())
+                report.append('\n')
+            }
+        }
+        return report.toString()
+    }
+
+    /**
+     * Comparte el informe de texto real. Si el ajuste
+     * PREF_SAVE_RESULTS está activo, antes lo guarda como .txt en
+     * el almacenamiento interno de la app (filesDir/reports).
+     */
+    private fun exportReport() {
+        val activity: Activity? = getActivity()
+        if (activity == null || mTarget == null)
+            return
+
+        val report: String = buildReport()
+
+        var saveResults: Boolean = false
+        try {
+            saveResults =
+                System.getSettings().getBoolean("PREF_SAVE_RESULTS", false)
+        } catch (e: Exception) {
+            saveResults = false
+        }
+        if (saveResults)
+            saveReportToFile(activity, report)
+
+        val send = Intent(Intent.ACTION_SEND)
+        send.setType("text/plain")
+        send.putExtra(
+            Intent.EXTRA_SUBJECT,
+            getString(R.string.ui_report_title) + " - " + mTarget!!.toString()
+        )
+        send.putExtra(Intent.EXTRA_TEXT, report)
+        try {
+            startActivity(
+                Intent.createChooser(
+                    send,
+                    getString(R.string.ui_export_report)
+                )
+            )
+            ActivityLog.record(
+                ActivityLog.Type.EXPORT,
+                DeviceState.keyOf(mTarget), 0
+            )
+            refreshActivityLog()
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(
+                activity, R.string.something_went_wrong,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun saveReportToFile(activity: Activity, report: String) {
+        var output: FileOutputStream? = null
+        try {
+            val dir = File(activity.getFilesDir(), "reports")
+            if (!dir.exists() && !dir.mkdirs())
+                return
+            val stamp: String =
+                SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US)
+                    .format(Date())
+            val file = File(dir, "report-" + stamp + ".txt")
+            output = FileOutputStream(file)
+            output.write(report.toByteArray(StandardCharsets.UTF_8))
+            output.flush()
+            Toast.makeText(
+                activity, file.getAbsolutePath(),
+                Toast.LENGTH_LONG
+            ).show()
+        } catch (e: IOException) {
+            Toast.makeText(
+                activity, R.string.something_went_wrong,
+                Toast.LENGTH_SHORT
+            ).show()
+        } finally {
+            if (output != null) {
+                try {
+                    output.close()
+                } catch (e: IOException) {
+                    // Nada que hacer al cerrar.
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Utilidades
+    // ------------------------------------------------------------------
+
+    private fun dp(value: Int): Int {
+        return Math.round(
+            TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP,
+                value.toFloat(), getResources().getDisplayMetrics()
+            )
+        )
+    }
+
+    private fun resolveAttrColor(attr: Int, fallbackColorRes: Int): Int {
+        val activity: Activity? = getActivity()
+        if (activity == null)
+            return Color.GRAY
+        val value = TypedValue()
+        if (activity.getTheme().resolveAttribute(attr, value, true)) {
+            if (value.resourceId != 0)
+                return ContextCompat.getColor(activity, value.resourceId)
+            if (value.type >= TypedValue.TYPE_FIRST_COLOR_INT
+                && value.type <= TypedValue.TYPE_LAST_COLOR_INT
+            )
+                return value.data
+        }
+        return ContextCompat.getColor(activity, fallbackColorRes)
+    }
+
+    companion object {
+
+        private const val TAB_SERVICES: Int = 0
+        private const val TAB_TOOLS: Int = 1
+
+        private const val INITIAL_MODULES: Int = 6
+
+        /** Tarjetas sin plugin (bloque G): abren AdbToolsActivity. */
+        internal const val ACTION_NONE: Int = 0
+        internal const val ACTION_WIRELESS_DEBUG: Int = 1
+        internal const val ACTION_USB: Int = 2
+        internal const val ACTION_AI: Int = 3
+        internal const val ACTION_TERMINAL: Int = 4
+
+        /**
+         * Puertos TCP de «Descubrir servicios»: FTP, SSH, Telnet,
+         * SMTP, DNS, HTTP, POP3, NetBIOS/SMB, IMAP, HTTPS, SMB,
+         * MySQL, RDP, VNC y HTTP alternativo. Cada abierto se
+         * confirma con su banner real sin root.
+         */
+        private const val DISCOVER_SERVICES_PORTS: String =
+            "21,22,23,25,53,80,110,139,143,443,445,3306,3389," +
+                    "5900,8080"
+
+        private fun containsAny(
+            haystack: String,
+            keywords: Array<String>
+        ): Boolean {
+            for (keyword in keywords)
+                if (haystack.contains(keyword))
+                    return true
+            return false
+        }
+    }
+}
