@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Catálogo completo de herramientas del core (release
- * core-v2.0.0), tal como consta en {@link ComponentRegistry}:
+ * core-v2.0.1), tal como consta en {@link ComponentRegistry}:
  * las herramientas de {@code tools/<id>/}, Ruby, Metasploit y el
  * handler msfrpcd. No se inventa ninguna: sslstrip no viene en
  * el core y consta como tal, y dnsspoof no es un binario aparte
@@ -157,19 +157,29 @@ public final class CoreToolCatalog {
                 "Servicio interno: lo arranca la app cuando un "
                         + "módulo de Metasploit lo necesita; no tiene "
                         + "pantalla propia."));
+        // network-radar/fusemounts: el core publica sus handlers
+        // (handler-network-radar/handler-fusemounts, en
+        // Actualizaciones) pero NO los binarios
+        // tools/network-radar/network-radar ni
+        // tools/fusemounts/fusemounts: no se ofrecen como
+        // herramientas descargables que no existen.
         list.add(new Entry("network-radar", "Network radar",
                 "Descubrimiento de dispositivos en la red local.",
-                "network-radar", true, Launch.INTERNAL, null, null,
-                "Servicio interno del daemon: alimenta la lista de "
-                        + "Dispositivos y el escaneo de red; no tiene "
-                        + "pantalla propia."));
+                null, true, Launch.NOT_IN_CORE, null, null,
+                "No viene en el core core-v2.0.1: solo consta su "
+                        + "handler (handler-network-radar en "
+                        + "Actualizaciones), sin el binario "
+                        + "tools/network-radar. El escaneo de red "
+                        + "de la app no depende de este binario."));
         list.add(new Entry("fusemounts", "Fusemounts",
                 "Detección de montajes FUSE para ejecutar el core.",
-                "fusemounts", true, Launch.INTERNAL, null, null,
-                "Pieza interna del daemon (ExecChecker): no es una "
-                        + "herramienta de uso directo."));
+                null, true, Launch.NOT_IN_CORE, null, null,
+                "No viene en el core core-v2.0.1: solo consta su "
+                        + "handler (handler-fusemounts en "
+                        + "Actualizaciones), sin el binario "
+                        + "tools/fusemounts."));
         list.add(new Entry("sslstrip", "sslstrip",
-                "No viene en el core core-v2.0.0.",
+                "No viene en el core core-v2.0.1.",
                 null, true, Launch.NOT_IN_CORE, null, null,
                 "No consta en el registro de componentes del core "
                         + "ni como binario: no se ofrece como si "

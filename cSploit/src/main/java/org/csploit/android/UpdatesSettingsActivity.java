@@ -62,24 +62,10 @@ import java.util.Set;
 public class UpdatesSettingsActivity extends AppCompatActivity {
 
     /** Componentes principales primero, como en la imagen. */
-    // Sin «data-cve»: la app aún no consume datos CVE
-    // descargables, así que su tarjeta se retira (como el resto
-    // de no consumibles, ocultos en refreshComponents) en vez
-    // de mostrar «aún no lo consume la app».
+    // Todo lo del registro está en el manifiesto firmado
+    // core-v2.0.1 y se consume: ninguna tarjeta muerta que ocultar.
     private static final String[] PRIORITY_IDS = new String[]{
             "apk", "core", "nmap", "ruby", "msf"};
-
-    /**
-     * Tarjetas de datos que sin manifiesto firmado serían tarjetas
-     * muertas («aún no lo consume la app» / «sin manifiesto»): se
-     * ocultan hasta que una comprobación traiga un manifiesto
-     * firmado verificado, y entonces aparecen con su estado real.
-     */
-    private static final java.util.Set<String>
-            HIDDEN_UNTIL_SIGNED_MANIFEST =
-            new java.util.HashSet<String>(java.util.Arrays.asList(
-                    "data-rapid7", "data-routerpwn", "data-ettercap",
-                    "data-wifi-keygens"));
 
     private TextView mBannerTitle;
     private TextView mBannerSubtitle;
@@ -805,17 +791,12 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     }
 
     private void refreshComponents() {
-        boolean signedManifest = hasSignedManifest();
         for (Holder holder : mHolderList) {
-            // Sin manifiesto firmado no hay tarjetas muertas de
-            // datos: Rapid7/RouterPwn/Ettercap/keygens aparecen
-            // cuando el manifiesto firmado las ofrezca de verdad.
-            // Sin tarjetas muertas: lo que la app aún no
-            // consume no se muestra hasta que lo consuma.
-            boolean hidden = !holder.info.consumable
-                    || (!signedManifest
-                    && HIDDEN_UNTIL_SIGNED_MANIFEST.contains(
-                            holder.info.id));
+            // Sin tarjetas muertas: todo lo registrado es
+            // consumible y está en el manifiesto firmado; el
+            // guard de no consumible queda por si el registro
+            // creciera con algo aún no aplicable.
+            boolean hidden = !holder.info.consumable;
             holder.card.setVisibility(hidden
                     ? View.GONE : View.VISIBLE);
             if (hidden)

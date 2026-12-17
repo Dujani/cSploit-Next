@@ -985,7 +985,7 @@ public class ActionFragment extends Fragment {
         }
 
         // Catálogo completo de herramientas del core
-        // (core-v2.0.0): cada una con su estado real para este
+        // (core-v2.0.1): cada una con su estado real para este
         // objetivo. Van tras los módulos, así el Resumen (seis
         // de la imagen) no cambia y Herramientas las muestra
         // todas, funcionen o expliquen por qué no.

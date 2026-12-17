@@ -81,7 +81,7 @@ public class UpdateChecker extends Thread
 
   /** Manifiesto de release firmado publicado junto a los assets. */
   public static final String DEFAULT_RELEASE_MANIFEST_URL =
-          "https://github.com/Dujani/android.native/releases/download/core-v2.0.0/release-manifest.txt";
+          "https://github.com/Dujani/android.native/releases/download/core-v2.0.1/release-manifest.txt";
 
   /**
    * Valor por defecto erróneo que preferences.xml persistía en
@@ -94,10 +94,20 @@ public class UpdateChecker extends Thread
   static final String LEGACY_WRONG_MANIFEST_URL =
           "https://github.com/Dujani/cSploit-Next/releases/latest/download/release-manifest.txt";
 
+  /**
+   * Default anterior (core-v2.0.0): su manifiesto no traía apk,
+   * core ni datos de nmap/ettercap. Quien lo tenga persistido
+   * como default se migra al de core-v2.0.1; una URL distinta
+   * puesta por el usuario se respeta.
+   */
+  static final String LEGACY_CORE_200_MANIFEST_URL =
+          "https://github.com/Dujani/android.native/releases/download/core-v2.0.0/release-manifest.txt";
+
   /** URL efectiva del manifiesto: migra el default erróneo. */
   public static String resolveManifestUrl(String stored) {
     if (stored == null || stored.trim().length() == 0
-            || LEGACY_WRONG_MANIFEST_URL.equals(stored.trim()))
+            || LEGACY_WRONG_MANIFEST_URL.equals(stored.trim())
+            || LEGACY_CORE_200_MANIFEST_URL.equals(stored.trim()))
       return DEFAULT_RELEASE_MANIFEST_URL;
     return stored.trim();
   }
@@ -676,12 +686,11 @@ public class UpdateChecker extends Thread
       enabled.remove("ruby");
     if (!checkMsf)
       enabled.remove("msf");
-    // PREF_UPDATES_GEMS excluye las gemas de la comprobación:
-    // el id heredado y los actuales msf-gems{,-pure}. Ojo: si
+    // PREF_UPDATES_GEMS excluye las gemas de la comprobación
+    // (msf-gems{,-pure}). Ojo: si
     // msf las requiere y están desactivadas, el conjunto
     // ruby/msf/gemas se marca no compatible con ese motivo.
     if (!prefs.getBoolean("PREF_UPDATES_GEMS", true)) {
-      enabled.remove("gems");
       enabled.remove("msf-gems");
       enabled.remove("msf-gems-pure");
     }
