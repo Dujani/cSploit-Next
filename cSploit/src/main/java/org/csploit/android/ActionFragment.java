@@ -71,7 +71,8 @@ import java.util.Map;
  * referencia, en su orden y con sus nombres (Escaneo de puertos,
  * Fingerprint, Vulnerabilidades, Consola remota, Descubrir
  * servicios y MitM), cableados a módulos reales; el resto de
- * módulos reales sigue en «Ver todos» / pestaña Herramientas.
+ * módulos reales sigue en «Ver todos» de Herramientas (todos).
+ * Sin pestaña Resumen: solo Servicios y Herramientas.
  * No hay interruptores decorativos: Consola remota (sesiones de
  * Metasploit) y MitM (sesión de spoofing interna de su actividad)
  * no exponen un estado activo comprobable desde esta pantalla ni
@@ -80,12 +81,12 @@ import java.util.Map;
  */
 public class ActionFragment extends Fragment {
 
-    private static final int TAB_SUMMARY = 0;
-    private static final int TAB_SERVICES = 1;
-    private static final int TAB_TOOLS = 2;
+    private static final int TAB_SERVICES = 0;
+    private static final int TAB_TOOLS = 1;
 
-    /** Módulos visibles en Resumen; el resto está en Herramientas. */
-    private static final int SUMMARY_MODULES = 6;
+    /** Módulos de la imagen; «Ver todos» muestra TODOS. */
+    private static final int INITIAL_MODULES = 6;
+    private boolean mShowAllModules = true; // TODOS por defecto
 
     private ArrayList<Plugin> mAvailable = null;
     /** Caché por construcción de rejilla (se limpia en buildGrids). */
@@ -219,16 +220,15 @@ public class ActionFragment extends Fragment {
             return;
         }
 
-        mAvailable = System.getPluginsForTarget();
+        // TODOS los módulos registrados (plugins/*: RouterPwn,
+        // Traceroute, PortScanner, Inspector, ExploitFinder,
+        // LoginCracker, Sessions, MITM y PacketForger), sin
+        // filtrar por objetivo: el que no aplique a este objetivo
+        // o requiera root/core se muestra con su motivo real.
+        mAvailable = new ArrayList<Plugin>(System.getPlugins());
         mEntries = buildModuleEntries();
         buildGrids();
 
-        v.findViewById(R.id.tabSummary).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                selectTab(TAB_SUMMARY);
-            }
-        });
         v.findViewById(R.id.tabServices).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -244,20 +244,24 @@ public class ActionFragment extends Fragment {
         v.findViewById(R.id.viewAllModules).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                selectTab(TAB_TOOLS);
+                // Ver todos: TODOS los módulos en la cuadrícula;
+                // Ver menos vuelve a los seis de la imagen.
+                mShowAllModules = !mShowAllModules;
+                ((TextView) view).setText(mShowAllModules
+                        ? R.string.ui_view_less
+                        : R.string.ui_view_all);
+                buildGrids();
             }
         });
-        // Sin boton «Escanear ahora»: el escaneo de puertos sigue
-        // en su tarjeta; el boton central escanea la red. Orden:
-        // herramientas -> registro de actividad -> exportar informe.
+        // Acciones rápidas de la imagen: Escanear ahora (escáner
+        // de puertos real de este objetivo) y Exportar informe.
+        // El botón central sigue escaneando la red.
         View.OnClickListener exportListener = new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 exportReport();
             }
         };
-        v.findViewById(R.id.exportReportButton)
-                .setOnClickListener(exportListener);
         v.findViewById(R.id.toolsExportReportButton)
                 .setOnClickListener(exportListener);
         // El chevron del registro abre el detalle real de eventos.
@@ -267,12 +271,41 @@ public class ActionFragment extends Fragment {
                 showActivityDetail();
             }
         };
-        v.findViewById(R.id.activityLogCard)
-                .setOnClickListener(activityListener);
         v.findViewById(R.id.toolsActivityLogCard)
                 .setOnClickListener(activityListener);
 
-        selectTab(TAB_SUMMARY);
+        v.findViewById(R.id.scanNowButton)
+                .setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        Plugin scanner = findPlugin("PortScanner");
+                        String blocked = scanner == null ? null
+                                : blockedReason(
+                                new ModuleEntry(scanner));
+                        if (blocked != null) {
+                            new AlertDialog.Builder(getActivity())
+                                    .setTitle(R.string
+                                            .ui_module_port_scan)
+                                    .setMessage(blocked)
+                                    .setPositiveButton(
+                                            R.string.ui_close, null)
+                                    .show();
+                            return;
+                        }
+                        if (scanner == null) {
+                            Toast.makeText(getActivity(),
+                                    R.string.something_went_wrong,
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        launchPlugin(scanner, null, true, null,
+                                R.string.ui_module_port_scan);
+                    }
+                });
+
+        // Como la imagen central: Herramientas (módulos) primero
+        // a la vista; Servicios queda en su pestaña.
+        selectTab(TAB_TOOLS);
         refreshDynamic();
         measureLatency();
     }
@@ -357,10 +390,12 @@ public class ActionFragment extends Fragment {
 
         mTypeLabel = typeLabel();
         type.setText(mTypeLabel);
-        icon.setImageResource(typeIcon());
-        // Contorno hexagonal del propio icono, fondo transparente.
-        icon.setBackgroundResource(0);
+        // Tarjeta de dispositivo como la imagen: glifo dentro de
+        // cuadrado redondeado de color según el tipo.
+        icon.setImageResource(typeGlyph());
+        icon.setBackgroundResource(typeBackground());
         icon.setColorFilter(null);
+        icon.setPadding(dp(14), dp(14), dp(14), dp(14));
 
         String os = mTarget.getDeviceOS();
         mSystemLabel = (os != null && !os.trim().isEmpty())
@@ -528,6 +563,33 @@ public class ActionFragment extends Fragment {
 
 
 
+    private int typeGlyph() {
+        if (mTarget.getType() == Target.Type.REMOTE)
+            return R.drawable.ic_ui_globe;
+        if (mTarget.getType() == Target.Type.NETWORK)
+            return R.drawable.ic_ui_wifi;
+        if (looksRouter())
+            return R.drawable.ic_ui_router;
+        if (looksTv())
+            return R.drawable.ic_ui_tv;
+        if (looksMobile())
+            return R.drawable.ic_ui_phone;
+        if (looksComputer())
+            return R.drawable.ic_ui_computer;
+        return R.drawable.ic_ui_tools;
+    }
+
+    private int typeBackground() {
+        if (looksTv())
+            return R.drawable.bg_device_orange_ui;
+        if (looksComputer()
+                && mTarget.getType() != Target.Type.NETWORK)
+            return R.drawable.bg_device_blue_ui;
+        if (mTarget.getType() == Target.Type.REMOTE)
+            return R.drawable.bg_device_purple_ui;
+        return R.drawable.bg_device_green_ui;
+    }
+
     /**
      * Latencia real: tiempo de respuesta de InetAddress.isReachable
      * medido en un hilo de fondo. Si no responde, se muestra
@@ -693,9 +755,6 @@ public class ActionFragment extends Fragment {
             openPortsText = getString(R.string.ui_not_scanned);
 
         int[] daily = ActivityLog.dailyCounts(targetKey, 7);
-        updateActivityViews(R.id.detailLastScan, R.id.detailOpenPorts,
-                R.id.activityChart, R.id.activityChartEmpty,
-                lastScanText, openPortsText, daily);
         updateActivityViews(R.id.toolsDetailLastScan,
                 R.id.toolsDetailOpenPorts, R.id.toolsActivityChart,
                 R.id.toolsActivityChartEmpty,
@@ -798,12 +857,12 @@ public class ActionFragment extends Fragment {
     private void selectTab(int tab) {
         if (mRoot == null)
             return;
-        int[] sections = new int[]{R.id.summarySection, R.id.servicesSection,
+        int[] sections = new int[]{R.id.servicesSection,
                 R.id.toolsSection};
-        int[] texts = new int[]{R.id.tabSummaryText, R.id.tabServicesText,
+        int[] texts = new int[]{R.id.tabServicesText,
                 R.id.tabToolsText};
-        int[] indicators = new int[]{R.id.tabSummaryIndicator,
-                R.id.tabServicesIndicator, R.id.tabToolsIndicator};
+        int[] indicators = new int[]{R.id.tabServicesIndicator,
+                R.id.tabToolsIndicator};
         int activeColor = resolveAttrColor(R.attr.colorOnSurface,
                 R.color.md_on_surface_dark);
         int inactiveColor = resolveAttrColor(R.attr.colorOnSurfaceVariant,
@@ -944,29 +1003,90 @@ public class ActionFragment extends Fragment {
             return;
         // Estado de herramientas fresco en cada reconstrucción
         // (p. ej. al volver de Actualizaciones), pero leído una
-        // sola vez para todas las tarjetas.
+        // sola vez para todas las tarjetas. Sin apartado Resumen:
+        // Herramientas muestra todos los módulos.
         mInstalledVersionsCache = null;
-        buildModuleGrid((LinearLayout) mRoot.findViewById(R.id.modulesGridSummary),
-                Math.min(SUMMARY_MODULES, mEntries.size()));
-        buildModuleGrid((LinearLayout) mRoot.findViewById(R.id.modulesGridTools),
-                mEntries.size());
+        buildModuleGrid((LinearLayout) mRoot.findViewById(
+                        R.id.modulesGridTools),
+                mShowAllModules ? mEntries.size()
+                        : Math.min(INITIAL_MODULES, mEntries.size()));
     }
 
-    // Filas de lista a ancho completo, como la imagen de
-    // Herramientas que aprobo Dujani (antes rejilla de 2 columnas).
+    // Cuadrícula de 2 columnas como la imagen central.
     private void buildModuleGrid(LinearLayout grid, int count) {
         grid.removeAllViews();
         LayoutInflater inflater = LayoutInflater.from(getActivity());
-        for (int i = 0; i < count; i++) {
-            View row = moduleCard(inflater, grid, mEntries.get(i));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        for (int i = 0; i < count; i += 2) {
+            LinearLayout row = new LinearLayout(getActivity());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rowParams =
+                    new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0)
-                params.topMargin = dp(10);
-            row.setLayoutParams(params);
+                rowParams.topMargin = dp(10);
+            row.setLayoutParams(rowParams);
+            for (int j = i; j < Math.min(i + 2, count); j++) {
+                View card = moduleCard(inflater, row,
+                        mEntries.get(j));
+                LinearLayout.LayoutParams params =
+                        new LinearLayout.LayoutParams(0,
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                1f);
+                if (j > i)
+                    params.setMarginStart(dp(10));
+                card.setLayoutParams(params);
+                row.addView(card);
+            }
+            if (count - i == 1) {
+                // Hueco para que la última tarjeta no se estire.
+                View spacer = new View(getActivity());
+                LinearLayout.LayoutParams params =
+                        new LinearLayout.LayoutParams(0,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                                1f);
+                params.setMarginStart(dp(10));
+                spacer.setLayoutParams(params);
+                row.addView(spacer);
+            }
             grid.addView(row);
         }
+    }
+
+    /**
+     * Motivo real por el que un módulo no puede ejecutarse ahora
+     * con este objetivo, o null si puede. Nunca se oculta el
+     * módulo: Herramientas los muestra todos con su estado.
+     */
+    private String blockedReason(ModuleEntry entry) {
+        if (entry == null || entry.plugin == null
+                || mTarget == null)
+            return null;
+        String className = pluginClassName(entry.plugin);
+        if (!entry.plugin.isAllowedTarget(mTarget)) {
+            if ("RouterPwn".equals(className))
+                return getString(R.string.ui_module_requires_router);
+            return getString(R.string.ui_module_not_for_target);
+        }
+        if (PrivilegeProvider.requiresRoot(className)
+                && !PrivilegeProvider.isRootActive())
+            return getString(R.string.ui_module_requires_root);
+        if (requiresCore(className) && !System.isCoreInstalled())
+            return getString(R.string.ui_module_requires_core);
+        return null;
+    }
+
+    /** Módulos que ejecutan herramientas del core descargable. */
+    private boolean requiresCore(String className) {
+        return "PortScanner".equals(className)
+                || "Inspector".equals(className)
+                || "Traceroute".equals(className)
+                || "LoginCracker".equals(className)
+                || "Sessions".equals(className)
+                || "ExploitFinder".equals(className)
+                || "MITM".equals(className)
+                || "PacketForger".equals(className);
+        // RouterPwn es web: no requiere core.
     }
 
     private View moduleCard(LayoutInflater inflater, ViewGroup parent,
@@ -993,8 +1113,7 @@ public class ActionFragment extends Fragment {
             name.setText(entry.coreTool.name);
             description.setMaxLines(4);
             description.setText(entry.coreTool.description);
-            badge.setText(coreToolBadge(
-                    coreToolStatus(entry)));
+            badge.setText(coreToolBadge(coreToolStatus(entry)));
             badge.setVisibility(View.VISIBLE);
         } else {
             if (entry.titleRes != 0)
@@ -1006,10 +1125,15 @@ public class ActionFragment extends Fragment {
             else
                 description.setText(plugin.getDescription());
 
+            String blocked = blockedReason(entry);
+            card.setAlpha(blocked != null ? 0.65f : 1f);
             int findings = (entry.findingsBadge && mTarget != null
                     && mTarget.getExploits() != null)
                     ? mTarget.getExploits().size() : 0;
-            if (findings > 0) {
+            if (blocked != null) {
+                badge.setText(blocked);
+                badge.setVisibility(View.VISIBLE);
+            } else if (findings > 0) {
                 badge.setText(getString(
                         R.string.ui_module_findings, findings));
                 badge.setVisibility(View.VISIBLE);
@@ -1163,8 +1287,10 @@ public class ActionFragment extends Fragment {
             launchCoreTool(entry);
             return;
         }
+        final Activity activity = getActivity();
+        if (activity == null)
+            return;
         if (entry.action != ACTION_NONE) {
-            Activity activity = getActivity();
             if (activity == null)
                 return;
             if (entry.action == ACTION_AI) {
@@ -1189,6 +1315,17 @@ public class ActionFragment extends Fragment {
             startActivity(intent);
             activity.overridePendingTransition(R.anim.fadeout,
                     R.anim.fadein);
+            return;
+        }
+        String blocked = blockedReason(entry);
+        if (blocked != null) {
+            new AlertDialog.Builder(activity)
+                    .setTitle(entry.titleRes != 0
+                            ? entry.titleRes
+                            : entry.plugin.getName())
+                    .setMessage(blocked)
+                    .setPositiveButton(R.string.ui_close, null)
+                    .show();
             return;
         }
         launchPlugin(entry.plugin, null, entry.presetPorts != null,

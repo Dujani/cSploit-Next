@@ -19,7 +19,8 @@
         android:contentDescription="@string/ui_network"
         android:focusable="false"
         android:padding="13dp"
-        app:srcCompat="@drawable/ic_hex_wifi" />
+        android:background="@drawable/bg_device_blue_ui"
+        app:srcCompat="@drawable/ic_ui_wifi" />
 
     <LinearLayout
         android:layout_width="0dp"

@@ -76,6 +76,7 @@ import org.csploit.android.core.ManagedReceiver;
 import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
 import org.csploit.android.gui.BottomNav;
+import org.csploit.android.gui.BrandHeader;
 import org.csploit.android.helpers.ThreadHelper;
 import org.csploit.android.net.DeviceState;
 import org.csploit.android.net.Network;
@@ -306,6 +307,7 @@ public class WifiScannerFragment extends ListFragment
         mWifiMatcher = new WirelessMatcher(getResources().openRawResource(R.raw.alice));
         mScanReceiver = new ScanReceiver();
         mConnectionReceiver = new ConnectionReceiver();
+        BrandHeader.applyGradient((TextView) v.findViewById(R.id.brandSploitText));
         mStatusText = (TextView) v.findViewById(R.id.scanStatusText);
         mCurrentSsidText = (TextView) v.findViewById(R.id.currentSsidText);
         mCurrentWifiDetailText = (TextView) v.findViewById(R.id.currentWifiDetailText);
@@ -559,6 +561,43 @@ public class WifiScannerFragment extends ListFragment
         BottomNav.setup(getActivity(), v, BottomNav.NETWORK, scanAction);
 
 
+        View scanNetworksButton =
+                v.findViewById(R.id.scanNetworksButton);
+        if(scanNetworksButton != null)
+            scanNetworksButton.setOnClickListener(
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View view) {
+                            startWifiScan();
+                        }
+                    });
+        View bellButton = v.findViewById(
+                R.id.btnNotificationsHeader);
+        if(bellButton != null)
+            bellButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    // Campana de la imagen: ajustes de
+                    // notificaciones reales de la app.
+                    try {
+                        Intent intent = new Intent(
+                                android.provider.Settings
+                                        .ACTION_APP_NOTIFICATION_SETTINGS);
+                        intent.putExtra(android.provider.Settings
+                                .EXTRA_APP_PACKAGE,
+                                getActivity().getPackageName());
+                        startActivity(intent);
+                    } catch (Exception e) {
+                        Intent intent = new Intent(
+                                android.provider.Settings
+                                        .ACTION_APPLICATION_DETAILS_SETTINGS);
+                        intent.setData(android.net.Uri.parse(
+                                "package:" + getActivity()
+                                        .getPackageName()));
+                        startActivity(intent);
+                    }
+                }
+            });
         View refreshButton = v.findViewById(R.id.refreshButton);
         if(refreshButton != null)
             refreshButton.setOnClickListener(new View.OnClickListener() {
@@ -1852,7 +1891,8 @@ public class WifiScannerFragment extends ListFragment
             if(mode == FILTER_SECURE && !isSecure(result))
                 return false;
             // Chip «5/6 GHz»: bandas de 5 y 6 GHz, sin mezclarlas bajo «5 GHz».
-            if(mode == FILTER_5GHZ && result.frequency < 4900)
+            if(mode == FILTER_5GHZ && (result.frequency < 4900
+                    || result.frequency >= 5900))
                 return false;
             if(mSearchQuery != null && !mSearchQuery.isEmpty()){
                 String ssid = result.SSID == null ? "" : result.SSID.toLowerCase(Locale.ROOT);
@@ -1959,7 +1999,13 @@ public class WifiScannerFragment extends ListFragment
             ScanResult result = mFiltered.get(position);
             boolean secure = isSecure(result);
             boolean current = isCurrentNetwork(result);
-            holder.iconContainer.setBackgroundResource(0);
+            // Cuadrado redondeado de color según estado, como la imagen.
+            holder.iconContainer.setBackgroundResource(current
+                    ? R.drawable.bg_device_green_ui
+                    : secure ? R.drawable.bg_device_blue_ui
+                    : R.drawable.bg_device_orange_ui);
+            holder.iconContainer.setImageResource(
+                    R.drawable.ic_ui_wifi);
 
             holder.ssid.setText(result.SSID == null || result.SSID.isEmpty()
                     ? getString(R.string.ui_unknown) : result.SSID);

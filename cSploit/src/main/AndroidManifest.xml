@@ -129,6 +129,7 @@
         <activity
             android:name=".TerminalActivity"
             android:exported="false"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize"
             android:label="@string/ui_module_terminal" />
         <activity

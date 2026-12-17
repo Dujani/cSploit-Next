@@ -48,8 +48,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:maxLines="1"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="@dimen/ui_small_size" />
         </LinearLayout>
@@ -109,8 +107,7 @@
             android:textAllCaps="false"
             android:textColor="@color/md_on_primary_dark"
             android:textSize="14sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/usComponentChangesButton"

@@ -556,6 +556,41 @@ public final class PrivilegeProvider {
     }
 
     /**
+     * Shell de la Terminal vía Shizuku: solo cuando el usuario
+     * elige el shell de Shizuku y teclea el comando. Llamar fuera
+     * del hilo principal. Null si Shizuku no está activo o el
+     * servicio no enlaza; nunca se sustituye por otro shell.
+     */
+    public static String execTerminalShell(String command) {
+        if (command == null || !isShizukuActive())
+            return null;
+        if (shellService == null) {
+            bindShellService();
+            if (ThreadHelper.isOnMainThread())
+                return null;
+            CountDownLatch latch = shellBindLatch;
+            if (latch != null) {
+                try {
+                    latch.await(6, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
+            }
+        }
+        IShizukuShellService service = shellService;
+        if (service == null)
+            return null;
+        try {
+            return service.execShell(command);
+        } catch (Exception e) {
+            Logger.error("Shizuku terminal shell failed: "
+                    + e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * Dispara un escaneo WiFi desde shell/root con el comando fijo
      * {@code cmd wifi start-scan}: el limite de escaneos de Android
      * es por uid, asi que el escaneo de shell/root no consume la

@@ -81,6 +81,25 @@ public class UpdateChecker extends Thread
   public static final String DEFAULT_RELEASE_MANIFEST_URL =
           "https://github.com/Dujani/android.native/releases/download/core-v2.0.0/release-manifest.txt";
 
+  /**
+   * Valor por defecto erróneo que preferences.xml persistía en
+   * instalaciones anteriores (repo cSploit-Next, sin ese asset:
+   * 404). Tapaba la URL correcta del código y la app decía «Aún
+   * no hay manifiesto firmado disponible» aunque el manifiesto
+   * firmado sí existe. Se migra al correcto; una URL distinta
+   * puesta por el usuario se respeta.
+   */
+  static final String LEGACY_WRONG_MANIFEST_URL =
+          "https://github.com/Dujani/cSploit-Next/releases/latest/download/release-manifest.txt";
+
+  /** URL efectiva del manifiesto: migra el default erróneo. */
+  public static String resolveManifestUrl(String stored) {
+    if (stored == null || stored.trim().length() == 0
+            || LEGACY_WRONG_MANIFEST_URL.equals(stored.trim()))
+      return DEFAULT_RELEASE_MANIFEST_URL;
+    return stored.trim();
+  }
+
   /** Intervalo mínimo entre comprobaciones automáticas (6 h). */
   static final long CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L;
   private static final String PREF_LAST_CHECK = "PREF_UPDATES_LAST_CHECK";
@@ -331,8 +350,11 @@ public class UpdateChecker extends Thread
 
   /** Descarga acotada siguiendo solo redirecciones HTTPS de GitHub. */
   private byte[] fetchManifest(String urlString) throws Exception {
-    if (!GitHubParser.isAllowedDownloadUrl(urlString))
+    if (!GitHubParser.isAllowedDownloadUrl(urlString)) {
+      Logger.warning("UpdateChecker: URL de manifiesto no "
+              + "permitida: " + urlString);
       return null;
+    }
     URL url = new URL(urlString);
     for (int redirect = 0; redirect <= 5; redirect++) {
       HttpURLConnection connection =
@@ -340,20 +362,34 @@ public class UpdateChecker extends Thread
       connection.setInstanceFollowRedirects(false);
       connection.setConnectTimeout(15000);
       connection.setReadTimeout(15000);
+      connection.setRequestProperty("User-Agent", "cSploit-Next");
+      connection.setRequestProperty("Accept", "text/plain");
       try {
         int code = connection.getResponseCode();
         if (code >= 300 && code < 400) {
           String location = connection.getHeaderField("Location");
-          if (location == null)
+          if (location == null) {
+            Logger.warning("UpdateChecker: redirección del "
+                    + "manifiesto sin Location (" + code + ")");
             return null;
+          }
           URL next = new URL(url, location);
-          if (!GitHubParser.isAllowedDownloadUrl(next))
+          // GitHub redirige a release-assets.githubusercontent.com,
+          // permitido por isAllowedDownloadUrl (*.githubusercontent.com).
+          if (!GitHubParser.isAllowedDownloadUrl(next)) {
+            Logger.warning("UpdateChecker: redirección del "
+                    + "manifiesto a host no permitido: "
+                    + next.getHost());
             return null;
+          }
           url = next;
           continue;
         }
-        if (code != HttpURLConnection.HTTP_OK)
+        if (code != HttpURLConnection.HTTP_OK) {
+          Logger.warning("UpdateChecker: manifiesto HTTP "
+                  + code + " en " + url.getHost() + url.getPath());
           return null;
+        }
         InputStream in = connection.getInputStream();
         try {
           ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -449,10 +485,14 @@ public class UpdateChecker extends Thread
               + "no se pueden verificar actualizaciones compatibles");
       return false;
     }
-    String manifestUrl = prefs.getString("PREF_RELEASE_MANIFEST_URL",
+    String storedUrl = prefs.getString("PREF_RELEASE_MANIFEST_URL",
             DEFAULT_RELEASE_MANIFEST_URL);
-    if (manifestUrl == null || manifestUrl.trim().length() == 0)
-      manifestUrl = DEFAULT_RELEASE_MANIFEST_URL;
+    String manifestUrl = resolveManifestUrl(storedUrl);
+    if (!manifestUrl.equals(storedUrl))
+      // Corregir también el valor persistido para que Ajustes
+      // muestre la URL real que se está usando.
+      prefs.edit().putString("PREF_RELEASE_MANIFEST_URL",
+              manifestUrl).apply();
     ReleaseManifest manifest;
     try {
       byte[] bytes = fetchManifest(manifestUrl);

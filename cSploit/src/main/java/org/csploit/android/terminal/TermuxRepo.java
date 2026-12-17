@@ -91,6 +91,47 @@ public final class TermuxRepo {
                 || trimmed.startsWith("pkg ");
     }
 
+    /** apt/apt-get/pkg como gestor según el modo de shell. */
+    public static boolean isPackageCommand(String command) {
+        if (command == null)
+            return false;
+        String trimmed = command.trim();
+        return isTermuxCommand(trimmed)
+                || trimmed.equals("apt")
+                || trimmed.startsWith("apt ")
+                || trimmed.equals("apt-get")
+                || trimmed.startsWith("apt-get ");
+    }
+
+    /**
+     * Paquetes de «apt/pkg install [-y] a b c», en orden y sin
+     * banderas. Vacío si no es un install válido.
+     */
+    public static List<String> installPackages(String command) {
+        List<String> packages = new ArrayList<String>();
+        if (command == null)
+            return packages;
+        String[] parts = command.trim().split("\\s+");
+        if (parts.length < 3 || !"install".equals(parts[1]))
+            return packages;
+        for (int i = 2; i < parts.length; i++) {
+            String part = parts[i];
+            if (part.startsWith("-"))
+                continue;
+            if (part.matches("[A-Za-z0-9][A-Za-z0-9._+\\-]*"))
+                packages.add(part);
+        }
+        return packages;
+    }
+
+    /** Subcomando apt/pkg/termux normalizado, o null. */
+    public static String packageSubcommand(String command) {
+        if (!isPackageCommand(command))
+            return null;
+        String[] parts = command.trim().split("\\s+");
+        return parts.length > 1 ? parts[1] : "help";
+    }
+
     // ------------------------------------------------------------------
     // Indice Packages
     // ------------------------------------------------------------------
@@ -235,8 +276,10 @@ public final class TermuxRepo {
                 out.line("termux list              paquetes instalados");
                 out.line("termux run <comando...>  ejecuta una"
                         + " herramienta instalada (via proot si esta)");
-                out.line("«pkg install <paquete>» equivale a"
-                        + " «termux install».");
+                out.line("«pkg install <paquete>» y «apt install"
+                        + " <paquete>» equivalen a «termux install»"
+                        + " en shell Android/Shizuku/Root; dentro de"
+                        + " una distribución usan su gestor real.");
                 out.line("Repositorio: " + REPO_BASE
                         + " (estable, main, aarch64).");
             } else if ("update".equals(sub)) {
@@ -270,12 +313,18 @@ public final class TermuxRepo {
                 if (shown == 0)
                     out.line("Sin resultados para «" + parts[2] + "».");
             } else if ("install".equals(sub)) {
-                if (parts.length < 3) {
-                    out.line("Uso: termux install <paquete>");
+                List<String> packages = installPackages(command);
+                if (packages.isEmpty()) {
+                    out.line("Uso: pkg/apt install <herramienta>"
+                            + " [otra...]");
                     return;
                 }
-                install(parts[2], out);
-            } else if ("list".equals(sub)) {
+                // Cada herramienta se instala individualmente,
+                // con sus dependencias, en el orden pedido.
+                for (String pkg : packages)
+                    install(pkg, out);
+            } else if ("list".equals(sub)
+                    || "list-installed".equals(sub)) {
                 Set<String> installed = installedPackages();
                 if (installed.isEmpty())
                     out.line("Ningun paquete Termux instalado todavia."

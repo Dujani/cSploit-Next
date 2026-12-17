@@ -73,9 +73,11 @@ import org.csploit.android.core.ManagedReceiver;
 import org.csploit.android.core.MultiAttackService;
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.PrivilegeProvider;
+import org.csploit.android.core.AppLog;
 import org.csploit.android.core.System;
 import org.csploit.android.events.Event;
 import org.csploit.android.gui.BottomNav;
+import org.csploit.android.gui.BrandHeader;
 import org.csploit.android.gui.dialogs.AboutDialog;
 import org.csploit.android.gui.dialogs.ChoiceDialog;
 import org.csploit.android.gui.dialogs.ConfirmDialog;
@@ -101,6 +103,7 @@ import org.csploit.android.plugins.RouterPwn;
 import org.csploit.android.plugins.Sessions;
 import org.csploit.android.plugins.Traceroute;
 import org.csploit.android.plugins.mitm.MITM;
+import org.csploit.android.services.LanSweepScanner;
 import org.csploit.android.services.NetworkRadar;
 import org.csploit.android.services.Services;
 import org.csploit.android.services.UpdateChecker;
@@ -272,17 +275,37 @@ public class MainFragment extends Fragment {
         mIsDark = isDark;
         lv = (ListView) v.findViewById(R.id.android_list);
 
-        // Barra superior existente con título cSploit y subtítulo
-        // «Red local». No se oculta: el ActionMode de selección
-        // múltiple la necesita.
+        // Cabecera en el layout como la imagen 01: ojo de
+        // escaneo hexagonal transparente, c verde + Sploit
+        // degradado y «Red local». La ActionBar se oculta para
+        // no duplicarla; el menú vive en el botón de la derecha
+        // y el ActionMode de selección se superpone igual.
         if (getActivity() instanceof AppCompatActivity) {
             ActionBar actionBar = ((AppCompatActivity) getActivity())
                     .getSupportActionBar();
-            if (actionBar != null) {
-                actionBar.setTitle(R.string.app_name);
-                actionBar.setSubtitle(R.string.ui_local_network);
-            }
+            if (actionBar != null)
+                actionBar.hide();
         }
+        BrandHeader.applyGradient(
+                (TextView) v.findViewById(R.id.brandSploitText));
+        View headerAdd = v.findViewById(R.id.headerAddButton);
+        if (headerAdd != null)
+            headerAdd.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    showHeaderMenu(view, R.id.add);
+                }
+            });
+        View headerOverflow =
+                v.findViewById(R.id.headerOverflowButton);
+        if (headerOverflow != null)
+            headerOverflow.setOnClickListener(
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View view) {
+                            showHeaderMenu(view, 0);
+                        }
+                    });
 
         mTargetAdapter = new TargetAdapter();
         lv.setEmptyView(v.findViewById(android.R.id.empty));
@@ -976,6 +999,46 @@ public class MainFragment extends Fragment {
         initSystem();
     }
 
+    /** Menú real de la cabecera (mismo R.menu.main de siempre). */
+    private void showHeaderMenu(View anchor, int onlyItemId) {
+        android.widget.PopupMenu popup =
+                new android.widget.PopupMenu(getActivity(), anchor);
+        popup.getMenuInflater().inflate(R.menu.main,
+                popup.getMenu());
+        Menu menu = popup.getMenu();
+        // Misma visibilidad/estado que configureMenu().
+        if (menu.findItem(R.id.add) != null)
+            menu.findItem(R.id.add)
+                    .setVisible(isAnyNetInterfaceAvailable);
+        if (menu.findItem(R.id.scan) != null)
+            menu.findItem(R.id.scan)
+                    .setVisible(mHaveAnyWifiInterface);
+        if (menu.findItem(R.id.wifi_ifaces) != null)
+            menu.findItem(R.id.wifi_ifaces)
+                    .setEnabled(canChangeInterface());
+        if (menu.findItem(R.id.ss_monitor) != null)
+            Services.getNetworkRadar()
+                    .buildMenuItem(menu.findItem(R.id.ss_monitor));
+        if (menu.findItem(R.id.ss_msfrpcd) != null)
+            Services.getMsfRpcdService()
+                    .buildMenuItem(menu.findItem(R.id.ss_msfrpcd));
+        if (onlyItemId != 0) {
+            MenuItem item = menu.findItem(onlyItemId);
+            if (item != null && item.isVisible()) {
+                onOptionsItemSelected(item);
+                return;
+            }
+        }
+        popup.setOnMenuItemClickListener(
+                new android.widget.PopupMenu.OnMenuItemClickListener() {
+                    @Override
+                    public boolean onMenuItemClick(MenuItem item) {
+                        return onOptionsItemSelected(item);
+                    }
+                });
+        popup.show();
+    }
+
     @Override
     public void onCreateOptionsMenu(Menu menu, MenuInflater inflater) {
         inflater.inflate(R.menu.main, menu);
@@ -1442,7 +1505,7 @@ public class MainFragment extends Fragment {
         if (mScanPanel == null || getActivity() == null)
             return;
         NetworkRadar radar = Services.getNetworkRadar();
-        if (radar.isUserScanActive()) {
+        if (radar.isUserScanActive() || LanSweepScanner.isRunning()) {
             // Ya hay una sesión: mostrar su estado real, no reiniciar.
             showScanPanel();
             return;
@@ -1450,27 +1513,90 @@ public class MainFragment extends Fragment {
         mScanFailedState = false;
         mScanFailureReason = null;
         mScanStopRequested = false;
+        mScanStartElapsed = SystemClock.elapsedRealtime();
 
-        String failure = scanStartFailureReason();
-        if (failure != null) {
-            mScanStartElapsed = SystemClock.elapsedRealtime();
+        if (!isAnyNetInterfaceAvailable || System.getNetwork() == null
+                || System.getNetwork().getLocalAddress() == null) {
+            AppLog.log("escaneo", "Escaneo de red no iniciado: "
+                    + "sin interfaz de red disponible");
             showScanPanel();
-            showScanFailed(failure);
+            showScanFailed(getString(R.string.ui_scan_no_interface));
             return;
         }
 
-        final int generation = radar.beginUserScan();
-        mScanStartElapsed = radar.getUserScanStartElapsed();
+        AppLog.log("escaneo", "Escaneo de red iniciado desde "
+                + "el botón central");
         showScanPanel();
-        if (!radar.isRunning()) {
-            ThreadHelper.getSharedExecutor().execute(new Runnable() {
-                @Override
-                public void run() {
-                    Services.getNetworkRadar().startUserScan(generation);
-                }
-            });
+        // Barrido LAN real sin root: resultados inmediatos en
+        // Dispositivos aunque el daemon del core no responda.
+        boolean sweep = LanSweepScanner.start(
+                new LanSweepScanner.Callback() {
+                    @Override
+                    public void onFinished(final int alive,
+                                           final int added,
+                                           final long elapsedMillis,
+                                           final boolean cancelled) {
+                        if (getActivity() == null)
+                            return;
+                        getActivity().runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                onSweepFinished(alive, added,
+                                        elapsedMillis, cancelled);
+                            }
+                        });
+                    }
+                });
+        if (!sweep)
+            AppLog.log("escaneo", "Barrido LAN no arrancó "
+                    + "(ya en curso o sin red IPv4)");
+
+        String failure = scanStartFailureReason();
+        if (failure == null) {
+            final int generation = radar.beginUserScan();
+            if (!radar.isRunning()) {
+                ThreadHelper.getSharedExecutor().execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        Services.getNetworkRadar()
+                                .startUserScan(generation);
+                    }
+                });
+            }
+        } else {
+            // Sin daemon el barrido LAN es el escaneo; no se finge
+            // fallo ni se deja el botón sin hacer nada.
+            AppLog.log("escaneo", "Radar del core no disponible ("
+                    + failure + "); escaneo por barrido LAN");
         }
         updateScanPanelState();
+    }
+
+    /** Fin del barrido: resumen y cierre si no queda radar activo. */
+    private void onSweepFinished(int alive, int added,
+                                 long elapsedMillis,
+                                 boolean cancelled) {
+        if (mTargetAdapter != null)
+            mTargetAdapter.applyFilter();
+        updateScanDevicesFound(
+                DeviceState.countRealDevices(System.getTargets()));
+        if (Services.getNetworkRadar().isUserScanActive()) {
+            // El radar sigue como monitor continuo: el panel queda
+            // con su estado real.
+            updateScanPanelState();
+            return;
+        }
+        if (!mScanPanelVisible || mScanFailedState)
+            return;
+        hideScanPanel();
+        if (!cancelled && getActivity() != null) {
+            String summary = getString(R.string.ui_devices_found,
+                    DeviceState.countRealDevices(System.getTargets()))
+                    + " · " + getString(R.string.ui_elapsed,
+                    formatElapsed(elapsedMillis / 1000L));
+            Toast.makeText(getActivity(), summary,
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     /** Causa por la que el radar no puede arrancar, o null si puede. */
@@ -1503,10 +1629,11 @@ public class MainFragment extends Fragment {
     /** Vuelve a mostrar el panel si la sesión sigue activa. */
     private void restoreScanPanelIfActive() {
         NetworkRadar radar = Services.getNetworkRadar();
-        if (radar.isUserScanActive()) {
+        if (radar.isUserScanActive() || LanSweepScanner.isRunning()) {
             mScanFailedState = false;
             mScanFailureReason = null;
-            mScanStartElapsed = radar.getUserScanStartElapsed();
+            if (radar.isUserScanActive())
+                mScanStartElapsed = radar.getUserScanStartElapsed();
             showScanPanel();
         } else if (mScanPanelVisible && !mScanFailedState) {
             // La sesión terminó mientras no se veía la pantalla.
@@ -1535,12 +1662,15 @@ public class MainFragment extends Fragment {
             pauseScanAnimator();
             return;
         }
-        boolean confirmed = radar.isUserScanConfirmed();
+        boolean confirmed = radar.isUserScanConfirmed()
+                || LanSweepScanner.isRunning();
         if (mScanTitle != null)
             mScanTitle.setText(confirmed
                     ? R.string.ui_scanning : R.string.ui_scan_starting);
         if (mScanSubtitle != null)
-            mScanSubtitle.setText(R.string.ui_scan_monitor_continuous);
+            mScanSubtitle.setText(radar.isUserScanActive()
+                    ? R.string.ui_scan_monitor_continuous
+                    : R.string.ui_scan_sweep_subtitle);
         if (mScanProgress != null)
             mScanProgress.setVisibility(View.VISIBLE);
         if (mScanStopButton != null)
@@ -1575,6 +1705,8 @@ public class MainFragment extends Fragment {
             return;
         }
         mScanStopRequested = true;
+        LanSweepScanner.cancel();
+        AppLog.log("escaneo", "Escaneo de red detenido por el usuario");
         final int found = DeviceState.countRealDevices(
                 System.getTargets());
         final long elapsedMillis = Math.max(0L,
@@ -1714,7 +1846,8 @@ public class MainFragment extends Fragment {
         if (mScanFailedState)
             return;
         NetworkRadar radar = Services.getNetworkRadar();
-        if (!radar.isUserScanActive() || radar.isUserScanConfirmed())
+        if (!radar.isUserScanActive() || radar.isUserScanConfirmed()
+                || LanSweepScanner.isRunning())
             return;
         if (SystemClock.elapsedRealtime() - mScanStartElapsed
                 < 10000L)
@@ -1784,9 +1917,11 @@ public class MainFragment extends Fragment {
             mScanFailureReason = null;
             updateScanPanelState();
         } else if (NetworkRadar.NRDR_START_FAILED.equals(action)) {
-            if (!mScanStopRequested)
+            if (!mScanStopRequested && !LanSweepScanner.isRunning())
                 showScanFailed(getString(
                         R.string.net_discovery_start_failed));
+            else
+                updateScanPanelState();
         } else if (NetworkRadar.NRDR_STOPPED.equals(action)) {
             if (mScanStopRequested) {
                 mScanStopRequested = false;
@@ -2161,36 +2296,45 @@ public class MainFragment extends Fragment {
                     ? R.drawable.bg_card_gradient_ui
                     : R.drawable.bg_card_ui);
 
+            // Tarjeta de dispositivo como la imagen 01: glifo
+            // dentro de cuadrado redondeado de color por tipo
+            // (los menús conservan el contorno hexagonal).
             int iconRes;
+            int iconBg;
             switch (kind) {
                 case KIND_NETWORK:
-                    iconRes = R.drawable.ic_hex_wifi;
+                    iconRes = R.drawable.ic_ui_wifi;
+                    iconBg = R.drawable.bg_device_green_ui;
                     break;
                 case KIND_ROUTER:
-                    iconRes = R.drawable.ic_hex_router;
+                    iconRes = R.drawable.ic_ui_router;
+                    iconBg = R.drawable.bg_device_green_ui;
                     break;
                 case KIND_MOBILE:
-                    iconRes = R.drawable.ic_hex_phone;
-                    // Sin morado en la paleta md_* compartida.
+                    iconRes = R.drawable.ic_ui_phone;
+                    iconBg = R.drawable.bg_device_purple_ui;
                     break;
                 case KIND_TV:
-                    iconRes = R.drawable.ic_hex_tv;
+                    iconRes = R.drawable.ic_ui_tv;
+                    iconBg = R.drawable.bg_device_orange_ui;
                     break;
                 case KIND_REMOTE:
-                    iconRes = R.drawable.ic_hex_computer;
+                    iconRes = R.drawable.ic_ui_globe;
+                    iconBg = R.drawable.bg_device_purple_ui;
                     break;
                 case KIND_UNKNOWN:
                     // Sin evidencia de tipo: icono neutro, no una
                     // computadora inventada.
-                    iconRes = R.drawable.ic_hex_tools;
+                    iconRes = R.drawable.ic_ui_tools;
+                    iconBg = R.drawable.bg_device_green_ui;
                     break;
                 case KIND_COMPUTER:
                 default:
-                    iconRes = R.drawable.ic_hex_computer;
+                    iconRes = R.drawable.ic_ui_computer;
+                    iconBg = R.drawable.bg_device_blue_ui;
                     break;
             }
-            // Contorno hexagonal del propio icono, fondo transparente.
-            holder.itemImage.setBackgroundResource(0);
+            holder.itemImage.setBackgroundResource(iconBg);
             holder.itemImage.setImageResource(iconRes);
             holder.itemImage.setColorFilter(null);
             holder.itemImage.setAlpha(connected ? 1f : 0.5f);
