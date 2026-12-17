@@ -542,8 +542,7 @@ public class AiActivity extends AppCompatActivity {
         for (int i = 0; i < items.length; i++) {
             AiModelCatalog.DownloadableModel model =
                     AiModelCatalog.DOWNLOADS[i];
-            items[i] = model.label() + "
-" + model.note;
+            items[i] = model.label() + "\n" + model.note;
         }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.ui_ai_download_choose)

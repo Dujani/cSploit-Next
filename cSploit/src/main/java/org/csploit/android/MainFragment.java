@@ -105,6 +105,7 @@ import org.csploit.android.services.LanSweepScanner;
 import org.csploit.android.services.NetworkRadar;
 import org.csploit.android.services.Services;
 import org.csploit.android.services.UpdateChecker;
+import org.csploit.android.services.AppReleaseChecker;
 import org.csploit.android.services.UpdateFlow;
 import org.csploit.android.services.UpdateService;
 import org.csploit.android.services.receivers.MsfRpcdServiceReceiver;
@@ -920,6 +921,7 @@ public class MainFragment extends Fragment {
         // Ningún servicio de arranque puede tumbar la app al abrir.
         try { startNetworkRadar(); } catch (Throwable t) { System.errorLogging(t instanceof Exception ? (Exception) t : new Exception(t)); }
         try { startUpdateChecker(); } catch (Throwable t) { System.errorLogging(t instanceof Exception ? (Exception) t : new Exception(t)); }
+        try { AppReleaseChecker.check(getActivity()); } catch (Throwable t) { System.errorLogging(t instanceof Exception ? (Exception) t : new Exception(t)); }
         try { startRPCServer(); } catch (Throwable t) { System.errorLogging(t instanceof Exception ? (Exception) t : new Exception(t)); }
     }
 
