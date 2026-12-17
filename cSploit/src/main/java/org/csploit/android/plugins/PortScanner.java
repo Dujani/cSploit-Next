@@ -29,10 +29,9 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.EditText;
-import android.widget.ListView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -47,7 +46,10 @@ import org.csploit.android.core.Logger;
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
+import org.csploit.android.gui.BottomNav;
 import org.csploit.android.gui.LiveLog;
+import org.csploit.android.gui.NetworkSparkView;
+import org.csploit.android.gui.RadarView;
 import org.csploit.android.gui.dialogs.ConfirmDialog;
 import org.csploit.android.gui.dialogs.ErrorDialog;
 import org.csploit.android.gui.dialogs.InputDialog;
@@ -63,6 +65,8 @@ import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 
@@ -126,7 +130,17 @@ public class PortScanner extends Plugin {
   private ProgressBar mScanProgress = null;
   private volatile boolean mRunning = false;
   private final ArrayList<PortRow> mPortList = new ArrayList<>();
-  private ArrayAdapter<PortRow> mListAdapter = null;
+  private LinearLayout mRows = null;
+  private RadarView mRadar = null;
+  private NetworkSparkView mSummaryBars = null;
+  private TextView mHeaderSubtitle = null;
+  private TextView mOnlineChip = null;
+  private boolean mDiscoverMode = false;
+  private String mServiceFilter = "Todos";
+  private TextView mDiscoverServicesCount = null;
+  private TextView mDiscoverDevicesCount = null;
+  private TextView mDiscoverPortsCount = null;
+  private NetworkSparkView mDiscoverSpark = null;
   private int mLastMilestone = 0;
 
   /** Fila Puerto | Servicio | Estado | Detalle (diseño 03). */
@@ -264,6 +278,19 @@ public class PortScanner extends Plugin {
       return;
     }
     mEmpty.setVisibility(View.VISIBLE);
+    if (mDiscoverMode) {
+      mEmpty.setText(mRunning
+              ? "Descubriendo servicios… aún no se ha confirmado "
+              + "ninguno activo."
+              : !"Todos".equals(mServiceFilter)
+              ? "Sin servicios " + mServiceFilter
+              + " activos confirmados en la red local."
+              : "Sin servicios activos confirmados todavía. Pulsa "
+              + "DESCUBRIR SERVICIOS; se prueban los puertos de "
+              + "servicio del objetivo y se listan los ya "
+              + "conocidos de la red local.");
+      return;
+    }
     mEmpty.setText(mRunning
             ? "Escaneando… aún no se ha confirmado ningún puerto "
             + "abierto."
@@ -288,7 +315,7 @@ public class PortScanner extends Plugin {
     return "TCP comunes (" + portsToScan().size() + ")";
   }
 
-  /** Rellena tarjeta objetivo, Rango/Tiempo/Hilos y resumen. */
+  /** Rellena héroe, Rango/Tiempo/Hilos y resumen (imagen 01/04). */
   private void refreshHeader() {
     runOnUiThread(new Runnable() {
       @Override
@@ -298,13 +325,56 @@ public class PortScanner extends Plugin {
                 : target.getCommandLineRepresentation();
         String name = target == null ? "Sin objetivo"
                 : target.toString();
-        if (mTargetName != null)
-          mTargetName.setText(mPresetPortsApplied
-                  ? "Descubrir servicios" : name);
-        if (mTargetIp != null)
-          mTargetIp.setText(host);
-        if (mMode != null)
-          mMode.setText("Modo: " + modeLabel());
+        if (mDiscoverMode) {
+          Network network = System.getNetwork();
+          String ssid = network == null ? "" : network.getSSID();
+          String cidr = network == null ? ""
+                  : network.getNetworkRepresentation();
+          boolean connected = network != null
+                  && network.getLocalAddress() != null;
+          if (mTargetName != null)
+            mTargetName.setText(ssid == null || ssid.isEmpty()
+                    ? "Mi red local" : ssid);
+          if (mTargetIp != null)
+            mTargetIp.setText(cidr == null || cidr.isEmpty()
+                    ? host : cidr);
+          if (mHeaderSubtitle != null)
+            mHeaderSubtitle.setText("Mi red local"
+                    + (cidr == null || cidr.isEmpty()
+                    ? "" : " • " + cidr));
+          if (mOnlineChip != null)
+            mOnlineChip.setText(connected
+                    ? "Conectado" : "Sin conexión");
+          if (mMode != null)
+            mMode.setText("Objetivo del descubrimiento: " + name
+                    + " (" + host + ") · " + modeLabel()
+                    + ". La lista reúne los servicios activos ya "
+                    + "conocidos en la red local.");
+        } else {
+          if (mTargetName != null)
+            mTargetName.setText(name);
+          if (mTargetIp != null)
+            mTargetIp.setText(host);
+          if (mHeaderSubtitle != null)
+            mHeaderSubtitle.setText(name + " • " + host);
+          if (mOnlineChip != null) {
+            int open = 0;
+            for (PortRow row : mPortList)
+              if ("ABIERTO".equals(row.state)) open++;
+            mOnlineChip.setText(mRunning ? "● Escaneando"
+                    : open > 0 ? "● En línea"
+                    : "● Sin confirmar");
+          }
+          if (mMode != null)
+            mMode.setText("Modo: " + modeLabel());
+          if (mRadar != null) {
+            int open = 0;
+            for (PortRow row : mPortList)
+              if ("ABIERTO".equals(row.state)) open++;
+            mRadar.setBlips(open);
+            mRadar.setRunning(mRunning);
+          }
+        }
         if (mRange != null)
           mRange.setText(rangeLabel());
         if (mThreads != null)
@@ -323,16 +393,59 @@ public class PortScanner extends Plugin {
   }
 
   private void refreshSummary() {
+    if (mDiscoverMode) {
+      List<ServiceRow> all = collectServices();
+      Set<String> devices = new HashSet<>();
+      Set<Integer> ports = new HashSet<>();
+      for (ServiceRow row : all) {
+        devices.add(row.address);
+        ports.add(row.port);
+      }
+      if (mDiscoverServicesCount != null)
+        mDiscoverServicesCount.setText("☰ " + all.size());
+      if (mDiscoverDevicesCount != null)
+        mDiscoverDevicesCount.setText("▦ " + devices.size());
+      if (mDiscoverPortsCount != null)
+        mDiscoverPortsCount.setText("◎ " + ports.size());
+      if (mSummary != null)
+        mSummary.setText(all.size() + " servicios activos");
+      if (mDiscoverSpark != null) {
+        String[] categories =
+                {"HTTP", "SSH", "FTP", "SMB", "DNS"};
+        ArrayList<Float> values = new ArrayList<>();
+        for (String category : categories) {
+          int count = 0;
+          for (ServiceRow row : all)
+            if (matchesFilter(row, category)) count++;
+          values.add((float) count);
+        }
+        mDiscoverSpark.setBars(false);
+        mDiscoverSpark.setValues(values);
+      }
+      return;
+    }
     if (mSummary == null)
       return;
     int open = 0, closed = 0, filtered = 0;
+    ArrayList<Float> bars = new ArrayList<>();
     for (PortRow row : mPortList) {
-      if ("ABIERTO".equals(row.state)) open++;
-      else if ("CERRADO".equals(row.state)) closed++;
-      else if ("FILTRADO".equals(row.state)) filtered++;
+      if ("ABIERTO".equals(row.state)) {
+        open++;
+        bars.add(3f);
+      } else if ("CERRADO".equals(row.state)) {
+        closed++;
+        bars.add(1f);
+      } else if ("FILTRADO".equals(row.state)) {
+        filtered++;
+        bars.add(2f);
+      }
     }
     mSummary.setText("● " + open + " abiertos    ● " + closed
-            + " cerrados    ● " + filtered + " filtrados");
+            + " cerrados\n● " + filtered + " filtrados");
+    if (mSummaryBars != null) {
+      mSummaryBars.setBars(true);
+      mSummaryBars.setValues(bars);
+    }
   }
 
   private void refreshLastResult() {
@@ -358,7 +471,8 @@ public class PortScanner extends Plugin {
 
   private void showIdleStatus() {
     refreshHeader();
-    setStatus("Listo para escanear");
+    setStatus(mDiscoverMode ? "Listo para descubrir servicios"
+            : "Listo para escanear");
     runOnUiThread(new Runnable() {
       @Override
       public void run() {
@@ -384,8 +498,10 @@ public class PortScanner extends Plugin {
         if (mToggleLabel != null)
           mToggleLabel.setText(mPresetPortsApplied
                   ? "DESCUBRIR SERVICIOS" : "INICIAR ESCANEO");
-        refreshSummary();
-        refreshLastResult();
+        if (mRadar != null)
+          mRadar.setRunning(false);
+        refreshHeader();
+        renderRows();
         if (finalStatus != null && mStatus != null)
           mStatus.setText(finalStatus);
         refreshEmptyText();
@@ -406,7 +522,12 @@ public class PortScanner extends Plugin {
         if (mPercent != null)
           mPercent.setText("Puertos: 0 / " + plannedPortCount());
         if (mToggleLabel != null)
-          mToggleLabel.setText("DETENER ESCANEO");
+          mToggleLabel.setText(mDiscoverMode
+                  ? "DETENER DESCUBRIMIENTO" : "DETENER ESCANEO");
+        if (mRadar != null)
+          mRadar.setRunning(true);
+        if (mOnlineChip != null && !mDiscoverMode)
+          mOnlineChip.setText("● Escaneando");
         refreshEmptyText();
       }
     });
@@ -434,8 +555,7 @@ public class PortScanner extends Plugin {
               + " · modo " + modeLabel());
     }
     mPortList.clear();
-    if (mListAdapter != null)
-      mListAdapter.notifyDataSetChanged();
+    renderRows();
     mScanStartedAt = java.lang.System.currentTimeMillis();
     refreshHeader();
     saveCustomParameters();
@@ -725,8 +845,7 @@ public class PortScanner extends Plugin {
                   return Integer.compare(a.port, b.port);
                 }
               });
-      if (mListAdapter != null)
-        mListAdapter.notifyDataSetChanged();
+      renderRows();
       if (mLog != null)
         mLog.log("Puerto abierto: " + port + "/" + proto
                 + " · Abierto · " + row.service);
@@ -777,14 +896,43 @@ public class PortScanner extends Plugin {
     } else {
       existing.state = label;
     }
-    if (mListAdapter != null)
-      mListAdapter.notifyDataSetChanged();
+    renderRows();
     refreshSummary();
     refreshEmptyText();
   }
 
   /** Exportar: comparte la tabla real Puerto/Servicio/Estado/Detalle. */
   private void exportResults() {
+    if (mDiscoverMode) {
+      List<ServiceRow> rows = collectServices();
+      if (rows.isEmpty()) {
+        Toast.makeText(this, "Nada que exportar todavía: "
+                + "descubre servicios primero.",
+                Toast.LENGTH_LONG).show();
+        return;
+      }
+      StringBuilder sb = new StringBuilder(
+              "cSploit · Descubrir servicios\n");
+      for (ServiceRow row : rows)
+        sb.append(row.service).append(" · ")
+                .append(row.address).append(':').append(row.port)
+                .append(" · ").append(row.device)
+                .append(row.banner == null ? ""
+                        : " · " + row.banner)
+                .append("\n");
+      Intent share = new Intent(Intent.ACTION_SEND);
+      share.setType("text/plain");
+      share.putExtra(Intent.EXTRA_SUBJECT,
+              "Servicios activos cSploit");
+      share.putExtra(Intent.EXTRA_TEXT, sb.toString());
+      try {
+        startActivity(Intent.createChooser(share,
+                "Exportar servicios"));
+      } catch (ActivityNotFoundException e) {
+        AppLog.error("Sin aplicación para exportar", e);
+      }
+      return;
+    }
     if (mPortList.isEmpty()) {
       String msg = "Nada que exportar todavía: ejecuta primero "
               + "el escaneo.";
@@ -853,8 +1001,7 @@ public class PortScanner extends Plugin {
           public void run() {
             row.banner = banner;
             row.service = serviceName(row.port, banner);
-            if (mListAdapter != null)
-              mListAdapter.notifyDataSetChanged();
+            renderRows();
             if (mLog != null)
               mLog.log("Banner " + row.port + "/" + row.protocol
                       + " (" + row.service + "): " + banner);
@@ -899,51 +1046,265 @@ public class PortScanner extends Plugin {
             });
   }
 
-  /** Adaptador de filas Puerto | Servicio | Estado | Detalle. */
-  private class PortRowAdapter extends ArrayAdapter<PortRow> {
-    PortRowAdapter() {
-      super(PortScanner.this, R.layout.item_port_row, mPortList);
-    }
+  /** Icono de servicio de la fila, según puerto/servicio real. */
+  private int serviceIcon(int port, String service) {
+    String name = service == null ? ""
+            : service.toUpperCase(java.util.Locale.ROOT);
+    if (name.contains("HTTP") || port == 80 || port == 443
+            || port == 8080 || port == 8443)
+      return R.drawable.ic_hex_globe;
+    if (name.contains("SSH") || port == 22)
+      return R.drawable.ic_hex_terminal;
+    if (name.contains("FTP") || port == 21)
+      return R.drawable.ic_hex_download;
+    if (name.contains("SMB") || name.contains("NETBIOS")
+            || port == 445 || port == 139)
+      return R.drawable.ic_hex_devices;
+    if (name.contains("DNS") || port == 53)
+      return R.drawable.ic_hex_database;
+    if (name.contains("MYSQL") || name.contains("SQL")
+            || port == 3306)
+      return R.drawable.ic_hex_database;
+    if (name.contains("RDP") || port == 3389)
+      return R.drawable.ic_hex_computer;
+    if (name.contains("SMTP") || name.contains("POP3")
+            || name.contains("IMAP"))
+      return R.drawable.ic_hex_sessions;
+    return R.drawable.ic_hex_service;
+  }
 
-    @Override
-    public View getView(int position, View convertView,
-                        ViewGroup parent) {
-      View row = convertView;
-      if (row == null)
-        row = LayoutInflater.from(getContext()).inflate(
-                R.layout.item_port_row, parent, false);
-      PortRow item = getItem(position);
-      TextView number = (TextView) row.findViewById(R.id.portNumber);
-      TextView state = (TextView) row.findViewById(R.id.portState);
-      TextView service = (TextView) row.findViewById(R.id.portService);
-      TextView detail = (TextView) row.findViewById(R.id.portDetail);
-      if (item != null) {
-        number.setText(String.valueOf(item.port));
-        service.setText(item.service);
-        state.setText(item.state);
-        if ("ABIERTO".equals(item.state)) {
-          state.setBackgroundResource(R.drawable.bg_chip_open_ui);
-          state.setTextColor(ContextCompat.getColor(
-                  getContext(), R.color.md_primary_dark));
-        } else if ("FILTRADO".equals(item.state)) {
-          state.setBackgroundResource(
-                  R.drawable.bg_chip_filtered_ui);
-          state.setTextColor(ContextCompat.getColor(
-                  getContext(), R.color.md_warning));
-        } else {
-          state.setBackgroundResource(
-                  R.drawable.bg_chip_closed_ui);
-          state.setTextColor(ContextCompat.getColor(
-                  getContext(), R.color.gray_text));
-        }
-        // Detalle diseño 03: versión real del banner
-        // (OpenSSH 8.9); el banner completo queda en el
-        // registro y en la exportación.
-        detail.setText(item.banner == null ? "—"
-                : KnownServices.versionDetail(item.banner));
-      }
-      return row;
+  /** Fila de servicio activo de la red local (imagen 04). */
+  static final class ServiceRow {
+    final Target target;
+    final int port;
+    final String service;
+    final String banner;
+    final String address;
+    final String device;
+
+    ServiceRow(Target target, int port, String service,
+               String banner, String address, String device) {
+      this.target = target;
+      this.port = port;
+      this.service = service;
+      this.banner = banner;
+      this.address = address;
+      this.device = device;
     }
+  }
+
+  /**
+   * Servicios activos reales ya conocidos en la red local:
+   * puertos abiertos confirmados de todos los dispositivos
+   * detectados (incluido el objetivo del descubrimiento).
+   */
+  private List<ServiceRow> collectServices() {
+    ArrayList<ServiceRow> rows = new ArrayList<>();
+    Set<String> seen = new HashSet<>();
+    ArrayList<Target> targets =
+            new ArrayList<>(System.getTargets());
+    Target current = System.getCurrentTarget();
+    if (current != null && !targets.contains(current))
+      targets.add(current);
+    for (Target target : targets) {
+      if (target == null
+              || target.getType() == Target.Type.NETWORK)
+        continue;
+      String address = target.getCommandLineRepresentation();
+      for (Target.Port port : target.getOpenPorts()) {
+        String key = address + ":" + port.getNumber() + "/"
+                + port.getProtocol();
+        if (!seen.add(key))
+          continue;
+        String banner = port.haveVersion()
+                ? port.getVersion() : null;
+        rows.add(new ServiceRow(target, port.getNumber(),
+                serviceName(port.getNumber(), banner), banner,
+                address, target.toString()));
+      }
+    }
+    Collections.sort(rows, new java.util.Comparator<ServiceRow>() {
+      @Override
+      public int compare(ServiceRow a, ServiceRow b) {
+        int byService = a.service.compareTo(b.service);
+        return byService != 0 ? byService
+                : a.address.compareTo(b.address);
+      }
+    });
+    return rows;
+  }
+
+  private boolean matchesFilter(ServiceRow row, String filter) {
+    if (filter == null || "Todos".equals(filter))
+      return true;
+    String name = row.service.toUpperCase(java.util.Locale.ROOT);
+    switch (filter) {
+      case "HTTP":
+        return name.contains("HTTP") || row.port == 80
+                || row.port == 443 || row.port == 8080
+                || row.port == 8443;
+      case "SSH":
+        return name.contains("SSH") || row.port == 22
+                || row.port == 2222;
+      case "FTP":
+        return name.contains("FTP") || row.port == 21;
+      case "SMB":
+        return name.contains("SMB")
+                || name.contains("NETBIOS")
+                || row.port == 445 || row.port == 139;
+      case "DNS":
+        return name.contains("DNS") || row.port == 53;
+      default:
+        return true;
+    }
+  }
+
+  /** Pinta la tabla 01 o la lista 04 según el modo. */
+  private void renderRows() {
+    if (mRows == null)
+      return;
+    mRows.removeAllViews();
+    LayoutInflater inflater = LayoutInflater.from(this);
+    if (mDiscoverMode) {
+      int shown = 0;
+      for (final ServiceRow row : collectServices()) {
+        if (!matchesFilter(row, mServiceFilter))
+          continue;
+        shown++;
+        View view = inflater.inflate(R.layout.item_service_row,
+                mRows, false);
+        ((ImageView) view.findViewById(R.id.serviceIcon))
+                .setImageResource(
+                        serviceIcon(row.port, row.service));
+        ((TextView) view.findViewById(R.id.serviceName))
+                .setText(row.service);
+        ((TextView) view.findViewById(R.id.serviceAddress))
+                .setText(row.address + ":" + row.port
+                        + (row.banner == null ? ""
+                        : " · " + KnownServices
+                        .versionDetail(row.banner)));
+        ((TextView) view.findViewById(R.id.serviceDevice))
+                .setText(row.device);
+        view.setOnClickListener(new View.OnClickListener() {
+          @Override
+          public void onClick(View v) {
+            if (mRunning) {
+              Toast.makeText(PortScanner.this,
+                      "Espera a que termine el descubrimiento "
+                              + "para cambiar de objetivo.",
+                      Toast.LENGTH_SHORT).show();
+              return;
+            }
+            System.setCurrentTarget(row.target);
+            String msg = "Objetivo seleccionado: " + row.device
+                    + " (" + row.address + ") · " + row.service
+                    + ":" + row.port;
+            if (mLog != null)
+              mLog.log(msg);
+            Toast.makeText(PortScanner.this, msg,
+                    Toast.LENGTH_SHORT).show();
+            refreshHeader();
+          }
+        });
+        mRows.addView(view);
+      }
+      if (mEmpty != null)
+        mEmpty.setVisibility(shown == 0
+                ? View.VISIBLE : View.GONE);
+      refreshEmptyText();
+      if (shown > 0 && mEmpty != null)
+        mEmpty.setVisibility(View.GONE);
+      refreshSummary();
+      return;
+    }
+    for (final PortRow item : mPortList) {
+      View row = inflater.inflate(R.layout.item_port_row,
+              mRows, false);
+      TextView number =
+              (TextView) row.findViewById(R.id.portNumber);
+      TextView state =
+              (TextView) row.findViewById(R.id.portState);
+      TextView service =
+              (TextView) row.findViewById(R.id.portService);
+      TextView detail =
+              (TextView) row.findViewById(R.id.portDetail);
+      ((ImageView) row.findViewById(R.id.portIcon))
+              .setImageResource(
+                      serviceIcon(item.port, item.service));
+      number.setText(String.valueOf(item.port));
+      service.setText(item.service);
+      state.setText(item.state);
+      if ("ABIERTO".equals(item.state)) {
+        state.setBackgroundResource(R.drawable.bg_chip_open_ui);
+        state.setTextColor(ContextCompat.getColor(
+                this, R.color.md_primary_dark));
+      } else if ("FILTRADO".equals(item.state)) {
+        state.setBackgroundResource(
+                R.drawable.bg_chip_filtered_ui);
+        state.setTextColor(ContextCompat.getColor(
+                this, R.color.md_warning));
+      } else {
+        state.setBackgroundResource(
+                R.drawable.bg_chip_closed_ui);
+        state.setTextColor(ContextCompat.getColor(
+                this, R.color.gray_text));
+      }
+      // Detalle imagen 01: versión real del banner; el banner
+      // completo queda en el registro y en la exportación.
+      detail.setText(item.banner == null ? "—"
+              : KnownServices.versionDetail(item.banner));
+      row.setOnClickListener(new View.OnClickListener() {
+        @Override
+        public void onClick(View v) {
+          String msg = item.port + "/" + item.protocol + " · "
+                  + item.service + " · " + item.state
+                  + (item.banner == null ? ""
+                  : "\n" + item.banner);
+          new ErrorDialog("Puerto " + item.port, msg,
+                  PortScanner.this).show();
+        }
+      });
+      row.setOnLongClickListener(new View.OnLongClickListener() {
+        @Override
+        public boolean onLongClick(View v) {
+          Target target = System.getCurrentTarget();
+          if (target == null)
+            return true;
+          String host = target.getCommandLineRepresentation();
+          int formatKey = urlFormats.containsKey(item.port)
+                  ? item.port : 0;
+          final String url = String.format(
+                  urlFormats.get(formatKey), host, item.port);
+          new ConfirmDialog("Abrir", "¿Abrir " + url + "?",
+                  PortScanner.this,
+                  new ConfirmDialog.ConfirmDialogListener() {
+                    @Override
+                    public void onConfirm() {
+                      try {
+                        startActivity(new Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse(url)));
+                      } catch (ActivityNotFoundException e) {
+                        AppLog.error("Sin aplicación para "
+                                + "abrir " + url, e);
+                        new ErrorDialog(
+                                getString(R.string.error),
+                                getString(R.string
+                                        .no_activities_for_url),
+                                PortScanner.this).show();
+                      }
+                    }
+
+                    @Override
+                    public void onCancel() {
+                    }
+                  }).show();
+          return true;
+        }
+      });
+      mRows.addView(row);
+    }
+    refreshEmptyText();
   }
 
   // ----------------------------------------------------------------
@@ -980,6 +1341,35 @@ public class PortScanner extends Plugin {
     edit.apply();
   }
 
+  /** Chips de filtro de Descubrir servicios (imagen 04). */
+  private void setupDiscoverChips() {
+    final int[] ids = {R.id.chipAll, R.id.chipHttp, R.id.chipSsh,
+            R.id.chipFtp, R.id.chipSmb, R.id.chipDns};
+    final String[] labels =
+            {"Todos", "HTTP", "SSH", "FTP", "SMB", "DNS"};
+    for (int i = 0; i < ids.length; i++) {
+      final TextView chip = (TextView) findViewById(ids[i]);
+      final String label = labels[i];
+      if (chip == null)
+        continue;
+      boolean selected = label.equals(mServiceFilter);
+      chip.setBackgroundResource(selected
+              ? R.drawable.bg_chip_filter_selected_ui
+              : R.drawable.bg_chip_filter_ui);
+      chip.setTextColor(selected ? 0xFF031507 : 0xFFFFFFFF);
+      chip.setOnClickListener(new View.OnClickListener() {
+        @Override
+        public void onClick(View v) {
+          mServiceFilter = label;
+          if (mLog != null)
+            mLog.log("Filtro de servicios: " + label);
+          setupDiscoverChips();
+          renderRows();
+        }
+      });
+    }
+  }
+
   @Override
   public void onCreate(Bundle savedInstanceState) {
     SharedPreferences themePrefs = getSharedPreferences("THEME", 0);
@@ -988,6 +1378,22 @@ public class PortScanner extends Plugin {
     else
       setTheme(R.style.AppTheme);
     super.onCreate(savedInstanceState);
+
+    // «Descubrir servicios» abre directamente con su diseño 04:
+    // el preset válido cambia el layout antes de enlazar vistas;
+    // onResume lo reaplica y arranca el descubrimiento real.
+    String preset = getIntent() == null ? null
+            : getIntent().getStringExtra(EXTRA_PRESET_PORTS);
+    if (preset != null) {
+      try {
+        TcpConnectScanner.parsePorts(preset);
+        mDiscoverMode = true;
+        setContentView(R.layout.plugin_discover_services);
+      } catch (IllegalArgumentException e) {
+        AppLog.error("Preset de puertos inválido: "
+                + e.getMessage());
+      }
+    }
 
     mPreferences = System.getSettings();
     mTextDoc = (TextView) findViewById(R.id.scanDoc);
@@ -1008,6 +1414,68 @@ public class PortScanner extends Plugin {
     mSummary = (TextView) findViewById(R.id.scanSummary);
     mLastResult = (TextView) findViewById(R.id.scanLastResult);
     mScanProgress = (ProgressBar) findViewById(R.id.scanActivity);
+    mRows = (LinearLayout) findViewById(R.id.scanRows);
+    mRadar = (RadarView) findViewById(R.id.scanRadar);
+    mSummaryBars =
+            (NetworkSparkView) findViewById(R.id.scanSummaryBars);
+    mHeaderSubtitle =
+            (TextView) findViewById(R.id.scanHeaderSubtitle);
+    mOnlineChip = (TextView) findViewById(R.id.scanOnlineChip);
+    mDiscoverServicesCount = (TextView) findViewById(
+            R.id.discoverServicesCount);
+    mDiscoverDevicesCount = (TextView) findViewById(
+            R.id.discoverDevicesCount);
+    mDiscoverPortsCount = (TextView) findViewById(
+            R.id.discoverPortsCount);
+    mDiscoverSpark =
+            (NetworkSparkView) findViewById(R.id.discoverSpark);
+    View root = findViewById(mDiscoverMode
+            ? R.id.discoverRoot : R.id.scanRoot);
+    if (root != null)
+      BottomNav.setup(this, root, BottomNav.TOOLS, null);
+    View back = findViewById(R.id.scanBack);
+    if (back != null)
+      back.setOnClickListener(new View.OnClickListener() {
+        @Override
+        public void onClick(View v) {
+          onBackPressed();
+        }
+      });
+    View menu = findViewById(R.id.scanMenu);
+    if (menu != null)
+      menu.setOnClickListener(new View.OnClickListener() {
+        @Override
+        public void onClick(View v) {
+          openOptionsMenu();
+        }
+      });
+    View refresh = findViewById(R.id.scanRefresh);
+    if (refresh != null)
+      refresh.setOnClickListener(new View.OnClickListener() {
+        @Override
+        public void onClick(View v) {
+          if (mRunning)
+            stopScan();
+          else
+            startScan();
+        }
+      });
+    View filters = findViewById(R.id.discoverFiltersButton);
+    if (filters != null)
+      filters.setOnClickListener(new View.OnClickListener() {
+        @Override
+        public void onClick(View v) {
+          View chips = findViewById(R.id.discoverChipsScroll);
+          if (chips != null)
+            chips.setVisibility(chips.getVisibility()
+                    == View.VISIBLE ? View.GONE : View.VISIBLE);
+          if (mLog != null)
+            mLog.log("Filtros de servicios: Todos, HTTP, SSH, "
+                    + "FTP, SMB y DNS.");
+        }
+      });
+    if (mDiscoverMode)
+      setupDiscoverChips();
     View exportButton = findViewById(R.id.scanExportButton);
     if (exportButton != null)
       exportButton.setOnClickListener(new View.OnClickListener() {
@@ -1025,8 +1493,8 @@ public class PortScanner extends Plugin {
         }
       });
 
-    mShowCustomParameters =
-            mPreferences.getBoolean(CUSTOM_PARAMETERS, false);
+    mShowCustomParameters = !mDiscoverMode
+            && mPreferences.getBoolean(CUSTOM_PARAMETERS, false);
     if (mShowCustomParameters)
       displayParametersField();
     else
@@ -1042,63 +1510,21 @@ public class PortScanner extends Plugin {
       }
     });
 
-    ListView scanList = (ListView) findViewById(R.id.scanListView);
     createPortList();
+    renderRows();
 
     final Target target = System.getCurrentTarget();
     if (target == null) {
       setStatus("No hay objetivo seleccionado: vuelve a "
               + "Dispositivos y elige uno antes de escanear.");
       mScanImageButton.setEnabled(false);
+      refreshHeader();
       refreshEmptyText();
       return;
     }
-    final String cmdlineRep = target.getCommandLineRepresentation();
     mScanReceiver = new Receiver(target);
-    mListAdapter = new PortRowAdapter();
-    scanList.setAdapter(mListAdapter);
-    scanList.setOnItemLongClickListener(
-            new AdapterView.OnItemLongClickListener() {
-              @Override
-              public boolean onItemLongClick(AdapterView<?> parent,
-                                             View view, int position,
-                                             long id) {
-                // El puerto sale de la fila pulsada, no de la
-                // posición en otra lista: la lista se ordena.
-                int portNumber = mPortList.get(position).port;
-                int formatKey = urlFormats.containsKey(portNumber)
-                        ? portNumber : 0;
-                final String url = String.format(
-                        urlFormats.get(formatKey), cmdlineRep,
-                        portNumber);
-                new ConfirmDialog("Abrir", "¿Abrir " + url + "?",
-                        PortScanner.this,
-                        new ConfirmDialog.ConfirmDialogListener() {
-                          @Override
-                          public void onConfirm() {
-                            try {
-                              startActivity(new Intent(
-                                      Intent.ACTION_VIEW,
-                                      Uri.parse(url)));
-                            } catch (ActivityNotFoundException e) {
-                              AppLog.error("Sin aplicación para "
-                                      + "abrir " + url, e);
-                              new ErrorDialog(
-                                      getString(R.string.error),
-                                      getString(R.string
-                                              .no_activities_for_url),
-                                      PortScanner.this).show();
-                            }
-                          }
-
-                          @Override
-                          public void onCancel() {
-                          }
-                        }).show();
-                return true;
-              }
-            });
     showIdleStatus();
+    renderRows();
     refreshEmptyText();
   }
 
@@ -1124,6 +1550,7 @@ public class PortScanner extends Plugin {
       return false;
     }
     mPresetPortsApplied = true;
+    mDiscoverMode = true;
     mShowCustomParameters = false;
     if (mTextDoc != null)
       mTextDoc.setVisibility(View.GONE);

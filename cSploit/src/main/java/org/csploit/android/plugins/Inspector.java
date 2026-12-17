@@ -24,7 +24,8 @@ import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -37,7 +38,10 @@ import org.csploit.android.core.ChildManager;
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
+import org.csploit.android.gui.BottomNav;
+import org.csploit.android.gui.ConfidenceRingView;
 import org.csploit.android.gui.LiveLog;
+import org.csploit.android.gui.NetworkSparkView;
 import org.csploit.android.helpers.ThreadHelper;
 import org.csploit.android.net.DeviceState;
 import org.csploit.android.net.KnownServices;
@@ -74,7 +78,33 @@ import java.util.Locale;
  */
 public class Inspector extends Plugin {
 
-    private ImageButton mStartButton = null;
+    private View mStartButton = null;
+    private ImageView mToggleIcon = null;
+    private TextView mHeaderSubtitle = null;
+    private TextView mTargetIp = null;
+    private TextView mOnlineChip = null;
+    private ConfidenceRingView mConfidenceRing = null;
+    private TextView mConfidence = null;
+    private TextView mConfidenceLabel = null;
+    private TextView mOsSub = null;
+    private TextView mVendor = null;
+    private TextView mArch = null;
+    private TextView mArchSub = null;
+    private TextView mMac = null;
+    private TextView mMacSub = null;
+    private TextView mHostname = null;
+    private TextView mHostnameSub = null;
+    private TextView mTtl = null;
+    private TextView mTtlSub = null;
+    private LinearLayout mServiceChips = null;
+    private TextView mSeeAll = null;
+    private NetworkSparkView mSpark = null;
+    private TextView mPing = null;
+    private TextView mPortsCount = null;
+    private TextView mTtlValue = null;
+    private boolean mShowAllServices = false;
+    private volatile int mReplyTtl = -1;
+    private volatile double mPingMs = -1;
     private TextView mToggleLabel = null;
     private ProgressBar mActivity = null;
     private TextView mStatus = null;
@@ -134,11 +164,12 @@ public class Inspector extends Plugin {
         Target target = System.getCurrentTarget();
         String host = target == null ? "?"
                 : target.getCommandLineRepresentation();
-        setStatus("Objetivo: " + host + "\nModo: " + modeLabel()
+        setStatus("Modo: " + modeLabel()
                 + (mFocusedScan
-                ? "\nEnfocado: solo puertos ya abiertos."
-                : "\nSe probarán los puertos comunes.")
-                + " Pulsa ANALIZAR.");
+                ? " Enfocado: solo puertos ya abiertos."
+                : " Se probarán los puertos comunes.")
+                + " Pulsa REINICIAR FINGERPRINT.");
+        refreshFingerprint();
     }
 
     private void setStartedUi() {
@@ -153,12 +184,16 @@ public class Inspector extends Plugin {
                 }
                 if (mPercent != null)
                     mPercent.setText("0%");
-                if (mStartButton != null)
-                    mStartButton.setImageDrawable(
+                if (mToggleIcon != null) {
+                    mToggleIcon.setImageDrawable(
                             ContextCompat.getDrawable(Inspector.this,
                                     R.drawable.ic_hex_stop));
+                    mToggleIcon.setColorFilter(0xFF031507);
+                }
                 if (mToggleLabel != null)
-                    mToggleLabel.setText("DETENER");
+                    mToggleLabel.setText("DETENER FINGERPRINT");
+                if (mOnlineChip != null)
+                    mOnlineChip.setText("● Analizando");
             }
         });
     }
@@ -169,27 +204,38 @@ public class Inspector extends Plugin {
             @Override
             public void run() {
                 if (mActivity != null)
-                    mActivity.setVisibility(View.INVISIBLE);
-                if (mStartButton != null)
-                    mStartButton.setImageDrawable(
+                    mActivity.setProgress(100);
+                if (mToggleIcon != null) {
+                    mToggleIcon.setImageDrawable(
                             ContextCompat.getDrawable(Inspector.this,
-                                    R.drawable.ic_hex_play));
+                                    R.drawable.ic_hex_radar));
+                    mToggleIcon.setColorFilter(0xFF031507);
+                }
                 if (mToggleLabel != null)
-                    mToggleLabel.setText("ANALIZAR");
+                    mToggleLabel.setText("REINICIAR FINGERPRINT");
                 if (finalStatus != null && mStatus != null)
                     mStatus.setText(finalStatus);
+                refreshFingerprint();
             }
         });
     }
 
-    /**
-     * Servicios en columnas Puerto | Estado | Servicio, con el
-     * banner real cuando se obtuvo. Todos los abiertos, ordenados.
-     */
-    private void writeServices() {
-        Target target = System.getCurrentTarget();
-        if (target == null || mDeviceServices == null)
-            return;
+    private String serviceLabel(Port port) {
+        String banner = port.haveVersion()
+                ? port.getVersion() : null;
+        String service = KnownServices.identifyBanner(banner);
+        if (service == null)
+            service = KnownServices.nameForPort(port.getNumber());
+        if (service == null && port.haveService())
+            service = port.getService().toUpperCase(Locale.ROOT);
+        if (service == null)
+            service = "Desconocido";
+        return banner == null ? service
+                : service + " • "
+                + KnownServices.versionDetail(banner);
+    }
+
+    private List<Port> sortedPorts(Target target) {
         List<Port> ports = new ArrayList<>(target.getOpenPorts());
         Collections.sort(ports, new Comparator<Port>() {
             @Override
@@ -198,54 +244,246 @@ public class Inspector extends Plugin {
                         b.getNumber());
             }
         });
+        return ports;
+    }
+
+    /**
+     * Servicios detectados como chips de la imagen 02
+     * (SSH • OpenSSH 8.9), con banner real cuando respondió.
+     */
+    private void writeServices() {
+        Target target = System.getCurrentTarget();
+        if (mDeviceServices == null || mServiceChips == null)
+            return;
+        mServiceChips.removeAllViews();
+        if (target == null) {
+            mDeviceServices.setText(
+                    "Sin objetivo seleccionado.");
+            return;
+        }
+        List<Port> ports = sortedPorts(target);
         if (ports.isEmpty()) {
             mDeviceServices.setText(mRunning
                     ? "Analizando… aún sin servicios confirmados."
                     : "Sin servicios confirmados todavía. Pulsa "
-                    + "ANALIZAR o ejecuta antes el escaneo de "
-                    + "puertos.");
+                    + "REINICIAR FINGERPRINT o ejecuta antes el "
+                    + "escaneo de puertos.");
+            mDeviceServices.setVisibility(View.VISIBLE);
             return;
         }
-        StringBuilder sb = new StringBuilder();
-        sb.append(String.format(Locale.ROOT, "%-12s %-9s %s",
-                "PUERTO", "ESTADO", "SERVICIO"));
-        for (Port port : ports) {
-            String banner = port.getVersion() != null
-                    && !port.getVersion().isEmpty()
-                    ? port.getVersion() : null;
-            String service = KnownServices.identifyBanner(banner);
-            if (service == null)
-                service = KnownServices.nameForPort(
-                        port.getNumber());
-            if (service == null && port.getService() != null
-                    && !port.getService().isEmpty())
-                service = port.getService()
-                        .toUpperCase(Locale.ROOT);
-            if (service == null)
-                service = "Desconocido";
-            sb.append("\n").append(String.format(Locale.ROOT,
-                    "%-12s %-9s %s",
-                    port.getNumber() + "/"
-                            + port.getProtocol().toString()
-                            .toLowerCase(Locale.ROOT),
-                    "Abierto",
-                    banner == null ? service
-                            : service + " · " + banner));
+        mDeviceServices.setVisibility(View.GONE);
+        int limit = mShowAllServices
+                ? ports.size() : Math.min(4, ports.size());
+        if (mSeeAll != null)
+            mSeeAll.setText(ports.size() > 4
+                    ? (mShowAllServices ? "Ver menos"
+                    : "Ver todos") : "");
+        LinearLayout row = null;
+        for (int i = 0; i < limit; i++) {
+            if (i % 2 == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rowParams =
+                        new LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams
+                                        .MATCH_PARENT,
+                                LinearLayout.LayoutParams
+                                        .WRAP_CONTENT);
+                rowParams.topMargin = i == 0 ? 0 : 8;
+                row.setLayoutParams(rowParams);
+                mServiceChips.addView(row);
+            }
+            TextView chip = new TextView(this);
+            chip.setText("⬡ " + serviceLabel(ports.get(i)));
+            chip.setTextColor(0xFFD7E8DA);
+            chip.setTextSize(12);
+            chip.setSingleLine(true);
+            chip.setEllipsize(android.text.TextUtils
+                    .TruncateAt.END);
+            chip.setBackgroundResource(
+                    R.drawable.bg_design04_chip);
+            chip.setPadding(18, 10, 18, 10);
+            LinearLayout.LayoutParams params =
+                    new LinearLayout.LayoutParams(0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            1f);
+            if (i % 2 == 1)
+                params.leftMargin = 16;
+            chip.setLayoutParams(params);
+            row.addView(chip);
         }
-        mDeviceServices.setText(sb.toString());
+        if (limit % 2 == 1 && row != null) {
+            View spacer = new View(this);
+            spacer.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, 1, 1f));
+            row.addView(spacer);
+        }
     }
 
-    private void updateView() {
-        if (ThreadHelper.isOnMainThread()) {
-            writeServices();
-        } else {
+    private String architectureOf(Target target) {
+        StringBuilder haystack = new StringBuilder();
+        if (target.getDeviceOS() != null)
+            haystack.append(target.getDeviceOS()).append(' ');
+        if (target.getDeviceType() != null)
+            haystack.append(target.getDeviceType()).append(' ');
+        for (Port port : target.getOpenPorts())
+            if (port.haveVersion())
+                haystack.append(port.getVersion()).append(' ');
+        String text = haystack.toString().toLowerCase(Locale.ROOT);
+        String[] tokens = {"x86_64", "amd64", "aarch64",
+                "arm64", "armv7", "armhf", "i686", "i386",
+                "mips64", "mips", "riscv64"};
+        for (String token : tokens)
+            if (text.contains(token))
+                return token;
+        return null;
+    }
+
+    /**
+     * Rellena héroe y filas de la imagen 02 solo con evidencias
+     * reales: SO/tipo del objetivo, MAC y fabricante OUI,
+     * hostname/alias, TTL y ping medidos y servicios con
+     * banner. La confianza es la suma de evidencias presentes
+     * (SO 25, tipo 15, MAC 15, fabricante 10, hostname 10,
+     * servicios hasta 15, TTL 10), nunca un número inventado.
+     */
+    private void refreshFingerprint() {
+        if (!org.csploit.android.helpers.ThreadHelper
+                .isOnMainThread()) {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    writeServices();
+                    refreshFingerprint();
                 }
             });
+            return;
         }
+        Target target = System.getCurrentTarget();
+        writeServices();
+        if (target == null)
+            return;
+        String host = target.getCommandLineRepresentation();
+        if (mHeaderSubtitle != null)
+            mHeaderSubtitle.setText(target.toString()
+                    + " • " + host);
+        if (mTargetIp != null)
+            mTargetIp.setText(host);
+        List<Port> ports = sortedPorts(target);
+        if (mOnlineChip != null && !mRunning)
+            mOnlineChip.setText(!ports.isEmpty()
+                    || mReplyTtl > 0 ? "● En línea"
+                    : "● Sin confirmar");
+
+        int confidence = 0;
+        String os = target.getDeviceOS();
+        if (os != null && !os.trim().isEmpty()) {
+            confidence += os.contains("Estimación") ? 12 : 25;
+            if (mDeviceOS != null)
+                mDeviceOS.setText(os);
+            if (mOsSub != null)
+                mOsSub.setText(os.contains("Estimación")
+                        ? "Estimación por TTL" : "Detectado");
+        } else {
+            if (mDeviceOS != null)
+                mDeviceOS.setText("No detectado");
+            if (mOsSub != null)
+                mOsSub.setText("Sin evidencia todavía");
+        }
+        String type = target.getDeviceType();
+        if (type != null && !type.trim().isEmpty())
+            confidence += 15;
+        if (mDeviceType != null)
+            mDeviceType.setText(type == null
+                    || type.trim().isEmpty()
+                    ? "Tipo no detectado" : type);
+
+        byte[] mac = target.getEndpoint() == null ? null
+                : target.getEndpoint().getHardware();
+        String macText = target.getEndpoint() == null ? ""
+                : target.getEndpoint().getHardwareAsString();
+        String vendor = System.getMacVendor(mac);
+        if (macText != null && !macText.isEmpty())
+            confidence += 15;
+        if (vendor != null && !vendor.isEmpty())
+            confidence += 10;
+        if (mVendor != null)
+            mVendor.setText(vendor == null || vendor.isEmpty()
+                    ? "No detectado" : vendor);
+        if (mMac != null)
+            mMac.setText(macText == null || macText.isEmpty()
+                    ? "No detectada" : macText);
+        if (mMacSub != null)
+            mMacSub.setText(vendor == null ? "" : vendor);
+
+        String arch = architectureOf(target);
+        if (mArch != null)
+            mArch.setText(arch == null
+                    ? "No detectada" : arch);
+        if (mArchSub != null)
+            mArchSub.setText(arch == null
+                    ? "Sin evidencia en banners/SO"
+                    : "En SO/banner real");
+
+        String hostname = target.hasAlias() ? target.getAlias()
+                : target.getHostname();
+        if (hostname != null && !hostname.trim().isEmpty()
+                && !hostname.equals(host))
+            confidence += 10;
+        if (mHostname != null)
+            mHostname.setText(hostname == null
+                    || hostname.trim().isEmpty()
+                    ? "No resuelto" : hostname);
+        if (mHostnameSub != null)
+            mHostnameSub.setText(hostname == null
+                    || hostname.trim().isEmpty()
+                    ? "Sin resolver" : "Resuelto");
+
+        if (mReplyTtl > 0)
+            confidence += 10;
+        String ttlGuess = PingTraceroute.osGuessFromTtl(mReplyTtl);
+        if (mTtl != null)
+            mTtl.setText(mReplyTtl > 0
+                    ? mReplyTtl + " / " + (ttlGuess == null
+                    ? "SO desconocido" : ttlGuess)
+                    : "No medido");
+        if (mTtlSub != null)
+            mTtlSub.setText(mReplyTtl > 0
+                    ? "Estimación, no certeza"
+                    : "Pulsa REINICIAR FINGERPRINT");
+        if (mTtlValue != null)
+            mTtlValue.setText(mReplyTtl > 0
+                    ? String.valueOf(mReplyTtl) : "—");
+        if (mPing != null)
+            mPing.setText(mPingMs >= 0
+                    ? String.format(Locale.ROOT, "%.1f ms",
+                    mPingMs) : "—");
+        if (mPortsCount != null)
+            mPortsCount.setText(String.valueOf(ports.size()));
+
+        int servicePoints = 0;
+        ArrayList<Float> spark = new ArrayList<>();
+        for (Port port : ports) {
+            boolean banner = port.haveVersion();
+            servicePoints += banner ? 5 : 2;
+            spark.add(banner ? 2f : 1f);
+        }
+        confidence += Math.min(15, servicePoints);
+        confidence = Math.min(100, confidence);
+        if (mConfidence != null)
+            mConfidence.setText(confidence + "%");
+        if (mConfidenceRing != null)
+            mConfidenceRing.setPercent(confidence);
+        if (mConfidenceLabel != null)
+            mConfidenceLabel.setText(
+                    "Confianza " + confidence + "%");
+        if (mSpark != null) {
+            mSpark.setBars(false);
+            mSpark.setValues(spark);
+        }
+    }
+
+    private void updateView() {
+        refreshFingerprint();
     }
 
     private void startInspect() {
@@ -323,8 +561,15 @@ public class Inspector extends Plugin {
                 Thread ttlThread = new Thread(new Runnable() {
                     @Override
                     public void run() {
-                        replyTtl[0] = new PingTraceroute()
-                                .pingReplyTtl(host, 2);
+                        PingTraceroute.Hop reply =
+                                new PingTraceroute()
+                                        .pingReply(host, 2);
+                        if (reply != null) {
+                            replyTtl[0] = reply.ttl;
+                            mReplyTtl = reply.ttl;
+                            mPingMs = reply.rttMs;
+                        }
+                        refreshFingerprint();
                     }
                 }, "fingerprint-ttl");
                 ttlThread.start();
@@ -457,13 +702,7 @@ public class Inspector extends Plugin {
                     + replyTtl + "): " + osGuess
                     + ". Sin root no hay -O exacto.";
             target.setDeviceOS(text);
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (mDeviceOS != null)
-                        mDeviceOS.setText(text);
-                }
-            });
+            refreshFingerprint();
             if (mLog != null)
                 mLog.log(text);
         } else if (replyTtl <= 0 && mLog != null) {
@@ -475,13 +714,7 @@ public class Inspector extends Plugin {
                 && target.getDeviceType() == null) {
             target.setDeviceType(deviceGuess);
             final String text = deviceGuess;
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (mDeviceType != null)
-                        mDeviceType.setText(text);
-                }
-            });
+            refreshFingerprint();
             if (mLog != null)
                 mLog.log("Tipo probable: " + text);
         }
@@ -512,6 +745,7 @@ public class Inspector extends Plugin {
         }
         if (mLog != null)
             mLog.log(summary);
+        refreshFingerprint();
         setStoppedState(summary);
     }
 
@@ -578,8 +812,11 @@ public class Inspector extends Plugin {
             setTheme(R.style.AppTheme);
         super.onCreate(savedInstanceState);
 
-        mStartButton =
-                (ImageButton) findViewById(R.id.inspectToggleButton);
+        mStartButton = findViewById(R.id.inspectToggleButton);
+        mToggleIcon =
+                (ImageView) findViewById(R.id.inspectToggleIcon);
+        if (mToggleIcon != null)
+            mToggleIcon.setColorFilter(0xFF031507);
         mToggleLabel =
                 (TextView) findViewById(R.id.inspectToggleLabel);
         mActivity = (ProgressBar) findViewById(R.id.inspectActivity);
@@ -592,6 +829,67 @@ public class Inspector extends Plugin {
         mDeviceOS = (TextView) findViewById(R.id.deviceOS);
         mDeviceServices =
                 (TextView) findViewById(R.id.deviceServices);
+        mHeaderSubtitle = (TextView) findViewById(
+                R.id.inspectHeaderSubtitle);
+        mTargetIp =
+                (TextView) findViewById(R.id.inspectTargetIp);
+        mOnlineChip =
+                (TextView) findViewById(R.id.inspectOnlineChip);
+        mConfidenceRing = (ConfidenceRingView) findViewById(
+                R.id.inspectConfidenceRing);
+        mConfidence =
+                (TextView) findViewById(R.id.inspectConfidence);
+        mConfidenceLabel = (TextView) findViewById(
+                R.id.inspectConfidenceLabel);
+        mOsSub = (TextView) findViewById(R.id.inspectOsSub);
+        mVendor = (TextView) findViewById(R.id.inspectVendor);
+        mArch = (TextView) findViewById(R.id.inspectArch);
+        mArchSub = (TextView) findViewById(R.id.inspectArchSub);
+        mMac = (TextView) findViewById(R.id.inspectMac);
+        mMacSub = (TextView) findViewById(R.id.inspectMacSub);
+        mHostname =
+                (TextView) findViewById(R.id.inspectHostname);
+        mHostnameSub = (TextView) findViewById(
+                R.id.inspectHostnameSub);
+        mTtl = (TextView) findViewById(R.id.inspectTtl);
+        mTtlSub = (TextView) findViewById(R.id.inspectTtlSub);
+        mServiceChips = (LinearLayout) findViewById(
+                R.id.inspectServiceChips);
+        mSeeAll = (TextView) findViewById(R.id.inspectSeeAll);
+        mSpark = (NetworkSparkView) findViewById(
+                R.id.inspectSpark);
+        mPing = (TextView) findViewById(R.id.inspectPing);
+        mPortsCount =
+                (TextView) findViewById(R.id.inspectPortsCount);
+        mTtlValue =
+                (TextView) findViewById(R.id.inspectTtlValue);
+        View root = findViewById(R.id.inspectRoot);
+        if (root != null)
+            BottomNav.setup(this, root, BottomNav.TOOLS, null);
+        View back = findViewById(R.id.inspectBack);
+        if (back != null)
+            back.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    onBackPressed();
+                }
+            });
+        View menu = findViewById(R.id.inspectMenu);
+        if (menu != null)
+            menu.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openOptionsMenu();
+                }
+            });
+        if (mSeeAll != null)
+            mSeeAll.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    mShowAllServices = !mShowAllServices;
+                    writeServices();
+                }
+            });
 
         Target target = System.getCurrentTarget();
         empty = getText(R.string.unknown).toString();
@@ -605,11 +903,7 @@ public class Inspector extends Plugin {
         }
         mFocusedScan = target.hasOpenPorts();
         deviceName.setText(target.toString());
-        if (target.getDeviceType() != null)
-            mDeviceType.setText(target.getDeviceType());
-        if (target.getDeviceOS() != null)
-            mDeviceOS.setText(target.getDeviceOS());
-        writeServices();
+        refreshFingerprint();
         showIdleStatus();
         if (mLog != null)
             mLog.log("Listo. Modo: " + modeLabel() + ".");
@@ -734,12 +1028,7 @@ public class Inspector extends Plugin {
             target.setDeviceOS(os);
             if (mLog != null)
                 mLog.log("Sistema operativo (nmap -O): " + os);
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    mDeviceOS.setText(os);
-                }
-            });
+            refreshFingerprint();
         }
 
         @Override
@@ -747,12 +1036,7 @@ public class Inspector extends Plugin {
             target.setDeviceType(device);
             if (mLog != null)
                 mLog.log("Tipo de dispositivo: " + device);
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    mDeviceType.setText(device);
-                }
-            });
+            refreshFingerprint();
         }
 
         @Override

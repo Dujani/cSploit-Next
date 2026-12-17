@@ -25,6 +25,13 @@ public final class LocalLlamaEngine {
     public synchronized String chat(String modelPath, String system,
                                     List<AiClient.Message> history)
             throws Exception {
+        return chat(modelPath, system, history, 0.7f, 4096);
+    }
+
+    public synchronized String chat(String modelPath, String system,
+                                    List<AiClient.Message> history,
+                                    float temperature, int contextTokens)
+            throws Exception {
         if (!isSupported())
             throw new IllegalStateException(
                     "El motor GGUF local requiere Android 9 o superior.");
@@ -53,8 +60,13 @@ public final class LocalLlamaEngine {
                         .append(": ").append(message.content).append('\n');
         }
         prompt.append("Asistente:");
-        InferenceParameters inference = new InferenceParameters(prompt.toString())
-                .withTemperature(0.7f)
+        String promptText = prompt.toString();
+        int maxChars = Math.max(4096, contextTokens * 4);
+        if (promptText.length() > maxChars)
+            promptText = promptText.substring(
+                    promptText.length() - maxChars);
+        InferenceParameters inference = new InferenceParameters(promptText)
+                .withTemperature(Math.max(0f, Math.min(1f, temperature)))
                 .withStopStrings("Usuario:");
         String response = model.complete(inference);
         return response == null ? "" : response.trim();

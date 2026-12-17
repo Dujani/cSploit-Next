@@ -84,6 +84,34 @@ public final class AiSettings {
         prefs.edit().putBoolean("auto_" + tool, marked).apply();
     }
 
+    public float temperature() {
+        return Math.max(0f, Math.min(1f,
+                prefs.getFloat("temperature", 0.7f)));
+    }
+
+    public void setTemperature(float temperature) {
+        prefs.edit().putFloat("temperature",
+                Math.max(0f, Math.min(1f, temperature))).apply();
+    }
+
+    public int contextTokens() {
+        int value = prefs.getInt("context_tokens", 4096);
+        return value == 2048 || value == 4096 || value == 8192
+                || value == 16384 ? value : 4096;
+    }
+
+    public void setContextTokens(int tokens) {
+        prefs.edit().putInt("context_tokens", tokens).apply();
+    }
+
+    public boolean offlineMode() {
+        return prefs.getBoolean("offline_mode", false);
+    }
+
+    public void setOfflineMode(boolean offline) {
+        prefs.edit().putBoolean("offline_mode", offline).apply();
+    }
+
     public String localModelPath() {
         return prefs.getString("local_model_path", "");
     }

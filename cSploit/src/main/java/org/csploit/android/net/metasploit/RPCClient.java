@@ -287,10 +287,32 @@ public class RPCClient
       openSessions = (Map<Integer, Map<String, Object>>) call("session.list");
       ids = openSessions.keySet().toArray(new Integer[openSessions.size()]);
 
+      java.util.Set<String> seen = new java.util.HashSet<String>();
       for(Integer id : ids) {
         try {
           String type = (String)openSessions.get(id).get("type");
-          Session s;
+          String uuid = (String)openSessions.get(id).get("uuid");
+          Session s = null;
+          // No crear otro ShellSession (otro hilo) si la sesión
+          // ya se conoce: se reutiliza la existente.
+          for (org.csploit.android.net.Target known :
+                  org.csploit.android.core.System.getTargets()) {
+            for (Session existing : known.getSessions()) {
+              if (uuid != null && uuid.equals(existing.getUuid())
+                      || uuid == null
+                      && existing.getJobId() == id) {
+                s = existing;
+                break;
+              }
+            }
+            if (s != null)
+              break;
+          }
+          if (s != null) {
+            seen.add(s.getUuid() != null ? s.getUuid()
+                    : "job:" + s.getJobId());
+            continue;
+          }
           if("shell".equals(type)) {
             s = new ShellSession(id,openSessions.get(id));
           } else if("meterpreter".equals(type)) {
@@ -299,9 +321,28 @@ public class RPCClient
           } else {
             s = new Session(id,openSessions.get(id));
           }
-          org.csploit.android.core.System.getCurrentTarget().addSession(s);
+          // La sesión pertenece a su objetivo real, no al que
+          // esté seleccionado en pantalla.
+          if (s.getTarget() != null)
+            s.getTarget().addSession(s);
+          seen.add(s.getUuid() != null ? s.getUuid()
+                  : "job:" + s.getJobId());
         } catch ( UnknownHostException e) {
           Logger.info(e.getMessage());
+        }
+      }
+      // session.list respondió: lo que ya no lista Metasploit
+      // no sigue «Activo» en la app.
+      for (org.csploit.android.net.Target target :
+              org.csploit.android.core.System.getTargets()) {
+        java.util.Iterator<Session> it =
+                target.getSessions().iterator();
+        while (it.hasNext()) {
+          Session old = it.next();
+          String key = old.getUuid() != null ? old.getUuid()
+                  : "job:" + old.getJobId();
+          if (!seen.contains(key))
+            it.remove();
         }
       }
     } catch (IOException e) {

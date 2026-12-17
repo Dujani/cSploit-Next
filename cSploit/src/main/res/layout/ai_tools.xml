@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Diseño 04 elegido: IA · Modelos, asistente local, estadísticas,
+     modelos disponibles, ajustes de IA, pregunta inferior y
+     navegación inferior. Icono y nombre cSploit intactos. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/aiRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?android:attr/colorBackground"
+    android:background="#FF010302"
     android:orientation="vertical">
 
     <ScrollView
+        android:id="@+id/aiScroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -16,10 +21,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="@dimen/ui_screen_padding"
-            android:paddingTop="14dp"
-            android:paddingEnd="@dimen/ui_screen_padding"
-            android:paddingBottom="@dimen/ui_screen_padding">
+            android:paddingStart="16dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="12dp">
 
             <include layout="@layout/brand_header_ui" />
 
@@ -31,47 +36,207 @@
 
                 <ImageView
                     android:id="@+id/aiBack"
-                    android:layout_width="@dimen/ui_icon_container"
-                    android:layout_height="@dimen/ui_icon_container"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:clickable="true"
                     android:contentDescription="@string/ui_close"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackgroundBorderless"
-                    android:padding="2dp"
+                    android:padding="8dp"
                     app:srcCompat="@drawable/ic_hex_back" />
-
-                <ImageView
-                    android:layout_width="@dimen/ui_icon_button"
-                    android:layout_height="@dimen/ui_icon_button"
-                    android:layout_marginStart="14dp"
-                    android:contentDescription="@null"
-                    android:importantForAccessibility="no"
-                    android:scaleType="centerInside"
-                    app:srcCompat="@drawable/ic_hex_ai" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
                     android:layout_weight="1"
+                    android:gravity="center"
                     android:orientation="vertical">
 
                     <TextView
-                        android:layout_width="match_parent"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
                         android:text="@string/ui_ai_title"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textSize="@dimen/ui_header_size"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="20sp"
                         android:textStyle="bold" />
 
                     <TextView
-                        android:layout_width="match_parent"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
                         android:text="@string/ui_ai_subtitle"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="@dimen/ui_body_size" />
+                        android:textColor="#FFB9D8C0"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/aiSettingsButton"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:clickable="true"
+                    android:contentDescription="@string/ui_settings_short"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:padding="8dp"
+                    app:srcCompat="@drawable/ic_hex_settings" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_design04_card"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:background="@drawable/bg_design04_icon"
+                        android:contentDescription="@null"
+                        android:padding="10dp"
+                        app:srcCompat="@drawable/ic_hex_ai" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Asistente local"
+                            android:textColor="#FFFFFFFF"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/aiAssistantDetail"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Listo"
+                            android:textColor="#FFB9D8C0"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/aiAssistantState"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_chip_online_ui"
+                        android:paddingStart="10dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="10dp"
+                        android:paddingBottom="4dp"
+                        android:text="● Activo"
+                        android:textColor="@color/md_primary_dark"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="monospace"
+                    android:gravity="end"
+                    android:text="▁▂▅▃▇▅▂▆▃▅▇▂▅▃▆▅▂▇▅▃"
+                    android:textColor="@color/md_primary_dark"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="76dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_design04_card"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="8dp">
+
+                    <TextView
+                        android:id="@+id/aiStatModels"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Modelos"
+                        android:textColor="#FFB9D8C0"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="76dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_design04_card"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="8dp">
+
+                    <TextView
+                        android:id="@+id/aiStatStorage"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="0 GB"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Almacenamiento"
+                        android:textColor="#FFB9D8C0"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="76dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_design04_card"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="8dp">
+
+                    <TextView
+                        android:id="@+id/aiStatCpu"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="CPU"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Acelerado"
+                        android:textColor="#FFB9D8C0"
+                        android:textSize="13sp" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -79,17 +244,199 @@
                 android:id="@+id/aiStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_card_ui"
-                android:padding="14dp"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_button_size" />
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_design04_card"
+                android:padding="12dp"
+                android:textColor="#FFD7E8DA"
+                android:textSize="14sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Modelos disponibles"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/aiModelsVerTodos"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:padding="6dp"
+                    android:text="Ver todos ›"
+                    android:textColor="@color/md_primary_dark"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/ui_ai_downloads_note"
+                android:textColor="#FFB9D8C0"
+                android:textSize="13sp" />
+
+            <ProgressBar
+                android:id="@+id/aiDownloadProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:max="100"
+                android:progress="0"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/aiDownloadProgressText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="#FFB9D8C0"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/aiDownloadList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="vertical" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_design04_card"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Ajustes de IA"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Temperatura"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/aiTemperatureValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0.7"
+                        android:textColor="#FFD7E8DA"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/aiTemperature"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:max="100"
+                    android:progress="70" />
+
+                <LinearLayout
+                    android:id="@+id/aiContextRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Contexto"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/aiContextValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="4096 tokens ›"
+                        android:textColor="#FFD7E8DA"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Modo sin conexión"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:text="Obligatorio"
+                        android:textColor="#FFB9D8C0"
+                        android:textSize="13sp" />
+
+                    <Switch
+                        android:id="@+id/aiOfflineSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/aiTranscript"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:background="@drawable/bg_card_ui"
+                android:background="@drawable/bg_design04_card"
+                android:minHeight="180dp"
+                android:padding="14dp"
+                android:textColor="#FFD7E8DA"
+                android:textIsSelectable="true"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:id="@+id/aiProviderCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_design04_card"
                 android:orientation="vertical"
                 android:padding="14dp">
 
@@ -97,8 +444,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/ui_ai_provider"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/ui_body_size" />
+                    android:textColor="#FFB9D8C0"
+                    android:textSize="14sp" />
 
                 <Spinner
                     android:id="@+id/aiProvider"
@@ -115,9 +462,8 @@
                     android:hint="@string/ui_ai_base_url"
                     android:inputType="textUri"
                     android:padding="12dp"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textColorHint="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/ui_button_size" />
+                    android:textColor="#FFFFFFFF"
+                    android:textColorHint="#FF8FA898" />
 
                 <EditText
                     android:id="@+id/aiModel"
@@ -128,9 +474,8 @@
                     android:hint="@string/ui_ai_model"
                     android:inputType="text"
                     android:padding="12dp"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textColorHint="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/ui_button_size" />
+                    android:textColor="#FFFFFFFF"
+                    android:textColorHint="#FF8FA898" />
 
                 <EditText
                     android:id="@+id/aiApiKey"
@@ -141,17 +486,16 @@
                     android:hint="@string/ui_ai_api_key"
                     android:inputType="textPassword"
                     android:padding="12dp"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textColorHint="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/ui_button_size" />
+                    android:textColor="#FFFFFFFF"
+                    android:textColorHint="#FF8FA898" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="@string/ui_ai_free_note"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/ui_small_size" />
+                    android:textColor="#FFB9D8C0"
+                    android:textSize="12sp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -177,7 +521,7 @@
                         android:background="@drawable/bg_button_outline_ui"
                         android:text="@string/ui_ai_test"
                         android:textAllCaps="false"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:textColor="#FFFFFFFF" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -194,7 +538,7 @@
                         android:background="@drawable/bg_button_outline_ui"
                         android:text="@string/ui_ai_list_models"
                         android:textAllCaps="false"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:textColor="#FFFFFFFF" />
 
                     <Button
                         android:id="@+id/aiShowKey"
@@ -205,7 +549,7 @@
                         android:background="@drawable/bg_button_outline_ui"
                         android:text="@string/ui_ai_show_key"
                         android:textAllCaps="false"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:textColor="#FFFFFFFF" />
 
                     <Button
                         android:id="@+id/aiDeleteKey"
@@ -216,7 +560,7 @@
                         android:background="@drawable/bg_button_outline_ui"
                         android:text="@string/ui_ai_delete_key"
                         android:textAllCaps="false"
-                        android:textColor="?attr/colorOnSurface" />
+                        android:textColor="#FFFFFFFF" />
                 </LinearLayout>
 
                 <TextView
@@ -224,8 +568,8 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:text="@string/ui_ai_permission"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/ui_body_size" />
+                    android:textColor="#FFB9D8C0"
+                    android:textSize="14sp" />
 
                 <Spinner
                     android:id="@+id/aiPermission"
@@ -239,27 +583,15 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:text="@string/ui_ai_cloud_consent"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="@dimen/ui_button_size" />
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="15sp" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/aiTranscript"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_card_ui"
-                android:minHeight="180dp"
-                android:padding="14dp"
-                android:textColor="?attr/colorOnSurface"
-                android:textIsSelectable="true"
-                android:textSize="@dimen/ui_button_size" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:background="@drawable/bg_card_ui"
+                android:background="@drawable/bg_design04_card"
                 android:orientation="vertical"
                 android:padding="14dp">
 
@@ -267,8 +599,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/ui_ai_local_models"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="@dimen/ui_title_size"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="18sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -276,8 +608,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/ui_body_size" />
+                    android:textColor="#FFB9D8C0"
+                    android:textSize="14sp" />
 
                 <Button
                     android:id="@+id/aiImportModel"
@@ -287,7 +619,7 @@
                     android:background="@drawable/bg_button_outline_ui"
                     android:text="@string/ui_ai_import_model"
                     android:textAllCaps="false"
-                    android:textColor="?attr/colorOnSurface" />
+                    android:textColor="#FFFFFFFF" />
 
                 <EditText
                     android:id="@+id/aiDownloadUrl"
@@ -298,9 +630,8 @@
                     android:hint="@string/ui_ai_download_url"
                     android:inputType="textUri"
                     android:padding="12dp"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textColorHint="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/ui_button_size" />
+                    android:textColor="#FFFFFFFF"
+                    android:textColorHint="#FF8FA898" />
 
                 <EditText
                     android:id="@+id/aiDownloadSha"
@@ -311,9 +642,8 @@
                     android:hint="SHA-256 (opcional)"
                     android:inputType="text"
                     android:padding="12dp"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textColorHint="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/ui_button_size" />
+                    android:textColor="#FFFFFFFF"
+                    android:textColorHint="#FF8FA898" />
 
                 <Button
                     android:id="@+id/aiDownload"
@@ -323,50 +653,7 @@
                     android:background="@drawable/bg_button_outline_ui"
                     android:text="@string/ui_ai_download_from_url"
                     android:textAllCaps="false"
-                    android:textColor="?attr/colorOnSurface" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
-                    android:text="@string/ui_ai_downloads"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="@dimen/ui_title_size"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="@string/ui_ai_downloads_note"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/ui_body_size" />
-
-                <ProgressBar
-                    android:id="@+id/aiDownloadProgress"
-                    style="?android:attr/progressBarStyleHorizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:max="100"
-                    android:progress="0"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/aiDownloadProgressText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/ui_body_size"
-                    android:visibility="gone" />
-
-                <LinearLayout
-                    android:id="@+id/aiDownloadList"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:orientation="vertical" />
+                    android:textColor="#FFFFFFFF" />
 
                 <Button
                     android:id="@+id/aiCatalogToggle"
@@ -376,7 +663,7 @@
                     android:background="@drawable/bg_button_outline_ui"
                     android:text="@string/ui_ai_catalog"
                     android:textAllCaps="false"
-                    android:textColor="?attr/colorOnSurface" />
+                    android:textColor="#FFFFFFFF" />
 
                 <LinearLayout
                     android:id="@+id/aiCatalog"
@@ -389,60 +676,88 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- Campo a todo ancho (izquierda a derecha); Enviar/Cancelar
-         mas chicos debajo del campo. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingStart="0dp"
+        android:paddingStart="16dp"
         android:paddingTop="8dp"
-        android:paddingEnd="0dp"
+        android:paddingEnd="16dp"
         android:paddingBottom="8dp">
 
-        <EditText
-            android:id="@+id/aiInput"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_search_ui"
-            android:gravity="start|top"
-            android:hint="@string/ui_ai_chat_hint"
-            android:imeOptions="actionSend"
-            android:inputType="textMultiLine|textCapSentences"
-            android:maxLines="4"
-            android:minHeight="48dp"
-            android:paddingStart="14dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="12dp"
-            android:textColor="?attr/colorOnSurface"
-            android:textColorHint="?attr/colorOnSurfaceVariant"
-            android:textSize="@dimen/ui_button_size" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/aiInput"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_search_ui"
+                android:gravity="start|top"
+                android:hint="@string/ui_ai_chat_hint"
+                android:imeOptions="actionSend"
+                android:inputType="textMultiLine|textCapSentences"
+                android:maxLines="4"
+                android:minHeight="52dp"
+                android:paddingStart="14dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="12dp"
+                android:textColor="#FFFFFFFF"
+                android:textColorHint="#FF8FA898"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/aiMic"
+                android:layout_width="44dp"
+                android:layout_height="52dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="🎙"
+                android:textColor="#FFD7E8DA"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/aiSendUp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:background="@drawable/bg_button_primary_ui"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="↑"
+                android:textColor="#FF021006"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp">
+            android:orientation="horizontal">
 
             <Button
                 android:id="@+id/aiCancel"
                 android:layout_width="wrap_content"
                 android:layout_height="36dp"
+                android:background="@drawable/bg_button_outline_ui"
                 android:minHeight="36dp"
                 android:minWidth="0dp"
                 android:paddingStart="14dp"
                 android:paddingTop="0dp"
                 android:paddingEnd="14dp"
                 android:paddingBottom="0dp"
-                android:background="@drawable/bg_button_outline_ui"
                 android:text="@string/ui_ai_cancel"
                 android:textAllCaps="false"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_small_size" />
+                android:textColor="#FFFFFFFF"
+                android:textSize="13sp" />
 
             <View
                 android:layout_width="0dp"
@@ -453,17 +768,18 @@
                 android:id="@+id/aiSend"
                 android:layout_width="wrap_content"
                 android:layout_height="36dp"
-                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_button_primary_ui"
                 android:minHeight="36dp"
                 android:minWidth="0dp"
                 android:paddingStart="16dp"
                 android:paddingTop="0dp"
                 android:paddingEnd="16dp"
                 android:paddingBottom="0dp"
-                android:background="@drawable/bg_button_primary_ui"
                 android:text="@string/ui_ai_send"
                 android:textAllCaps="false"
-                android:textSize="@dimen/ui_small_size" />
+                android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>
+
+    <include layout="@layout/bottom_nav_ui" />
 </LinearLayout>

@@ -18,6 +18,8 @@
  */
 package org.csploit.android.plugins;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -26,9 +28,8 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
 import android.widget.ImageButton;
-import android.widget.ListView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -41,7 +42,10 @@ import org.csploit.android.core.ChildManager;
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
+import org.csploit.android.gui.BottomNav;
 import org.csploit.android.gui.LiveLog;
+import org.csploit.android.gui.TraceLatencyView;
+import org.csploit.android.gui.TraceRouteMapView;
 import org.csploit.android.net.PingTraceroute;
 import org.csploit.android.net.Target;
 import org.csploit.android.tools.NMap;
@@ -72,12 +76,17 @@ public class Traceroute extends Plugin {
     static final class HopRow {
         final int hop;
         String address;
+        String detail;
         final String time;
+        final float rttMs;
 
-        HopRow(int hop, String address, String time) {
+        HopRow(int hop, String address, String detail, String time,
+               float rttMs) {
             this.hop = hop;
             this.address = address;
+            this.detail = detail;
             this.time = time;
+            this.rttMs = rttMs;
         }
     }
 
@@ -91,7 +100,12 @@ public class Traceroute extends Plugin {
     private volatile boolean mRunning = false;
     private volatile boolean mUserCancelled = false;
     private final ArrayList<HopRow> mHops = new ArrayList<>();
-    private ArrayAdapter<HopRow> mListAdapter = null;
+    private LinearLayout mRows = null;
+    private TraceRouteMapView mMap = null;
+    private TraceLatencyView mLatency = null;
+    private TextView mLatencyAverage = null;
+    private boolean mExpanded = false;
+    private long mStartedAt = 0L;
     private Receiver mTraceReceiver = null;
     private volatile PingTraceroute mPingTrace = null;
     private boolean resolveNames = false;
@@ -154,11 +168,12 @@ public class Traceroute extends Plugin {
         mEmpty.setVisibility(View.VISIBLE);
         mEmpty.setText(mRunning
                 ? "Trazando… aún no ha respondido ningún salto."
-                : "Sin saltos todavía. Pulsa INICIAR TRAZADO; cada "
+                : "Sin saltos todavía. Pulsa INICIAR TRAZA; cada "
                 + "salto aparecerá en vivo con su tiempo.");
     }
 
     private void showIdleStatus() {
+        refreshDesignStats();
         Target target = System.getCurrentTarget();
         String host = target == null ? "?"
                 : target.getCommandLineRepresentation();
@@ -176,8 +191,10 @@ public class Traceroute extends Plugin {
             @Override
             public void run() {
                 mHops.clear();
-                if (mListAdapter != null)
-                    mListAdapter.notifyDataSetChanged();
+                mExpanded = false;
+                mStartedAt = android.os.SystemClock.elapsedRealtime();
+                rebuildRows();
+                refreshDesignStats();
                 if (mTraceProgress != null) {
                     mTraceProgress.setVisibility(View.VISIBLE);
                     mTraceProgress.setProgress(0);
@@ -191,7 +208,7 @@ public class Traceroute extends Plugin {
                                     R.drawable.ic_hex_stop));
                 if (mToggleLabel != null)
                     mToggleLabel.setText("DETENER");
-                setStatState("● En curso");
+                setStatState("● Trazando");
                 refreshEmpty();
             }
         });
@@ -210,8 +227,9 @@ public class Traceroute extends Plugin {
                                     Traceroute.this,
                                     R.drawable.ic_hex_play));
                 if (mToggleLabel != null)
-                    mToggleLabel.setText("INICIAR TRAZADO");
-                setStatState("● Listo");
+                    mToggleLabel.setText("INICIAR TRAZA");
+                setStatState(mHops.isEmpty() ? "● Listo" : "● Resuelto");
+                refreshDesignStats();
                 if (finalStatus != null && mStatus != null)
                     mStatus.setText(finalStatus);
                 refreshEmpty();
@@ -219,41 +237,81 @@ public class Traceroute extends Plugin {
         });
     }
 
+    private float parseRttMs(String time) {
+        if (time == null)
+            return -1f;
+        try {
+            String value = time.trim().split(" ")[0].replace(',', '.');
+            float parsed = Float.parseFloat(value);
+            return time.contains(" s") && !time.contains(" ms")
+                    ? parsed * 1000f : parsed;
+        } catch (Exception ignored) {
+            return -1f;
+        }
+    }
+
+    private HopRow makeRow(int hop, String address, String time) {
+        String shown = address == null ? "* * *" : address;
+        String detail = "Host intermedio";
+        if (shown.startsWith("*")) {
+            int open = shown.indexOf('(');
+            int close = shown.lastIndexOf(')');
+            detail = open >= 0 && close > open
+                    ? shown.substring(open + 1, close) : "sin respuesta";
+            shown = "* * *";
+        } else if (shown.contains(" [") && shown.endsWith("]")) {
+            int open = shown.lastIndexOf(" [");
+            detail = shown.substring(0, open);
+            shown = shown.substring(open + 2, shown.length() - 1);
+        } else {
+            Target target = System.getCurrentTarget();
+            if (target != null && shown.equals(
+                    target.getCommandLineRepresentation()))
+                detail = "Destino";
+            else {
+                try {
+                    if (System.getNetwork() != null
+                            && System.getNetwork().haveGateway()
+                            && shown.equals(System.getNetwork()
+                                    .getGatewayAddress().getHostAddress()))
+                        detail = "Router principal";
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return new HopRow(hop, shown, detail, time, parseRttMs(time));
+    }
+
     private void addHop(final int hop, final String address,
                         final String time) {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                final HopRow row = new HopRow(hop, address, time);
+                final HopRow row = makeRow(hop, address, time);
                 mHops.add(row);
-                if (mListAdapter != null)
-                    mListAdapter.notifyDataSetChanged();
+                rebuildRows();
+                refreshDesignStats();
                 if (mTraceProgress != null)
                     mTraceProgress.setProgress(hop);
                 if (mPercent != null)
                     mPercent.setText(hop + "/"
                             + PingTraceroute.MAX_HOPS);
                 refreshEmpty();
-                if (resolveNames && address != null
-                        && address.matches("[0-9.]+")) {
+                if (resolveNames && row.address != null
+                        && row.address.matches("[0-9.]+")) {
+                    final String ip = row.address;
                     new Thread(new Runnable() {
                         @Override
                         public void run() {
                             try {
-                                String name = InetAddress
-                                        .getByName(address)
+                                String name = InetAddress.getByName(ip)
                                         .getCanonicalHostName();
-                                if (name != null
-                                        && !name.equals(address)) {
+                                if (name != null && !name.equals(ip)) {
                                     runOnUiThread(new Runnable() {
                                         @Override
                                         public void run() {
-                                            row.address = name
-                                                    + " [" + address
-                                                    + "]";
-                                            if (mListAdapter != null)
-                                                mListAdapter
-                                                        .notifyDataSetChanged();
+                                            row.detail = name;
+                                            rebuildRows();
                                         }
                                     });
                                 }
@@ -265,6 +323,187 @@ public class Traceroute extends Plugin {
                 }
             }
         });
+    }
+
+    /** Filas diseño: 4 visibles y «N saltos más» expandible. */
+    private void rebuildRows() {
+        if (mRows == null)
+            return;
+        mRows.removeAllViews();
+        int visible = mExpanded || mRunning ? mHops.size()
+                : Math.min(4, mHops.size());
+        LayoutInflater inflater = LayoutInflater.from(this);
+        for (int i = 0; i < visible; i++) {
+            HopRow item = mHops.get(i);
+            View row = inflater.inflate(R.layout.item_hop_row, mRows, false);
+            ((TextView) row.findViewById(R.id.hopNumber))
+                    .setText(String.valueOf(item.hop));
+            ((TextView) row.findViewById(R.id.hopAddress))
+                    .setText(item.address);
+            ((TextView) row.findViewById(R.id.hopDetail))
+                    .setText(item.detail);
+            ((TextView) row.findViewById(R.id.hopTime))
+                    .setText(item.time);
+            mRows.addView(row);
+        }
+        if (!mExpanded && !mRunning && mHops.size() > 4) {
+            TextView more = new TextView(this);
+            int hidden = mHops.size() - 4;
+            more.setText("5–" + mHops.size() + "   •••   "
+                    + hidden + " salto(s) más   ⌄");
+            more.setTextColor(0xFFB9D8C0);
+            more.setTextSize(14);
+            more.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            more.setPadding(12, 14, 12, 14);
+            more.setClickable(true);
+            more.setFocusable(true);
+            more.setOnClickListener(v -> {
+                mExpanded = true;
+                rebuildRows();
+            });
+            mRows.addView(more);
+        }
+    }
+
+    private void refreshDesignStats() {
+        TextView hops = (TextView) findViewById(R.id.traceStatHops);
+        if (hops != null)
+            hops.setText(String.valueOf(mHops.size()));
+        TextView ttl = (TextView) findViewById(R.id.traceStatTtl);
+        if (ttl != null)
+            ttl.setText(mHops.isEmpty()
+                    ? String.valueOf(PingTraceroute.MAX_HOPS)
+                    : String.valueOf(mHops.get(mHops.size() - 1).hop));
+        TextView protocol = (TextView) findViewById(
+                R.id.traceStatProtocol);
+        if (protocol != null)
+            protocol.setText(daemonNmapAvailable() ? "nmap" : "ICMP");
+        TextView total = (TextView) findViewById(R.id.traceStatTime);
+        if (total != null) {
+            if (mStartedAt == 0L || mHops.isEmpty()) {
+                total.setText("—");
+            } else {
+                long elapsed = android.os.SystemClock.elapsedRealtime()
+                        - mStartedAt;
+                total.setText(elapsed < 1000L ? elapsed + " ms"
+                        : String.format(Locale.ROOT, "%.1f s",
+                                elapsed / 1000f));
+            }
+        }
+        if (mMap != null)
+            mMap.setHopCount(mHops.size());
+        ArrayList<Float> values = new ArrayList<>();
+        float sum = 0f;
+        int counted = 0;
+        for (HopRow row : mHops) {
+            values.add(row.rttMs);
+            if (row.rttMs >= 0) {
+                sum += row.rttMs;
+                counted++;
+            }
+        }
+        if (mLatency != null)
+            mLatency.setValues(values);
+        if (mLatencyAverage != null)
+            mLatencyAverage.setText(counted == 0 ? "Ø —"
+                    : String.format(Locale.ROOT, "Ø %.1f ms",
+                            sum / counted));
+        updateTargetHeader();
+    }
+
+    private void updateTargetHeader() {
+        Target target = System.getCurrentTarget();
+        String host = target == null ? "Sin destino"
+                : target.getCommandLineRepresentation();
+        String local = "Local";
+        try {
+            if (System.getNetwork() != null
+                    && System.getNetwork().getLocalAddress() != null)
+                local = System.getNetwork().getLocalAddress()
+                        .getHostAddress();
+        } catch (Exception ignored) {
+        }
+        TextView subtitle = (TextView) findViewById(
+                R.id.traceHeaderSubtitle);
+        if (subtitle != null)
+            subtitle.setText(local + " → " + host);
+        TextView name = (TextView) findViewById(R.id.traceTargetName);
+        if (name != null)
+            name.setText(target == null ? "Sin destino"
+                    : target.toString());
+        TextView address = (TextView) findViewById(
+                R.id.traceTargetAddress);
+        if (address != null)
+            address.setText(host);
+        TextView detail = (TextView) findViewById(
+                R.id.traceTargetDetail);
+        if (detail != null)
+            detail.setText("Destino · " + host + " · "
+                    + (daemonNmapAvailable() ? "nmap" : "ICMP"));
+    }
+
+    private void exportResults() {
+        if (mHops.isEmpty()) {
+            String msg = "Nada que exportar todavía: ejecuta primero "
+                    + "la traza.";
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+            if (mLog != null)
+                mLog.log(msg);
+            return;
+        }
+        Target target = System.getCurrentTarget();
+        StringBuilder sb = new StringBuilder();
+        sb.append("cSploit · Trazar ruta\nObjetivo: ")
+                .append(target == null ? "?"
+                        : target.getCommandLineRepresentation())
+                .append("\nModo: ").append(modeLabel())
+                .append("\n\nSALTO\tIP / HOST\tTIEMPO\n");
+        for (HopRow row : mHops)
+            sb.append(row.hop).append('\t').append(row.address)
+                    .append(" (").append(row.detail).append(")\t")
+                    .append(row.time).append('\n');
+        Intent share = new Intent(Intent.ACTION_SEND);
+        share.setType("text/plain");
+        share.putExtra(Intent.EXTRA_SUBJECT, "Trazar ruta cSploit");
+        share.putExtra(Intent.EXTRA_TEXT, sb.toString());
+        try {
+            startActivity(Intent.createChooser(share,
+                    "Exportar resultados"));
+            if (mLog != null)
+                mLog.log("Resultados exportados (" + mHops.size()
+                        + " saltos).");
+        } catch (ActivityNotFoundException e) {
+            AppLog.error("Sin aplicación para exportar", e);
+            Toast.makeText(this, "Sin aplicación para compartir el "
+                    + "informe.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showTraceMenu() {
+        String[] items = {
+                "Resolver nombres: " + (resolveNames ? "activado"
+                        : "desactivado"),
+                "Exportar resultados",
+                mRunning ? "Detener traza" : "Iniciar traza"};
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Trazar ruta")
+                .setItems(items, (dialog, which) -> {
+                    if (which == 0) {
+                        resolveNames = !resolveNames;
+                        if (mLog != null)
+                            mLog.log("Resolver nombres: "
+                                    + (resolveNames ? "activado"
+                                            : "desactivado") + ".");
+                    } else if (which == 1) {
+                        exportResults();
+                    } else if (mRunning) {
+                        stopTrace();
+                    } else {
+                        startTrace();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void startTrace() {
@@ -417,20 +656,20 @@ public class Traceroute extends Plugin {
         mStatus = (TextView) findViewById(R.id.traceStatus);
         mPercent = (TextView) findViewById(R.id.tracePercent);
         mEmpty = (TextView) findViewById(R.id.traceEmpty);
+        mRows = (LinearLayout) findViewById(R.id.traceRows);
+        mMap = (TraceRouteMapView) findViewById(R.id.traceMap);
+        mLatency = (TraceLatencyView) findViewById(R.id.traceLatency);
+        mLatencyAverage = (TextView) findViewById(
+                R.id.traceLatencyAverage);
         mLog = new LiveLog(this);
+        BottomNav.setup(this, findViewById(R.id.traceRoot),
+                BottomNav.TOOLS, null);
+        findViewById(R.id.traceBack).setOnClickListener(v -> onBackPressed());
+        findViewById(R.id.traceMenu).setOnClickListener(v -> showTraceMenu());
+        findViewById(R.id.traceExport).setOnClickListener(
+                v -> exportResults());
 
-        // Estadísticas reales del diseño: saltos máximos y
-        // protocolo según el modo que se va a usar de verdad.
-        TextView statHops = (TextView) findViewById(
-                R.id.traceStatHops);
-        if (statHops != null)
-            statHops.setText(String.valueOf(
-                    PingTraceroute.MAX_HOPS));
-        TextView statProtocol = (TextView) findViewById(
-                R.id.traceStatProtocol);
-        if (statProtocol != null)
-            statProtocol.setText(daemonNmapAvailable()
-                    ? "nmap" : "ICMP");
+        refreshDesignStats();
         View toggleContainer = findViewById(
                 R.id.traceToggleContainer);
         if (toggleContainer != null)
@@ -455,10 +694,7 @@ public class Traceroute extends Plugin {
             }
         });
 
-        ListView traceList =
-                (ListView) findViewById(R.id.traceListView);
-        mListAdapter = new HopAdapter();
-        traceList.setAdapter(mListAdapter);
+        rebuildRows();
         showIdleStatus();
         refreshEmpty();
         if (mLog != null)
@@ -521,35 +757,6 @@ public class Traceroute extends Plugin {
             stopTrace();
         super.onBackPressed();
         overridePendingTransition(R.anim.fadeout, R.anim.fadein);
-    }
-
-    /** Adaptador de filas Salto | Dirección | Tiempo. */
-    private class HopAdapter extends ArrayAdapter<HopRow> {
-        HopAdapter() {
-            super(Traceroute.this, R.layout.item_hop_row, mHops);
-        }
-
-        @Override
-        public View getView(int position, View convertView,
-                            ViewGroup parent) {
-            View row = convertView;
-            if (row == null)
-                row = LayoutInflater.from(getContext()).inflate(
-                        R.layout.item_hop_row, parent, false);
-            HopRow item = getItem(position);
-            TextView number =
-                    (TextView) row.findViewById(R.id.hopNumber);
-            TextView address =
-                    (TextView) row.findViewById(R.id.hopAddress);
-            TextView time =
-                    (TextView) row.findViewById(R.id.hopTime);
-            if (item != null) {
-                number.setText(String.valueOf(item.hop));
-                address.setText(item.address);
-                time.setText(item.time);
-            }
-            return row;
-        }
     }
 
     /** Receptor del traceroute nmap del daemon (modo root). */

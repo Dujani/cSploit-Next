@@ -2,6 +2,8 @@ package org.csploit.android;
 
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -10,7 +12,9 @@ import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -19,6 +23,7 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -28,6 +33,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import org.csploit.android.core.AppLog;
 import org.csploit.android.core.PrivilegeProvider;
+import org.csploit.android.gui.BottomNav;
 import org.csploit.android.gui.TerminalView;
 import org.csploit.android.terminal.AdbBridge;
 import org.csploit.android.terminal.DistroCatalog;
@@ -98,6 +104,13 @@ public class TerminalActivity extends AppCompatActivity {
     private Button cancelInstallButton;
     private Spinner modeSpinner;
     private TextView modeInfo;
+    private LinearLayout distroChips;
+    private EditText commandInput;
+    private TextView sessionPrompt;
+    private TextView sessionState;
+    private TextView consoleTitle;
+    private boolean consoleFullscreen;
+    private boolean showAllDistros;
     private TerminalView outputView;
     private Button stopButton;
     /** Último modo anotado, para no repetirlo al reconstruir. */
@@ -141,6 +154,9 @@ public class TerminalActivity extends AppCompatActivity {
                     }
                 });
         bindViews();
+        BottomNav.setup(this, findViewById(R.id.terminalRoot),
+                BottomNav.TOOLS, null);
+        setupDesign04();
         setupKeyboardInsets();
         registerUsbPermissionReceiver();
         setupToolSpinner();
@@ -421,12 +437,10 @@ public class TerminalActivity extends AppCompatActivity {
      */
     private void setupKeyboardInsets() {
         final View[] collapsible = new View[]{
-                findViewById(R.id.terminalShellLabel),
-                findViewById(R.id.terminalModeSpinner),
-                findViewById(R.id.terminalModeInfo),
-                findViewById(R.id.terminalButtons),
-                findViewById(R.id.terminalToolsTitle),
-                findViewById(R.id.terminalScroll)};
+                findViewById(R.id.terminalSessionCard),
+                findViewById(R.id.terminalDistroChipsScroll),
+                findViewById(R.id.terminalDistributionsSection),
+                findViewById(R.id.terminalAdvancedSection)};
         View root = findViewById(R.id.terminalRoot);
         if (root == null)
             return;
@@ -500,6 +514,11 @@ public class TerminalActivity extends AppCompatActivity {
         modeInfo = findViewById(R.id.terminalModeInfo);
         outputView = findViewById(R.id.terminalOutput);
         stopButton = findViewById(R.id.terminalStop);
+        distroChips = findViewById(R.id.terminalDistroChips);
+        commandInput = findViewById(R.id.terminalCommandInput);
+        sessionPrompt = findViewById(R.id.terminalSessionPrompt);
+        sessionState = findViewById(R.id.terminalSessionState);
+        consoleTitle = findViewById(R.id.terminalConsoleTitle);
         outputView.setOnSubmitListener(
                 new TerminalView.OnSubmitListener() {
                     @Override
@@ -588,6 +607,224 @@ public class TerminalActivity extends AppCompatActivity {
     // Estado, instaladas, herramientas y distribuciones
     // ------------------------------------------------------------------
 
+    /** Diseño 04: menú, copiar, pantalla completa y comandos rápidos. */
+    private void setupDesign04() {
+        findViewById(R.id.terminalMenu).setOnClickListener(v -> {
+            String[] items = {"Detener proceso", "Limpiar consola",
+                    "Actualizar índices", "Instalar paquete...",
+                    "Tipo de shell"};
+            new AlertDialog.Builder(this)
+                    .setTitle("Terminal")
+                    .setItems(items, (dialog, which) -> {
+                        if (which == 0)
+                            stopCurrentProcess();
+                        else if (which == 1)
+                            clearConsole();
+                        else if (which == 2)
+                            packageManagerAction(true);
+                        else if (which == 3)
+                            packageManagerAction(false);
+                        else
+                            modeSpinner.performClick();
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+        });
+        findViewById(R.id.terminalCopy).setOnClickListener(v -> {
+            ClipboardManager clipboard = (ClipboardManager)
+                    getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText(
+                        "Terminal cSploit", outputView.getText()));
+                Toast.makeText(this, "Salida copiada",
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+        findViewById(R.id.terminalFullscreen).setOnClickListener(v -> {
+            consoleFullscreen = !consoleFullscreen;
+            LinearLayout.LayoutParams params =
+                    (LinearLayout.LayoutParams) outputView.getLayoutParams();
+            params.height = dp(consoleFullscreen ? 520 : 300);
+            outputView.setLayoutParams(params);
+            int visibility = consoleFullscreen ? View.GONE : View.VISIBLE;
+            findViewById(R.id.terminalSessionCard)
+                    .setVisibility(visibility);
+            findViewById(R.id.terminalDistroChipsScroll)
+                    .setVisibility(visibility);
+            findViewById(R.id.terminalDistributionsSection)
+                    .setVisibility(visibility);
+            findViewById(R.id.terminalAdvancedSection)
+                    .setVisibility(visibility);
+        });
+        findViewById(R.id.terminalDistrosVerTodas)
+                .setOnClickListener(v -> {
+                    showAllDistros = !showAllDistros;
+                    ((TextView) v).setText(showAllDistros
+                            ? "Ver menos ‹" : "Ver todas ›");
+                    refreshDistroList();
+                });
+        findViewById(R.id.terminalCommandSend)
+                .setOnClickListener(v -> submitCommandBar());
+        commandInput.setOnEditorActionListener((view, actionId, event) -> {
+            submitCommandBar();
+            return true;
+        });
+        findViewById(R.id.terminalKeyboard).setOnClickListener(v -> {
+            outputView.requestFocusAndKeyboard();
+            InputMethodManager imm = (InputMethodManager)
+                    getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null)
+                imm.showSoftInput(outputView,
+                        InputMethodManager.SHOW_IMPLICIT);
+        });
+        LinearLayout quick = findViewById(R.id.terminalQuickChips);
+        String[] commands = {"nmap", "ping", "whois", "ssh", "curl",
+                "ls -la", "+"};
+        for (String command : commands) {
+            TextView chip = new TextView(this);
+            chip.setText(command);
+            chip.setTextColor(0xFFD7E8DA);
+            chip.setTextSize(13);
+            chip.setGravity(Gravity.CENTER);
+            chip.setBackgroundResource(R.drawable.bg_design04_chip);
+            chip.setPadding(dp(14), dp(7), dp(14), dp(7));
+            chip.setClickable(true);
+            chip.setFocusable(true);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.setMarginEnd(dp(8));
+            chip.setLayoutParams(params);
+            chip.setOnClickListener(v -> {
+                AppLog.button("Terminal comando rápido: " + command);
+                if ("+".equals(command)) {
+                    packageManagerAction(false);
+                } else if ("ls -la".equals(command)) {
+                    runCommand(command);
+                } else {
+                    commandInput.setText(command + " ");
+                    commandInput.setSelection(
+                            commandInput.getText().length());
+                    commandInput.requestFocus();
+                    InputMethodManager imm = (InputMethodManager)
+                            getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null)
+                        imm.showSoftInput(commandInput,
+                                InputMethodManager.SHOW_IMPLICIT);
+                }
+            });
+            quick.addView(chip);
+        }
+    }
+
+    private void submitCommandBar() {
+        String command = commandInput.getText().toString().trim();
+        if (command.isEmpty()) {
+            outputView.requestFocusAndKeyboard();
+            return;
+        }
+        commandInput.setText("");
+        submitInput(command);
+    }
+
+    private void updateSessionCard() {
+        if (sessionPrompt != null)
+            sessionPrompt.setText(promptText().trim());
+        if (sessionState != null)
+            sessionState.setText(commandRunning
+                    ? "● Ejecutando" : "● Activa");
+        if (consoleTitle != null) {
+            String shell = shellKind == ShellKind.DISTRO
+                    && selectedDistro != null
+                    ? selectedDistro.distro.family.manager
+                    : shellKind == ShellKind.ROOT ? "root"
+                    : shellKind == ShellKind.SHIZUKU ? "shizuku" : "sh";
+            consoleTitle.setText(shell + " • 80×24");
+        }
+    }
+
+    /** Chips horizontales de las 12 distribuciones. */
+    private void refreshDistroChips() {
+        if (distroChips == null)
+            return;
+        distroChips.removeAllViews();
+        ToolCatalog.Tool tool = selectedTool();
+        for (final DistroCatalog.Distro distro : DistroCatalog.all()) {
+            boolean installedDistro = false;
+            for (DistroManager.Installed entry : installed)
+                if (entry.distro.id.equals(distro.id))
+                    installedDistro = true;
+            boolean recommended = distro.id.equals(tool.recommendedDistroId);
+            TextView chip = new TextView(this);
+            chip.setText((recommended ? "★ " : "")
+                    + distro.name.replace(" Linux", "")
+                            .replace(" ARM", "")
+                    + (installedDistro ? " ✓" : ""));
+            chip.setGravity(Gravity.CENTER);
+            chip.setTextSize(13);
+            chip.setTextColor(installedDistro || recommended
+                    ? 0xFF021006 : 0xFFD7E8DA);
+            chip.setBackgroundResource(installedDistro || recommended
+                    ? R.drawable.bg_button_primary_ui
+                    : R.drawable.bg_design04_chip);
+            chip.setPadding(dp(14), dp(10), dp(14), dp(10));
+            chip.setClickable(true);
+            chip.setFocusable(true);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.setMarginEnd(dp(8));
+            chip.setLayoutParams(params);
+            chip.setOnClickListener(v -> onDistroChosen(distro));
+            distroChips.addView(chip);
+        }
+    }
+
+    private void onDistroChosen(DistroCatalog.Distro distro) {
+        AppLog.button("Terminal: distribución " + distro.name);
+        for (DistroManager.Installed entry : installed) {
+            if (entry.distro.id.equals(distro.id)) {
+                selectedDistro = entry;
+                shellKind = ShellKind.DISTRO;
+                userPickedInsideMode = true;
+                refreshModeSpinner();
+                updateSessionCard();
+                appendOutput("Distribución elegida: " + entry.label()
+                        + ", ya instalada. No se descarga nada.");
+                return;
+            }
+        }
+        if (!distro.installable) {
+            new AlertDialog.Builder(this)
+                    .setTitle(distro.name)
+                    .setMessage(distro.notInstallableReason)
+                    .setPositiveButton(R.string.ui_close, null)
+                    .show();
+            return;
+        }
+        chooseVariant(distro);
+    }
+
+    private void showDistroDetail(DistroCatalog.Distro distro) {
+        String message = distro.description + "\n\n" + distro.features
+                + (distro.installable
+                        ? "\n\nDescarga base aproximada: "
+                                + distro.baseDownloadMb + " MiB · "
+                                + distro.family.manager
+                        : "\n\nNo instalable todavía: "
+                                + distro.notInstallableReason)
+                + (distro.warning == null ? ""
+                        : "\n\nAviso: " + distro.warning);
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(distro.name)
+                .setMessage(message)
+                .setNegativeButton(R.string.cancel, null);
+        if (distro.installable)
+            builder.setPositiveButton("Instalar",
+                    (dialog, which) -> onDistroChosen(distro));
+        builder.show();
+    }
+
     private void refreshAll() {
         installed = distroManager.listInstalled();
         if (selectedDistro != null) {
@@ -603,8 +840,10 @@ public class TerminalActivity extends AppCompatActivity {
         refreshStatus();
         refreshInstalledList();
         refreshToolInfo();
+        refreshDistroChips();
         refreshDistroList();
         refreshModeSpinner();
+        updateSessionCard();
     }
 
     /** Mejor modo disponible: Root > Shizuku > normal. */
@@ -839,50 +1078,80 @@ public class TerminalActivity extends AppCompatActivity {
     private void refreshDistroList() {
         distroList.removeAllViews();
         ToolCatalog.Tool tool = selectedTool();
-        for (final DistroCatalog.Distro distro : DistroCatalog.all()) {
+        List<DistroCatalog.Distro> distros = DistroCatalog.all();
+        int count = showAllDistros ? distros.size()
+                : Math.min(4, distros.size());
+        for (int i = 0; i < count; i++) {
+            final DistroCatalog.Distro distro = distros.get(i);
+            DistroManager.Installed installedEntry = null;
+            for (DistroManager.Installed entry : installed)
+                if (entry.distro.id.equals(distro.id))
+                    installedEntry = entry;
+            final boolean isInstalled = installedEntry != null;
+            boolean recommended = distro.id.equals(tool.recommendedDistroId);
+
             LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.setPadding(0, dp(8), 0, dp(8));
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackgroundResource(R.drawable.bg_design04_card);
+            row.setPadding(dp(12), dp(10), dp(12), dp(10));
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            rowParams.topMargin = dp(8);
+            row.setLayoutParams(rowParams);
+            row.setClickable(true);
+            row.setFocusable(true);
+            row.setOnClickListener(v -> showDistroDetail(distro));
+
+            TextView icon = new TextView(this);
+            icon.setText(distro.name.substring(0, 1));
+            icon.setGravity(Gravity.CENTER);
+            icon.setTextColor(0xFF39FF6A);
+            icon.setTextSize(20);
+            icon.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            icon.setBackgroundResource(R.drawable.bg_design04_icon);
+            row.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            textParams.setMarginStart(dp(12));
+            texts.setLayoutParams(textParams);
             TextView title = new TextView(this);
-            StringBuilder titleText = new StringBuilder(distro.name);
-            if (distro.id.equals(tool.recommendedDistroId))
-                titleText.append("  ★ recomendada para ")
-                        .append(tool.name);
-            titleText.append("  ·  ").append(distro.family.manager);
-            if (distro.installable)
-                titleText.append("  ·  ≈ ")
-                        .append(distro.baseDownloadMb)
-                        .append(" MiB de descarga base");
-            title.setText(titleText.toString());
-            title.setTextSize(14);
-            row.addView(title);
+            title.setText(distro.name
+                    + (recommended ? "  ★ recomendada" : ""));
+            title.setTextColor(0xFFFFFFFF);
+            title.setTextSize(16);
+            title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            texts.addView(title);
             TextView detail = new TextView(this);
-            StringBuilder text = new StringBuilder();
-            text.append(distro.description).append("\n")
-                    .append(distro.features);
-            if (!distro.installable)
-                text.append("\nNo instalable todavía: ")
-                        .append(distro.notInstallableReason);
-            if (distro.warning != null)
-                text.append("\nAviso: ").append(distro.warning);
-            detail.setText(text.toString());
-            detail.setTextSize(12);
-            row.addView(detail);
-            if (distro.installable) {
-                Button install = new Button(this);
-                install.setText(getString(
-                        R.string.ui_terminal_install_distro,
-                        distro.name));
-                install.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        AppLog.button("Terminal: Instalar "
-                                + distro.name);
-                        chooseVariant(distro);
-                    }
-                });
-                row.addView(install);
-            }
+            detail.setText(distro.family.manager + " · "
+                    + (distro.installable
+                            ? "≈ " + distro.baseDownloadMb + " MiB base"
+                            : "no instalable todavía")
+                    + (isInstalled
+                            ? " · " + installedEntry.variant.label : ""));
+            detail.setTextColor(0xFFB9D8C0);
+            detail.setTextSize(13);
+            texts.addView(detail);
+            row.addView(texts);
+
+            Button action = new Button(this);
+            action.setText(isInstalled ? "Instalada ✓"
+                    : distro.installable ? "Instalar" : "Ver motivo");
+            action.setAllCaps(false);
+            action.setTextSize(13);
+            action.setTextColor(isInstalled ? 0xFF021006 : 0xFF39FF6A);
+            action.setBackgroundResource(isInstalled
+                    ? R.drawable.bg_button_primary_ui
+                    : R.drawable.bg_button_outline_ui);
+            action.setMinWidth(0);
+            action.setPadding(dp(14), 0, dp(14), 0);
+            action.setOnClickListener(v -> onDistroChosen(distro));
+            row.addView(action, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(42)));
             distroList.addView(row);
         }
     }
@@ -1280,6 +1549,7 @@ public class TerminalActivity extends AppCompatActivity {
     }
 
     private void refreshModeInfo() {
+        updateSessionCard();
         if (shellKind == ShellKind.SHIZUKU) {
             modeInfo.setText(R.string.ui_terminal_mode_shizuku_info);
             return;
@@ -1412,6 +1682,7 @@ public class TerminalActivity extends AppCompatActivity {
                 + ", " + privilegeLabel() + "]");
         commandRunning = true;
         stopButton.setEnabled(true);
+        updateSessionCard();
         executor.execute(new Runnable() {
             @Override
             public void run() {
@@ -1456,6 +1727,7 @@ public class TerminalActivity extends AppCompatActivity {
                     appendOutput("Error: " + e.getMessage());
                 } finally {
                     commandRunning = false;
+                    runOnUiThread(TerminalActivity.this::updateSessionCard);
                     currentProcess = null;
                     currentStdin = null;
                     runOnUiThread(new Runnable() {

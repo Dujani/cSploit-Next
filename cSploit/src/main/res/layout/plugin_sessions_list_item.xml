@@ -1,43 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="fill_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
-    android:background="@drawable/bg_submenu_panel_ui"
-    android:foreground="@drawable/list_selector"
-    android:orientation="horizontal"
-    android:padding="14dp">
-
-    <ImageView
-        android:id="@+id/itemIcon"
-        android:layout_width="@dimen/ui_icon_container"
-        android:layout_height="@dimen/ui_icon_container"
-        android:padding="2dp"
-        android:scaleType="centerInside"
-        android:src="@drawable/ic_hex_sessions"
-        android:layout_alignParentBottom="true"
-        android:layout_alignParentLeft="true"
-        android:layout_marginRight="16dp"
-        android:layout_centerVertical="true"
-        android:gravity="center_vertical" />
-
-    <TextView
-        android:id="@+id/itemTitle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_alignParentTop="true"
-        android:layout_toRightOf="@id/itemIcon"
-        android:fontFamily="sans-serif-condensed"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="@dimen/ui_title_size" />
-
-    <TextView
-        android:id="@+id/itemDescription"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_alignParentBottom="true"
-        android:layout_toRightOf="@id/itemIcon"
-        android:layout_below="@id/itemTitle"
-        android:textSize="@dimen/ui_button_size" />
-
-</RelativeLayout>
+<!-- Fila de sesion de la imagen izquierda/derecha. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginBottom="8dp" android:background="@drawable/bg_net_row_ui"
+    android:clickable="true" android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    android:gravity="center_vertical" android:minHeight="68dp" android:orientation="horizontal"
+    android:padding="11dp">
+    <ImageView android:id="@+id/itemIcon" android:layout_width="46dp" android:layout_height="46dp"
+        android:background="@drawable/bg_design04_icon" android:contentDescription="@null"
+        android:padding="9dp" android:src="@drawable/ic_hex_computer" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/itemTitle" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+            android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+        <TextView android:id="@+id/itemDescription" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+            android:textColor="#D7E8DA" android:textSize="12sp" />
+        <TextView android:id="@+id/itemDetail" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+            android:textColor="#B9D8C0" android:textSize="11sp" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:gravity="end" android:orientation="vertical">
+        <TextView android:id="@+id/itemState" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:background="@drawable/bg_chip_open_ui"
+            android:paddingStart="9dp" android:paddingTop="3dp" android:paddingEnd="9dp"
+            android:paddingBottom="3dp" android:text="● Activa" android:textColor="#39FF6A"
+            android:textSize="11sp" android:textStyle="bold" />
+        <TextView android:id="@+id/itemDuration" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="5dp"
+            android:textColor="#B9D8C0" android:textSize="11sp" />
+    </LinearLayout>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginStart="5dp" android:text="›" android:textColor="#B9D8C0" android:textSize="22sp" />
+</LinearLayout>

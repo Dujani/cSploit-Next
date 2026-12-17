@@ -105,6 +105,15 @@ public final class AiClient {
                          String apiKey, String system,
                          List<Message> history, boolean withTools)
             throws Exception {
+        return chat(provider, baseUrl, model, apiKey, system, history,
+                withTools, 0.7f, 4096);
+    }
+
+    public Response chat(AiProvider provider, String baseUrl, String model,
+                         String apiKey, String system,
+                         List<Message> history, boolean withTools,
+                         float temperature, int contextTokens)
+            throws Exception {
         cancelled = false;
         String base = AiProvider.normalizeBaseUrl(baseUrl);
         if (base.isEmpty())
@@ -116,14 +125,15 @@ public final class AiClient {
                     "Los proveedores en la nube exigen https");
         if (provider.isAnthropic())
             return anthropicChat(base, model.trim(), apiKey, system,
-                    history, withTools);
+                    history, withTools, temperature, contextTokens);
         return openAiChat(provider, base, model.trim(), apiKey, system,
-                history, withTools);
+                history, withTools, temperature, contextTokens);
     }
 
     private Response openAiChat(AiProvider provider, String base,
                                 String model, String apiKey, String system,
-                                List<Message> history, boolean withTools)
+                                List<Message> history, boolean withTools,
+                                float temperature, int contextTokens)
             throws Exception {
         JSONArray messages = new JSONArray();
         JSONObject systemMessage = new JSONObject();
@@ -141,6 +151,10 @@ public final class AiClient {
         JSONObject payload = new JSONObject();
         payload.put("model", model);
         payload.put("messages", messages);
+        payload.put("temperature",
+                Math.max(0f, Math.min(1f, temperature)));
+        payload.put("max_tokens",
+                Math.max(256, Math.min(2048, contextTokens / 2)));
         if (withTools) {
             payload.put("tools", AiTools.openAiDefinitions());
             payload.put("tool_choice", "auto");
@@ -192,7 +206,8 @@ public final class AiClient {
 
     private Response anthropicChat(String base, String model, String apiKey,
                                    String system, List<Message> history,
-                                   boolean withTools) throws Exception {
+                                   boolean withTools, float temperature,
+                                   int contextTokens) throws Exception {
         JSONArray messages = new JSONArray();
         for (Message message : history) {
             if ("tool".equals(message.role)) {
@@ -215,7 +230,10 @@ public final class AiClient {
         }
         JSONObject payload = new JSONObject();
         payload.put("model", model);
-        payload.put("max_tokens", 2048);
+        payload.put("temperature",
+                Math.max(0f, Math.min(1f, temperature)));
+        payload.put("max_tokens",
+                Math.max(256, Math.min(2048, contextTokens / 2)));
         payload.put("system", system);
         payload.put("messages", messages);
         if (withTools) {

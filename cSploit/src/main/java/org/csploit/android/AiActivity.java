@@ -5,7 +5,9 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
+import android.speech.RecognizerIntent;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -14,7 +16,10 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Spinner;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -30,6 +35,7 @@ import org.csploit.android.ai.AiSettings;
 import org.csploit.android.ai.AiTools;
 import org.csploit.android.ai.LocalLlamaEngine;
 import org.csploit.android.core.ActivityLog;
+import org.csploit.android.gui.BottomNav;
 import org.csploit.android.core.System;
 import org.json.JSONObject;
 
@@ -59,6 +65,7 @@ public class AiActivity extends AppCompatActivity {
     public static final String EXTRA_AUTO_SEND = "ai_auto_send";
 
     private static final int REQUEST_IMPORT_MODEL = 7101;
+    private static final int REQUEST_SPEECH = 7102;
 
     private AiSettings settings;
     private final AiClient client = new AiClient();
@@ -86,6 +93,16 @@ public class AiActivity extends AppCompatActivity {
     private ProgressBar downloadProgress;
     private TextView downloadProgressText;
     private boolean keyVisible;
+    private TextView assistantDetail;
+    private TextView assistantState;
+    private TextView statModels;
+    private TextView statStorage;
+    private TextView statCpu;
+    private SeekBar temperatureBar;
+    private TextView temperatureValue;
+    private TextView contextValue;
+    private Switch offlineSwitch;
+    private boolean showAllModels;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -94,6 +111,9 @@ public class AiActivity extends AppCompatActivity {
         setContentView(R.layout.ai_tools);
         settings = new AiSettings(this);
         bindViews();
+        BottomNav.setup(this, findViewById(R.id.aiRoot),
+                BottomNav.TOOLS, null);
+        setupDesign04();
         setupProviderSpinner();
         setupPermissionSpinner();
         setupCatalog();
@@ -144,6 +164,15 @@ public class AiActivity extends AppCompatActivity {
         catalogLayout = findViewById(R.id.aiCatalog);
         downloadProgress = findViewById(R.id.aiDownloadProgress);
         downloadProgressText = findViewById(R.id.aiDownloadProgressText);
+        assistantDetail = findViewById(R.id.aiAssistantDetail);
+        assistantState = findViewById(R.id.aiAssistantState);
+        statModels = findViewById(R.id.aiStatModels);
+        statStorage = findViewById(R.id.aiStatStorage);
+        statCpu = findViewById(R.id.aiStatCpu);
+        temperatureBar = findViewById(R.id.aiTemperature);
+        temperatureValue = findViewById(R.id.aiTemperatureValue);
+        contextValue = findViewById(R.id.aiContextValue);
+        offlineSwitch = findViewById(R.id.aiOfflineSwitch);
 
         findViewById(R.id.aiBack).setOnClickListener(v -> finish());
         findViewById(R.id.aiSave).setOnClickListener(v -> saveSettings(true));
@@ -180,6 +209,108 @@ public class AiActivity extends AppCompatActivity {
         });
     }
 
+    /** Diseño 04: ajustes, micrófono, enviar y Ver todos reales. */
+    private void setupDesign04() {
+        findViewById(R.id.aiSettingsButton).setOnClickListener(v -> {
+            View card = findViewById(R.id.aiProviderCard);
+            ScrollView scroll = findViewById(R.id.aiScroll);
+            scroll.post(() -> scroll.smoothScrollTo(0, card.getTop()));
+        });
+        findViewById(R.id.aiModelsVerTodos).setOnClickListener(v -> {
+            showAllModels = !showAllModels;
+            ((TextView) v).setText(showAllModels
+                    ? "Ver menos ‹" : "Ver todos ›");
+            setupDownloads();
+        });
+        temperatureBar.setProgress(Math.round(settings.temperature() * 100f));
+        temperatureValue.setText(String.format(Locale.ROOT, "%.1f",
+                settings.temperature()));
+        temperatureBar.setOnSeekBarChangeListener(
+                new SeekBar.OnSeekBarChangeListener() {
+                    @Override
+                    public void onProgressChanged(SeekBar seekBar,
+                                                  int progress,
+                                                  boolean fromUser) {
+                        float value = progress / 100f;
+                        settings.setTemperature(value);
+                        temperatureValue.setText(String.format(
+                                Locale.ROOT, "%.1f", value));
+                    }
+
+                    @Override
+                    public void onStartTrackingTouch(SeekBar seekBar) {
+                    }
+
+                    @Override
+                    public void onStopTrackingTouch(SeekBar seekBar) {
+                        updateStatus("Temperatura guardada: "
+                                + temperatureValue.getText());
+                    }
+                });
+        contextValue.setText(settings.contextTokens() + " tokens");
+        findViewById(R.id.aiContextRow).setOnClickListener(v -> {
+            int[] values = {2048, 4096, 8192, 16384};
+            String[] labels = {"2048 tokens", "4096 tokens",
+                    "8192 tokens", "16384 tokens"};
+            int checked = 1;
+            for (int i = 0; i < values.length; i++)
+                if (values[i] == settings.contextTokens())
+                    checked = i;
+            new AlertDialog.Builder(this)
+                    .setTitle("Contexto")
+                    .setSingleChoiceItems(labels, checked,
+                            (dialog, which) -> {
+                                settings.setContextTokens(values[which]);
+                                contextValue.setText(labels[which]);
+                                updateStatus("Contexto guardado: "
+                                        + labels[which]);
+                                dialog.dismiss();
+                            })
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+        });
+        offlineSwitch.setChecked(settings.offlineMode());
+        offlineSwitch.setOnCheckedChangeListener((button, checked) -> {
+            settings.setOfflineMode(checked);
+            if (checked) {
+                settings.setProvider(AiProvider.LOCAL_PHONE);
+                providerSpinner.setSelection(
+                        AiProvider.LOCAL_PHONE.ordinal());
+                loadProviderFields(AiProvider.LOCAL_PHONE);
+                updateStatus("Modo sin conexión obligatorio activado: "
+                        + "solo GGUF local, nada sale del teléfono.");
+            } else {
+                updateStatus("Modo sin conexión desactivado: ya puedes "
+                        + "elegir API o servidor LAN.");
+            }
+            refreshLocalModelInfo();
+        });
+        findViewById(R.id.aiSendUp).setOnClickListener(v -> sendChat());
+        findViewById(R.id.aiMic).setOnClickListener(v -> {
+            Intent intent = new Intent(
+                    RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX");
+            intent.putExtra(RecognizerIntent.EXTRA_PROMPT,
+                    "Pregunta a la IA local...");
+            try {
+                startActivityForResult(intent, REQUEST_SPEECH);
+            } catch (Exception e) {
+                updateStatus("Reconocimiento de voz no disponible en "
+                        + "este teléfono: " + e.getMessage());
+                Toast.makeText(this,
+                        "Reconocimiento de voz no disponible",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources()
+                .getDisplayMetrics().density);
+    }
+
     private void setupProviderSpinner() {
         List<String> labels = new ArrayList<String>();
         for (AiProvider provider : AiProvider.values())
@@ -194,12 +325,23 @@ public class AiActivity extends AppCompatActivity {
                     public void onItemSelected(AdapterView<?> parent, View view,
                                                int position, long id) {
                         AiProvider provider = AiProvider.values()[position];
+                        if (settings.offlineMode()
+                                && provider != AiProvider.LOCAL_PHONE) {
+                            providerSpinner.setSelection(
+                                    AiProvider.LOCAL_PHONE.ordinal());
+                            updateStatus("Modo sin conexión obligatorio: "
+                                    + "solo modelo local en el teléfono. "
+                                    + "Apágalo en Ajustes de IA para usar "
+                                    + "API o servidor LAN.");
+                            return;
+                        }
                         settings.setProvider(provider);
                         loadProviderFields(provider);
                         updateStatus("Proveedor: " + provider.label
                                 + (provider.cloud
                                 ? ". Nivel gratuito segun proveedor, con limites."
                                 : ". Local: no sale a la nube."));
+                        refreshLocalModelInfo();
                     }
 
                     @Override
@@ -371,6 +513,8 @@ public class AiActivity extends AppCompatActivity {
         if (!saveSettings(false))
             return;
         AiProvider provider = currentProvider();
+        if (settings.offlineMode())
+            provider = AiProvider.LOCAL_PHONE;
         if (provider.cloud && !settings.cloudConsent()) {
             new AlertDialog.Builder(this)
                     .setTitle("Consentimiento nube")
@@ -416,7 +560,8 @@ public class AiActivity extends AppCompatActivity {
             AiClient.Response response;
             if (provider == AiProvider.LOCAL_PHONE) {
                 String text = localEngine.chat(settings.localModelPath(),
-                        system, history);
+                        system, history, settings.temperature(),
+                        settings.contextTokens());
                 List<AiClient.ToolCall> calls = new ArrayList<AiClient.ToolCall>();
                 int index = 0;
                 for (AiActionParser.Action action : AiActionParser.parse(text)) {
@@ -428,7 +573,8 @@ public class AiActivity extends AppCompatActivity {
             } else {
                 response = client.chat(provider, settings.baseUrl(provider),
                         settings.model(provider), settings.apiKey(provider),
-                        system, history, true);
+                        system, history, true, settings.temperature(),
+                        settings.contextTokens());
             }
             if (!response.text.trim().isEmpty()) {
                 String shown = response.text.trim();
@@ -510,6 +656,20 @@ public class AiActivity extends AppCompatActivity {
     protected void onActivityResult(int requestCode, int resultCode,
                                     Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_SPEECH) {
+            if (resultCode == RESULT_OK && data != null) {
+                ArrayList<String> results = data.getStringArrayListExtra(
+                        RecognizerIntent.EXTRA_RESULTS);
+                if (results != null && !results.isEmpty()) {
+                    inputView.setText(results.get(0));
+                    inputView.setSelection(inputView.getText().length());
+                    updateStatus("Dictado recibido. Revisa y pulsa Enviar.");
+                    return;
+                }
+            }
+            updateStatus("Dictado no disponible o cancelado.");
+            return;
+        }
         if (requestCode != REQUEST_IMPORT_MODEL
                 || resultCode != RESULT_OK || data == null
                 || data.getData() == null)
@@ -673,6 +833,7 @@ public class AiActivity extends AppCompatActivity {
         settings.setProvider(AiProvider.LOCAL_PHONE);
         runOnUiThread(() -> {
             providerSpinner.setSelection(AiProvider.LOCAL_PHONE.ordinal());
+            setupDownloads();
             refreshLocalModelInfo();
             updateStatus("Modelo local integrado: " + displayName + ". "
                     + detail);
@@ -767,12 +928,47 @@ public class AiActivity extends AppCompatActivity {
         if (file == null || !file.isFile()) {
             localModelInfo.setText(localEngineStatus()
                     + "\nModelos en " + modelsDir().getAbsolutePath());
-            return;
+        } else {
+            long ram = AiModelCatalog.estimatedRamBytes(file.length());
+            localModelInfo.setText(file.getName() + "\n"
+                    + formatBytes(file.length()) + " - RAM estimada "
+                    + formatBytes(ram)
+                    + " - ARM64/Android 9+ para inferencia");
         }
-        long ram = AiModelCatalog.estimatedRamBytes(file.length());
-        localModelInfo.setText(file.getName() + "\n"
-                + formatBytes(file.length()) + " - RAM estimada "
-                + formatBytes(ram) + " - ARM64/Android 9+ para inferencia");
+        File[] files = modelsDir().listFiles((dir, name) ->
+                name.toLowerCase(Locale.ROOT).endsWith(".gguf"));
+        int count = files == null ? 0 : files.length;
+        long used = 0;
+        if (files != null)
+            for (File model : files)
+                used += model.length();
+        long free = modelsDir().getUsableSpace();
+        if (statModels != null)
+            statModels.setText(String.valueOf(count));
+        if (statStorage != null)
+            statStorage.setText(formatBytes(used) + " / "
+                    + formatBytes(free) + " libre");
+        if (statCpu != null)
+            statCpu.setText(Runtime.getRuntime().availableProcessors()
+                    + " núcleos · GGUF");
+        AiProvider provider = settings.offlineMode()
+                ? AiProvider.LOCAL_PHONE : settings.provider();
+        if (assistantDetail != null) {
+            if (provider == AiProvider.LOCAL_PHONE) {
+                assistantDetail.setText(file != null && file.isFile()
+                        ? file.getName() + " · " + count
+                                + " modelo(s) descargado(s)"
+                        : "Sin modelo local · " + count
+                                + " descargado(s). Elige uno abajo.");
+            } else {
+                assistantDetail.setText(provider.label + " · "
+                        + settings.model(provider));
+            }
+        }
+        if (assistantState != null)
+            assistantState.setText(file != null && file.isFile()
+                    || provider != AiProvider.LOCAL_PHONE
+                    ? "● Activo" : "● Sin modelo");
     }
 
     private String formatBytes(long bytes) {
@@ -845,53 +1041,124 @@ public class AiActivity extends AppCompatActivity {
     }
 
     /**
-     * Apartado Descargas: lista visible de IA locales GGUF
-     * compatibles (instruct/chat Q4/Q5, con tamano). Al tocar
-     * un modelo aparecen Descargar y Cancelar descarga; no hay
-     * boton Descargar general.
+     * Modelos disponibles diseño 04: filas con letra, nombre,
+     * parámetros/Q/tamaño y botón Descargar/Cargar/Cargado.
+     * Al tocar fila o botón: Descargar / Cancelar descarga,
+     * y cargar si ya está descargado. Sin botón general.
      */
     private void setupDownloads() {
         LinearLayout list = findViewById(R.id.aiDownloadList);
-        for (AiModelCatalog.DownloadableModel model
-                : AiModelCatalog.DOWNLOADS) {
-            Button button = new Button(this);
-            button.setText(model.label() + "\n" + model.note
-                    + " RAM estimada "
-                    + AiModelCatalog.formatSize(
-                            AiModelCatalog.estimatedRamBytes(model.sizeBytes))
-                    + ".");
-            button.setAllCaps(false);
-            button.setGravity(android.view.Gravity.START
-                    | android.view.Gravity.CENTER_VERTICAL);
-            button.setBackgroundResource(R.drawable.bg_button_outline_ui);
-            button.setOnClickListener(v -> showModelDownloadOptions(model));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+        list.removeAllViews();
+        int count = showAllModels ? AiModelCatalog.DOWNLOADS.length
+                : Math.min(4, AiModelCatalog.DOWNLOADS.length);
+        String activePath = settings.localModelPath();
+        for (int i = 0; i < count; i++) {
+            final AiModelCatalog.DownloadableModel model =
+                    AiModelCatalog.DOWNLOADS[i];
+            File downloaded = new File(modelsDir(), model.fileName);
+            boolean isDownloaded = downloaded.isFile()
+                    && downloaded.length() == model.sizeBytes;
+            boolean isActive = isDownloaded && activePath != null
+                    && activePath.equals(downloaded.getAbsolutePath());
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackgroundResource(R.drawable.bg_design04_card);
+            row.setPadding(dp(12), dp(10), dp(12), dp(10));
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
-            params.topMargin = 8;
-            button.setLayoutParams(params);
-            list.addView(button);
+            rowParams.topMargin = dp(8);
+            row.setLayoutParams(rowParams);
+            row.setClickable(true);
+            row.setFocusable(true);
+            row.setOnClickListener(v -> showModelDownloadOptions(model));
+
+            TextView icon = new TextView(this);
+            icon.setText(model.name.substring(0, 1));
+            icon.setGravity(Gravity.CENTER);
+            icon.setTextColor(0xFF39FF6A);
+            icon.setTextSize(20);
+            icon.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            icon.setBackgroundResource(R.drawable.bg_design04_icon);
+            row.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            textParams.setMarginStart(dp(12));
+            texts.setLayoutParams(textParams);
+            TextView title = new TextView(this);
+            title.setText(model.name);
+            title.setTextColor(0xFFFFFFFF);
+            title.setTextSize(16);
+            title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            texts.addView(title);
+            TextView detail = new TextView(this);
+            detail.setText(model.label() + " · RAM "
+                    + AiModelCatalog.formatSize(
+                            AiModelCatalog.estimatedRamBytes(
+                                    model.sizeBytes)));
+            detail.setTextColor(0xFFB9D8C0);
+            detail.setTextSize(13);
+            texts.addView(detail);
+            row.addView(texts);
+
+            Button action = new Button(this);
+            action.setText(isActive ? "Cargado"
+                    : isDownloaded ? "Cargar" : "Descargar");
+            action.setAllCaps(false);
+            action.setTextSize(13);
+            action.setTextColor(isActive ? 0xFF021006 : 0xFF39FF6A);
+            action.setBackgroundResource(isActive
+                    ? R.drawable.bg_button_primary_ui
+                    : R.drawable.bg_button_outline_ui);
+            action.setMinWidth(0);
+            action.setPadding(dp(14), 0, dp(14), 0);
+            action.setOnClickListener(v -> showModelDownloadOptions(model));
+            row.addView(action, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(42)));
+            list.addView(row);
         }
     }
 
-    /** Opciones al pulsar un modelo: descargar o cancelar. */
+    /** Opciones al pulsar un modelo: descargar/cargar o cancelar. */
     private void showModelDownloadOptions(
             AiModelCatalog.DownloadableModel model) {
         String active = activeDownloadName;
+        File downloaded = new File(modelsDir(), model.fileName);
+        boolean isDownloaded = downloaded.isFile()
+                && downloaded.length() == model.sizeBytes;
         String message = model.label() + "\n" + model.note
                 + " RAM estimada "
                 + AiModelCatalog.formatSize(
                         AiModelCatalog.estimatedRamBytes(model.sizeBytes))
-                + ".\n\nSe descargará dentro de la app, se verificará "
-                + "el SHA-256 y quedará integrado como modelo local."
+                + ".\n\n"
+                + (isDownloaded
+                        ? "Ya está descargado dentro de la app. "
+                                + "Puedes cargarlo como modelo local "
+                                + "sin volver a descargarlo."
+                        : "Se descargará dentro de la app, se "
+                                + "verificará el SHA-256 y quedará "
+                                + "integrado como modelo local.")
                 + (active == null ? ""
                         : "\n\nDescarga en curso: " + active + ".");
         new AlertDialog.Builder(this)
                 .setTitle(model.name)
                 .setMessage(message)
-                .setPositiveButton("Descargar", (dialog, which) ->
-                        startDownload(model.url, model.fileName,
-                                model.sha256, model.sizeBytes, model.name))
+                .setPositiveButton(isDownloaded ? "Cargar" : "Descargar",
+                        (dialog, which) -> {
+                            if (isDownloaded)
+                                integrateLocalModel(downloaded, model.name,
+                                        "Cargado desde Descargas, sin "
+                                                + "volver a descargar.");
+                            else
+                                startDownload(model.url, model.fileName,
+                                        model.sha256, model.sizeBytes,
+                                        model.name);
+                        })
                 .setNegativeButton("Cancelar descarga", (dialog, which) -> {
                     if (activeDownloadName == null) {
                         updateStatus("No hay ninguna descarga en curso.");
@@ -952,6 +1219,13 @@ public class AiActivity extends AppCompatActivity {
         for (byte value : bytes)
             builder.append(String.format(Locale.ROOT, "%02x", value));
         return builder.toString();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        setupDownloads();
+        refreshLocalModelInfo();
     }
 
     @Override

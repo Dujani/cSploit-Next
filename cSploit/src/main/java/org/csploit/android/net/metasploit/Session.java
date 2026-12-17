@@ -38,6 +38,8 @@ public class Session extends Thread {
   protected final String mUuid;
   protected final Target mTarget;
   protected boolean mRunning = true;
+  /** Cuando la app vio la sesión por primera vez (duración). */
+  protected final long mOpenedAt = java.lang.System.currentTimeMillis();
 
 
   public Session(Integer id, Map<String,Object> map) throws UnknownHostException {
@@ -112,7 +114,40 @@ public class Session extends Thread {
   }
 
   public boolean equals(Object o) {
-    return (o!=null && o.getClass() == this.getClass() && ((Session)o).getUuid().equals(this.mUuid));
+    if (o == null || o.getClass() != this.getClass())
+      return false;
+    Session other = (Session) o;
+    if (mUuid != null && other.mUuid != null)
+      return mUuid.equals(other.mUuid);
+    return mJobId == other.mJobId;
+  }
+
+  public int getJobId() {
+    return mJobId;
+  }
+
+  public String getHost() {
+    return mHost;
+  }
+
+  public int getPort() {
+    return mPort;
+  }
+
+  public String getTargetHost() {
+    return mTargetHost;
+  }
+
+  public String getUsername() {
+    return mUsername;
+  }
+
+  public boolean isRunning() {
+    return mRunning;
+  }
+
+  public long getOpenedAt() {
+    return mOpenedAt;
   }
 
   public String toString() {

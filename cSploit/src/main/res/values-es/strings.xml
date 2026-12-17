@@ -667,8 +667,8 @@
     <string name="ui_adb_tether_scan">Escanear la puerta de enlace de esa red</string>
     <string name="ui_module_ai">Inteligencia artificial</string>
     <string name="ui_module_ai_desc">API, red local y modelos GGUF en el teléfono</string>
-    <string name="ui_ai_title">Inteligencia artificial</string>
-    <string name="ui_ai_subtitle">API, red local y GGUF en este teléfono</string>
+    <string name="ui_ai_title">IA • Modelos</string>
+    <string name="ui_ai_subtitle">Modelos locales • Sin nube</string>
     <string name="ui_ai_provider">Proveedor</string>
     <string name="ui_ai_model">Modelo</string>
     <string name="ui_ai_base_url">URL base</string>
@@ -680,7 +680,7 @@
     <string name="ui_ai_show_key">Mostrar/ocultar clave</string>
     <string name="ui_ai_permission">Permisos de herramientas</string>
     <string name="ui_ai_cloud_consent">Permitir enviar contexto de red/dispositivos al proveedor en la nube</string>
-    <string name="ui_ai_chat_hint">Pregunta a la IA…</string>
+    <string name="ui_ai_chat_hint">Pregunta a la IA local...</string>
     <string name="ui_ai_send">Enviar</string>
     <string name="ui_ai_cancel">Cancelar</string>
     <string name="ui_ai_local_models">Modelos GGUF locales</string>
@@ -697,7 +697,7 @@
     <string name="ui_module_terminal">Terminal</string>
     <string name="ui_module_terminal_desc">Terminal con distribuciones Linux y herramientas</string>
     <string name="ui_terminal_title">Terminal</string>
-    <string name="ui_terminal_subtitle">Distribuciones Linux, herramientas y comandos libres</string>
+    <string name="ui_terminal_subtitle">Distribuciones Linux</string>
     <string name="ui_terminal_installed">Distribuciones instaladas</string>
     <string name="ui_terminal_none_installed">Ninguna todavía. Instala una de la lista de abajo; el shell de Android ya funciona.</string>
     <string name="ui_terminal_tools">Herramientas de terminal</string>

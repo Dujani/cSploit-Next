@@ -1,57 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fila de la tabla Puerto | Servicio | Estado | Detalle
-     (imagen 02 del diseño elegido). -->
+<!-- Fila PUERTO | SERVICIO | ESTADO | DETALLE de la imagen 01. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:minHeight="44dp"
-    android:orientation="horizontal"
-    android:paddingStart="12dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="12dp"
-    android:paddingBottom="6dp">
-
-    <TextView
-        android:id="@+id/portNumber"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="0.8"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="@dimen/ui_body_size" />
-
-    <TextView
-        android:id="@+id/portService"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1.2"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="@dimen/ui_body_size" />
-
-    <TextView
-        android:id="@+id/portState"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="8dp"
-        android:layout_weight="1"
-        android:background="@drawable/bg_chip_open_ui"
-        android:gravity="center"
-        android:maxLines="1"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp"
-        android:textColor="?attr/colorPrimary"
-        android:textSize="@dimen/ui_label_size"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/portDetail"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1.4"
-        android:ellipsize="end"
-        android:maxLines="2"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="@dimen/ui_small_size" />
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="center_vertical" android:minHeight="48dp" android:orientation="horizontal"
+    android:paddingTop="6dp" android:paddingBottom="6dp">
+    <TextView android:id="@+id/portNumber" android:layout_width="52dp" android:layout_height="wrap_content"
+        android:textColor="#FFFFFF" android:textSize="14sp" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1.15" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:id="@+id/portIcon" android:layout_width="30dp" android:layout_height="30dp"
+            android:background="@drawable/bg_design04_chip" android:contentDescription="@null"
+            android:padding="6dp" android:src="@drawable/ic_hex_service" />
+        <TextView android:id="@+id/portService" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_marginStart="8dp" android:layout_weight="1" android:ellipsize="end"
+            android:maxLines="1" android:textColor="#FFFFFF" android:textSize="13sp" />
+    </LinearLayout>
+    <TextView android:id="@+id/portState" android:layout_width="82dp" android:layout_height="wrap_content"
+        android:background="@drawable/bg_chip_open_ui" android:gravity="center" android:maxLines="1"
+        android:paddingTop="3dp" android:paddingBottom="3dp" android:textColor="#39FF6A"
+        android:textSize="11sp" android:textStyle="bold" />
+    <TextView android:id="@+id/portDetail" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_marginStart="10dp" android:layout_weight="1.25" android:ellipsize="end"
+        android:maxLines="2" android:textColor="#D7E8DA" android:textSize="12sp" />
 </LinearLayout>

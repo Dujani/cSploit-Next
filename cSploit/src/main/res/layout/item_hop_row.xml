@@ -1,45 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fila de salto de ruta en columnas Salto | Dirección | Tiempo. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginBottom="6dp"
-    android:background="@drawable/bg_submenu_panel_ui"
-    android:gravity="center_vertical"
-    android:minHeight="48dp"
-    android:orientation="horizontal"
-    android:paddingStart="12dp"
-    android:paddingTop="8dp"
-    android:paddingEnd="12dp"
-    android:paddingBottom="8dp">
-
-    <TextView
-        android:id="@+id/hopNumber"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="0.7"
-        android:fontFamily="monospace"
-        android:textColor="?attr/colorSecondary"
-        android:textSize="@dimen/ui_button_size"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/hopAddress"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="2.2"
-        android:ellipsize="end"
-        android:maxLines="2"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="@dimen/ui_body_size" />
-
-    <TextView
-        android:id="@+id/hopTime"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:fontFamily="monospace"
-        android:gravity="end"
-        android:textColor="?attr/colorPrimary"
-        android:textSize="@dimen/ui_body_size" />
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="center_vertical" android:minHeight="58dp"
+    android:orientation="horizontal" android:paddingTop="7dp" android:paddingBottom="7dp">
+    <TextView android:id="@+id/hopNumber" android:layout_width="38dp" android:layout_height="38dp"
+        android:background="@drawable/bg_design04_icon" android:fontFamily="monospace"
+        android:gravity="center" android:textColor="#D9FFE2" android:textSize="15sp" android:textStyle="bold" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_marginStart="14dp" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/hopAddress" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:ellipsize="end" android:maxLines="1" android:textColor="#FFFFFF"
+            android:textSize="15sp" android:textStyle="bold" />
+        <TextView android:id="@+id/hopDetail" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:ellipsize="end" android:maxLines="1" android:textColor="#B9D8C0" android:textSize="13sp" />
+    </LinearLayout>
+    <TextView android:id="@+id/hopTime" android:layout_width="86dp" android:layout_height="wrap_content"
+        android:fontFamily="monospace" android:gravity="end" android:textColor="#FFFFFF" android:textSize="14sp" />
 </LinearLayout>

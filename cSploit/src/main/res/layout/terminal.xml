@@ -1,329 +1,554 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Terminal: selector de shell arriba (Android/Shizuku/Root/
-     distribuciones instaladas), consola a altura completa con
-     scroll propio y texto que se ajusta (no cortado), y debajo
-     herramientas/distribuciones en zona desplazable. -->
+<!-- Diseño 04 elegido: Terminal / Distribuciones Linux, sesión
+     local, chips de distribuciones, consola con comandos rápidos,
+     lista de distribuciones, barra de comando y navegación inferior.
+     Icono y nombre cSploit intactos en la cabecera de marca. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/terminalRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?android:attr/colorBackground"
-    android:orientation="vertical"
-    android:paddingStart="@dimen/ui_screen_padding"
-    android:paddingTop="14dp"
-    android:paddingEnd="@dimen/ui_screen_padding"
-    android:paddingBottom="10dp">
-
-        <include layout="@layout/brand_header_ui" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:id="@+id/terminalBack"
-            android:layout_width="@dimen/ui_icon_container"
-            android:layout_height="@dimen/ui_icon_container"
-            android:clickable="true"
-            android:contentDescription="@string/ui_close"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackgroundBorderless"
-            android:padding="2dp"
-            app:srcCompat="@drawable/ic_hex_back" />
-
-        <ImageView
-            android:layout_width="@dimen/ui_icon_button"
-            android:layout_height="@dimen/ui_icon_button"
-            android:layout_marginStart="14dp"
-            android:contentDescription="@null"
-            android:importantForAccessibility="no"
-            android:scaleType="centerInside"
-            app:srcCompat="@drawable/ic_hex_terminal" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:text="@string/ui_terminal_title"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_header_size"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/ui_terminal_subtitle"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_body_size" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- Selector de tipo de shell, arriba. Con el teclado
-         visible se ocultan selector, botones y la zona de
-         herramientas/distribuciones (TerminalActivity,
-         WindowInsets IME) para que la consola no quede
-         aplastada por el adjustResize. -->
-    <TextView
-        android:id="@+id/terminalShellLabel"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:fontFamily="sans-serif-medium"
-        android:text="@string/ui_terminal_shell_type"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="@dimen/ui_button_size"
-        android:textStyle="bold" />
-
-    <Spinner
-        android:id="@+id/terminalModeSpinner"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp" />
-
-    <TextView
-        android:id="@+id/terminalModeInfo"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="@dimen/ui_small_size" />
-
-    <TextView
-        android:id="@+id/terminalStatus"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="@dimen/ui_small_size" />
-
-    <!-- Consola interactiva a altura completa disponible:
-         scroll vertical propio, líneas ajustadas al ancho. -->
-    <org.csploit.android.gui.TerminalView
-        android:id="@+id/terminalOutput"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="10dp"
-        android:layout_weight="1"
-        android:minHeight="160dp"
-        android:background="@color/md_surface_dark"
-        android:fontFamily="monospace"
-        android:gravity="top|start"
-        android:hint="@string/ui_terminal_tap_hint"
-        android:imeOptions="actionNone"
-        android:inputType="text|textNoSuggestions"
-        android:padding="10dp"
-        android:scrollbarStyle="insideInset"
-        android:scrollbars="vertical"
-        android:textColor="@color/md_primary_dark"
-        android:textColorHint="@color/md_primary_dark"
-        android:textSize="@dimen/ui_small_size" />
-
-    <!-- Botones en 2x2: el texto no se parte en dos lineas -->
-    <LinearLayout
-        android:id="@+id/terminalButtons"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="vertical">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/terminalStop"
-            android:layout_width="0dp"
-            android:layout_height="@dimen/ui_button_height"
-            android:layout_weight="1"
-            android:enabled="false"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp"
-            android:text="@string/ui_terminal_stop"
-            android:textAllCaps="false"
-            android:textSize="@dimen/ui_button_size" />
-
-        <Button
-            android:id="@+id/terminalClear"
-            android:layout_width="0dp"
-            android:layout_height="@dimen/ui_button_height"
-            android:layout_weight="1"
-            android:layout_marginStart="8dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp"
-            android:text="@string/ui_terminal_clear"
-            android:textAllCaps="false"
-            android:textSize="@dimen/ui_button_size" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/terminalPkgUpdate"
-            android:layout_width="0dp"
-            android:layout_height="@dimen/ui_button_height"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp"
-            android:text="@string/ui_terminal_pkg_update"
-            android:textAllCaps="false"
-            android:textSize="@dimen/ui_button_size" />
-
-        <Button
-            android:id="@+id/terminalPkgInstall"
-            android:layout_width="0dp"
-            android:layout_height="@dimen/ui_button_height"
-            android:layout_weight="1"
-            android:layout_marginStart="8dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp"
-            android:text="@string/ui_terminal_pkg_install"
-            android:textAllCaps="false"
-            android:textSize="@dimen/ui_button_size" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <TextView
-        android:id="@+id/terminalToolsTitle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:fontFamily="sans-serif-medium"
-        android:text="@string/ui_terminal_tools_distros"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="@dimen/ui_button_size"
-        android:textStyle="bold" />
+    android:background="#FF010302"
+    android:orientation="vertical">
 
     <ScrollView
         android:id="@+id/terminalScroll"
         android:layout_width="match_parent"
-        android:layout_height="220dp"
-        android:layout_marginTop="6dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingBottom="10dp">
+            android:paddingStart="16dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="12dp">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:text="@string/ui_terminal_installed"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_title_size"
-                android:textStyle="bold" />
+            <include layout="@layout/brand_header_ui" />
 
             <LinearLayout
-                android:id="@+id/terminalInstalledList"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="vertical" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:fontFamily="sans-serif-medium"
-                android:text="@string/ui_terminal_tools"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_title_size"
-                android:textStyle="bold" />
+                <ImageView
+                    android:id="@+id/terminalBack"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:clickable="true"
+                    android:contentDescription="@string/ui_close"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:padding="8dp"
+                    app:srcCompat="@drawable/ic_hex_back" />
 
-            <Spinner
-                android:id="@+id/terminalToolSpinner"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp" />
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/terminalToolInfo"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_body_size" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="@string/ui_terminal_title"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
 
-            <Button
-                android:id="@+id/terminalRunTool"
-                android:layout_width="match_parent"
-                android:layout_height="@dimen/ui_button_height"
-                android:layout_marginTop="8dp"
-                android:text="@string/ui_terminal_run_tool" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/ui_terminal_subtitle"
+                        android:textColor="#FFB9D8C0"
+                        android:textSize="13sp" />
+                </LinearLayout>
 
-            <TextView
-                android:id="@+id/terminalDistrosTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:fontFamily="sans-serif-medium"
-                android:text="@string/ui_terminal_distros"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_title_size"
-                android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/terminalMenu"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:gravity="center"
+                    android:text="⋮"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="24sp" />
+            </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/terminalDistroList"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="vertical" />
-
-            <ProgressBar
-                android:id="@+id/terminalInstallProgress"
-                style="?android:attr/progressBarStyleHorizontal"
+                android:id="@+id/terminalSessionCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:max="100"
-                android:visibility="gone" />
+                android:background="@drawable/bg_design04_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
 
-            <TextView
-                android:id="@+id/terminalInstallStatus"
+                <ImageView
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:background="@drawable/bg_design04_icon"
+                    android:contentDescription="@null"
+                    android:padding="10dp"
+                    app:srcCompat="@drawable/ic_hex_terminal" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Sesión local"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/terminalSessionPrompt"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="csploit@android:~$"
+                        android:textColor="#FFB9D8C0"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/terminalSessionState"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_chip_online_ui"
+                    android:paddingStart="10dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="4dp"
+                    android:text="● Activa"
+                    android:textColor="@color/md_primary_dark"
+                    android:textSize="13sp" />
+
+                <ImageView
+                    android:layout_width="54dp"
+                    android:layout_height="54dp"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="@null"
+                    android:padding="6dp"
+                    app:srcCompat="@drawable/ic_hex_radar" />
+            </LinearLayout>
+
+            <HorizontalScrollView
+                android:id="@+id/terminalDistroChipsScroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_body_size"
-                android:visibility="gone" />
+                android:layout_marginTop="10dp"
+                android:scrollbars="none">
 
-            <Button
-                android:id="@+id/terminalCancelInstall"
+                <LinearLayout
+                    android:id="@+id/terminalDistroChips"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <LinearLayout
+                android:id="@+id/terminalConsoleCard"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/ui_button_height"
-                android:layout_marginTop="6dp"
-                android:text="@string/ui_terminal_cancel_install"
-                android:visibility="gone" />
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_design04_console"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="● ● ●"
+                        android:textColor="@color/md_primary_dark"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/terminalConsoleTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:fontFamily="monospace"
+                        android:text="sh • 80×24"
+                        android:textColor="#FFD7E8DA"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/terminalCopy"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="⧉"
+                        android:textColor="#FFD7E8DA"
+                        android:textSize="18sp" />
+
+                    <TextView
+                        android:id="@+id/terminalFullscreen"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="⛶"
+                        android:textColor="#FFD7E8DA"
+                        android:textSize="18sp" />
+                </LinearLayout>
+
+                <org.csploit.android.gui.TerminalView
+                    android:id="@+id/terminalOutput"
+                    android:layout_width="match_parent"
+                    android:layout_height="300dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@android:color/transparent"
+                    android:fontFamily="monospace"
+                    android:gravity="top|start"
+                    android:hint="@string/ui_terminal_tap_hint"
+                    android:imeOptions="actionNone"
+                    android:inputType="text|textNoSuggestions"
+                    android:minHeight="160dp"
+                    android:padding="6dp"
+                    android:scrollbarStyle="insideInset"
+                    android:scrollbars="vertical"
+                    android:textColor="@color/md_primary_dark"
+                    android:textColorHint="@color/md_primary_dark"
+                    android:textSize="13sp" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/terminalQuickChips"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/terminalDistributionsSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/terminalDistrosTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/ui_terminal_distros"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/terminalDistrosVerTodas"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:padding="6dp"
+                        android:text="Ver todas ›"
+                        android:textColor="@color/md_primary_dark"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/terminalDistroList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical" />
+
+                <ProgressBar
+                    android:id="@+id/terminalInstallProgress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:max="100"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/terminalInstallStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="#FFD7E8DA"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/terminalCancelInstall"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/ui_button_height"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_button_outline_ui"
+                    android:text="@string/ui_terminal_cancel_install"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFFFF"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/terminalAdvancedSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:background="@drawable/bg_design04_card"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:id="@+id/terminalShellLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/ui_terminal_shell_type"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <Spinner
+                    android:id="@+id/terminalModeSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp" />
+
+                <TextView
+                    android:id="@+id/terminalModeInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="#FFB9D8C0"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/terminalStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="#FFB9D8C0"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:id="@+id/terminalButtons"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/terminalStop"
+                            android:layout_width="0dp"
+                            android:layout_height="@dimen/ui_button_height"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_button_outline_ui"
+                            android:ellipsize="end"
+                            android:enabled="false"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:text="@string/ui_terminal_stop"
+                            android:textAllCaps="false"
+                            android:textColor="#FFFFFFFF" />
+
+                        <Button
+                            android:id="@+id/terminalClear"
+                            android:layout_width="0dp"
+                            android:layout_height="@dimen/ui_button_height"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_button_primary_ui"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:text="@string/ui_terminal_clear"
+                            android:textAllCaps="false" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/terminalPkgUpdate"
+                            android:layout_width="0dp"
+                            android:layout_height="@dimen/ui_button_height"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_button_primary_ui"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:text="@string/ui_terminal_pkg_update"
+                            android:textAllCaps="false" />
+
+                        <Button
+                            android:id="@+id/terminalPkgInstall"
+                            android:layout_width="0dp"
+                            android:layout_height="@dimen/ui_button_height"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_button_primary_ui"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:text="@string/ui_terminal_pkg_install"
+                            android:textAllCaps="false" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/terminalToolsTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/ui_terminal_tools_distros"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="@string/ui_terminal_installed"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/terminalInstalledList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/ui_terminal_tools"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <Spinner
+                    android:id="@+id/terminalToolSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" />
+
+                <TextView
+                    android:id="@+id/terminalToolInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="#FFD7E8DA"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/terminalRunTool"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/ui_button_height"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_button_primary_ui"
+                    android:text="@string/ui_terminal_run_tool"
+                    android:textAllCaps="false" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="8dp">
+
+        <EditText
+            android:id="@+id/terminalCommandInput"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_search_ui"
+            android:hint="Escribe un comando..."
+            android:imeOptions="actionSend"
+            android:inputType="text|textNoSuggestions"
+            android:maxLines="1"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:textColor="#FFFFFFFF"
+            android:textColorHint="#FF8FA898"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/terminalCommandSend"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_button_primary_ui"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="➤"
+            android:textColor="#FF021006"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/terminalKeyboard"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_design04_chip"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="⌨"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <include layout="@layout/bottom_nav_ui" />
 </LinearLayout>

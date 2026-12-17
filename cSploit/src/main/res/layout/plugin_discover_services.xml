@@ -1,0 +1,209 @@
+<!-- 04 Descubrir servicios: red local Conectado, Servicios/Dispositivos/Puertos, DESCUBRIR SERVICIOS, Filtros y chips Todos/HTTP/SSH/FTP/SMB/DNS, lista servicio IP:puerto Activo. -->
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/discoverRoot" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:background="#020604"
+    android:orientation="vertical">
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingStart="14dp" android:paddingTop="8dp"
+            android:paddingEnd="14dp" android:paddingBottom="14dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:id="@+id/scanBack" android:layout_width="44dp" android:layout_height="44dp"
+                    android:clickable="true" android:focusable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless" android:gravity="center"
+                    android:text="←" android:textColor="#FFFFFF" android:textSize="24sp" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Descubrir servicios" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/scanHeaderSubtitle" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+                        android:textColor="#B9D8C0" android:textSize="13sp" />
+                </LinearLayout>
+                <TextView android:id="@+id/scanRefresh" android:layout_width="44dp" android:layout_height="44dp"
+                    android:clickable="true" android:focusable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless" android:gravity="center"
+                    android:text="⟳" android:textColor="#FFFFFF" android:textSize="24sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:background="@drawable/bg_design04_card"
+                android:orientation="vertical" android:padding="14dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal">
+                    <ImageView android:layout_width="58dp" android:layout_height="58dp"
+                        android:background="@drawable/bg_design04_icon" android:contentDescription="@null"
+                        android:padding="11dp" android:src="@drawable/ic_hex_wifi" />
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:id="@+id/scanTargetName" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+                            android:text="Mi red local" android:textColor="#FFFFFF"
+                            android:textSize="19sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/scanTargetIp" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:textColor="#39FF6A" android:textSize="15sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/scanOnlineChip" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:background="@drawable/bg_chip_open_ui"
+                        android:paddingStart="11dp" android:paddingTop="4dp" android:paddingEnd="11dp"
+                        android:paddingBottom="4dp" android:text="Conectado" android:textColor="#39FF6A"
+                        android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+                <View android:layout_width="match_parent" android:layout_height="1dp"
+                    android:layout_marginTop="13dp" android:layout_marginBottom="11dp" android:background="#14532D" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:id="@+id/discoverServicesCount" android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" android:text="☰ 0" android:textColor="#FFFFFF"
+                            android:textSize="18sp" android:textStyle="bold" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Servicios" android:textColor="#B9D8C0" android:textSize="12sp" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:id="@+id/discoverDevicesCount" android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" android:text="▦ 0" android:textColor="#FFFFFF"
+                            android:textSize="18sp" android:textStyle="bold" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Dispositivos" android:textColor="#B9D8C0" android:textSize="12sp" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:id="@+id/discoverPortsCount" android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" android:text="◎ 0" android:textColor="#FFFFFF"
+                            android:textSize="18sp" android:textStyle="bold" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Puertos" android:textColor="#B9D8C0" android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView android:id="@+id/scanMode" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:textColor="#B9D8C0" android:textSize="12sp" />
+            <TextView android:id="@+id/scanDoc" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:visibility="gone" />
+            <EditText android:id="@+id/scanParameters" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:inputType="text" android:visibility="gone" />
+            <TextView android:id="@+id/scanRange" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:visibility="gone" />
+            <TextView android:id="@+id/scanTime" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:visibility="gone" />
+            <TextView android:id="@+id/scanThreads" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:visibility="gone" />
+            <TextView android:id="@+id/scanLastResult" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:visibility="gone" />
+
+            <LinearLayout android:id="@+id/scanToggleButton" android:layout_width="match_parent"
+                android:layout_height="56dp" android:layout_marginTop="12dp"
+                android:background="@drawable/bg_button_phosphor_ui" android:clickable="true"
+                android:focusable="true" android:foreground="?attr/selectableItemBackground"
+                android:gravity="center" android:orientation="horizontal">
+                <ImageView android:layout_width="26dp" android:layout_height="26dp"
+                    android:contentDescription="@null" android:src="@drawable/ic_hex_radar"
+                    app:tint="#031507" />
+                <TextView android:id="@+id/scanToggleLabel" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:layout_marginStart="9dp"
+                    android:letterSpacing="0.04" android:text="DESCUBRIR SERVICIOS"
+                    android:textColor="#031507" android:textSize="16sp" android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/discoverFiltersButton" android:layout_width="match_parent"
+                android:layout_height="50dp" android:layout_marginTop="10dp"
+                android:background="@drawable/bg_button_outline_ui" android:clickable="true"
+                android:focusable="true" android:foreground="?attr/selectableItemBackground"
+                android:gravity="center" android:orientation="horizontal">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                    android:contentDescription="@null" android:src="@drawable/ic_hex_filter" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp" android:text="Filtros" android:textColor="#FFFFFF"
+                    android:textSize="15sp" android:textStyle="bold" />
+            </LinearLayout>
+
+            <HorizontalScrollView android:id="@+id/discoverChipsScroll" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                android:scrollbars="none">
+                <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <TextView android:id="@+id/chipAll" android:layout_width="wrap_content" android:layout_height="38dp"
+                    android:layout_marginEnd="8dp" android:background="@drawable/bg_chip_filter_ui"
+                    android:clickable="true" android:focusable="true" android:gravity="center"
+                    android:paddingStart="14dp" android:paddingEnd="14dp" android:text="Todos"
+                    android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" /><TextView android:id="@+id/chipHttp" android:layout_width="wrap_content" android:layout_height="38dp"
+                    android:layout_marginEnd="8dp" android:background="@drawable/bg_chip_filter_ui"
+                    android:clickable="true" android:focusable="true" android:gravity="center"
+                    android:paddingStart="14dp" android:paddingEnd="14dp" android:text="HTTP"
+                    android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" /><TextView android:id="@+id/chipSsh" android:layout_width="wrap_content" android:layout_height="38dp"
+                    android:layout_marginEnd="8dp" android:background="@drawable/bg_chip_filter_ui"
+                    android:clickable="true" android:focusable="true" android:gravity="center"
+                    android:paddingStart="14dp" android:paddingEnd="14dp" android:text="SSH"
+                    android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" /><TextView android:id="@+id/chipFtp" android:layout_width="wrap_content" android:layout_height="38dp"
+                    android:layout_marginEnd="8dp" android:background="@drawable/bg_chip_filter_ui"
+                    android:clickable="true" android:focusable="true" android:gravity="center"
+                    android:paddingStart="14dp" android:paddingEnd="14dp" android:text="FTP"
+                    android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" /><TextView android:id="@+id/chipSmb" android:layout_width="wrap_content" android:layout_height="38dp"
+                    android:layout_marginEnd="8dp" android:background="@drawable/bg_chip_filter_ui"
+                    android:clickable="true" android:focusable="true" android:gravity="center"
+                    android:paddingStart="14dp" android:paddingEnd="14dp" android:text="SMB"
+                    android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" /><TextView android:id="@+id/chipDns" android:layout_width="wrap_content" android:layout_height="38dp"
+                    android:layout_marginEnd="8dp" android:background="@drawable/bg_chip_filter_ui"
+                    android:clickable="true" android:focusable="true" android:gravity="center"
+                    android:paddingStart="14dp" android:paddingEnd="14dp" android:text="DNS"
+                    android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:background="@drawable/bg_design04_card"
+                android:orientation="vertical" android:padding="11dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:id="@+id/scanStatus" android:layout_width="0dp"
+                        android:layout_height="wrap_content" android:layout_weight="1"
+                        android:ellipsize="end" android:maxLines="2"
+                        android:textColor="#FFFFFF" android:textSize="13sp" />
+                    <TextView android:id="@+id/scanPercent" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:layout_marginStart="8dp"
+                        android:textColor="#B9D8C0" android:textSize="12sp" />
+                    <ImageView android:id="@+id/scanPauseButton" android:layout_width="34dp"
+                        android:layout_height="34dp" android:clickable="true"
+                        android:contentDescription="Detener descubrimiento" android:focusable="true"
+                        android:padding="7dp" android:visibility="invisible"
+                        android:src="@drawable/ic_hex_stop" />
+                </LinearLayout>
+                <ProgressBar android:id="@+id/scanActivity" style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent" android:layout_height="6dp"
+                    android:layout_marginTop="8dp" android:max="100" android:progress="0"
+                    android:progressDrawable="@drawable/progress_submenu_ui" />
+                <TextView android:id="@+id/scanEmpty" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                    android:gravity="center_horizontal" android:textColor="#B9D8C0" android:textSize="13sp" />
+                <LinearLayout android:id="@+id/scanRows" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:background="@drawable/bg_design04_card"
+                android:gravity="center_vertical" android:orientation="horizontal" android:padding="13dp">
+                <TextView android:id="@+id/scanSummary" android:layout_width="0dp"
+                    android:layout_height="wrap_content" android:layout_weight="1"
+                    android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                <org.csploit.android.gui.NetworkSparkView android:id="@+id/discoverSpark"
+                    android:layout_width="110dp" android:layout_height="38dp"
+                    android:layout_marginStart="10dp" android:contentDescription="@null" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:orientation="vertical">
+                <include layout="@layout/submenu_live_log" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+    <include layout="@layout/bottom_nav_ui" />
+</LinearLayout>

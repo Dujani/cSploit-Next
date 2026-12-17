@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Boton primario de la imagen: verde fosforescente pleno, texto negro. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="0" android:startColor="#FF4DFF4D" android:endColor="#FF22E85E" />
+    <corners android:radius="12dp" />
+</shape>

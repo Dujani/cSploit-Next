@@ -182,6 +182,47 @@ public final class PingTraceroute {
      * TTL de la respuesta a un ping normal al destino, o -1 si
      * no responde ICMP. Pista para estimar el SO sin root.
      */
+    /**
+     * Respuesta a un ping normal: Hop con ttl = TTL de la
+     * respuesta y rttMs = tiempo real que imprimió ping, o null
+     * si no respondió ICMP. Para la Huella de red de
+     * Fingerprint (Ping / Puertos / TTL de la imagen).
+     */
+    public Hop pingReply(String host, int timeoutSec) {
+        try {
+            String output = runPing(new String[]{"-c", "1",
+                    "-W", String.valueOf(Math.max(1, timeoutSec)),
+                    host.trim()});
+            Hop hop = parsePingReply(output);
+            if (hop != null)
+                return hop;
+            String lower = output.toLowerCase(java.util.Locale.ROOT);
+            if (lower.contains("unknown option")
+                    || lower.contains("invalid option")
+                    || lower.contains("usage:"))
+                return parsePingReply(runPing(new String[]{"-c", "1",
+                        "-w", String.valueOf(timeoutSec + 1),
+                        host.trim()}));
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Parseo puro de la respuesta ping (RTT y TTL reales). */
+    public static Hop parsePingReply(String output) {
+        if (output == null)
+            return null;
+        Matcher reply = REPLY.matcher(output);
+        if (!reply.find())
+            return null;
+        String addr = reply.group(1);
+        if (addr.endsWith(":"))
+            addr = addr.substring(0, addr.length() - 1);
+        return new Hop(parseReplyTtl(output), addr,
+                parseDouble(reply.group(2), -1), true, null);
+    }
+
     public int pingReplyTtl(String host, int timeoutSec) {
         try {
             String output = runPing(new String[]{"-c", "1",
