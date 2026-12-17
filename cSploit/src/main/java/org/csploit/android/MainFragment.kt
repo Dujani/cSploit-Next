@@ -869,6 +869,7 @@ open class MainFragment : Fragment() {
     }
 
     /** MenuItem real para los servicios que lo reconstruyen. */
+    @SuppressLint("RestrictedApi")
     private fun menuItemFor(itemId: Int): MenuItem {
         val existing = mMenu?.findItem(itemId)
         if (existing != null)
