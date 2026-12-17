@@ -4,6 +4,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
 
 public class AiPolicyTest {
     @Test
@@ -69,5 +70,43 @@ public class AiPolicyTest {
         assertTrue(huggingFace);
         assertTrue(civitai);
         assertTrue(AiModelCatalog.estimatedRamBytes(1000000000L) > 1000000000L);
+    }
+
+    @Test
+    public void downloadableModelsAreCompatibleGguf() {
+        assertTrue(AiModelCatalog.DOWNLOADS.length >= 4);
+        boolean hasQ4 = false;
+        boolean hasQ5 = false;
+        boolean hasHuggingFace = false;
+        for (AiModelCatalog.DownloadableModel model
+                : AiModelCatalog.DOWNLOADS) {
+            assertTrue(model.name,
+                    AiModelCatalog.isCompatibleDownload(model));
+            assertTrue(model.name,
+                    model.name.toLowerCase(java.util.Locale.ROOT)
+                            .contains("instruct"));
+            assertTrue(model.name, model.sizeBytes > 100000000L);
+            assertTrue(model.name, model.sizeBytes < 3000000000L);
+            assertTrue(model.label().contains(
+                    AiModelCatalog.formatSize(model.sizeBytes)));
+            hasQ4 |= model.quantization.startsWith("Q4");
+            hasQ5 |= model.quantization.startsWith("Q5");
+            hasHuggingFace |= model.url.contains("huggingface.co/")
+                    && model.url.contains("/resolve/main/");
+        }
+        assertTrue(hasQ4);
+        assertTrue(hasQ5);
+        assertTrue(hasHuggingFace);
+        assertFalse(AiModelCatalog.isCompatibleDownload(null));
+    }
+
+    @Test
+    public void catalogPagesIncludeDownloadPlatforms() {
+        boolean ollama = false;
+        for (AiModelCatalog.Entry entry : AiModelCatalog.ENTRIES) {
+            if (entry.url.contains("ollama.com"))
+                ollama = true;
+        }
+        assertTrue(ollama);
     }
 }

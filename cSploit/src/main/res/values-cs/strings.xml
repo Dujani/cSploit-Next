@@ -848,6 +848,10 @@
     <string name="ui_ai_catalog">Download pages and platforms</string>
     <string name="ui_ai_status">Status</string>
     <string name="ui_ai_free_note">Free tiers depend on each provider and can change; limits apply.</string>
+    <string name="ui_ai_downloads">Downloads</string>
+    <string name="ui_ai_downloads_note">Small instruct/chat GGUF models (Q4/Q5) compatible with the on-device engine and the app tools. Tap Download, pick one and it downloads inside the app, verifies SHA-256 and becomes the usable local model; tools run under the permission chosen above.</string>
+    <string name="ui_ai_download_from_url">Download from URL</string>
+    <string name="ui_ai_download_choose">Compatible local AI models</string>
     <string name="ui_module_terminal">Terminal</string>
     <string name="ui_module_terminal_desc">Terminal with Linux distributions and tools</string>
     <string name="ui_terminal_title">Terminal</string>
