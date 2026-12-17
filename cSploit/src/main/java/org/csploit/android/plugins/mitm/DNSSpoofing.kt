@@ -19,7 +19,6 @@
 package org.csploit.android.plugins.mitm
 
 import android.os.Bundle
-import android.view.MenuItem
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -46,11 +45,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.ComposeBrandTopBar
 import org.csploit.android.R
 import org.csploit.android.core.ChildManager
 import org.csploit.android.core.Logger
 import org.csploit.android.core.System
-import org.csploit.android.gui.BrandHeader
 import org.csploit.android.gui.dialogs.ErrorDialog
 import org.csploit.android.tools.Ettercap
 import java.io.BufferedReader
@@ -99,11 +98,14 @@ open class DNSSpoofing : AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp)
-                    ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        ComposeBrandTopBar(onBack = { onBackPressed() })
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(16.dp)
+                        ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -147,23 +149,12 @@ open class DNSSpoofing : AppCompatActivity() {
                         ) {
                             Text("Save")
                         }
+                        }
                     }
                 }
             }
         }
-        BrandHeader.installActionBar(this, getTitle())
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.getItemId()) {
-            android.R.id.home -> {
-                onBackPressed()
-
-                return true
-            }
-
-            else -> return super.onOptionsItemSelected(item)
-        }
+        supportActionBar?.hide()
     }
 
     private fun setStoppedState() {

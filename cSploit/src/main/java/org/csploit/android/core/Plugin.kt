@@ -20,16 +20,20 @@ package org.csploit.android.core
 
 import android.content.Context
 import android.os.Bundle
-import android.view.MenuItem
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import java.util.Arrays
 import org.csploit.android.R
-import org.csploit.android.gui.BrandHeader
 import org.csploit.android.net.Target
 import org.csploit.android.net.metasploit.RPCClient
 import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.ComposeBrandTopBar
+import org.csploit.android.ui.compose.ComposeMenuAction
 
 abstract class Plugin(
     nameStringId: Int,
@@ -106,6 +110,26 @@ abstract class Plugin(
     open fun ComposeContent() {
     }
 
+    /**
+     * Acciones del menú ⋮ de la cabecera de marca Compose
+     * (sustituye al menú ActionBar XML/por código). Se invoca
+     * en composición: leer estado Compose aquí refresca
+     * checked/enabled/visible al cambiar.
+     */
+    @Composable
+    open fun composeMenuActions(): List<ComposeMenuAction> {
+        return emptyList()
+    }
+
+    /**
+     * true si la pantalla ya trae su propio botón de volver en
+     * su cabecera Compose: la cabecera de marca no lo duplica
+     * (solo marca completa + menú, como la ActionBar antes).
+     */
+    open fun hasOwnComposeBack(): Boolean {
+        return false
+    }
+
     override fun onResume() {
         super.onResume()
     }
@@ -125,31 +149,33 @@ abstract class Plugin(
         else
             setTheme(R.style.AppTheme)
         setTitle(System.getCurrentTarget().toString() + " > " + getString(mNameStringId))
+        // Sin ActionBar: la cabecera es Compose (marca
+        // completa + volver + menú del plugin).
+        supportActionBar?.hide()
         if (hasComposeContent()) {
             val dark = getSharedPreferences("THEME", 0)
                 .getBoolean("isDark", true)
             setContent {
                 CSploitTheme(dark = dark) {
-                    ComposeContent()
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        ComposeBrandTopBar(
+                            onBack = if (hasOwnComposeBack())
+                                null
+                            else ({ onBackPressed() }),
+                            actions = { composeMenuActions() }
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        ) {
+                            ComposeContent()
+                        }
+                    }
                 }
             }
         } else {
             setContentView(mLayoutId)
-        }
-        // Icono + nombre cSploit completos junto al titulo.
-        BrandHeader.installActionBar(this, title)
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            android.R.id.home -> {
-
-                onBackPressed()
-
-                return true
-            }
-
-            else -> return super.onOptionsItemSelected(item)
         }
     }
 

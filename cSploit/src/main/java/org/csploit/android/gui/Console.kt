@@ -2,8 +2,6 @@ package org.csploit.android.gui
 
 import android.content.Context
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -50,6 +48,8 @@ import org.csploit.android.core.System
 import org.csploit.android.gui.dialogs.FatalDialog
 import org.csploit.android.net.metasploit.ShellSession
 import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.ComposeBrandTopBar
+import org.csploit.android.ui.compose.ComposeMenuAction
 
 /**
  * Consola de comandos sobre sesiones shell obtenidas
@@ -168,6 +168,10 @@ open class Console : AppCompatActivity() {
                     val focus = FocusRequester()
                     LaunchedEffect(Unit) { focus.requestFocus() }
                     Column(modifier = Modifier.fillMaxSize()) {
+                        ComposeBrandTopBar(
+                            onBack = { onBackPressed() },
+                            actions = { consoleMenuActions() }
+                        )
                         SelectionContainer(
                             modifier = Modifier
                                 .weight(1f)
@@ -231,7 +235,7 @@ open class Console : AppCompatActivity() {
                 }
             }
         }
-        BrandHeader.installActionBar(this, title)
+        supportActionBar?.hide()
     }
 
     @Deprecated("Deprecated in Java")
@@ -244,29 +248,27 @@ open class Console : AppCompatActivity() {
         System.setCurrentSession(null)
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        val inflater = menuInflater
-        inflater.inflate(R.menu.console, menu)
-        return super.onCreateOptionsMenu(menu)
+    /** Menú Compose: limpiar y copiar la salida real. */
+    private fun consoleMenuActions(): List<ComposeMenuAction> {
+        return listOf(
+            ComposeMenuAction(
+                title = getString(R.string.clear),
+                onClick = { output = AnnotatedString("") }
+            ),
+            ComposeMenuAction(
+                title = getString(android.R.string.copy),
+                onClick = { onCopyMenuAction() }
+            )
+        )
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            R.id.clear -> {
-                output = AnnotatedString("")
-                true
-            }
-            android.R.id.copy -> {
-                val clipboard = getSystemService(
-                    Context.CLIPBOARD_SERVICE
-                ) as android.content.ClipboardManager
-                val clip = android.content.ClipData.newPlainText(
-                    "Copied Text", output.text
-                )
-                clipboard.setPrimaryClip(clip)
-                true
-            }
-            else -> super.onOptionsItemSelected(item)
-        }
+    private fun onCopyMenuAction() {
+        val clipboard = getSystemService(
+            Context.CLIPBOARD_SERVICE
+        ) as android.content.ClipboardManager
+        val clip = android.content.ClipData.newPlainText(
+            "Copied Text", output.text
+        )
+        clipboard.setPrimaryClip(clip)
     }
 }

@@ -22,10 +22,7 @@ import android.annotation.TargetApi
 import android.os.Build
 import android.os.Bundle
 import android.util.Patterns
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
-import android.view.Window
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.CookieSyncManager
 import android.webkit.WebChromeClient
@@ -33,40 +30,72 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import org.csploit.android.ui.compose.CSploitBrandHeader
 import org.csploit.android.ui.compose.CSploitTheme
 import org.csploit.android.R
 import org.csploit.android.core.System
-import org.csploit.android.gui.BrandHeader
 import java.util.Locale
 
 /**
- * Navegador de la sesión secuestrada, migrado a Compose con
- * [CSploitTheme]: barra de URL y progreso en Compose. El
- * [WebView] va en `AndroidView` porque es imprescindible:
- * no existe equivalente Compose y la inyección de cookies
- * de la sesión depende de él.
+ * Navegador de la sesion secuestrada.
+ *
+ * Toda la interfaz es Compose: cabecera de marca
+ * ([CSploitBrandHeader] + volver), titulo, botones visibles
+ * atras/adelante/recargar, menu desplegable Compose, barra de
+ * URL y progreso. Sin ActionBar, sin menu XML
+ * (`R.menu.browser`) y sin subtitulo de ActionBar.
+ *
+ * Lo unico que no es Compose es el motor web, alojado en
+ * `AndroidView`, y es imprescindible, no un atajo: no existe
+ * motor web Compose y la inyeccion de cookies de la sesion
+ * depende de que el [WebView] comparta el almacen de
+ * [CookieManager] donde se escriben las cookies secuestradas
+ * (ademas del User-Agent de la sesion). Una Custom Tab corre
+ * en el perfil del navegador, no comparte ese almacen y
+ * romperia la sesion inyectada, asi que no es alternativa.
  */
 open class HijackerWebView : AppCompatActivity() {
 
@@ -75,6 +104,43 @@ open class HijackerWebView : AppCompatActivity() {
     private var urlText by mutableStateOf("")
     private var progressValue by mutableIntStateOf(0)
     private var progressVisible by mutableStateOf(false)
+    private var canGoBackState by mutableStateOf(false)
+    private var canGoForwardState by mutableStateOf(false)
+
+    /** Refleja en Compose el historial real del motor web. */
+    private fun updateNavState() {
+        canGoBackState = mWebView?.canGoBack() == true
+        canGoForwardState = mWebView?.canGoForward() == true
+    }
+
+    private fun goBack() {
+        if (mWebView?.canGoBack() == true)
+            mWebView!!.goBack()
+        updateNavState()
+    }
+
+    private fun goForward() {
+        if (mWebView?.canGoForward() == true)
+            mWebView!!.goForward()
+        updateNavState()
+    }
+
+    private fun reload() {
+        mWebView?.reload()
+    }
+
+    private fun stopLoading() {
+        mWebView?.stopLoading()
+        progressVisible = false
+        updateNavState()
+    }
+
+    /** Volver de la cabecera: salir (no es el atras del historial). */
+    private fun closeActivity() {
+        mWebView?.stopLoading()
+        finish()
+        overridePendingTransition(R.anim.fadeout, R.anim.fadein)
+    }
 
     /** Carga manual desde la barra de URL: solo http/https. */
     private fun loadManualUrl(raw: String?) {
@@ -127,11 +193,27 @@ open class HijackerWebView : AppCompatActivity() {
         else
             setTheme(R.style.AppTheme)
         super.onCreate(savedInstanceState)
-        supportRequestWindowFeature(Window.FEATURE_INDETERMINATE_PROGRESS)
-        supportRequestWindowFeature(Window.FEATURE_PROGRESS)
-        setTitle(System.getCurrentTarget().toString() + " > MITM > Session Hijacker")
+        // La cabecera es Compose; el tema claro aun trae
+        // ActionBar y hay que ocultarla explicitamente.
+        supportActionBar?.hide()
+        val screenTitle =
+            System.getCurrentTarget().toString() + " > MITM > Session Hijacker"
+        setTitle(screenTitle)
 
-        // WebView creado en código y alojado en AndroidView
+        // Atras del sistema: primero historial web, si no salir.
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (mWebView?.canGoBack() == true)
+                        goBack()
+                    else
+                        closeActivity()
+                }
+            }
+        )
+
+        // Motor web creado en codigo y alojado en AndroidView
         // (imprescindible, ver cabecera de la clase).
         val webView = WebView(this)
         webView.setScrollBarStyle(android.view.View.SCROLLBARS_INSIDE_OVERLAY)
@@ -150,37 +232,171 @@ open class HijackerWebView : AppCompatActivity() {
 
         setContent {
             CSploitTheme(dark = isDark) {
+                var menuExpanded by remember { mutableStateOf(false) }
+                val keyboard = LocalSoftwareKeyboardController.current
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    start = 16.dp,
+                                    top = 14.dp,
+                                    end = 16.dp
+                                )
+                        ) {
+                            CSploitBrandHeader()
+                            Spacer(Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Image(
+                                    painter = painterResource(R.drawable.ic_hex_back),
+                                    contentDescription =
+                                        stringResource(R.string.ui_close),
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .padding(2.dp)
+                                        .clickable(onClick = ::closeActivity)
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = screenTitle,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Box {
+                                    Image(
+                                        painter =
+                                            painterResource(R.drawable.ic_hex_more),
+                                        contentDescription = "Menu",
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .padding(2.dp)
+                                            .clickable { menuExpanded = true }
+                                    )
+                                    DropdownMenu(
+                                        expanded = menuExpanded,
+                                        onDismissRequest = { menuExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Back") },
+                                            enabled = canGoBackState,
+                                            onClick = {
+                                                menuExpanded = false
+                                                goBack()
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Forward") },
+                                            enabled = canGoForwardState,
+                                            onClick = {
+                                                menuExpanded = false
+                                                goForward()
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Reload") },
+                                            onClick = {
+                                                menuExpanded = false
+                                                reload()
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(stringResource(R.string.stop))
+                                            },
+                                            enabled = progressVisible,
+                                            onClick = {
+                                                menuExpanded = false
+                                                stopLoading()
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = ::goBack,
+                                    enabled = canGoBackState,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Image(
+                                        painter =
+                                            painterResource(R.drawable.ic_hex_back),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Back")
+                                }
+                                Button(
+                                    onClick = ::goForward,
+                                    enabled = canGoForwardState,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Image(
+                                        painter = painterResource(
+                                            R.drawable.ic_hex_forward
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Forward")
+                                }
+                                Button(
+                                    onClick = ::reload,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Image(
+                                        painter = painterResource(
+                                            R.drawable.ic_hex_refresh
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Reload")
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = urlText,
+                                onValueChange = { urlText = it },
+                                singleLine = true,
+                                label = { Text("URL") },
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Uri,
+                                    imeAction = ImeAction.Done
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = {
+                                        loadManualUrl(urlText)
+                                        keyboard?.hide()
+                                        mWebView?.requestFocus()
+                                    }
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
                         if (progressVisible)
                             LinearProgressIndicator(
                                 progress = { progressValue / 100f },
                                 modifier = Modifier.fillMaxWidth()
                             )
-                        val keyboard =
-                            LocalSoftwareKeyboardController.current
-                        OutlinedTextField(
-                            value = urlText,
-                            onValueChange = { urlText = it },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Uri,
-                                imeAction = ImeAction.Done
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    loadManualUrl(urlText)
-                                    keyboard?.hide()
-                                    mWebView!!.requestFocus()
-                                }
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color.White)
-                        )
+                        // Solo el motor: renderiza la pagina con la
+                        // sesion inyectada; sin UI propia de navegador.
                         AndroidView(
                             factory = { webView },
                             modifier = Modifier
@@ -191,7 +407,6 @@ open class HijackerWebView : AppCompatActivity() {
                 }
             }
         }
-        BrandHeader.installActionBar(this, getTitle())
 
         mWebView!!.setWebViewClient(object : WebViewClient() {
             @Deprecated("Deprecated in Java")
@@ -216,25 +431,35 @@ open class HijackerWebView : AppCompatActivity() {
                 }
                 return true
             }
+
+            override fun doUpdateVisitedHistory(
+                view: WebView?,
+                url: String?,
+                isReload: Boolean
+            ) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                if (!url.isNullOrEmpty())
+                    urlText = url
+                updateNavState()
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                if (!url.isNullOrEmpty())
+                    urlText = url
+                updateNavState()
+            }
         })
 
         mWebView!!.setWebChromeClient(object : WebChromeClient() {
 
             override fun onProgressChanged(view: WebView?, progressValue: Int) {
-                // Fiel al Java: el ';' tras el if lo dejaba vacio y el
-                // bloque siguiente se ejecutaba siempre.
-                if ((mWebView != null) && (progressValue == 0)) {
-                }
-                run {
-                    getSupportActionBar()?.setSubtitle(mWebView!!.getUrl())
-                    urlText = mWebView!!.getUrl() ?: ""
-                }
-
-                progressVisible = true
+                // Antes esto escribia el subtitulo de la ActionBar y
+                // pisaba la barra de URL en cada avance; ahora solo
+                // alimenta el progreso Compose y el estado de botones.
+                progressVisible = progressValue in 1..99
                 this@HijackerWebView.progressValue = progressValue
-                if (progressValue == 100) {
-                    progressVisible = false
-                }
+                updateNavState()
             }
         })
 
@@ -294,6 +519,7 @@ open class HijackerWebView : AppCompatActivity() {
                 }
             }
         }
+        updateNavState()
     }
 
     override fun onDestroy() {
@@ -301,9 +527,12 @@ open class HijackerWebView : AppCompatActivity() {
         clearCookies()
         if (mWebView != null) {
             mWebView!!.stopLoading()
+            (mWebView!!.parent as? ViewGroup)?.removeView(mWebView)
             mWebView!!.destroy()
             mWebView = null
+            mSettings = null
         }
+        clearCookies()
         super.onDestroy()
     }
 
@@ -326,59 +555,6 @@ open class HijackerWebView : AppCompatActivity() {
             cm.flush()
         } else {
             CookieSyncManager.getInstance().startSync()
-        }
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        val inflater: MenuInflater = getMenuInflater()
-        inflater.inflate(R.menu.browser, menu)
-        return super.onCreateOptionsMenu(menu)
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.getItemId()) {
-            android.R.id.home -> {
-                mWebView = null
-                onBackPressed()
-
-                return true
-            }
-
-            R.id.back -> {
-                if (mWebView!!.canGoBack())
-                    mWebView!!.goBack()
-
-                return true
-            }
-
-            R.id.forward -> {
-                if (mWebView!!.canGoForward())
-                    mWebView!!.goForward()
-
-                return true
-            }
-
-            R.id.reload -> {
-                mWebView!!.reload()
-
-                // Fiel al Java: sin break, caia al default.
-                return super.onOptionsItemSelected(item)
-            }
-
-            else -> return super.onOptionsItemSelected(item)
-        }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (mWebView != null && mWebView!!.canGoBack())
-            mWebView!!.goBack()
-        else {
-            if (mWebView != null)
-                mWebView!!.stopLoading()
-
-            super.onBackPressed()
-            overridePendingTransition(R.anim.fadeout, R.anim.fadein)
         }
     }
 

@@ -75,6 +75,9 @@ open class PacketForger : Plugin(
 
     override fun hasComposeContent(): Boolean = true
 
+    // Su cabecera Compose ya trae volver: no duplicarlo.
+    override fun hasOwnComposeBack(): Boolean = true
+
     private val mProtocol =
         ComposeSpinnerState<String>(PROTOCOLS.toList())
     private val mPort = ComposeEditState()

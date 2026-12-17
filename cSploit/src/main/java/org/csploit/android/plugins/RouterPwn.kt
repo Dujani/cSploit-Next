@@ -89,6 +89,9 @@ open class RouterPwn : Plugin(
 
     override fun hasComposeContent(): Boolean = true
 
+    // Su cabecera Compose ya trae volver: no duplicarlo.
+    override fun hasOwnComposeBack(): Boolean = true
+
     /** Una comprobación TCP real sobre el router. */
     private class Check(
         @JvmField val port: Int,

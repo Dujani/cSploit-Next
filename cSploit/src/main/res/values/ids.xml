@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="mainframe" type="id" />
+    <!-- Acciones del menú Compose de cabecera (antes res/menu). -->
+    <item name="add" type="id" />
+    <item name="scan" type="id" />
+    <item name="wifi_scan" type="id" />
+    <item name="wifi_ifaces" type="id" />
+    <item name="new_session" type="id" />
+    <item name="save_session" type="id" />
+    <item name="restore_session" type="id" />
+    <item name="settings" type="id" />
+    <item name="ss_monitor" type="id" />
+    <item name="ss_msfrpcd" type="id" />
+    <item name="submit_issue" type="id" />
+    <item name="about" type="id" />
 </resources>

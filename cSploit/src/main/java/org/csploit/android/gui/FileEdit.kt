@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import org.csploit.android.R
 import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.ComposeBrandTopBar
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
@@ -63,11 +64,14 @@ open class FileEdit : AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(8.dp)
-                    ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        ComposeBrandTopBar(onBack = { onBackPressed() })
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(8.dp)
+                        ) {
                         OutlinedTextField(
                             value = fileText,
                             onValueChange = { fileText = it },
@@ -91,11 +95,12 @@ open class FileEdit : AppCompatActivity() {
                         ) {
                             Text(stringResource(R.string.save))
                         }
+                        }
                     }
                 }
             }
         }
-        BrandHeader.installActionBar(this, null)
+        supportActionBar?.hide()
     }
 
     open fun loadFile(_path: String?): String {

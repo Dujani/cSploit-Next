@@ -22,8 +22,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,6 +59,7 @@ import org.csploit.android.gui.dialogs.InputDialog
 import org.csploit.android.gui.dialogs.InputDialog.InputDialogListener
 import org.csploit.android.net.Target
 import org.csploit.android.tools.Hydra
+import org.csploit.android.ui.compose.ComposeMenuAction
 import java.text.Collator
 import java.util.ArrayList
 import java.util.Arrays
@@ -288,48 +287,31 @@ open class LoginCracker : Plugin(
             mWordlistPicker!!.putExtra(Intent.EXTRA_LOCAL_ONLY, true)
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // Menu construido por codigo (sin XML), mismos ids y
-        // titulos que el menu clasico de listas de palabras.
-        menu.add(
-            Menu.NONE, R.id.user_wordlist, Menu.NONE,
-            R.string.login_user_wordlist
-        ).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-        menu.add(
-            Menu.NONE, R.id.pass_wordlist, Menu.NONE,
-            R.string.login_pass_wordlist
-        ).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-        return super.onCreateOptionsMenu(menu)
+    /** Menú Compose: listas de palabras de usuario/contraseña. */
+    @Composable
+    override fun composeMenuActions(): List<ComposeMenuAction> {
+        return listOf(
+            ComposeMenuAction(
+                title = getString(R.string.login_user_wordlist),
+                onClick = { onWordlistMenuAction(true) }
+            ),
+            ComposeMenuAction(
+                title = getString(R.string.login_pass_wordlist),
+                onClick = { onWordlistMenuAction(false) }
+            )
+        )
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        val itemId = item.getItemId()
-
-        when (itemId) {
-            R.id.user_wordlist -> {
-                startActivityForResult(
-                    Intent.createChooser(
-                        mWordlistPicker,
-                        getString(R.string.select_wordlist)
-                    ), SELECT_USER_WORDLIST
-                )
-
-                return true
-            }
-
-            R.id.pass_wordlist -> {
-                startActivityForResult(
-                    Intent.createChooser(
-                        mWordlistPicker,
-                        getString(R.string.select_wordlist)
-                    ), SELECT_PASS_WORDLIST
-                )
-
-                return true
-            }
-
-            else -> return super.onOptionsItemSelected(item)
-        }
+    private fun onWordlistMenuAction(userWordlist: Boolean) {
+        @Suppress("DEPRECATION")
+        startActivityForResult(
+            Intent.createChooser(
+                mWordlistPicker,
+                getString(R.string.select_wordlist)
+            ),
+            if (userWordlist) SELECT_USER_WORDLIST
+            else SELECT_PASS_WORDLIST
+        )
     }
 
     @Deprecated("Deprecated in Java")

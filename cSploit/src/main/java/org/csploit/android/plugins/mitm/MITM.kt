@@ -160,6 +160,9 @@ open class MITM : Plugin(
 
     override fun hasComposeContent(): Boolean = true
 
+    // Su cabecera Compose ya trae volver: no duplicarlo.
+    override fun hasOwnComposeBack(): Boolean = true
+
     /** Registro en vivo (antes LiveLog sobre el layout). */
     private fun log(message: String?) {
         if (message == null)

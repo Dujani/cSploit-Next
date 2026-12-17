@@ -114,6 +114,9 @@ open class Sessions : Plugin(
 
     override fun hasComposeContent(): Boolean = true
 
+    // Su cabecera Compose ya trae volver: no duplicarlo.
+    override fun hasOwnComposeBack(): Boolean = true
+
     private val mStatus = ComposeTextState()
     private val mProgress = ComposeProgressState().apply {
         visibility = View.INVISIBLE

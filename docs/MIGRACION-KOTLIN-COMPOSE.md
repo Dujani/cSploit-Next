@@ -62,3 +62,22 @@ como Java restante, sin fingir el 100 %.
   (EditText con prompt/historial), WebView del hijacker y el
   contenedor de fragmentos de las actividades principales.
 - Menús de ActionBar/ActionMode siguen en XML de menú.
+
+## Puntos 1-3 (2026-12-17, continuación)
+
+1. TerminalView (EditText en AndroidView) sustituida por consola
+   Compose pura (`gui/TerminalConsole.kt`, BasicTextField): prompt
+   protegido, salida antes del prompt, Enter, historial, Ctrl+C/L,
+   teclado al tocar y scroll que sigue solo si estás abajo.
+2. Hijacker: toda la UI en Compose (marca, volver, atrás/adelante/
+   recargar, menú desplegable, URL y progreso; sin ActionBar). El
+   WebView queda solo como motor en AndroidView: no hay motor web
+   Compose y la inyección de cookies de sesión depende de su
+   CookieManager; una Custom Tab rompería la sesión. No se finge.
+3. Menús ActionBar/ActionMode a Compose: infraestructura
+   `ui/compose/ComposeMenu.kt` (overflow DropdownMenu, cabecera de
+   marca con volver y barra de selección). Retirados los 13 XML de
+   `res/menu`, sin `onCreateOptionsMenu`/`ActionMode` en código;
+   la multi-selección de Dispositivos usa barra Compose con la
+   misma lógica. AndroidView restante: motor WebView del hijacker
+   y contenedor de fragmentos principal.

@@ -21,8 +21,6 @@ package org.csploit.android.plugins
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -65,6 +63,7 @@ import org.csploit.android.core.System
 import org.csploit.android.net.PingTraceroute
 import org.csploit.android.net.Target
 import org.csploit.android.tools.NMap
+import org.csploit.android.ui.compose.ComposeMenuAction
 import java.net.InetAddress
 import java.util.ArrayList
 import java.util.Locale
@@ -96,6 +95,9 @@ open class Traceroute : Plugin(
 ) {
 
     override fun hasComposeContent(): Boolean = true
+
+    // Su cabecera Compose ya trae volver: no duplicarlo.
+    override fun hasOwnComposeBack(): Boolean = true
 
     /** Fila Salto | Dirección | Tiempo. */
     internal class HopRow(
@@ -148,7 +150,7 @@ open class Traceroute : Plugin(
     @Volatile
     private var mPingTrace: PingTraceroute? = null
 
-    private var resolveNames: Boolean = false
+    private var resolveNames: Boolean by mutableStateOf(false)
     private var mHasRun: Boolean = false
 
     init {
@@ -472,36 +474,6 @@ open class Traceroute : Plugin(
         }
     }
 
-    private fun showTraceMenu() {
-        val items = arrayOf(
-            "Resolver nombres: " + (if (resolveNames) "activado"
-                else "desactivado"),
-            "Exportar resultados",
-            if (mRunning) "Detener traza" else "Iniciar traza"
-        )
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Trazar ruta")
-            .setItems(items) { dialog, which ->
-                if (which == 0) {
-                    resolveNames = !resolveNames
-                    if (mLog != null)
-                        mLog!!.log(
-                            "Resolver nombres: "
-                                + (if (resolveNames) "activado"
-                                    else "desactivado") + "."
-                        )
-                } else if (which == 1) {
-                    exportResults()
-                } else if (mRunning) {
-                    stopTrace()
-                } else {
-                    startTrace()
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
     private fun startTrace() {
         if (mRunning)
             return
@@ -685,38 +657,35 @@ open class Traceroute : Plugin(
             showIdleStatus()
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // Menu por codigo (sin XML), mismo id/titulo clasico.
-        menu.add(
-            Menu.NONE, R.id.resolve_names, Menu.NONE,
-            R.string.menu_resolve_names
-        ).setCheckable(true).setChecked(resolveNames)
-        return super.onCreateOptionsMenu(menu)
+    /** Menú Compose: resolver nombres (marcado real), exportar e iniciar/detener. */
+    @Composable
+    override fun composeMenuActions(): List<ComposeMenuAction> {
+        return listOf(
+            ComposeMenuAction(
+                title = getString(R.string.menu_resolve_names),
+                checked = resolveNames,
+                onClick = { onResolveNamesMenuAction() }
+            ),
+            ComposeMenuAction(
+                title = "Exportar resultados",
+                onClick = { exportResults() }
+            ),
+            ComposeMenuAction(
+                title = if (mRunning) "Detener traza"
+                else "Iniciar traza",
+                onClick = { onToggleTrace() }
+            )
+        )
     }
 
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        val item = menu.findItem(R.id.resolve_names)
-        if (item != null)
-            item.setChecked(resolveNames)
-        return super.onPrepareOptionsMenu(menu)
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.getItemId()) {
-            R.id.resolve_names -> {
-                resolveNames = !item.isChecked()
-                item.setChecked(resolveNames)
-                if (mLog != null)
-                    mLog!!.log(
-                        "Resolver nombres: "
-                            + (if (resolveNames) "activado"
-                                else "desactivado") + "."
-                    )
-                return true
-            }
-
-            else -> return super.onOptionsItemSelected(item)
-        }
+    private fun onResolveNamesMenuAction() {
+        resolveNames = !resolveNames
+        if (mLog != null)
+            mLog!!.log(
+                "Resolver nombres: "
+                    + (if (resolveNames) "activado"
+                        else "desactivado") + "."
+            )
     }
 
     protected override fun onDestroy() {
@@ -746,10 +715,7 @@ open class Traceroute : Plugin(
             PluginHeader(
                 title = "Trazar ruta",
                 subtitle = mHeaderSubtitle.displayText(),
-                onBack = { onBackPressed() },
-                rightText = "⋮",
-                rightDescription = "Opciones de traza",
-                onRight = { showTraceMenu() }
+                onBack = { onBackPressed() }
             )
             Spacer(Modifier.height(10.dp))
             PluginCard {

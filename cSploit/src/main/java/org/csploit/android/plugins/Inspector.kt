@@ -19,8 +19,6 @@
 package org.csploit.android.plugins
 
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -39,6 +37,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +69,7 @@ import org.csploit.android.net.Target
 import org.csploit.android.net.Target.Port
 import org.csploit.android.net.TcpConnectScanner
 import org.csploit.android.tools.NMap.InspectionReceiver
+import org.csploit.android.ui.compose.ComposeMenuAction
 import java.net.UnknownHostException
 import java.util.ArrayList
 import java.util.Collections
@@ -101,6 +103,9 @@ open class Inspector : Plugin(
 ) {
 
     override fun hasComposeContent(): Boolean = true
+
+    // Su cabecera Compose ya trae volver: no duplicarlo.
+    override fun hasOwnComposeBack(): Boolean = true
 
     private val mStartEnabled =
         ComposeTextState().apply { isEnabled = true }
@@ -157,7 +162,7 @@ open class Inspector : Plugin(
     @Volatile
     private var mUserCancelled: Boolean = false
 
-    private var mFocusedScan: Boolean = false
+    private var mFocusedScan: Boolean by mutableStateOf(false)
     private var mHasRun: Boolean = false
     private var mReceiver: Receiver? = null
 
@@ -919,41 +924,24 @@ open class Inspector : Plugin(
         overridePendingTransition(R.anim.fadeout, R.anim.fadein)
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // Menu por codigo (sin XML), mismo id/titulo clasico.
-        menu.add(
-            Menu.NONE, R.id.focused_scan, Menu.NONE,
-            R.string.menu_focusedscan
-        ).setCheckable(true).setChecked(false)
-            .setEnabled(false)
-        return super.onCreateOptionsMenu(menu)
-    }
-
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        val item = menu.findItem(R.id.focused_scan)
-        if (item != null) {
-            item.setChecked(mFocusedScan)
-            val target: Target? = System.getCurrentTarget()
-            item.setEnabled(
-                target != null &&
-                    target.hasOpenPorts()
+    /** Menú Compose: escaneo enfocado, marcado/habilitado reales. */
+    @Composable
+    override fun composeMenuActions(): List<ComposeMenuAction> {
+        val target: Target? = System.getCurrentTarget()
+        return listOf(
+            ComposeMenuAction(
+                title = getString(R.string.menu_focusedscan),
+                checked = mFocusedScan,
+                enabled = target != null && target.hasOpenPorts(),
+                onClick = { onFocusedScanMenuAction() }
             )
-        }
-        return super.onPrepareOptionsMenu(menu)
+        )
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.getItemId()) {
-            R.id.focused_scan -> {
-                mFocusedScan = !item.isChecked()
-                item.setChecked(mFocusedScan)
-                if (!mRunning)
-                    showIdleStatus()
-                return true
-            }
-
-            else -> return super.onOptionsItemSelected(item)
-        }
+    private fun onFocusedScanMenuAction() {
+        mFocusedScan = !mFocusedScan
+        if (!mRunning)
+            showIdleStatus()
     }
 
 
@@ -964,10 +952,7 @@ open class Inspector : Plugin(
             PluginHeader(
                 title = "Fingerprint",
                 subtitle = mHeaderSubtitle.displayText(),
-                onBack = { onBackPressed() },
-                rightText = "⋮",
-                rightDescription = "Opciones",
-                onRight = { openOptionsMenu() }
+                onBack = { onBackPressed() }
             )
             Spacer(Modifier.height(10.dp))
             PluginCard {

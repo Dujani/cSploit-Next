@@ -12,7 +12,6 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Bundle
-import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AlertDialog
@@ -80,7 +79,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import org.csploit.android.gui.dialogs.InputDialog
 import org.csploit.android.ui.compose.CSploitTheme
@@ -90,7 +88,8 @@ import org.csploit.android.core.AppLog
 import org.csploit.android.core.PrivilegeProvider
 import org.csploit.android.core.System
 import org.csploit.android.gui.BottomNav
-import org.csploit.android.gui.TerminalView
+import org.csploit.android.gui.TerminalConsole
+import org.csploit.android.gui.TerminalConsoleState
 import org.csploit.android.terminal.AdbBridge
 import org.csploit.android.terminal.DistroCatalog
 import org.csploit.android.terminal.DistroManager
@@ -132,9 +131,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 /**
  * Pantalla Compose pura con [CSploitTheme]. La consola es
- * [TerminalView] (EditText con prompt, historial y Ctrl+C)
- * alojada en `AndroidView` porque es imprescindible: no hay
- * equivalente Compose con ese comportamiento.
+ * [TerminalConsole] (BasicTextField con prompt protegido,
+ * historial y Ctrl+C) sobre [TerminalConsoleState], que vive
+ * en la Activity para sobrevivir a recomposiciones.
  */
 class TerminalActivity : AppCompatActivity() {
 
@@ -168,7 +167,7 @@ class TerminalActivity : AppCompatActivity() {
     private var consoleFullscreen: Boolean by mutableStateOf(false)
     private var showAllDistros: Boolean by mutableStateOf(false)
     private var listsTick by mutableIntStateOf(0)
-    private lateinit var outputView: TerminalView
+    private val console = TerminalConsoleState()
     private var stopEnabled by mutableStateOf(false)
 
     /** Último modo anotado, para no repetirlo al reconstruir. */
@@ -221,7 +220,7 @@ class TerminalActivity : AppCompatActivity() {
                 }
             }
         )
-        bindViews()
+        bindConsole()
         registerUsbPermissionReceiver()
         setupToolSpinner()
         refreshAll()
@@ -236,7 +235,7 @@ class TerminalActivity : AppCompatActivity() {
         )
         // Prompt visible desde el principio: la bienvenida se
         // imprime encima y se escribe en la propia terminal.
-        outputView.showPrompt(promptText())
+        console.showPrompt(promptText())
         appendOutput(
             EntryMode.notice(
                 privilege(),
@@ -528,7 +527,7 @@ class TerminalActivity : AppCompatActivity() {
                         ". Comando de ejemplo preparado: " +
                         tool.exampleCommand
             )
-            outputView.setInputText(tool.exampleCommand)
+            console.setInputText(tool.exampleCommand)
         }
     }
 
@@ -546,34 +545,12 @@ class TerminalActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun bindViews() {
-        // TerminalView creada en código para AndroidView.
-        outputView = TerminalView(this)
-        // Mismo aspecto que traía el layout: transparente,
-        // monoespaciada 13sp fosforescente, arriba a la izquierda.
-        outputView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        outputView.typeface = android.graphics.Typeface.MONOSPACE
-        outputView.gravity = android.view.Gravity.TOP or
-            android.view.Gravity.START
-        outputView.hint = getString(R.string.ui_terminal_tap_hint)
-        outputView.imeOptions =
-            android.view.inputmethod.EditorInfo.IME_ACTION_NONE
-        outputView.inputType = android.text.InputType.TYPE_CLASS_TEXT or
-            android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        outputView.minHeight = (160 * resources.displayMetrics.density)
-            .toInt()
-        val pad = (6 * resources.displayMetrics.density).toInt()
-        outputView.setPadding(pad, pad, pad, pad)
-        outputView.scrollBarStyle =
-            android.view.View.SCROLLBARS_INSIDE_INSET
-        val phosphor = androidx.core.content.ContextCompat.getColor(
-            this, R.color.md_primary_dark
-        )
-        outputView.setTextColor(phosphor)
-        outputView.setHintTextColor(phosphor)
-        outputView.textSize = 13f
-        outputView.setOnSubmitListener(
-            object : TerminalView.OnSubmitListener {
+    private fun bindConsole() {
+        // Consola Compose pura: el aspecto (transparente,
+        // monoespaciada 13sp fosforescente, hint) lo pone
+        // TerminalConsole; aquí solo se conecta el oyente.
+        console.setOnSubmitListener(
+            object : TerminalConsoleState.OnSubmitListener {
                 override fun onSubmit(line: String): Boolean {
                     return submitInput(line)
                 }
@@ -656,7 +633,7 @@ class TerminalActivity : AppCompatActivity() {
                     as ClipboardManager?
         if (clipboard != null) {
             clipboard.setPrimaryClip(ClipData.newPlainText(
-                "Terminal cSploit", outputView.text
+                "Terminal cSploit", console.text
             ))
             Toast.makeText(
                 this, "Salida copiada",
@@ -682,20 +659,15 @@ class TerminalActivity : AppCompatActivity() {
     }
 
     private fun onKeyboardClick() {
-        outputView.requestFocusAndKeyboard()
-        val imm =
-            getSystemService(Context.INPUT_METHOD_SERVICE)
-                    as InputMethodManager?
-        imm?.showSoftInput(
-            outputView,
-            InputMethodManager.SHOW_IMPLICIT
-        )
+        // Foco y teclado los pide el composable de la consola
+        // (FocusRequester + controlador de teclado Compose).
+        console.requestFocusAndKeyboard()
     }
 
     private fun submitCommandBar() {
         val command = commandText.trim()
         if (command.isEmpty()) {
-            outputView.requestFocusAndKeyboard()
+            console.requestFocusAndKeyboard()
             return
         }
         commandText = ""
@@ -1406,8 +1378,8 @@ class TerminalActivity : AppCompatActivity() {
                             "comandos se ejecutan ahí."
                 )
         }
-        if (!commandRunning && ::outputView.isInitialized)
-            outputView.setPromptText(promptText())
+        if (!commandRunning)
+            console.setPromptText(promptText())
     }
 
     private fun shellLabel(): String {
@@ -1482,7 +1454,7 @@ class TerminalActivity : AppCompatActivity() {
         if (command.isEmpty()) {
             val stdin = currentStdin
             if (!commandRunning) {
-                outputView.showPrompt(promptText())
+                console.showPrompt(promptText())
             } else if (stdin != null) {
                 // Enter vacío también es entrada para el proceso.
                 try {
@@ -1546,8 +1518,8 @@ class TerminalActivity : AppCompatActivity() {
 
     private fun clearConsole() {
         AppLog.button("Terminal: Limpiar")
-        outputView.clearConsole(promptText())
-        outputView.requestFocusAndKeyboard()
+        console.clearConsole(promptText())
+        console.requestFocusAndKeyboard()
     }
 
     /**
@@ -1640,7 +1612,7 @@ class TerminalActivity : AppCompatActivity() {
                 currentStdin = null
                 runOnUiThread {
                     stopEnabled = false
-                    outputView.showPrompt(promptText())
+                    console.showPrompt(promptText())
                     onDone?.run()
                 }
             }
@@ -2056,7 +2028,7 @@ class TerminalActivity : AppCompatActivity() {
                         "preparado en la terminal: edítalo y pulsa " +
                         "Enter."
             )
-            outputView.setInputText(tool.exampleCommand)
+            console.setInputText(tool.exampleCommand)
             return
         }
         val pkg: String? = tool.packageFor(compatible.distro)
@@ -2223,7 +2195,7 @@ class TerminalActivity : AppCompatActivity() {
         // Resultado completo al registro persistente (redactado).
         AppLog.log("TERMINAL", text)
         runOnUiThread {
-            outputView.appendOutputLine(text)
+            console.appendOutputLine(text)
         }
     }
 
@@ -2435,7 +2407,7 @@ class TerminalActivity : AppCompatActivity() {
                         }
                     }
 
-                    // Consola (TerminalView en AndroidView)
+                    // Consola Compose pura
                     TermCard {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -2471,8 +2443,11 @@ class TerminalActivity : AppCompatActivity() {
                                     .padding(6.dp)
                             )
                         }
-                        AndroidView(
-                            factory = { outputView },
+                        TerminalConsole(
+                            state = console,
+                            hint = stringResource(
+                                R.string.ui_terminal_tap_hint
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(

@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
@@ -53,7 +52,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.appcompat.app.ActionBar
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
@@ -75,6 +73,7 @@ import org.csploit.android.ui.compose.CSploitPrimaryButton
 import org.csploit.android.ui.compose.CSploitSearchBar
 import org.csploit.android.ui.compose.CSploitTheme
 import org.csploit.android.ui.compose.ChipKind
+import org.csploit.android.ui.compose.ComposeBrandTopBar
 import org.csploit.android.ui.compose.DeviceIconKind
 import org.csploit.android.ui.compose.Phosphor
 import org.csploit.android.ui.compose.WarningAmber
@@ -242,7 +241,6 @@ open class ActionFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         super.onCreate(savedInstanceState)
-        setHasOptionsMenu(true)
         // Compose puro: sin layout XML ni búsqueda de vistas.
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(
@@ -279,13 +277,10 @@ open class ActionFragment : Fragment() {
         mOpenPortsText = getString(R.string.ui_no_open_ports)
 
         activity.setTitle(R.string.ui_device_detail)
-        if (activity is AppCompatActivity) {
-            val actionBar: ActionBar? = activity.getSupportActionBar()
-            if (actionBar != null) {
-                actionBar.setTitle(R.string.ui_device_detail)
-                actionBar.setDisplayHomeAsUpEnabled(true)
-            }
-        }
+        // Sin ActionBar: cabecera de marca Compose con volver
+        // en ToolsScreen().
+        if (activity is AppCompatActivity)
+            activity.supportActionBar?.hide()
 
         mTarget = System.getCurrentTarget()
         if (mTarget == null) {
@@ -371,16 +366,6 @@ open class ActionFragment : Fragment() {
             // de su tarjeta debe reflejar lo encontrado de verdad.
             buildGrids()
         }
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.getItemId() == android.R.id.home) {
-            val activity: Activity? = getActivity()
-            if (activity != null)
-                activity.onBackPressed()
-            return true
-        }
-        return super.onOptionsItemSelected(item)
     }
 
     open fun onBackPressed() {
@@ -2257,6 +2242,7 @@ open class ActionFragment : Fragment() {
         @Suppress("UNUSED_EXPRESSION") mGridTick
         Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
             Column(modifier = Modifier.fillMaxSize()) {
+                ComposeBrandTopBar(onBack = { onBackPressed() })
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

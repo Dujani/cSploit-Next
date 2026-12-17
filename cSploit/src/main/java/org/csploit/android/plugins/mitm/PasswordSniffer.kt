@@ -20,9 +20,6 @@ package org.csploit.android.plugins.mitm
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -54,10 +51,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.ComposeBrandTopBar
+import org.csploit.android.ui.compose.ComposeMenuAction
 import org.csploit.android.R
 import org.csploit.android.core.ChildManager
 import org.csploit.android.core.System
-import org.csploit.android.gui.BrandHeader
 import org.csploit.android.gui.FileEdit
 import org.csploit.android.gui.dialogs.FatalDialog
 import org.csploit.android.tools.Ettercap.OnAccountListener
@@ -83,7 +81,6 @@ open class PasswordSniffer : AppCompatActivity() {
     private var mFileWriter: FileWriter? = null
     private var mBufferedWriter: BufferedWriter? = null
     private var mSpoofSession: SpoofSession? = null
-    private var mMenu: Menu? = null
 
     /**
      * Grupos protocolo -> cuentas, en orden de llegada. Al
@@ -158,11 +155,17 @@ open class PasswordSniffer : AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp)
-                    ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        ComposeBrandTopBar(
+                            onBack = { onBackPressed() },
+                            actions = { passwordMenuActions() }
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(16.dp)
+                        ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -240,47 +243,38 @@ open class PasswordSniffer : AppCompatActivity() {
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
         }
-        BrandHeader.installActionBar(this, getTitle())
+        supportActionBar?.hide()
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        val inflater: MenuInflater = getMenuInflater()
-        inflater.inflate(R.menu.password_sniffer, menu)
-
-        mMenu = menu
-
-        return super.onCreateOptionsMenu(menu)
+    /** Menú Compose: editar campos (etter.fields). */
+    private fun passwordMenuActions(): List<ComposeMenuAction> {
+        return listOf(
+            ComposeMenuAction(
+                title = getString(
+                    R.string.mitm_password_sniff_menu_fields
+                ),
+                onClick = { onFieldsMenuAction() }
+            )
+        )
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.getItemId()) {
-            R.id.action_fields -> {
-                if (!toggleEnabled)
-                    Toast.makeText(
-                        this,
-                        "The changes won't take effect until you stop the current traffic sniffing",
-                        Toast.LENGTH_SHORT
-                    ).show()
+    private fun onFieldsMenuAction() {
+        if (!toggleEnabled)
+            Toast.makeText(
+                this,
+                "The changes won't take effect until you stop the current traffic sniffing",
+                Toast.LENGTH_SHORT
+            ).show()
 
-                val _fields = Intent(this@PasswordSniffer, FileEdit::class.java)
-                _fields.putExtra(FileEdit.KEY_FILEPATH, "/tools/ettercap/share/etter.fields")
-                startActivityForResult(_fields, 0)
-
-                return true
-            }
-
-            android.R.id.home -> {
-                onBackPressed()
-
-                return true
-            }
-
-            else -> return super.onOptionsItemSelected(item)
-        }
+        val _fields = Intent(this@PasswordSniffer, FileEdit::class.java)
+        _fields.putExtra(FileEdit.KEY_FILEPATH, "/tools/ettercap/share/etter.fields")
+        @Suppress("DEPRECATION")
+        startActivityForResult(_fields, 0)
     }
 
     private fun setStoppedState() {

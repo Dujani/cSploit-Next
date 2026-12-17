@@ -43,18 +43,13 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
-import androidx.core.view.MenuItemCompat
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import android.text.ClipboardManager
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -76,6 +71,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -155,7 +151,6 @@ open class WifiScannerFragment : Fragment() {
     private var mAdapter: ScanAdapter? = null
     private var mConnected: Boolean = false
     private var mScanning by mutableStateOf(false)
-    private var mMenu: Menu? = null
     private var mCurrentAp: ScanResult? = null
     private var mKeyList: MutableList<String>? = null
     private var mCurrentKey: String? = null
@@ -340,7 +335,6 @@ open class WifiScannerFragment : Fragment() {
             requireActivity().setTheme(R.style.DarkTheme)
         else
             requireActivity().setTheme(R.style.AppTheme)
-        setHasOptionsMenu(true)
     }
 
     override fun onCreateView(
@@ -348,7 +342,6 @@ open class WifiScannerFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         super.onCreateView(inflater, container, savedInstanceState)
-        setHasOptionsMenu(true)
         // Compose puro: sin layout XML ni búsqueda de vistas.
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(
@@ -923,15 +916,10 @@ open class WifiScannerFragment : Fragment() {
     }
 
     private fun setScanningUi(scanning: Boolean) {
-        if (mMenu != null) {
-            val menuScan: MenuItem? = mMenu!!.findItem(R.id.scan)
-            if (menuScan != null)
-                MenuItemCompat.setActionView(
-                    menuScan,
-                    if (scanning && activity != null)
-                        ProgressBar(requireActivity()) else null
-                )
-        }
+        // El progreso vive en Compose: mScanning (estado) pinta
+        // el indicador junto a «Redes cercanas» y permite parar.
+        if (scanning)
+            mScanning = true
     }
 
     private fun cancelScanCallbacks() {
@@ -1862,31 +1850,6 @@ open class WifiScannerFragment : Fragment() {
         }
     }
 
-    override fun onCreateOptionsMenu(menu: Menu, mi: MenuInflater) {
-        mMenu = menu
-        mi.inflate(R.menu.wifi_scanner, menu)
-
-        if (mScanning) {
-            val menuScan: MenuItem? = mMenu!!.findItem(R.id.scan)
-            MenuItemCompat.setActionView(
-                menuScan, ProgressBar(requireActivity())
-            )
-        }
-        super.onCreateOptionsMenu(menu, mi)
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == R.id.scan) {
-            toggleWifiScan()
-            return true
-        }
-        if (item.itemId == android.R.id.home) {
-            onBackPressed()
-            return true
-        } else
-            return super.onOptionsItemSelected(item)
-    }
-
     open fun onBackPressed() {
         finishScanUi()
         mScanReceiver!!.unregister()
@@ -2236,21 +2199,42 @@ open class WifiScannerFragment : Fragment() {
                             fontSize = 12.sp,
                             maxLines = 1
                         )
-                        Image(
-                            painter = painterResource(
-                                R.drawable.ic_hex_refresh
-                            ),
-                            contentDescription = stringResource(
-                                R.string.ui_scan_networks
-                            ),
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clickable(role = Role.Button) {
-                                    startWifiScan(true)
-                                }
-                                .padding(8.dp),
-                            contentScale = ContentScale.Fit
-                        )
+                        // Escanear/parar con progreso real
+                        // (antes ítem de menú con ProgressBar).
+                        if (mScanning) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clickable(role = Role.Button) {
+                                        toggleWifiScan()
+                                    }
+                                    .padding(8.dp),
+                                contentAlignment =
+                                    Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    color = colors.primary,
+                                    strokeWidth = 2.5.dp
+                                )
+                            }
+                        } else {
+                            Image(
+                                painter = painterResource(
+                                    R.drawable.ic_hex_refresh
+                                ),
+                                contentDescription = stringResource(
+                                    R.string.menu_scan
+                                ),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clickable(role = Role.Button) {
+                                        startWifiScan(true)
+                                    }
+                                    .padding(8.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     if (mVisibleNetworks.isEmpty()) {

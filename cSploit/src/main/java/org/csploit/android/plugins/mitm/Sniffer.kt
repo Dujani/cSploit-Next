@@ -21,7 +21,6 @@ package org.csploit.android.plugins.mitm
 import android.content.Intent
 import android.os.Bundle
 import android.os.FileObserver
-import android.view.MenuItem
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -63,6 +62,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.ComposeBrandTopBar
 import org.apache.commons.compress.utils.IOUtils
 import org.csploit.android.ActionActivity
 import org.csploit.android.R
@@ -70,7 +70,6 @@ import org.csploit.android.core.Child
 import org.csploit.android.core.ChildManager
 import org.csploit.android.core.Logger
 import org.csploit.android.core.System
-import org.csploit.android.gui.BrandHeader
 import org.csploit.android.gui.dialogs.ConfirmDialog
 import org.csploit.android.gui.dialogs.ErrorDialog
 import org.csploit.android.net.Target
@@ -284,11 +283,14 @@ open class Sniffer : AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp)
-                    ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        ComposeBrandTopBar(onBack = { onBackPressed() })
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(16.dp)
+                        ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -447,11 +449,12 @@ open class Sniffer : AppCompatActivity() {
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
         }
-        BrandHeader.installActionBar(this, getTitle())
+        supportActionBar?.hide()
 
         ConfirmDialog(
             getString(R.string.file_output),
@@ -522,24 +525,6 @@ open class Sniffer : AppCompatActivity() {
         return mSortType
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.getItemId()) {
-            android.R.id.home -> {
-                onBackPressed()
-
-                return true
-            }
-
-            else -> return super.onOptionsItemSelected(item)
-        }
-    }
-
-    /**
-     * Fase 2: el pcap (tráfico completo del objetivo) se queda en el
-     * directorio privado sensible (600), no en el almacenamiento
-     * compartido. Sacarlo es exportación explícita del usuario
-     * (System.exportSensitiveFile / PrivateFiles.buildShareIntent).
-     */
     private fun movePcapFileFromCacheToStorage() {
         val inputFile = File(mPcapFileName)
         var `in`: InputStream? = null

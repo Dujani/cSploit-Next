@@ -23,9 +23,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.AsyncTask
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -67,11 +64,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.ComposeBrandTopBar
+import org.csploit.android.ui.compose.ComposeMenuAction
 import org.csploit.android.R
 import org.csploit.android.core.ChildManager
 import org.csploit.android.core.Logger
 import org.csploit.android.core.System
-import org.csploit.android.gui.BrandHeader
 import org.csploit.android.gui.dialogs.ConfirmDialog
 import org.csploit.android.gui.dialogs.ConfirmDialog.ConfirmDialogListener
 import org.csploit.android.gui.dialogs.ErrorDialog
@@ -363,11 +361,17 @@ open class Hijacker : AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp)
-                    ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        ComposeBrandTopBar(
+                            onBack = { onBackPressed() },
+                            actions = { hijackerMenuActions() }
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(16.dp)
+                        ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -417,11 +421,12 @@ open class Hijacker : AppCompatActivity() {
                                 SessionRow(session)
                             }
                         }
+                        }
                     }
                 }
             }
         }
-        BrandHeader.installActionBar(this, getTitle())
+        supportActionBar?.hide()
 
         mRequestListener = RequestListener()
     }
@@ -573,12 +578,6 @@ open class Hijacker : AppCompatActivity() {
         ).show()
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        val inflater: MenuInflater = getMenuInflater()
-        inflater.inflate(R.menu.hijacker, menu)
-        return super.onCreateOptionsMenu(menu)
-    }
-
     private fun setStartedState() {
         if (System.getProxy() != null) {
             System.getProxy()!!.setOnRequestListener(mRequestListener)
@@ -637,58 +636,56 @@ open class Hijacker : AppCompatActivity() {
         toggleChecked = false
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        val itemId = item.getItemId()
+    /** Menú Compose: cargar sesión desde fichero. */
+    private fun hijackerMenuActions(): List<ComposeMenuAction> {
+        return listOf(
+            ComposeMenuAction(
+                title = getString(
+                    R.string.hijacker_load_from_file
+                ),
+                iconRes = R.drawable.ic_hex_open,
+                onClick = { onLoadMenuAction() }
+            )
+        )
+    }
 
-        when (itemId) {
-            android.R.id.home -> {
-                onBackPressed()
+    private fun onLoadMenuAction() {
 
-                return true
-            }
+            val sessions: ArrayList<String>? = System
+                .getAvailableHijackerSessionFiles()
 
-            R.id.load -> {
-                val sessions: ArrayList<String>? = System
-                    .getAvailableHijackerSessionFiles()
+            if (sessions != null && sessions.size > 0) {
+                SpinnerDialog(
+                    getString(R.string.select_session),
+                    getString(R.string.select_session_file),
+                    sessions.toTypedArray(),
+                    this@Hijacker, object : SpinnerDialogListener {
+                        override fun onItemSelected(index: Int) {
+                            val filename = sessions.get(index)
 
-                if (sessions != null && sessions.size > 0) {
-                    SpinnerDialog(
-                        getString(R.string.select_session),
-                        getString(R.string.select_session_file),
-                        sessions.toTypedArray(),
-                        this@Hijacker, object : SpinnerDialogListener {
-                            override fun onItemSelected(index: Int) {
-                                val filename = sessions.get(index)
+                            try {
+                                val session: Session? = Session.load(filename)
 
-                                try {
-                                    val session: Session? = Session.load(filename)
-
-                                    if (session != null) {
-                                        mAdapter!!.addSession(session)
-                                        mAdapter!!.notifyDataSetChanged()
-                                    }
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                    ErrorDialog(
-                                        "Error", e.message,
-                                        this@Hijacker
-                                    ).show()
+                                if (session != null) {
+                                    mAdapter!!.addSession(session)
+                                    mAdapter!!.notifyDataSetChanged()
                                 }
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                                ErrorDialog(
+                                    "Error", e.message,
+                                    this@Hijacker
+                                ).show()
                             }
                         }
-                    ).show()
-                } else
-                    ErrorDialog(
-                        getString(R.string.error),
-                        getString(R.string.no_session_found), this@Hijacker
-                    )
-                        .show()
-
-                return true
-            }
-
-            else -> return super.onOptionsItemSelected(item)
-        }
+                    }
+                ).show()
+            } else
+                ErrorDialog(
+                    getString(R.string.error),
+                    getString(R.string.no_session_found), this@Hijacker
+                )
+                    .show()
     }
 
     @Deprecated("Deprecated in Java")

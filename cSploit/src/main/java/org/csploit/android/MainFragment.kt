@@ -26,7 +26,6 @@ import android.content.SharedPreferences
 import android.graphics.Typeface
 import android.net.ConnectivityManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
@@ -36,15 +35,12 @@ import androidx.fragment.app.Fragment
 import androidx.core.content.ContextCompat
 import androidx.appcompat.app.ActionBar
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.view.ActionMode
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
@@ -127,6 +123,7 @@ import org.csploit.android.ui.compose.CSploitOutlineButton
 import org.csploit.android.ui.compose.CSploitSearchBar
 import org.csploit.android.ui.compose.CSploitTheme
 import org.csploit.android.ui.compose.ChipKind
+import org.csploit.android.ui.compose.ComposeSelectionBar
 import org.csploit.android.ui.compose.DeviceIconKind
 import org.csploit.android.gui.dialogs.AboutDialog
 import org.csploit.android.gui.dialogs.ChoiceDialog
@@ -182,14 +179,13 @@ import java.util.TimerTask
 @SuppressLint("NewApi")
 open class MainFragment : Fragment() {
     private var EMPTY_LIST_MESSAGE = ""
-    private var isAnyNetInterfaceAvailable = false
+    private var isAnyNetInterfaceAvailable by mutableStateOf(false)
     private var mTargetAdapter: TargetAdapter? = null
     private var mRadarReceiver = NetworkRadarReceiver()
     private var mUpdateReceiver = UpdateReceiver()
     private var mWipeReceiver = WipeReceiver()
     private var mMsfReceiver = MsfRpcdServiceReceiver()
     private var mConnectivityReceiver = ConnectivityReceiver()
-    private var mMenu: Menu? = null
     private var mEmptyText by mutableStateOf("")
     private var mToast: Toast? = null
     // Pantalla 01 (principal) en Compose puro: el estado que antes
@@ -210,6 +206,8 @@ open class MainFragment : Fragment() {
         mutableStateOf<List<Target>>(emptyList())
     private var mListTick by mutableIntStateOf(0)
     private var mHeaderMenuExpanded by mutableStateOf(false)
+    // Refresco del menú Compose (visibilidad/habilitado reales).
+    private var mMenuTick by mutableIntStateOf(0)
     // Estado de escaneo en curso (botón central / «Escanear»).
     private var mScanTitle by mutableStateOf("")
     private var mScanSubtitle by mutableStateOf("")
@@ -234,14 +232,15 @@ open class MainFragment : Fragment() {
     private var mScanStartElapsed = 0L
     private var mScanPanelVisible by mutableStateOf(false)
     private var mLastBackPressTime: Long = 0
-    private var mActionMode: ActionMode? = null
+    // Selección múltiple Compose (antes ActionMode).
+    private var mSelectionMode by mutableStateOf(false)
     private var isRootMissing = false
     private var mIfaces: Array<String>? = null
     private var mIsCoreInstalled = false
     private var mIsDaemonBeating = false
     private var mIsConnectivityAvailable = false
     private var mIsUpdateDownloading = false
-    private var mHaveAnyWifiInterface = true // TODO: check is device have a wifi interface
+    private var mHaveAnyWifiInterface by mutableStateOf(true)
     private var mOfflineMode = false
 
     override fun onActivityResult(requestCode: Int, resultCode: Int,
@@ -286,7 +285,6 @@ open class MainFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         super.onCreate(savedInstanceState)
-        setHasOptionsMenu(true)
         // Compose puro: sin layout XML ni búsqueda de vistas; la pantalla
         // lee el estado del fragmento (datos reales de siempre).
         return ComposeView(requireContext()).apply {
@@ -326,8 +324,8 @@ open class MainFragment : Fragment() {
         // Cabecera en Compose como la imagen 01: ojo de escaneo
         // hexagonal transparente, c verde + Sploit y «Red local».
         // La ActionBar se oculta para no duplicarla; el menú vive
-        // en el botón de la derecha y el ActionMode de selección
-        // se superpone igual.
+        // en el botón de la derecha y la barra de selección
+        // Compose sustituye a la cabecera al seleccionar.
         if (activity is AppCompatActivity) {
             val actionBar: ActionBar? = (activity as AppCompatActivity)
                     .supportActionBar
@@ -353,7 +351,7 @@ open class MainFragment : Fragment() {
 
     /** Toque en una tarjeta: selección múltiple o abrir Herramientas. */
     private fun onTargetClick(position: Int) {
-        if (mActionMode != null) {
+        if (mSelectionMode) {
             mTargetAdapter!!.toggleSelection(position)
             return
         }
@@ -379,13 +377,13 @@ open class MainFragment : Fragment() {
         if (t == null)
             return true
         if (t.getType() == Target.Type.NETWORK) {
-            if (mActionMode == null)
+            if (!mSelectionMode)
                 targetAliasPrompt(t)
             return true
         }
-        if (mActionMode == null) {
+        if (!mSelectionMode) {
             mTargetAdapter!!.clearSelection()
-            mActionMode = (activity as AppCompatActivity).startSupportActionMode(mActionModeCallback)
+            mSelectionMode = true
         }
         mTargetAdapter!!.toggleSelection(position)
         return true
@@ -778,10 +776,8 @@ open class MainFragment : Fragment() {
     }
 
     private fun notifyMenuChanged() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.HONEYCOMB)
-            requireActivity().invalidateOptionsMenu()
-        else
-            configureMenu()
+        // El menú es Compose: basta refrescar su estado.
+        mMenuTick++
     }
 
     /**
@@ -853,7 +849,7 @@ open class MainFragment : Fragment() {
 
     /**
      * Menú real de la cabecera: mismos ítems, visibilidad y estado
-     * que el R.menu.main de siempre, en un DropdownMenu Compose.
+     * que el menú clásico de siempre, en un DropdownMenu Compose.
      * Con onlyItemId (botón +) actúa directo si el ítem es visible.
      */
     private fun showHeaderMenu(onlyItemId: Int) {
@@ -871,9 +867,6 @@ open class MainFragment : Fragment() {
     /** MenuItem real para los servicios que lo reconstruyen. */
     @SuppressLint("RestrictedApi")
     private fun menuItemFor(itemId: Int): MenuItem {
-        val existing = mMenu?.findItem(itemId)
-        if (existing != null)
-            return existing
         return MenuBuilder(requireActivity()).add(0, itemId, 0, "")
     }
 
@@ -887,42 +880,8 @@ open class MainFragment : Fragment() {
         return (item.title?.toString() ?: "") to item.isEnabled
     }
 
-    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
-        inflater.inflate(R.menu.main, menu)
-
-        mMenu = menu
-        configureMenu()
-        super.onCreateOptionsMenu(menu, inflater)
-        requireActivity().onCreateOptionsMenu(menu)
-    }
-
     private fun isConnectivityAvailable(): Boolean {
         return Network.isConnectivityAvailable(activity) || Network.isWifiConnected(activity)
-    }
-
-    fun configureMenu() {
-        if (mMenu == null)
-            return
-        mMenu!!.findItem(R.id.add)!!.isVisible = isAnyNetInterfaceAvailable
-        mMenu!!.findItem(R.id.scan)!!.isVisible = mHaveAnyWifiInterface
-        mMenu!!.findItem(R.id.wifi_ifaces)!!.isEnabled = canChangeInterface()
-        mMenu!!.findItem(R.id.new_session)!!.isEnabled = isAnyNetInterfaceAvailable
-        mMenu!!.findItem(R.id.save_session)!!.isEnabled = isAnyNetInterfaceAvailable
-        mMenu!!.findItem(R.id.restore_session)!!.isEnabled = isAnyNetInterfaceAvailable
-    }
-
-    override fun onPrepareOptionsMenu(menu: Menu) {
-        super.onPrepareOptionsMenu(menu)
-        var item: MenuItem = menu.findItem(R.id.ss_monitor)!!
-
-        Services.getNetworkRadar().buildMenuItem(item)
-
-        item = menu.findItem(R.id.ss_msfrpcd)!!
-
-        Services.getMsfRpcdService().buildMenuItem(item)
-
-        mMenu = menu
-        requireActivity().onPrepareOptionsMenu(menu)
     }
 
     private fun initSystem(): Boolean {
@@ -1122,157 +1081,124 @@ open class MainFragment : Fragment() {
         }).show()
     }
 
-    private var mActionModeCallback: ActionMode.Callback = object : ActionMode.Callback {
+    /** Cierra la selección múltiple limpiando la selección. */
+    private fun finishSelectionMode() {
+        if (!mSelectionMode)
+            return
+        mSelectionMode = false
+        mTargetAdapter?.clearSelection()
+    }
 
-        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
-            val inflater: MenuInflater = mode.menuInflater
-            inflater.inflate(R.menu.main_multi, menu)
-            return true
+    /**
+     * Acción multi real (antes ítem del ActionMode): alias si hay
+     * un visible, multi-ataque con plugins comunes si hay varios.
+     * Título, plugins y objetivos cuentan solo la selección
+     * VISIBLE; la oculta se conserva y nunca entra en la acción.
+     */
+    private fun onMultiAction() {
+        // Solo visibles: la misma selección que anuncia el
+        // título y sobre la que se calculan los plugins
+        // comunes y los objetivos enviados al servicio.
+        val selected: ArrayList<Target> =
+                mTargetAdapter!!.getSelected()
+        if (selected.isEmpty()) {
+            // Sin visibles (p. ej. todo lo seleccionado
+            // quedó oculto por el filtro): estado claro,
+            // sin selected[0] y sin cerrar el modo, para
+            // que se pueda limpiar el filtro/búsqueda.
+            Toast.makeText(requireActivity(),
+                    R.string.ui_no_visible_selected,
+                    Toast.LENGTH_LONG).show()
+            return
         }
-
-        override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
-            // Título, plugins comunes y objetivos del multi-ataque
-            // cuentan solo la selección VISIBLE (filtro/búsqueda
-            // activos). La selección oculta se conserva, se anuncia
-            // en el título y nunca entra en la acción.
-            val visible = mTargetAdapter!!.getSelectedCount()
-            val hidden = mTargetAdapter!!.getHiddenSelectedCount()
-            if (hidden > 0)
-                mode.title = getString(
-                        R.string.ui_selected_visible_hidden,
-                        visible, hidden)
-            else
-                mode.title = visible.toString() + " " + getString((if (visible > 1)
-                        R.string.targets_selected
-                        else R.string.target_selected))
-            val item: MenuItem? = menu.findItem(R.id.multi_action)
-            if (item != null) {
-                item.setIcon((if (visible > 1)
-                        R.drawable.ic_hex_phone
-                        else R.drawable.ic_hex_edit))
-                item.isEnabled = visible > 0
+        if (selected.size == 1) {
+            targetAliasPrompt(selected[0])
+            finishSelectionMode()
+            return
+        }
+        val commonPlugins: ArrayList<Plugin> =
+                System.getPluginsForTarget(selected[0])
+        for (i in 1 until selected.size) {
+            val targetPlugins: ArrayList<Plugin> = System
+                    .getPluginsForTarget(selected[i])
+            val removeThem: ArrayList<Plugin> =
+                    ArrayList<Plugin>()
+            for (plugin in commonPlugins) {
+                if (!targetPlugins.contains(plugin))
+                    removeThem.add(plugin)
             }
-            return false
+            for (plugin in removeThem)
+                commonPlugins.remove(plugin)
         }
-
-        override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
-            when (item.itemId) {
-                R.id.multi_action -> {
-                    // Solo visibles: la misma selección que anuncia el
-                    // título y sobre la que se calculan los plugins
-                    // comunes y los objetivos enviados al servicio.
-                    val selected: ArrayList<Target> =
-                            mTargetAdapter!!.getSelected()
-                    if (selected.isEmpty()) {
-                        // Sin visibles (p. ej. todo lo seleccionado
-                        // quedó oculto por el filtro): estado claro,
-                        // sin selected[0] y sin cerrar el modo, para
-                        // que se pueda limpiar el filtro/búsqueda.
-                        Toast.makeText(requireActivity(),
-                                R.string.ui_no_visible_selected,
-                                Toast.LENGTH_LONG).show()
-                        return true
-                    }
-                    if (selected.size == 1) {
-                        targetAliasPrompt(selected[0])
-                        mode.finish()
-                        return true
-                    }
-                    val commonPlugins: ArrayList<Plugin> =
-                            System.getPluginsForTarget(selected[0])
-                    for (i in 1 until selected.size) {
-                        val targetPlugins: ArrayList<Plugin> = System
-                                .getPluginsForTarget(selected[i])
-                        val removeThem: ArrayList<Plugin> =
-                                ArrayList<Plugin>()
-                        for (plugin in commonPlugins) {
-                            if (!targetPlugins.contains(plugin))
-                                removeThem.add(plugin)
+        // Solo acciones con trabajador real en
+        // MultiAttackService (escaneo de puertos,
+        // inspector y buscador de exploits): Trace y
+        // Login cracker estan «not implemented yet» en
+        // el servicio y el resto de plugins no tiene
+        // trabajador alli; ofrecerlos seria un boton
+        // que no hace nada.
+        val noWorker: ArrayList<Plugin> =
+                ArrayList<Plugin>()
+        for (plugin in commonPlugins) {
+            val name = plugin.getName()
+            if (name != R.string.port_scanner
+                    && name != R.string.inspector
+                    && name != R.string.exploit_finder)
+                noWorker.add(plugin)
+        }
+        for (plugin in noWorker)
+            commonPlugins.remove(plugin)
+        if (commonPlugins.isEmpty()) {
+            ErrorDialog(getString(R.string.error),
+                    getString(R.string.ui_no_common_actions),
+                    requireActivity()).show()
+            return
+        }
+        val actions = IntArray(commonPlugins.size)
+        for (i in actions.indices)
+            actions[i] = commonPlugins[i].getName()
+        // Índices globales de los visibles seleccionados,
+        // capturados ahora: finishSelectionMode() limpia la
+        // selección y el diálogo responde después.
+        val globalPositions: IntArray = mTargetAdapter!!
+                .getSelectedGlobalPositions()
+        MultipleChoiceDialog(R.string.choose_method,
+                actions, requireActivity(),
+                object : MultipleChoiceDialog
+                        .MultipleChoiceDialogListener {
+                    override fun onChoice(choices: IntArray) {
+                        if (activity == null)
+                            return
+                        if (choices.isEmpty()
+                                || globalPositions.isEmpty()) {
+                            Toast.makeText(requireActivity(),
+                                    R.string.ui_no_action_selected,
+                                    Toast.LENGTH_SHORT).show()
+                            return
                         }
-                        for (plugin in removeThem)
-                            commonPlugins.remove(plugin)
+                        val selectedActions =
+                                IntArray(choices.size)
+                        for (i in selectedActions.indices) {
+                            if (choices[i] < 0
+                                    || choices[i]
+                                    >= actions.size)
+                                return
+                            selectedActions[i] =
+                                    actions[choices[i]]
+                        }
+                        val intent = Intent(
+                                requireActivity(),
+                                MultiAttackService::class.java)
+                        intent.putExtra(
+                                MultiAttackService.MULTI_TARGETS,
+                                globalPositions)
+                        intent.putExtra(
+                                MultiAttackService.MULTI_ACTIONS,
+                                selectedActions)
+                        requireActivity().startService(intent)
                     }
-                    // Solo acciones con trabajador real en
-                    // MultiAttackService (escaneo de puertos,
-                    // inspector y buscador de exploits): Trace y
-                    // Login cracker estan «not implemented yet» en
-                    // el servicio y el resto de plugins no tiene
-                    // trabajador alli; ofrecerlos seria un boton
-                    // que no hace nada.
-                    val noWorker: ArrayList<Plugin> =
-                            ArrayList<Plugin>()
-                    for (plugin in commonPlugins) {
-                        val name = plugin.getName()
-                        if (name != R.string.port_scanner
-                                && name != R.string.inspector
-                                && name != R.string.exploit_finder)
-                            noWorker.add(plugin)
-                    }
-                    for (plugin in noWorker)
-                        commonPlugins.remove(plugin)
-                    if (commonPlugins.isEmpty()) {
-                        ErrorDialog(getString(R.string.error),
-                                getString(R.string.ui_no_common_actions),
-                                requireActivity()).show()
-                        return true
-                    }
-                    val actions = IntArray(commonPlugins.size)
-                    for (i in actions.indices)
-                        actions[i] = commonPlugins[i].getName()
-                    // Índices globales de los visibles seleccionados,
-                    // capturados ahora: mode.finish() limpia la
-                    // selección y el diálogo responde después.
-                    val globalPositions: IntArray = mTargetAdapter!!
-                            .getSelectedGlobalPositions()
-                    MultipleChoiceDialog(R.string.choose_method,
-                            actions, requireActivity(),
-                            object : MultipleChoiceDialog
-                                    .MultipleChoiceDialogListener {
-                                override fun onChoice(choices: IntArray) {
-                                    if (activity == null)
-                                        return
-                                    if (choices.isEmpty()
-                                            || globalPositions.isEmpty()) {
-                                        Toast.makeText(requireActivity(),
-                                                R.string.ui_no_action_selected,
-                                                Toast.LENGTH_SHORT).show()
-                                        return
-                                    }
-                                    val selectedActions =
-                                            IntArray(choices.size)
-                                    for (i in selectedActions.indices) {
-                                        if (choices[i] < 0
-                                                || choices[i]
-                                                >= actions.size)
-                                            return
-                                        selectedActions[i] =
-                                                actions[choices[i]]
-                                    }
-                                    val intent = Intent(
-                                            requireActivity(),
-                                            MultiAttackService::class.java)
-                                    intent.putExtra(
-                                            MultiAttackService.MULTI_TARGETS,
-                                            globalPositions)
-                                    intent.putExtra(
-                                            MultiAttackService.MULTI_ACTIONS,
-                                            selectedActions)
-                                    requireActivity().startService(intent)
-                                }
-                            }).show()
-                    mode.finish() // Action picked, so close the CAB
-                    return true
-                }
-                else ->
-                    return false
-            }
-        }
-
-        // called when the user exits the action mode
-        override fun onDestroyActionMode(mode: ActionMode) {
-            mActionMode = null
-            mTargetAdapter!!.clearSelection()
-        }
+                }).show()
+        finishSelectionMode() // Acción elegida: cerrar la selección
     }
 
     fun startUpdateChecker() {
@@ -1762,11 +1688,7 @@ open class MainFragment : Fragment() {
         })
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return handleMenuItem(item.itemId)
-    }
-
-    /** Acción real de cada ítem del menú, venga de donde venga. */
+    /** Acción real de cada ítem del menú Compose de cabecera. */
     private fun handleMenuItem(itemId: Int): Boolean {
         when (itemId) {
 
@@ -2013,9 +1935,8 @@ open class MainFragment : Fragment() {
             mListTick++
             refreshHeader(all)
             // Si el filtro/búsqueda oculta parte de la selección, el
-            // título del modo de selección debe reflejarlo al momento.
-            if (mActionMode != null)
-                mActionMode!!.invalidate()
+            // título de la barra debe reflejarlo al momento: el
+            // mListTick++ de arriba ya la redibuja.
         }
 
         fun getCount(): Int {
@@ -2037,8 +1958,6 @@ open class MainFragment : Fragment() {
                     t.setSelected(false)
             }
             mListTick++
-            if (mActionMode != null)
-                mActionMode!!.finish()
         }
 
         fun toggleSelection(position: Int) {
@@ -2049,13 +1968,11 @@ open class MainFragment : Fragment() {
                 t.setSelected(!t.isSelected())
             }
             mListTick++
-            if (mActionMode != null) {
+            if (mSelectionMode &&
+                    getSelectedCount() + getHiddenSelectedCount() == 0) {
                 // Solo se cierra sin ninguna selección (visible u
                 // oculta); con solo ocultos queda el estado claro.
-                if (getSelectedCount() + getHiddenSelectedCount() > 0)
-                    mActionMode!!.invalidate()
-                else
-                    mActionMode!!.finish()
+                mSelectionMode = false
             }
         }
 
@@ -2823,7 +2740,10 @@ open class MainFragment : Fragment() {
                         .weight(1f)
                         .padding(start = 16.dp, top = 10.dp, end = 16.dp)
                 ) {
-                    DevicesHeader()
+                    if (mSelectionMode)
+                        SelectionBar()
+                    else
+                        DevicesHeader()
                     Spacer(Modifier.height(14.dp))
                     CSploitSearchBar(
                         value = mSearchText,
@@ -2938,6 +2858,37 @@ open class MainFragment : Fragment() {
         }
     }
 
+    /**
+     * Barra de selección Compose (antes ActionMode): título con
+     * visibles/ocultos reales, acción multi y cerrar.
+     */
+    @Composable
+    private fun SelectionBar() {
+        @Suppress("UNUSED_EXPRESSION") mListTick
+        val visible = mTargetAdapter?.getSelectedCount() ?: 0
+        val hidden = mTargetAdapter?.getHiddenSelectedCount() ?: 0
+        val title = if (hidden > 0)
+            stringResource(
+                R.string.ui_selected_visible_hidden,
+                visible, hidden
+            )
+        else
+            visible.toString() + " " + stringResource(
+                if (visible > 1) R.string.targets_selected
+                else R.string.target_selected
+            )
+        ComposeSelectionBar(
+            title = title,
+            actionTitle = stringResource(R.string.menu_multiaction),
+            actionIconRes = if (visible > 1)
+                R.drawable.ic_hex_phone
+            else R.drawable.ic_hex_edit,
+            actionEnabled = visible > 0,
+            onAction = { onMultiAction() },
+            onClose = { finishSelectionMode() }
+        )
+    }
+
     @Composable
     private fun DevicesHeader() {
         val colors = MaterialTheme.colorScheme
@@ -2988,6 +2939,7 @@ open class MainFragment : Fragment() {
     /** Menú de cabecera Compose con los ítems reales de siempre. */
     @Composable
     private fun HeaderMenu() {
+        @Suppress("UNUSED_EXPRESSION") mMenuTick
         val colors = MaterialTheme.colorScheme
         DropdownMenu(
             expanded = mHeaderMenuExpanded,
@@ -3048,15 +3000,18 @@ open class MainFragment : Fragment() {
             )
             item(
                 R.id.new_session,
-                stringResource(R.string.menu_new_session)
+                stringResource(R.string.menu_new_session),
+                enabled = isAnyNetInterfaceAvailable
             )
             item(
                 R.id.save_session,
-                stringResource(R.string.menu_save_session)
+                stringResource(R.string.menu_save_session),
+                enabled = isAnyNetInterfaceAvailable
             )
             item(
                 R.id.restore_session,
-                stringResource(R.string.menu_restore_session)
+                stringResource(R.string.menu_restore_session),
+                enabled = isAnyNetInterfaceAvailable
             )
             item(
                 R.id.settings,

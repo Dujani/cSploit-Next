@@ -23,8 +23,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -81,6 +79,7 @@ import org.csploit.android.net.ServiceProbe
 import org.csploit.android.net.Target
 import org.csploit.android.net.TcpConnectScanner
 import org.csploit.android.tools.NMap
+import org.csploit.android.ui.compose.ComposeMenuAction
 import java.net.UnknownHostException
 import java.util.ArrayList
 import java.util.Collections
@@ -119,6 +118,9 @@ open class PortScanner : Plugin(
 ) {
 
     override fun hasComposeContent(): Boolean = true
+
+    // Su cabecera Compose ya trae volver: no duplicarlo.
+    override fun hasOwnComposeBack(): Boolean = true
 
     private val mTextDoc = ComposeTextState(
         "Parámetros personalizados de nmap (solo con " +
@@ -195,10 +197,9 @@ open class PortScanner : Plugin(
 
     private var mScanReceiver: Receiver? = null
     private var mCustomPorts: String? = null
-    private var mMenu: Menu? = null
     private var mPreferences: SharedPreferences? = null
     private val urlFormats: MutableMap<Int, String> = HashMap()
-    private var mShowCustomParameters: Boolean = false
+    private var mShowCustomParameters: Boolean by mutableStateOf(false)
     private var mPresetPortsApplied: Boolean = false
     @Volatile
     private var mConnectScanner: TcpConnectScanner? = null
@@ -1513,11 +1514,6 @@ open class PortScanner : Plugin(
         mShowCustomParameters = false
         mTextDoc.visibility = View.GONE
         mTextParameters.visibility = View.GONE
-        if (mMenu != null &&
-            mMenu!!.findItem(R.id.scanner_custom_parameters) != null
-        )
-            mMenu!!.findItem(R.id.scanner_custom_parameters)
-                .setChecked(false)
         return true
     }
 
@@ -1550,89 +1546,72 @@ open class PortScanner : Plugin(
         }
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // Menu por codigo (sin XML), mismos ids/titulos.
-        menu.add(
-            Menu.NONE, R.id.scanner_custom_parameters,
-            Menu.NONE, R.string.scanner_custom_parameters
-        ).setCheckable(true)
-        menu.add(
-            Menu.NONE, R.id.select_ports, Menu.NONE,
-            R.string.scanner_select_ports
-        )
-        mMenu = menu
-        mMenu!!.findItem(R.id.scanner_custom_parameters)
-            .setChecked(
-                mPreferences!!.getBoolean(
-                    CUSTOM_PARAMETERS,
-                    false
-                )
+    /** Menú Compose: parámetros personalizados (marcado real) y puertos. */
+    @Composable
+    override fun composeMenuActions(): List<ComposeMenuAction> {
+        return listOf(
+            ComposeMenuAction(
+                title = getString(
+                    R.string.scanner_custom_parameters
+                ),
+                checked = mShowCustomParameters,
+                onClick = { onCustomParametersMenuAction() }
+            ),
+            ComposeMenuAction(
+                title = getString(R.string.scanner_select_ports),
+                onClick = { onSelectPortsMenuAction() }
             )
-        return super.onCreateOptionsMenu(menu)
+        )
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.getItemId()) {
-            R.id.scanner_custom_parameters -> {
-                if (item.isChecked())
-                    hideParametersField()
-                else
-                    displayParametersField()
-                item.setChecked(!item.isChecked())
-                if (!mRunning)
-                    showIdleStatus()
-                return true
-            }
+    private fun onCustomParametersMenuAction() {
+        if (mShowCustomParameters)
+            hideParametersField()
+        else
+            displayParametersField()
+        if (!mRunning)
+            showIdleStatus()
+    }
 
-            R.id.select_ports -> {
-                InputDialog(
-                    getString(R.string.select_ports),
-                    "Puertos separados por comas o rangos, p. ej. " +
-                        "80,443,8000-8010. Vacío = puertos comunes.",
-                    this, object : InputDialog.InputDialogListener {
-                        override fun onInputEntered(input: String) {
-                            val trimmed = input.trim()
-                            if (trimmed.isEmpty()) {
-                                mCustomPorts = null
-                                showIdleStatus()
-                                return
-                            }
-                            try {
-                                val ports =
-                                    TcpConnectScanner.parsePorts(trimmed)
-                                val normalized = StringBuilder()
-                                for (port in ports) {
-                                    if (normalized.length > 0)
-                                        normalized.append(',')
-                                    normalized.append(port)
-                                }
-                                mCustomPorts = normalized.toString()
-                                hideParametersField()
-                                if (mMenu != null)
-                                    mMenu!!.findItem(
-                                            R.id.scanner_custom_parameters
-                                        )
-                                            .setChecked(false)
-                                showIdleStatus()
-                            } catch (e: IllegalArgumentException) {
-                                val msg = "Lista de puertos no válida: " +
-                                    e.message
-                                AppLog.error(
-                                    "Escaneo de puertos: " + msg
-                                )
-                                ErrorDialog(
-                                    getString(R.string.error), msg,
-                                    this@PortScanner
-                                ).show()
-                            }
-                        }
+    private fun onSelectPortsMenuAction() {
+        InputDialog(
+            getString(R.string.select_ports),
+            "Puertos separados por comas o rangos, p. ej. " +
+                "80,443,8000-8010. Vacío = puertos comunes.",
+            this, object : InputDialog.InputDialogListener {
+                override fun onInputEntered(input: String) {
+                    val trimmed = input.trim()
+                    if (trimmed.isEmpty()) {
+                        mCustomPorts = null
+                        showIdleStatus()
+                        return
                     }
-                ).show()
-                return true
+                    try {
+                        val ports =
+                            TcpConnectScanner.parsePorts(trimmed)
+                        val normalized = StringBuilder()
+                        for (port in ports) {
+                            if (normalized.length > 0)
+                                normalized.append(',')
+                            normalized.append(port)
+                        }
+                        mCustomPorts = normalized.toString()
+                        hideParametersField()
+                        showIdleStatus()
+                    } catch (e: IllegalArgumentException) {
+                        val msg = "Lista de puertos no válida: " +
+                            e.message
+                        AppLog.error(
+                            "Escaneo de puertos: " + msg
+                        )
+                        ErrorDialog(
+                            getString(R.string.error), msg,
+                            this@PortScanner
+                        ).show()
+                    }
+                }
             }
-
-            else -> return super.onOptionsItemSelected(item)
-        }
+        ).show()
     }
 
     override fun onDestroy() {
@@ -1671,10 +1650,7 @@ open class PortScanner : Plugin(
         PluginHeader(
             title = "Escaneo de puertos",
             subtitle = mHeaderSubtitle.displayText(),
-            onBack = { onBackPressed() },
-            rightText = "⋮",
-            rightDescription = "Opciones de escaneo",
-            onRight = { openOptionsMenu() }
+            onBack = { onBackPressed() }
         )
         Spacer(Modifier.height(10.dp))
         PluginCard {
