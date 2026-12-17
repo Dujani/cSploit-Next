@@ -4,33 +4,31 @@
     android:viewportWidth="512" android:viewportHeight="512">
     <group android:scaleX="0.78" android:scaleY="0.78"
         android:translateX="56" android:translateY="56">
-    <!-- Hexágono: tramo blanco (superior + superior izquierdo) -->
     <path
-        android:pathData="M372,58 L140,58 L34,240"
-        android:strokeWidth="34"
-        android:strokeColor="#EFFFF7"
+        android:pathData="M428,152 L256,54 L84,152 L84,360 L256,458 L428,360"
+        android:strokeWidth="54"
+        android:strokeColor="#FFFFFF"
         android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
         android:fillColor="@android:color/transparent" />
-    <!-- Hexágono: resto verde -->
     <path
-        android:pathData="M372,58 L478,256 L372,454 L140,454 L34,272"
-        android:strokeWidth="34"
+        android:pathData="M372,120 L454,166"
+        android:strokeWidth="54"
         android:strokeColor="#FFFFFF"
         android:strokeLineCap="butt"
         android:fillColor="@android:color/transparent" />
-    <!-- C: tramo superior blanco -->
     <path
-        android:pathData="M270,155 A102,102 0 0,1 336,193"
-        android:strokeWidth="80"
-        android:strokeColor="#EFFFF7"
-        android:strokeLineCap="butt"
-        android:fillColor="@android:color/transparent" />
-    <!-- C: resto verde -->
-    <path
-        android:pathData="M270,155 A102,102 0 1,0 324,332"
-        android:strokeWidth="80"
+        android:pathData="M372,392 L454,346"
+        android:strokeWidth="54"
         android:strokeColor="#FFFFFF"
         android:strokeLineCap="butt"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M352,172 L272,128 L168,188 L168,324 L272,384 L352,340"
+        android:strokeWidth="52"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
         android:fillColor="@android:color/transparent" />
     </group>
 </vector>

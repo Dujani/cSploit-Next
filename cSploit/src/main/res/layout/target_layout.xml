@@ -51,7 +51,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="c"
-                        android:textColor="@color/md_primary_dark"
+                        android:textColor="#35FF0A"
                         android:textSize="20sp"
                         android:textStyle="bold" />
 
