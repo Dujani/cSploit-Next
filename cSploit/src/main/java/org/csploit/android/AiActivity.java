@@ -534,8 +534,9 @@ public class AiActivity extends AppCompatActivity {
         inputView.setText("");
         appendTranscript("Tu", text);
         history.add(new AiClient.Message("user", text));
-        runBackground("Pensando con " + provider.label + "...",
-                () -> chatLoop(provider));
+        final AiProvider chosenProvider = provider;
+        runBackground("Pensando con " + chosenProvider.label + "...",
+                () -> chatLoop(chosenProvider));
     }
 
     private void chatLoop(AiProvider provider) throws Exception {
