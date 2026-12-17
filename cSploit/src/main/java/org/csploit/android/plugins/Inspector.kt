@@ -239,7 +239,7 @@ open class Inspector : Plugin(
                 mToggleIcon.setColorFilter(0xFF031507.toInt())
                 mToggleLabel.setText("REINICIAR FINGERPRINT")
                 if (finalStatus != null)
-        mStatus.setText(finalStatus)
+                    mStatus.setText(finalStatus)
                 refreshFingerprint()
             }
         })
@@ -612,7 +612,7 @@ open class Inspector : Plugin(
                                     Network.Protocol.TCP
                                 )
                                 if (mLog != null)
-                mLog!!.log(
+                                    mLog!!.log(
                                         "Puerto abierto: " +
                                             port + "/tcp · " +
                                             "Abierto · " +
@@ -636,12 +636,12 @@ open class Inspector : Plugin(
                                         val pct = if (total == 0)
                                             0 else done * 100 /
                                             total
-                mActivity.progress = pct
-                mPercent.setText(
+                                            mActivity.progress = pct
+                                            mPercent.setText(
                                                 pct.toString() + "%"
                                             )
                                         if (mRunning)
-                mStatus.setText(
+                                            mStatus.setText(
                                                 "Analizando " +
                                                     host + ": " +
                                                     done + "/" +

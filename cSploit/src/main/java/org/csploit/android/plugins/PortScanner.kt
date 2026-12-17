@@ -401,7 +401,7 @@ open class PortScanner : Plugin(
                                 CONNECT_TIMEOUT_MS / 1000.0
                         ).toLong() + 1
                     )
-        mTime.setText("~" + estimateSec + " s")
+                    mTime.setText("~" + estimateSec + " s")
                 }
                 refreshSummary()
                 refreshLastResult()
@@ -418,12 +418,12 @@ open class PortScanner : Plugin(
                 devices.add(row.address)
                 ports.add(row.port)
             }
-                            mDiscoverServicesCount.setText("☰ " + all.size)
-                            mDiscoverDevicesCount.setText(
+            mDiscoverServicesCount.setText("☰ " + all.size)
+            mDiscoverDevicesCount.setText(
                     "▦ " + devices.size
                 )
-                            mDiscoverPortsCount.setText("◎ " + ports.size)
-                            mSummary.setText(all.size.toString() + " servicios activos")
+                mDiscoverPortsCount.setText("◎ " + ports.size)
+                mSummary.setText(all.size.toString() + " servicios activos")
             run {
                 val categories =
                     arrayOf("HTTP", "SSH", "FTP", "SMB", "DNS")
@@ -526,7 +526,7 @@ open class PortScanner : Plugin(
                 refreshHeader()
                 renderRows()
                 if (finalStatus != null)
-        mStatus.setText(finalStatus)
+                    mStatus.setText(finalStatus)
                 refreshEmptyText()
             }
         })
@@ -675,10 +675,10 @@ open class PortScanner : Plugin(
                                 runOnUiThread(object : Runnable {
                                     override fun run() {
                                         if (total > 0)
-                        mScanProgress.progress =
+                                            mScanProgress.progress =
                                                 done * 100 / total
                                         if (total > 0)
-                        mPercent.setText(
+                                            mPercent.setText(
                                                 "Puertos: " + done +
                                                     " / " + total
                                             )
@@ -687,9 +687,9 @@ open class PortScanner : Plugin(
                                                 0L,
                                                 (java.lang.System
                                                     .currentTimeMillis() -
-                        mScanStartedAt) / 1000
+                                                    mScanStartedAt) / 1000
                                             )
-                        mTime.setText(
+                                            mTime.setText(
                                                 elapsed.toString() + " s"
                                             )
                                         }
@@ -698,9 +698,9 @@ open class PortScanner : Plugin(
                                         if (milestone > mLastMilestone &&
                                             milestone < 100
                                         ) {
-                        mLastMilestone = milestone
+                                        mLastMilestone = milestone
                                             if (mLog != null)
-                        mLog!!.log(
+                                                mLog!!.log(
                                                     "Progreso " + milestone +
                                                         "%: " + done + "/" +
                                                         total +
@@ -710,7 +710,7 @@ open class PortScanner : Plugin(
                                                 )
                                         }
                                         if (mRunning && total > 0)
-                        mStatus.setText(
+                                            mStatus.setText(
                                                 "Escaneando… " +
                                                     (done * 100 / total) + "%"
                                             )
@@ -1501,7 +1501,7 @@ open class PortScanner : Plugin(
                     normalized.append(',')
                 normalized.append(port)
             }
-            mCustomPorts = normalized.toString()
+                                mCustomPorts = normalized.toString()
         } catch (e: IllegalArgumentException) {
             AppLog.error(
                 "Preset de puertos inválido: " + e.message
@@ -1593,7 +1593,7 @@ open class PortScanner : Plugin(
                         override fun onInputEntered(input: String) {
                             val trimmed = input.trim()
                             if (trimmed.isEmpty()) {
-                        mCustomPorts = null
+                                mCustomPorts = null
                                 showIdleStatus()
                                 return
                             }
@@ -1606,10 +1606,10 @@ open class PortScanner : Plugin(
                                         normalized.append(',')
                                     normalized.append(port)
                                 }
-                        mCustomPorts = normalized.toString()
+                                mCustomPorts = normalized.toString()
                                 hideParametersField()
                                 if (mMenu != null)
-                        mMenu!!.findItem(
+                                mMenu!!.findItem(
                                         R.id.scanner_custom_parameters
                                     )
                                         .setChecked(false)

@@ -714,8 +714,8 @@ open class MITM : Plugin(
                                     }
 
                                     activity.value = true
-                                                mRunningActionName = action.name
-                                                refreshSessionHeader()
+                                    mRunningActionName = action.name
+                                    refreshSessionHeader()
 
                                     Toast.makeText(
                                         this@MITM,
