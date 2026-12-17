@@ -63,7 +63,7 @@ public class ShellSession extends Session {
     client.call("session.shell_write", mJobId,cmd.command+"\necho\necho \"$?"+token+"\"\n");
 
     // read until token is found
-    timeout = java.lang.java.lang.System.currentTimeMillis() + TIMEOUT;
+    timeout = java.lang.System.currentTimeMillis() + TIMEOUT;
     do
     {
       String data = (((Map<String, String>)client.call("session.shell_read",mJobId )).get("data") + "");
@@ -90,7 +90,7 @@ public class ShellSession extends Session {
       buffer.append(data);
 
       Thread.sleep(100);
-    }while (java.lang.java.lang.System.currentTimeMillis() < timeout);
+    }while (java.lang.System.currentTimeMillis() < timeout);
 
     // no token found, TIMEOUT!
     if(cmd.receiver!=null)

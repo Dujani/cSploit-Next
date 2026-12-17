@@ -59,7 +59,7 @@ public final class ActivityLog {
         if (prefs == null || type == null)
             return;
         List<Event> events = read(prefs);
-        events.add(new Event(java.lang.java.lang.System.currentTimeMillis(), type,
+        events.add(new Event(java.lang.System.currentTimeMillis(), type,
                 sanitize(targetKey), value));
         write(prefs, events);
     }
@@ -159,7 +159,7 @@ public final class ActivityLog {
     }
 
     private static void write(SharedPreferences prefs, List<Event> events) {
-        long cutoff = java.lang.java.lang.System.currentTimeMillis() - MAX_AGE_MS;
+        long cutoff = java.lang.System.currentTimeMillis() - MAX_AGE_MS;
         List<Event> kept = new ArrayList<Event>();
         for (Event event : events) {
             if (event.timestamp >= cutoff)

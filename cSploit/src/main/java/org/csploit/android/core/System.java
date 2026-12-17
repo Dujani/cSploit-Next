@@ -158,7 +158,7 @@ public class System {
     try {
       Logger.debug("initializing System...");
       mStoragePath = getSettings().getString("PREF_SAVE_PATH", Environment.getExternalStorageDirectory().toString());
-      mSessionName = "csploit-session-" + java.lang.java.lang.System.currentTimeMillis();
+      mSessionName = "csploit-session-" + java.lang.System.currentTimeMillis();
       mKnownIssues = new KnownIssues();
       mPlugins = new ArrayList<>();
       mOpenPorts = new SparseIntArray(3);

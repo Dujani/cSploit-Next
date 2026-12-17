@@ -168,7 +168,7 @@ public final class DeviceState {
     if (key != null && prefs != null)
       prefs.edit()
               .putLong(PORTSCAN_DONE_PREFIX + key,
-                      java.lang.java.lang.System.currentTimeMillis())
+                      java.lang.System.currentTimeMillis())
               .apply();
     ActivityLog.record(ActivityLog.Type.SCAN, key,
             target.getOpenPorts().size());

@@ -625,8 +625,8 @@ public final class PrivilegeProvider {
             // Comando fijo, sin datos del usuario ni de la red.
             process = Runtime.getRuntime().exec(new String[]{
                     "su", "-c", "cmd wifi start-scan >/dev/null 2>&1"});
-            long deadline = java.lang.java.lang.System.currentTimeMillis() + 10000L;
-            while (java.lang.java.lang.System.currentTimeMillis() < deadline) {
+            long deadline = java.lang.System.currentTimeMillis() + 10000L;
+            while (java.lang.System.currentTimeMillis() < deadline) {
                 try {
                     return process.exitValue() == 0;
                 } catch (IllegalThreadStateException e) {

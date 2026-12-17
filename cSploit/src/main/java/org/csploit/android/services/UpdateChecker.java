@@ -644,7 +644,7 @@ public class UpdateChecker extends Thread
 
     // Periódica razonable: al abrir y como mucho cada 6 h,
     // salvo forzado (tras actualizar) o core sin instalar.
-    long now = java.lang.java.lang.System.currentTimeMillis();
+    long now = java.lang.System.currentTimeMillis();
     long lastCheck = prefs.getLong(PREF_LAST_CHECK, 0);
     if (!mForce && System.isCoreInstalled()
             && now - lastCheck < CHECK_INTERVAL_MS) {

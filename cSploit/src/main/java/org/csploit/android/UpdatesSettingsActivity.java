@@ -186,7 +186,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         // sin versión disponible y sin nada que descargar.
         long lastCheck = System.getSettings().getLong(
                 "PREF_UPDATES_LAST_CHECK", 0);
-        if (!mHasResult || java.lang.java.lang.System.currentTimeMillis()
+        if (!mHasResult || java.lang.System.currentTimeMillis()
                 - lastCheck > 2L * 60L * 1000L)
             startCheck();
     }

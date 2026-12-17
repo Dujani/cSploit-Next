@@ -611,9 +611,9 @@ public class ActionFragment extends Fragment {
             public void run() {
                 long measured = -1;
                 try {
-                    long start = java.lang.java.lang.System.currentTimeMillis();
+                    long start = java.lang.System.currentTimeMillis();
                     if (address.isReachable(2000))
-                        measured = java.lang.java.lang.System.currentTimeMillis() - start;
+                        measured = java.lang.System.currentTimeMillis() - start;
                 } catch (Exception e) {
                     measured = -1;
                 }
@@ -786,7 +786,7 @@ public class ActionFragment extends Fragment {
     /** «hace X» con el tiempo real desde el ultimo escaneo. */
     private String relativeTime(long timestamp) {
         long diffMs = Math.max(0L,
-                java.lang.java.lang.System.currentTimeMillis() - timestamp);
+                java.lang.System.currentTimeMillis() - timestamp);
         long minutes = diffMs / 60000L;
         if (minutes < 1)
             return getString(R.string.ui_time_just_now);

@@ -582,7 +582,7 @@ public class LoginCracker extends Plugin {
     public void onStart(String command) {
       reset();
 
-      mStarted = java.lang.java.lang.System.currentTimeMillis();
+      mStarted = java.lang.System.currentTimeMillis();
 
       super.onStart(command);
     }
@@ -591,7 +591,7 @@ public class LoginCracker extends Plugin {
     public void onAttemptStatus(final long progress, final long total) {
       String status = "";
 
-      mNow = java.lang.java.lang.System.currentTimeMillis();
+      mNow = java.lang.System.currentTimeMillis();
 
       if (mLastAttempt == 0)
         mLastAttempt = mNow;
