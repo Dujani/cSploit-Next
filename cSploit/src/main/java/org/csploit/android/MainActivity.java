@@ -98,9 +98,13 @@ public class MainActivity extends AppCompatActivity {
             wanted.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
         }
         if (!wanted.isEmpty()) {
-            ActivityCompat.requestPermissions(this,
-                    wanted.toArray(new String[0]),
-                    MY_PERMISSIONS_WANTED);
+            try {
+                ActivityCompat.requestPermissions(this,
+                        wanted.toArray(new String[0]),
+                        MY_PERMISSIONS_WANTED);
+            } catch (Throwable ignored) {
+                // Sin permiso de notificaciones la app funciona igual.
+            }
         }
     }
 

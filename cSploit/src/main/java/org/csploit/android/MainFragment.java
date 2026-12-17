@@ -215,12 +215,21 @@ public class MainFragment extends Fragment {
     }
 
     private void onInitializationError(final String message) {
+        if (getActivity() == null) return;
         getActivity().runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                new FatalDialog(getString(R.string.initialization_error),
-                        message, message.contains(">"),
-                        getActivity()).show();
+                try {
+                    if (getActivity() == null || getActivity().isFinishing()
+                            || getActivity().isDestroyed() || !isAdded())
+                        return;
+                    new FatalDialog(getString(R.string.initialization_error),
+                            message, message != null && message.contains(">"),
+                            getActivity()).show();
+                } catch (Throwable ignored) {
+                    // Diálogo imposible (p. ej. permiso en pantalla):
+                    // la app sigue abierta, el estado queda en la UI.
+                }
             }
         });
     }
@@ -340,9 +349,11 @@ public class MainFragment extends Fragment {
         mMsfReceiver.register(getActivity());
         mConnectivityReceiver.register(getActivity());
 
-        init();
+        try { init(); } catch (Throwable t) {
+            System.errorLogging(t instanceof Exception ? (Exception) t : new Exception(t));
+        }
         startAllServices();
-        mTargetAdapter.applyFilter();
+        try { mTargetAdapter.applyFilter(); } catch (Throwable ignored) {}
     }
 
     @Override
@@ -877,9 +888,10 @@ public class MainFragment extends Fragment {
     }
 
     private void startAllServices() {
-        startNetworkRadar();
-        startUpdateChecker();
-        startRPCServer();
+        // Ningún servicio de arranque puede tumbar la app al abrir.
+        try { startNetworkRadar(); } catch (Throwable t) { System.errorLogging(t instanceof Exception ? (Exception) t : new Exception(t)); }
+        try { startUpdateChecker(); } catch (Throwable t) { System.errorLogging(t instanceof Exception ? (Exception) t : new Exception(t)); }
+        try { startRPCServer(); } catch (Throwable t) { System.errorLogging(t instanceof Exception ? (Exception) t : new Exception(t)); }
     }
 
     private void notifyMenuChanged() {
@@ -2764,7 +2776,16 @@ public class MainFragment extends Fragment {
         @SuppressWarnings("ConstantConditions")
         @Override
         public void onReceive(Context context, Intent intent) {
+            try { onReceiveChecked(context, intent); }
+            catch (Throwable t) {
+                mIsUpdateDownloading = false;
+                System.errorLogging(t instanceof Exception ? (Exception) t : new Exception(t));
+            }
+        }
+
+        private void onReceiveChecked(Context context, Intent intent) {
             String action = intent.getAction();
+            if (action == null) return;
             Update update = null;
 
             if (intent.hasExtra(UpdateService.UPDATE)) {

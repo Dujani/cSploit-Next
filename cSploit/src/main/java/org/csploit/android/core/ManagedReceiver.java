@@ -33,7 +33,7 @@ public abstract class ManagedReceiver extends BroadcastReceiver{
 
   public void unregister(){
     if(mRegistered && mContext != null){
-      mContext.unregisterReceiver(this);
+      try { mContext.unregisterReceiver(this); } catch (Throwable ignored) {}
       mRegistered = false;
       mContext = null;
     }
@@ -43,7 +43,8 @@ public abstract class ManagedReceiver extends BroadcastReceiver{
     if(mRegistered)
       unregister();
 
-    InternalBroadcasts.register(context, this, getFilter());
+    try { InternalBroadcasts.register(context, this, getFilter()); }
+    catch (Throwable ignored) { return; }
     mRegistered = true;
     mContext = context;
   }

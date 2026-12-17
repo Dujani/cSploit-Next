@@ -73,32 +73,31 @@ public class CSploitApplication extends Application {
       // Sin idioma guardado usable: se sigue con el del sistema.
     }
 
-    Services.init(this);
+    try { Services.init(this); } catch (Throwable ignored) {}
 
     // Proveedor de privilegios (Root/Shizuku): listeners del binder
     // de Shizuku listos antes de cualquier pantalla.
-    PrivilegeProvider.init(this);
+    try { PrivilegeProvider.init(this); } catch (Throwable ignored) {}
 
     // initialize the system
     try {
       System.init(this);
-    } catch (Exception e) {
-      // ignore exception when the user has wifi off
-      if (!(e instanceof NoRouteToHostException))
-        System.errorLogging(e);
+    } catch (Throwable e) {
+      if (!(e instanceof NoRouteToHostException) && e instanceof Exception)
+        System.errorLogging((Exception) e);
     }
 
 
     // load system modules even if the initialization failed
-    System.registerPlugin(new RouterPwn());
-    System.registerPlugin(new Traceroute());
-    System.registerPlugin(new PortScanner());
-    System.registerPlugin(new Inspector());
-    System.registerPlugin(new ExploitFinder());
-    System.registerPlugin(new LoginCracker());
-    System.registerPlugin(new Sessions());
-    System.registerPlugin(new MITM());
-    System.registerPlugin(new PacketForger());
+    try { System.registerPlugin(new RouterPwn()); } catch (Throwable ignored) {}
+    try { System.registerPlugin(new Traceroute()); } catch (Throwable ignored) {}
+    try { System.registerPlugin(new PortScanner()); } catch (Throwable ignored) {}
+    try { System.registerPlugin(new Inspector()); } catch (Throwable ignored) {}
+    try { System.registerPlugin(new ExploitFinder()); } catch (Throwable ignored) {}
+    try { System.registerPlugin(new LoginCracker()); } catch (Throwable ignored) {}
+    try { System.registerPlugin(new Sessions()); } catch (Throwable ignored) {}
+    try { System.registerPlugin(new MITM()); } catch (Throwable ignored) {}
+    try { System.registerPlugin(new PacketForger()); } catch (Throwable ignored) {}
   }
 
   @Override

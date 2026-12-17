@@ -495,6 +495,13 @@ public class UpdateChecker extends Thread
   }
 
   public void run(){
+    try { runCheck(); } catch (Throwable t) {
+      try { System.errorLogging(t instanceof Exception ? (Exception) t : new Exception(t)); } catch (Throwable ignored) {}
+      try { send(UPDATE_NOT_AVAILABLE); } catch (Throwable ignored) {}
+    }
+  }
+
+  private void runCheck(){
 
     send(UPDATE_CHECKING);
 

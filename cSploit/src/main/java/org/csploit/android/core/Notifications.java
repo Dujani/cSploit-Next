@@ -20,6 +20,6 @@ public final class Notifications {
                         != PackageManager.PERMISSION_GRANTED) {
             return;
         }
-        manager.notify(id, notification);
+        try { manager.notify(id, notification); } catch (Throwable ignored) {}
     }
 }
