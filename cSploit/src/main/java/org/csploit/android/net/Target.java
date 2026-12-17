@@ -148,10 +148,14 @@ public class Target implements Comparable<Target>
      * @param other
      */
     public void mergeTo(Port other) {
-      if(service != null && !service.equals(other.service)) {
+      // Solo pisa con datos reales: un re-escaneo sin servicio
+      // no debe borrar el servicio/banner ya identificado.
+      if(service != null && !service.isEmpty()
+              && !service.equals(other.service)) {
         other.service = service;
       }
-      if(version != null && !version.equals(other.version)) {
+      if(version != null && !version.isEmpty()
+              && !version.equals(other.version)) {
         other.version = version;
       }
     }

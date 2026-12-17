@@ -52,12 +52,24 @@ public final class TcpConnectScanner {
             11211, 27017, 32400, 49152, 62078
     };
 
+    /** Estado real de cada puerto probado. */
+    public enum State {
+        OPEN, CLOSED, FILTERED, ERROR
+    }
+
     public interface Listener {
         /** Puerto abierto confirmado por conexión TCP completa. */
         void onOpen(int port);
 
         /** Avance real: puertos ya probados sobre el total. */
         void onProgress(int done, int total, int openCount);
+
+        /**
+         * Resultado de cada puerto (abierto/cerrado/filtrado),
+         * para la tabla Puerto|Servicio|Estado|Detalle en vivo.
+         */
+        default void onResult(int port, State state) {
+        }
     }
 
     /** Resultado agregado de un escaneo terminado o cancelado. */
@@ -278,19 +290,30 @@ public final class TcpConnectScanner {
             if (socket.getLocalPort() == port
                     && address.equals(socket.getLocalAddress())) {
                 closed.incrementAndGet();
+                if (listener != null)
+                    listener.onResult(port, State.CLOSED);
                 return;
             }
             open.add(port);
-            if (listener != null)
+            if (listener != null) {
                 listener.onOpen(port);
+                listener.onResult(port, State.OPEN);
+            }
         } catch (ConnectException e) {
             // RST: el host responde y el puerto está cerrado.
             closed.incrementAndGet();
+            if (listener != null)
+                listener.onResult(port, State.CLOSED);
         } catch (SocketTimeoutException e) {
             noResponse.incrementAndGet();
+            if (listener != null)
+                listener.onResult(port, State.FILTERED);
         } catch (IOException e) {
-            if (!cancelled)
+            if (!cancelled) {
                 errors.incrementAndGet();
+                if (listener != null)
+                    listener.onResult(port, State.ERROR);
+            }
         } finally {
             activeSockets.remove(socket);
             try {

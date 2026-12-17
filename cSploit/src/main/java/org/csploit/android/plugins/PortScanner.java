@@ -25,12 +25,13 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuInflater;
+import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
-import android.widget.ImageButton;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -46,10 +47,13 @@ import org.csploit.android.core.Logger;
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
+import org.csploit.android.gui.LiveLog;
 import org.csploit.android.gui.dialogs.ConfirmDialog;
 import org.csploit.android.gui.dialogs.ErrorDialog;
 import org.csploit.android.gui.dialogs.InputDialog;
 import org.csploit.android.net.DeviceState;
+import org.csploit.android.net.KnownServices;
+import org.csploit.android.net.ServiceProbe;
 import org.csploit.android.net.Network;
 import org.csploit.android.net.Target;
 import org.csploit.android.net.TcpConnectScanner;
@@ -99,17 +103,54 @@ public class PortScanner extends Plugin {
           "PortScanner.EXTRA_PRESET_PORTS";
 
   private static final int CONNECT_TIMEOUT_MS = 900;
-  private static final int CONNECT_PARALLELISM = 64;
+  private static final int CONNECT_PARALLELISM = 100;
 
   private TextView mTextDoc = null;
   private EditText mTextParameters = null;
   private TextView mStatus = null;
+  private TextView mPercent = null;
+  private TextView mToggleLabel = null;
+  private LiveLog mLog = null;
   private TextView mEmpty = null;
-  private ImageButton mScanImageButton = null;
+  private View mScanImageButton = null;
+  private View mPauseButton = null;
+  private TextView mTargetName = null;
+  private TextView mTargetIp = null;
+  private TextView mMode = null;
+  private TextView mRange = null;
+  private TextView mTime = null;
+  private TextView mThreads = null;
+  private TextView mSummary = null;
+  private TextView mLastResult = null;
+  private long mScanStartedAt = 0;
   private ProgressBar mScanProgress = null;
   private volatile boolean mRunning = false;
-  private final ArrayList<String> mPortList = new ArrayList<>();
-  private ArrayAdapter<String> mListAdapter = null;
+  private final ArrayList<PortRow> mPortList = new ArrayList<>();
+  private ArrayAdapter<PortRow> mListAdapter = null;
+  private int mLastMilestone = 0;
+
+  /** Fila Puerto | Servicio | Estado | Detalle (diseño 03). */
+  static final class PortRow {
+    final int port;
+    final String protocol;
+    String service;
+    String banner;
+    String state;
+
+    PortRow(int port, String protocol, String service,
+            String banner) {
+      this(port, protocol, service, banner, "ABIERTO");
+    }
+
+    PortRow(int port, String protocol, String service,
+            String banner, String state) {
+      this.port = port;
+      this.protocol = protocol;
+      this.service = service;
+      this.banner = banner;
+      this.state = state;
+    }
+  }
   private Receiver mScanReceiver = null;
   private String mCustomPorts = null;
   private Menu mMenu = null;
@@ -231,18 +272,102 @@ public class PortScanner extends Plugin {
             + "puertos concretos en el menú.");
   }
 
-  private void showIdleStatus() {
-    Target target = System.getCurrentTarget();
-    String host = target == null ? "?"
-            : target.getCommandLineRepresentation();
-    int count = daemonNmapAvailable() && mCustomPorts == null
+  private int plannedPortCount() {
+    return daemonNmapAvailable() && mCustomPorts == null
             && !mShowCustomParameters
             ? 1000 : portsToScan().size();
-    setStatus("Objetivo: " + host + "\nModo: " + modeLabel()
-            + "\nPuertos a probar: " + count
-            + (mCustomPorts != null ? " (elegidos por ti)" : "")
-            + ". Pulsa inicio para escanear; durante el escaneo "
-            + "el mismo botón lo detiene.");
+  }
+
+  private String rangeLabel() {
+    if (mPresetPortsApplied)
+      return "Servicios (" + portsToScan().size() + " puertos)";
+    if (mCustomPorts != null)
+      return "TCP " + mCustomPorts;
+    if (daemonNmapAvailable() && !mShowCustomParameters)
+      return "TCP 1-1000 (nmap)";
+    return "TCP comunes (" + portsToScan().size() + ")";
+  }
+
+  /** Rellena tarjeta objetivo, Rango/Tiempo/Hilos y resumen. */
+  private void refreshHeader() {
+    runOnUiThread(new Runnable() {
+      @Override
+      public void run() {
+        Target target = System.getCurrentTarget();
+        String host = target == null ? "Sin objetivo"
+                : target.getCommandLineRepresentation();
+        String name = target == null ? "Sin objetivo"
+                : target.toString();
+        if (mTargetName != null)
+          mTargetName.setText(mPresetPortsApplied
+                  ? "Descubrir servicios" : name);
+        if (mTargetIp != null)
+          mTargetIp.setText(host);
+        if (mMode != null)
+          mMode.setText("Modo: " + modeLabel());
+        if (mRange != null)
+          mRange.setText(rangeLabel());
+        if (mThreads != null)
+          mThreads.setText(String.valueOf(CONNECT_PARALLELISM));
+        if (mTime != null && !mRunning) {
+          int count = plannedPortCount();
+          long estimateSec = Math.max(1, (long) Math.ceil(
+                  count / (double) CONNECT_PARALLELISM
+                          * CONNECT_TIMEOUT_MS / 1000.0) + 1);
+          mTime.setText("~" + estimateSec + " s");
+        }
+        refreshSummary();
+        refreshLastResult();
+      }
+    });
+  }
+
+  private void refreshSummary() {
+    if (mSummary == null)
+      return;
+    int open = 0, closed = 0, filtered = 0;
+    for (PortRow row : mPortList) {
+      if ("ABIERTO".equals(row.state)) open++;
+      else if ("CERRADO".equals(row.state)) closed++;
+      else if ("FILTRADO".equals(row.state)) filtered++;
+    }
+    mSummary.setText("● " + open + " abiertos    ● " + closed
+            + " cerrados    ● " + filtered + " filtrados");
+  }
+
+  private void refreshLastResult() {
+    if (mLastResult == null || mPreferences == null)
+      return;
+    long when = mPreferences.getLong(
+            "PortScanner.Prefs.LastScanAt", 0);
+    String detail = mPreferences.getString(
+            "PortScanner.Prefs.LastScanDetail", null);
+    if (when <= 0 || detail == null) {
+      mLastResult.setText("Sin escaneos completados todavía "
+              + "en esta pantalla.");
+      return;
+    }
+    long minutes = Math.max(0,
+            (System.currentTimeMillis() - when) / 60000);
+    String ago = minutes < 1 ? "ahora mismo"
+            : minutes < 60 ? "hace " + minutes + " min"
+            : "hace " + (minutes / 60) + " h";
+    mLastResult.setText("Escaneo completado " + ago + " · "
+            + detail);
+  }
+
+  private void showIdleStatus() {
+    refreshHeader();
+    setStatus("Listo para escanear");
+    runOnUiThread(new Runnable() {
+      @Override
+      public void run() {
+        if (mPercent != null)
+          mPercent.setText("Puertos: 0 / " + plannedPortCount());
+        if (mScanProgress != null)
+          mScanProgress.setProgress(0);
+      }
+    });
   }
 
   // ----------------------------------------------------------------
@@ -254,13 +379,13 @@ public class PortScanner extends Plugin {
     runOnUiThread(new Runnable() {
       @Override
       public void run() {
-        if (mScanProgress != null) {
-          mScanProgress.setVisibility(View.INVISIBLE);
-          mScanProgress.setProgress(0);
-        }
-        if (mScanImageButton != null)
-          mScanImageButton.setImageDrawable(ContextCompat.getDrawable(
-                  PortScanner.this, R.drawable.ic_hex_play));
+        if (mPauseButton != null)
+          mPauseButton.setVisibility(View.INVISIBLE);
+        if (mToggleLabel != null)
+          mToggleLabel.setText(mPresetPortsApplied
+                  ? "DESCUBRIR SERVICIOS" : "INICIAR ESCANEO");
+        refreshSummary();
+        refreshLastResult();
         if (finalStatus != null && mStatus != null)
           mStatus.setText(finalStatus);
         refreshEmptyText();
@@ -274,13 +399,14 @@ public class PortScanner extends Plugin {
     runOnUiThread(new Runnable() {
       @Override
       public void run() {
-        if (mScanProgress != null) {
-          mScanProgress.setVisibility(View.VISIBLE);
+        if (mScanProgress != null)
           mScanProgress.setProgress(0);
-        }
-        if (mScanImageButton != null)
-          mScanImageButton.setImageDrawable(ContextCompat.getDrawable(
-                  PortScanner.this, R.drawable.ic_hex_stop));
+        if (mPauseButton != null)
+          mPauseButton.setVisibility(View.VISIBLE);
+        if (mPercent != null)
+          mPercent.setText("Puertos: 0 / " + plannedPortCount());
+        if (mToggleLabel != null)
+          mToggleLabel.setText("DETENER ESCANEO");
         refreshEmptyText();
       }
     });
@@ -299,9 +425,19 @@ public class PortScanner extends Plugin {
       return;
     }
     mHasRun = true;
-    createPortList();
+    mLastMilestone = 0;
+    if (mLog != null) {
+      mLog.clear();
+      mLog.log((mPresetPortsApplied ? "Descubrir servicios"
+              : "Escaneo de puertos") + " contra "
+              + target.getCommandLineRepresentation()
+              + " · modo " + modeLabel());
+    }
+    mPortList.clear();
     if (mListAdapter != null)
       mListAdapter.notifyDataSetChanged();
+    mScanStartedAt = System.currentTimeMillis();
+    refreshHeader();
     saveCustomParameters();
     setStartedUi();
     AppLog.log("ESCANEO", "Escaneo de puertos iniciado contra "
@@ -318,9 +454,7 @@ public class PortScanner extends Plugin {
           mProcess = System.getTools().nmap.synScan(target,
                   mScanReceiver, mCustomPorts);
         }
-        setStatus("Escaneando " + target.getCommandLineRepresentation()
-                + " con nmap SYN (root/daemon)… Pulsa detener "
-                + "para cancelar.");
+        setStatus("Escaneando… (nmap SYN, root/daemon)");
         return;
       } catch (ChildManager.ChildNotStartedException e) {
         // Antes esto era «cannot start commands» y pantalla
@@ -328,6 +462,8 @@ public class PortScanner extends Plugin {
         // caída al TCP connect propio, que no necesita daemon.
         String msg = "El daemon no pudo iniciar nmap; se continúa "
                 + "con escaneo TCP connect propio, sin root.";
+        if (mLog != null)
+          mLog.log(msg);
         AppLog.error("Escaneo de puertos: " + msg, e);
         Logger.error(msg + " (" + e.getMessage() + ")");
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
@@ -346,12 +482,11 @@ public class PortScanner extends Plugin {
             mTextParameters.getText().toString()) == null;
     final TcpConnectScanner scanner = new TcpConnectScanner();
     mConnectScanner = scanner;
-    setStatus("Escaneando " + host + " en modo TCP connect ("
-            + ports.size() + " puertos, sin root)…"
-            + (customIgnored
-            ? " Los parámetros personalizados de nmap no se "
-            + "aplican sin root/daemon; se usan los puertos "
-            + "comunes." : ""));
+    setStatus("Escaneando… 0%");
+    if (customIgnored && mLog != null)
+      mLog.log("Los parámetros personalizados de nmap no se "
+              + "aplican sin root/daemon; se usan los puertos "
+              + "comunes.");
     new Thread(new Runnable() {
       @Override
       public void run() {
@@ -371,6 +506,17 @@ public class PortScanner extends Plugin {
                     }
 
                     @Override
+                    public void onResult(final int port,
+                                         final TcpConnectScanner.State state) {
+                      runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                          addPortResult(port, state);
+                        }
+                      });
+                    }
+
+                    @Override
                     public void onProgress(final int done,
                                            final int total,
                                            final int openCount) {
@@ -380,13 +526,30 @@ public class PortScanner extends Plugin {
                           if (mScanProgress != null && total > 0)
                             mScanProgress.setProgress(
                                     done * 100 / total);
-                          if (mStatus != null && mRunning)
-                            mStatus.setText("Escaneando " + host
-                                    + " (TCP connect): " + done
-                                    + "/" + total + " puertos, "
-                                    + openCount + " abierto(s). "
-                                    + "Pulsa detener para "
-                                    + "cancelar.");
+                          if (mPercent != null && total > 0)
+                            mPercent.setText("Puertos: " + done
+                                    + " / " + total);
+                          if (mTime != null) {
+                            long elapsed = Math.max(0,
+                                    (System.currentTimeMillis()
+                                    - mScanStartedAt) / 1000);
+                            mTime.setText(elapsed + " s");
+                          }
+                          int milestone = total == 0 ? 0
+                                  : (done * 100 / total) / 25 * 25;
+                          if (milestone > mLastMilestone
+                                  && milestone < 100) {
+                            mLastMilestone = milestone;
+                            if (mLog != null)
+                              mLog.log("Progreso " + milestone
+                                      + "%: " + done + "/" + total
+                                      + " puertos, " + openCount
+                                      + " abierto(s).");
+                          }
+                          if (mStatus != null && mRunning
+                                  && total > 0)
+                            mStatus.setText("Escaneando… "
+                                    + (done * 100 / total) + "%");
                         }
                       });
                     }
@@ -397,6 +560,8 @@ public class PortScanner extends Plugin {
                   + "»: comprueba la dirección y la conexión. "
                   + "No se ha escaneado nada.";
           AppLog.error("Escaneo de puertos: " + msg, e);
+          if (mLog != null)
+            mLog.log("Error: " + msg);
           ActivityLog.record(ActivityLog.Type.SCAN,
                   DeviceState.keyOf(target), 0);
           setStoppedState(msg);
@@ -440,7 +605,36 @@ public class PortScanner extends Plugin {
               + "root/daemon.";
       AppLog.result(summary);
     }
-    setStoppedState(summary);
+    if (mLog != null)
+      mLog.log(summary);
+    if (!result.cancelled && mPreferences != null) {
+      mPreferences.edit()
+              .putLong("PortScanner.Prefs.LastScanAt",
+                      System.currentTimeMillis())
+              .putString("PortScanner.Prefs.LastScanDetail",
+                      host + ": " + result.openPorts.size()
+                              + " abierto(s), " + result.closed
+                              + " cerrado(s), "
+                              + result.noResponse
+                              + " filtrado(s) de " + result.total
+                              + " puertos")
+              .apply();
+    }
+    final String finalStatus = result.cancelled
+            ? "Escaneo cancelado"
+            : "Escaneo completado · "
+            + result.openPorts.size() + " abierto(s)";
+    runOnUiThread(new Runnable() {
+      @Override
+      public void run() {
+        if (mPercent != null)
+          mPercent.setText("Puertos: " + result.probed
+                  + " / " + result.total);
+        if (mScanProgress != null && !result.cancelled)
+          mScanProgress.setProgress(100);
+      }
+    });
+    setStoppedState(finalStatus);
   }
 
   private void stopScan() {
@@ -453,6 +647,8 @@ public class PortScanner extends Plugin {
       mProcess = null;
     }
     saveCustomParameters();
+    if (mLog != null)
+      mLog.log("Detención pedida por el usuario…");
     AppLog.log("ESCANEO", "Escaneo de puertos detenido por el usuario");
     // El hilo del connect / el receptor de nmap pondrán el
     // resumen final; si no hay ninguno en marcha, estado claro ya.
@@ -467,39 +663,208 @@ public class PortScanner extends Plugin {
   // Lista de resultados
   // ----------------------------------------------------------------
 
-  private String entryFor(int port, String protocol) {
+  /**
+   * Nombre de servicio para la columna Servicio: banner real
+   * primero, nombre conocido del puerto (FTP/HTTP/SSH…) después,
+   * base de protocolos del core y, si nada, «Desconocido».
+   */
+  private String serviceName(int port, String banner) {
+    String identified = KnownServices.identifyBanner(banner);
+    if (identified != null)
+      return identified;
+    String known = KnownServices.nameForPort(port);
+    if (known != null)
+      return known;
     String resolved = System.getProtocolByPort(port);
-    return resolved != null
-            ? port + " ( " + resolved + " )"
-            : protocol + " : " + port;
+    return resolved != null && !resolved.trim().isEmpty()
+            ? resolved.trim().toUpperCase(java.util.Locale.ROOT)
+            : "Desconocido";
   }
 
-  private void addPortEntry(int port, String protocol) {
-    String entry = entryFor(port, protocol);
-    if (!mPortList.contains(entry)) {
-      mPortList.add(entry);
-      Collections.sort(mPortList, new java.util.Comparator<String>() {
-        @Override
-        public int compare(String a, String b) {
-          return Integer.compare(portOf(a), portOf(b));
-        }
-      });
+  /** Clave de servicio estilo nmap para Inspector/Vulnerabilidades. */
+  private String serviceKey(int port, String banner) {
+    String identified = KnownServices.identifyBanner(banner);
+    if (identified != null)
+      return identified.toLowerCase(java.util.Locale.ROOT);
+    switch (port) {
+      case 139: return "netbios-ssn";
+      case 445: return "microsoft-ds";
+      case 3389: return "ms-wbt-server";
+      case 5432: return "postgresql";
+      case 1433: return "ms-sql-s";
+      case 5900: return "vnc";
+      case 8080: case 8000: case 8008: case 8081: case 8888:
+        return "http-proxy";
+      case 8443: return "https-alt";
+      default:
+        String known = KnownServices.nameForPort(port);
+        return known == null ? ""
+                : known.toLowerCase(java.util.Locale.ROOT)
+                        .split("/")[0].split(" ")[0];
+    }
+  }
+
+  private void addPortEntry(final int port, String protocol) {
+    final String proto = protocol == null ? "tcp"
+            : protocol.toLowerCase(java.util.Locale.ROOT);
+    PortRow existing = null;
+    for (PortRow row : mPortList) {
+      if (row.port == port && row.protocol.equals(proto)) {
+        existing = row;
+        break;
+      }
+    }
+    if (existing == null) {
+      final PortRow row = new PortRow(port, proto,
+              serviceName(port, null), null);
+      mPortList.add(row);
+      Collections.sort(mPortList,
+              new java.util.Comparator<PortRow>() {
+                @Override
+                public int compare(PortRow a, PortRow b) {
+                  return Integer.compare(a.port, b.port);
+                }
+              });
       if (mListAdapter != null)
         mListAdapter.notifyDataSetChanged();
+      if (mLog != null)
+        mLog.log("Puerto abierto: " + port + "/" + proto
+                + " · Abierto · " + row.service);
+      // El servicio queda registrado en el objetivo para
+      // Fingerprint y Vulnerabilidades, no solo en pantalla.
+      Target target = System.getCurrentTarget();
+      if (target != null)
+        target.addOpenPort(new Target.Port(port,
+                Network.Protocol.fromString(proto),
+                serviceKey(port, null), ""));
+      probeBannerAsync(row);
     }
     refreshEmptyText();
   }
 
-  private static int portOf(String entry) {
-    try {
-      String digits = entry.replaceAll("[^0-9].*$", "");
-      if (digits.isEmpty())
-        digits = entry.replaceAll("^[^0-9]*", "")
-                .replaceAll("[^0-9].*$", "");
-      return Integer.parseInt(digits);
-    } catch (Exception e) {
-      return Integer.MAX_VALUE;
+  /**
+   * Resultado de cada puerto probado en la tabla diseño 03:
+   * ABIERTO (verde), CERRADO (gris) o FILTRADO (ámbar, sin
+   * respuesta). Los abiertos ya los registra addPortEntry con
+   * su banner; aquí solo se crea/actualiza la fila y el resumen.
+   */
+  private void addPortResult(int port,
+                             TcpConnectScanner.State state) {
+    String label;
+    switch (state) {
+      case OPEN: label = "ABIERTO"; break;
+      case CLOSED: label = "CERRADO"; break;
+      case FILTERED: label = "FILTRADO"; break;
+      default: label = "ERROR"; break;
     }
+    PortRow existing = null;
+    for (PortRow row : mPortList) {
+      if (row.port == port && "tcp".equals(row.protocol)) {
+        existing = row;
+        break;
+      }
+    }
+    if (existing == null) {
+      mPortList.add(new PortRow(port, "tcp",
+              serviceName(port, null), null, label));
+      Collections.sort(mPortList,
+              new java.util.Comparator<PortRow>() {
+                @Override
+                public int compare(PortRow a, PortRow b) {
+                  return Integer.compare(a.port, b.port);
+                }
+              });
+    } else {
+      existing.state = label;
+    }
+    if (mListAdapter != null)
+      mListAdapter.notifyDataSetChanged();
+    refreshSummary();
+    refreshEmptyText();
+  }
+
+  /** Exportar: comparte la tabla real Puerto/Servicio/Estado/Detalle. */
+  private void exportResults() {
+    if (mPortList.isEmpty()) {
+      String msg = "Nada que exportar todavía: ejecuta primero "
+              + "el escaneo.";
+      Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+      if (mLog != null)
+        mLog.log(msg);
+      return;
+    }
+    Target target = System.getCurrentTarget();
+    StringBuilder sb = new StringBuilder();
+    sb.append("cSploit · Escáner de puertos\nObjetivo: ")
+            .append(target == null ? "?"
+                    : target.getCommandLineRepresentation())
+            .append("\nModo: ").append(modeLabel())
+            .append("\n\nPUERTO\tSERVICIO\tESTADO\tDETALLE\n");
+    for (PortRow row : mPortList) {
+      sb.append(row.port).append('/').append(row.protocol)
+              .append('\t').append(row.service)
+              .append('\t').append(row.state)
+              .append('\t')
+              .append(row.banner == null ? "—" : row.banner)
+              .append('\n');
+    }
+    if (mSummary != null)
+      sb.append("\nResumen: ").append(mSummary.getText());
+    Intent share = new Intent(Intent.ACTION_SEND);
+    share.setType("text/plain");
+    share.putExtra(Intent.EXTRA_SUBJECT,
+            "Escaneo de puertos cSploit");
+    share.putExtra(Intent.EXTRA_TEXT, sb.toString());
+    try {
+      startActivity(Intent.createChooser(share,
+              "Exportar resultados"));
+      if (mLog != null)
+        mLog.log("Resultados exportados (" + mPortList.size()
+                + " filas).");
+    } catch (ActivityNotFoundException e) {
+      AppLog.error("Sin aplicación para exportar", e);
+      Toast.makeText(this, "Sin aplicación para compartir el "
+              + "informe.", Toast.LENGTH_LONG).show();
+    }
+  }
+
+  /**
+   * Confirma el servicio con su banner real (sin root) y
+   * actualiza la fila en vivo: p. ej. «SSH · OpenSSH_9.6» o
+   * «HTTP · HTTP/1.1 200 OK · Server: Apache». Si no responde
+   * banner, queda el nombre conocido del puerto.
+   */
+  private void probeBannerAsync(final PortRow row) {
+    if (!"tcp".equals(row.protocol) || row.banner != null)
+      return;
+    final Target target = System.getCurrentTarget();
+    if (target == null)
+      return;
+    final String host = target.getCommandLineRepresentation();
+    new Thread(new Runnable() {
+      @Override
+      public void run() {
+        final String banner = ServiceProbe.probeBanner(host,
+                row.port, 800);
+        if (banner == null)
+          return;
+        runOnUiThread(new Runnable() {
+          @Override
+          public void run() {
+            row.banner = banner;
+            row.service = serviceName(row.port, banner);
+            if (mListAdapter != null)
+              mListAdapter.notifyDataSetChanged();
+            if (mLog != null)
+              mLog.log("Banner " + row.port + "/" + row.protocol
+                      + " (" + row.service + "): " + banner);
+          }
+        });
+        target.addOpenPort(new Target.Port(row.port,
+                Network.Protocol.TCP,
+                serviceKey(row.port, banner), banner));
+      }
+    }, "service-probe-" + row.port).start();
   }
 
   private void createPortList() {
@@ -508,17 +873,73 @@ public class PortScanner extends Plugin {
     if (target == null)
       return;
     for (Target.Port p : target.getOpenPorts()) {
-      String entry = entryFor(p.getNumber(),
-              p.getProtocol().toString().toLowerCase());
-      if (!mPortList.contains(entry))
-        mPortList.add(entry);
-    }
-    Collections.sort(mPortList, new java.util.Comparator<String>() {
-      @Override
-      public int compare(String a, String b) {
-        return Integer.compare(portOf(a), portOf(b));
+      String proto = p.getProtocol().toString()
+              .toLowerCase(java.util.Locale.ROOT);
+      boolean duplicate = false;
+      for (PortRow row : mPortList) {
+        if (row.port == p.getNumber()
+                && row.protocol.equals(proto)) {
+          duplicate = true;
+          break;
+        }
       }
-    });
+      if (!duplicate) {
+        String banner = p.getVersion() != null
+                && !p.getVersion().isEmpty() ? p.getVersion() : null;
+        mPortList.add(new PortRow(p.getNumber(), proto,
+                serviceName(p.getNumber(), banner), banner));
+      }
+    }
+    Collections.sort(mPortList,
+            new java.util.Comparator<PortRow>() {
+              @Override
+              public int compare(PortRow a, PortRow b) {
+                return Integer.compare(a.port, b.port);
+              }
+            });
+  }
+
+  /** Adaptador de filas Puerto | Servicio | Estado | Detalle. */
+  private class PortRowAdapter extends ArrayAdapter<PortRow> {
+    PortRowAdapter() {
+      super(PortScanner.this, R.layout.item_port_row, mPortList);
+    }
+
+    @Override
+    public View getView(int position, View convertView,
+                        ViewGroup parent) {
+      View row = convertView;
+      if (row == null)
+        row = LayoutInflater.from(getContext()).inflate(
+                R.layout.item_port_row, parent, false);
+      PortRow item = getItem(position);
+      TextView number = (TextView) row.findViewById(R.id.portNumber);
+      TextView state = (TextView) row.findViewById(R.id.portState);
+      TextView service = (TextView) row.findViewById(R.id.portService);
+      TextView detail = (TextView) row.findViewById(R.id.portDetail);
+      if (item != null) {
+        number.setText(String.valueOf(item.port));
+        service.setText(item.service);
+        state.setText(item.state);
+        if ("ABIERTO".equals(item.state)) {
+          state.setBackgroundResource(R.drawable.bg_chip_open_ui);
+          state.setTextColor(ContextCompat.getColor(
+                  getContext(), R.color.md_primary_dark));
+        } else if ("FILTRADO".equals(item.state)) {
+          state.setBackgroundResource(
+                  R.drawable.bg_chip_filtered_ui);
+          state.setTextColor(ContextCompat.getColor(
+                  getContext(), R.color.md_warning));
+        } else {
+          state.setBackgroundResource(
+                  R.drawable.bg_chip_closed_ui);
+          state.setTextColor(ContextCompat.getColor(
+                  getContext(), R.color.gray_text));
+        }
+        detail.setText(item.banner == null ? "—" : item.banner);
+      }
+      return row;
+    }
   }
 
   // ----------------------------------------------------------------
@@ -568,9 +989,37 @@ public class PortScanner extends Plugin {
     mTextDoc = (TextView) findViewById(R.id.scanDoc);
     mTextParameters = (EditText) findViewById(R.id.scanParameters);
     mStatus = (TextView) findViewById(R.id.scanStatus);
+    mPercent = (TextView) findViewById(R.id.scanPercent);
+    mToggleLabel = (TextView) findViewById(R.id.scanToggleLabel);
+    mLog = new LiveLog(this);
     mEmpty = (TextView) findViewById(R.id.scanEmpty);
-    mScanImageButton = (ImageButton) findViewById(R.id.scanToggleButton);
+    mScanImageButton = findViewById(R.id.scanToggleButton);
+    mPauseButton = findViewById(R.id.scanPauseButton);
+    mTargetName = (TextView) findViewById(R.id.scanTargetName);
+    mTargetIp = (TextView) findViewById(R.id.scanTargetIp);
+    mMode = (TextView) findViewById(R.id.scanMode);
+    mRange = (TextView) findViewById(R.id.scanRange);
+    mTime = (TextView) findViewById(R.id.scanTime);
+    mThreads = (TextView) findViewById(R.id.scanThreads);
+    mSummary = (TextView) findViewById(R.id.scanSummary);
+    mLastResult = (TextView) findViewById(R.id.scanLastResult);
     mScanProgress = (ProgressBar) findViewById(R.id.scanActivity);
+    View exportButton = findViewById(R.id.scanExportButton);
+    if (exportButton != null)
+      exportButton.setOnClickListener(new View.OnClickListener() {
+        @Override
+        public void onClick(View v) {
+          exportResults();
+        }
+      });
+    if (mPauseButton != null)
+      mPauseButton.setOnClickListener(new View.OnClickListener() {
+        @Override
+        public void onClick(View v) {
+          if (mRunning)
+            stopScan();
+        }
+      });
 
     mShowCustomParameters =
             mPreferences.getBoolean(CUSTOM_PARAMETERS, false);
@@ -602,8 +1051,7 @@ public class PortScanner extends Plugin {
     }
     final String cmdlineRep = target.getCommandLineRepresentation();
     mScanReceiver = new Receiver(target);
-    mListAdapter = new ArrayAdapter<>(this,
-            android.R.layout.simple_list_item_1, mPortList);
+    mListAdapter = new PortRowAdapter();
     scanList.setAdapter(mListAdapter);
     scanList.setOnItemLongClickListener(
             new AdapterView.OnItemLongClickListener() {
@@ -613,7 +1061,7 @@ public class PortScanner extends Plugin {
                                              long id) {
                 // El puerto sale de la fila pulsada, no de la
                 // posición en otra lista: la lista se ordena.
-                int portNumber = portOf(mPortList.get(position));
+                int portNumber = mPortList.get(position).port;
                 int formatKey = urlFormats.containsKey(portNumber)
                         ? portNumber : 0;
                 final String url = String.format(
@@ -806,8 +1254,10 @@ public class PortScanner extends Plugin {
     @Override
     public void onStart(String commandLine) {
       super.onStart(commandLine);
-      setStatus("Escaneando " + target.getCommandLineRepresentation()
-              + " con nmap SYN (root/daemon)…");
+      if (mLog != null)
+        mLog.log("nmap SYN en marcha (root/daemon): los puertos "
+                + "abiertos aparecerán en vivo.");
+      setStatus("Escaneando… (nmap SYN, root/daemon)");
     }
 
     @Override
@@ -832,7 +1282,28 @@ public class PortScanner extends Plugin {
                     + target.getOpenPorts().size()
                     + " puerto(s) abierto(s) en la lista.";
             AppLog.result(summary);
-            setStoppedState(summary);
+            if (mLog != null)
+              mLog.log(summary);
+            if (mPercent != null)
+              mPercent.setText("Puertos: "
+                      + plannedPortCount() + " / "
+                      + plannedPortCount());
+            if (mScanProgress != null)
+              mScanProgress.setProgress(100);
+            if (mPreferences != null)
+              mPreferences.edit()
+                      .putLong("PortScanner.Prefs.LastScanAt",
+                              System.currentTimeMillis())
+                      .putString(
+                              "PortScanner.Prefs.LastScanDetail",
+                              target.getCommandLineRepresentation()
+                                      + ": "
+                                      + target.getOpenPorts().size()
+                                      + " abierto(s) (nmap SYN)")
+                      .apply();
+            setStoppedState("Escaneo completado · "
+                    + target.getOpenPorts().size()
+                    + " abierto(s)");
           } else {
             // nmap del daemon falló: motivo en español y
             // segunda oportunidad en TCP connect, sin dejar la

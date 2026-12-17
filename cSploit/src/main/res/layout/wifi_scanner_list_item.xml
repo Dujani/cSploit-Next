@@ -5,7 +5,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_card_ui"
+    android:background="@drawable/bg_submenu_panel_ui"
     android:foreground="?attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:minHeight="64dp"
@@ -19,7 +19,7 @@
         android:contentDescription="@string/ui_network"
         android:focusable="false"
         android:padding="13dp"
-        android:background="@drawable/bg_device_blue_ui"
+        android:background="@drawable/bg_device_green_ui"
         app:srcCompat="@drawable/ic_ui_wifi" />
 
     <LinearLayout
@@ -132,4 +132,12 @@
         android:textColor="?attr/colorOnSurface"
         android:textSize="@dimen/ui_small_size"
         android:textStyle="bold" />
+
+    <ImageView
+        android:layout_width="@dimen/ui_icon_small"
+        android:layout_height="@dimen/ui_icon_small"
+        android:layout_marginStart="6dp"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        app:srcCompat="@drawable/ic_hex_chevron" />
 </LinearLayout>

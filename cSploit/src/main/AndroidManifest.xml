@@ -143,6 +143,11 @@
             android:configChanges="orientation|screenSize"
             android:label="@string/ui_saved_reports" />
         <activity
+            android:name=".ToolDetailActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize"
+            android:label="@string/title_activity_main" />
+        <activity
             android:name=".UpdatesSettingsActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize"
