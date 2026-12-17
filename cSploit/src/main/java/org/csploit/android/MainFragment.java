@@ -2159,11 +2159,11 @@ public class MainFragment extends Fragment {
     }
 
     public void onBackPressed() {
-        if (mLastBackPressTime < java.lang.System.currentTimeMillis() - 4000) {
+        if (mLastBackPressTime < java.lang.java.lang.System.currentTimeMillis() - 4000) {
             mToast = Toast.makeText(getActivity(), getString(R.string.press_back),
                     Toast.LENGTH_SHORT);
             mToast.show();
-            mLastBackPressTime = java.lang.System.currentTimeMillis();
+            mLastBackPressTime = java.lang.java.lang.System.currentTimeMillis();
         } else {
             if (mToast != null)
                 mToast.cancel();

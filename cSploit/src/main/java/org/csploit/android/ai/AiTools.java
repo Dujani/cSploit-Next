@@ -364,7 +364,7 @@ public final class AiTools {
         if (!dir.exists())
             dir.mkdirs();
         File file = new File(dir, "informe-ia-"
-                + java.lang.System.currentTimeMillis() + ".txt");
+                + java.lang.java.lang.System.currentTimeMillis() + ".txt");
         OutputStreamWriter writer = new OutputStreamWriter(
                 new FileOutputStream(file), StandardCharsets.UTF_8);
         try {

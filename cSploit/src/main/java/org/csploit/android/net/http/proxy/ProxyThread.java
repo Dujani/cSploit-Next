@@ -145,7 +145,7 @@ public class ProxyThread extends Thread
         if(mServerName != null){
           Profiler.instance().profile("getUrlFromRequest");
 
-          long millis = java.lang.System.currentTimeMillis();
+          long millis = java.lang.java.lang.System.currentTimeMillis();
           Logger.debug("Connection to " + mServerName);
 
           String request = builder.toString(),
@@ -174,7 +174,7 @@ public class ProxyThread extends Thread
             else{
               mServer = DNSCache.getInstance().connect(mServerName, HTTP_SERVER_PORT);
 
-              Logger.debug(client + " > " + mServerName + " [�" + (java.lang.System.currentTimeMillis() - millis) + " ms ]");
+              Logger.debug(client + " > " + mServerName + " [�" + (java.lang.java.lang.System.currentTimeMillis() - millis) + " ms ]");
             }
           }
           // just redirect requests

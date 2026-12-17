@@ -147,8 +147,8 @@ public final class AdbUsbClient {
                 "host::\0".getBytes(StandardCharsets.UTF_8));
         boolean sentSignature = false;
         boolean sentPublicKey = false;
-        long deadline = System.currentTimeMillis() + AUTH_TIMEOUT_MS;
-        while (System.currentTimeMillis() < deadline) {
+        long deadline = java.lang.System.currentTimeMillis() + AUTH_TIMEOUT_MS;
+        while (java.lang.System.currentTimeMillis() < deadline) {
             Message message = receive(IO_TIMEOUT_MS);
             if (message == null)
                 continue;
@@ -201,8 +201,8 @@ public final class AdbUsbClient {
                         .getBytes(StandardCharsets.UTF_8));
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         int remoteId = 0;
-        long deadline = System.currentTimeMillis() + 180000;
-        while (System.currentTimeMillis() < deadline) {
+        long deadline = java.lang.System.currentTimeMillis() + 180000;
+        while (java.lang.System.currentTimeMillis() < deadline) {
             Message message = receive(IO_TIMEOUT_MS);
             if (message == null)
                 continue;
@@ -249,8 +249,8 @@ public final class AdbUsbClient {
     }
 
     private int waitOkay(int localId) throws Exception {
-        long deadline = System.currentTimeMillis() + 60000;
-        while (System.currentTimeMillis() < deadline) {
+        long deadline = java.lang.System.currentTimeMillis() + 60000;
+        while (java.lang.System.currentTimeMillis() < deadline) {
             Message message = receive(IO_TIMEOUT_MS);
             if (message == null)
                 continue;
@@ -347,7 +347,7 @@ public final class AdbUsbClient {
             throws IOException {
         byte[] result = new byte[length];
         int offset = 0;
-        long deadline = System.currentTimeMillis() + timeoutMs;
+        long deadline = java.lang.System.currentTimeMillis() + timeoutMs;
         while (offset < length) {
             byte[] pending = mPending.toByteArray();
             int available = pending.length - mPendingPos;
@@ -363,13 +363,13 @@ public final class AdbUsbClient {
                 }
                 continue;
             }
-            if (System.currentTimeMillis() >= deadline)
+            if (java.lang.System.currentTimeMillis() >= deadline)
                 return offset == 0 ? null : result;
             byte[] buffer = new byte[Math.max(16384, length - offset)];
             int read = mConnection.bulkTransfer(mIn, buffer,
                     buffer.length, IO_TIMEOUT_MS);
             if (read < 0) {
-                if (System.currentTimeMillis() >= deadline)
+                if (java.lang.System.currentTimeMillis() >= deadline)
                     return offset == 0 ? null : result;
                 continue;
             }

@@ -772,7 +772,7 @@ public class WifiScannerFragment extends ListFragment
                 mUpdatedText.setText("");
             } else {
                 long seconds = Math.max(0,
-                        (System.currentTimeMillis()
+                        (java.lang.System.currentTimeMillis()
                                 - mLastScanAtMs) / 1000);
                 mUpdatedText.setText(seconds < 5
                         ? "Actualizado ahora"
@@ -1008,7 +1008,7 @@ public class WifiScannerFragment extends ListFragment
                 newest = result.timestamp;
         }
         if(newest > 0)
-            mLastScanAtMs = System.currentTimeMillis();
+            mLastScanAtMs = java.lang.System.currentTimeMillis();
         mAdapter.reset();
         for(ScanResult result : results)
             mAdapter.addResult(result);

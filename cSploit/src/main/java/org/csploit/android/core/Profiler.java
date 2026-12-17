@@ -50,7 +50,7 @@ public class Profiler{
 
   public void emit(){
     if(mEnabled && mTick > 0 && mProfiling != null){
-      long delta = java.lang.System.currentTimeMillis() - mTick;
+      long delta = java.lang.java.lang.System.currentTimeMillis() - mTick;
 
       Logger.debug("[" + mProfiling + "] " + format(delta));
 
@@ -62,7 +62,7 @@ public class Profiler{
   public void profile(String label){
     emit();
     if(mEnabled){
-      mTick = java.lang.System.currentTimeMillis();
+      mTick = java.lang.java.lang.System.currentTimeMillis();
       mProfiling = label;
     }
   }

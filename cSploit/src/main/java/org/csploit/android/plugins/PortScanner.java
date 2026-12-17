@@ -348,7 +348,7 @@ public class PortScanner extends Plugin {
       return;
     }
     long minutes = Math.max(0,
-            (System.currentTimeMillis() - when) / 60000);
+            (java.lang.System.currentTimeMillis() - when) / 60000);
     String ago = minutes < 1 ? "ahora mismo"
             : minutes < 60 ? "hace " + minutes + " min"
             : "hace " + (minutes / 60) + " h";
@@ -436,7 +436,7 @@ public class PortScanner extends Plugin {
     mPortList.clear();
     if (mListAdapter != null)
       mListAdapter.notifyDataSetChanged();
-    mScanStartedAt = System.currentTimeMillis();
+    mScanStartedAt = java.lang.System.currentTimeMillis();
     refreshHeader();
     saveCustomParameters();
     setStartedUi();
@@ -531,7 +531,7 @@ public class PortScanner extends Plugin {
                                     + " / " + total);
                           if (mTime != null) {
                             long elapsed = Math.max(0,
-                                    (System.currentTimeMillis()
+                                    (java.lang.System.currentTimeMillis()
                                     - mScanStartedAt) / 1000);
                             mTime.setText(elapsed + " s");
                           }
@@ -610,7 +610,7 @@ public class PortScanner extends Plugin {
     if (!result.cancelled && mPreferences != null) {
       mPreferences.edit()
               .putLong("PortScanner.Prefs.LastScanAt",
-                      System.currentTimeMillis())
+                      java.lang.System.currentTimeMillis())
               .putString("PortScanner.Prefs.LastScanDetail",
                       host + ": " + result.openPorts.size()
                               + " abierto(s), " + result.closed
@@ -1293,7 +1293,7 @@ public class PortScanner extends Plugin {
             if (mPreferences != null)
               mPreferences.edit()
                       .putLong("PortScanner.Prefs.LastScanAt",
-                              System.currentTimeMillis())
+                              java.lang.System.currentTimeMillis())
                       .putString(
                               "PortScanner.Prefs.LastScanDetail",
                               target.getCommandLineRepresentation()

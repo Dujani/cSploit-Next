@@ -217,7 +217,7 @@ public final class AdbKeyStore {
         byte[] name = derSequence(derSet(derSequence(concat(
                 derOid(new int[]{2, 5, 4, 3}),
                 derUtf8(DEVICE_NAME)))));
-        long now = System.currentTimeMillis();
+        long now = java.lang.System.currentTimeMillis();
         byte[] validity = derSequence(concat(
                 derUtcTime(new Date(now - 86400000L)),
                 derUtcTime(new Date(now + 10L * 365L * 86400000L))));

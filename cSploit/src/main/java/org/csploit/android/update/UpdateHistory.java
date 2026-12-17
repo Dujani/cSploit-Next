@@ -48,7 +48,7 @@ public final class UpdateHistory {
                             String detail) {
     if (prefs == null || type == null)
       return;
-    String entry = encodeEntry(System.currentTimeMillis(), type,
+    String entry = encodeEntry(java.lang.System.currentTimeMillis(), type,
             detail);
     String updated = appendEntry(prefs.getString(PREF_HISTORY, null),
             entry);
@@ -112,7 +112,7 @@ public final class UpdateHistory {
       editor.putString(PREF_LAST_OFFERED, encodeChangelogs(offered));
     else
       editor.remove(PREF_LAST_OFFERED);
-    editor.putLong(PREF_LAST_RESULT_AT, System.currentTimeMillis());
+    editor.putLong(PREF_LAST_RESULT_AT, java.lang.System.currentTimeMillis());
     editor.apply();
   }
 

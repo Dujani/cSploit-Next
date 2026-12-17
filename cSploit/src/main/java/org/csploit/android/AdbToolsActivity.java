@@ -689,7 +689,7 @@ public class AdbToolsActivity extends AppCompatActivity {
                                 log = kept.toString();
                             }
                             java.io.File file = savePrivate(
-                                    "adb-logcat-" + java.lang.System.currentTimeMillis()
+                                    "adb-logcat-" + java.lang.java.lang.System.currentTimeMillis()
                                             + ".txt",
                                     log.getBytes(java.nio.charset
                                             .StandardCharsets.UTF_8));
@@ -708,7 +708,7 @@ public class AdbToolsActivity extends AppCompatActivity {
                     byte[] png = shellBytesBlocking(
                             "screencap -p", 32L * 1024 * 1024);
                     java.io.File file = savePrivate(
-                            "adb-captura-" + java.lang.System.currentTimeMillis()
+                            "adb-captura-" + java.lang.java.lang.System.currentTimeMillis()
                                     + ".png", png);
                     openPrivateFile(file, "image/png");
                     return "Captura guardada: " + file + " (" + png.length
@@ -725,7 +725,7 @@ public class AdbToolsActivity extends AppCompatActivity {
                                     128L * 1024 * 1024);
                             java.io.File file = savePrivate(
                                     "adb-grabacion-"
-                                            + java.lang.System.currentTimeMillis()
+                                            + java.lang.java.lang.System.currentTimeMillis()
                                             + ".mp4", mp4);
                             openPrivateFile(file, "video/mp4");
                             return "Grabación guardada: " + file;

@@ -339,7 +339,7 @@ public class Sniffer extends AppCompatActivity implements AdapterView.OnItemClic
       @Override
       public void onConfirm(){
         mDumpToFile = true;
-        mPcapFileName = (new File(Sniffer.this.getCacheDir(), "csploit-sniff-" + java.lang.System.currentTimeMillis() + ".pcap")).getAbsolutePath();
+        mPcapFileName = (new File(Sniffer.this.getCacheDir(), "csploit-sniff-" + java.lang.java.lang.System.currentTimeMillis() + ".pcap")).getAbsolutePath();
       }
 
       @Override
@@ -476,11 +476,11 @@ public class Sniffer extends AppCompatActivity implements AdapterView.OnItemClic
         long deltat;
         stats.mBytes += len;
 
-        deltat = (java.lang.System.currentTimeMillis() - stats.mSampledTime);
+        deltat = (java.lang.java.lang.System.currentTimeMillis() - stats.mSampledTime);
 
         if (deltat >= mSampleTime) {
           stats.mBandwidth = (stats.mBytes - stats.mSampledBytes) / deltat;
-          stats.mSampledTime = java.lang.System.currentTimeMillis();
+          stats.mSampledTime = java.lang.java.lang.System.currentTimeMillis();
           stats.mSampledBytes = stats.mBytes;
         }
         mAdapter.notifyDataSetChanged();
@@ -544,7 +544,7 @@ public class Sniffer extends AppCompatActivity implements AdapterView.OnItemClic
     };
     final AddressStats stats = new AddressStats(str_address);
     stats.mBytes = 0;
-    stats.mSampledTime = java.lang.System.currentTimeMillis();
+    stats.mSampledTime = java.lang.java.lang.System.currentTimeMillis();
     addNewTarget(stats);
     // android docs: The monitored file or directory must exist at this time,or else no events will be reported
     mFileActivity.startWatching();
@@ -583,7 +583,7 @@ public class Sniffer extends AppCompatActivity implements AdapterView.OnItemClic
 
               @Override
               public void onPacket(InetAddress src, InetAddress dst, int len) {
-              long now = java.lang.System.currentTimeMillis();
+              long now = java.lang.java.lang.System.currentTimeMillis();
               AddressStats stats = null;
               String stringAddress = null;
 
