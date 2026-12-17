@@ -698,7 +698,7 @@ open class PortScanner : Plugin(
                                         if (milestone > mLastMilestone &&
                                             milestone < 100
                                         ) {
-                                        mLastMilestone = milestone
+                                            mLastMilestone = milestone
                                             if (mLog != null)
                                                 mLog!!.log(
                                                     "Progreso " + milestone +
