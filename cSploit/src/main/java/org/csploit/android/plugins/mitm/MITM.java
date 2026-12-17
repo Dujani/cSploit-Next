@@ -23,11 +23,15 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.database.Cursor;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore.MediaColumns;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -48,6 +52,8 @@ import org.csploit.android.core.ChildManager;
 import org.csploit.android.core.Logger;
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.System;
+import org.csploit.android.gui.BottomNav;
+import org.csploit.android.gui.LiveLog;
 import org.csploit.android.gui.dialogs.ChoiceDialog;
 import org.csploit.android.gui.dialogs.ChoiceDialog.ChoiceDialogListener;
 import org.csploit.android.gui.dialogs.ConfirmDialog;
@@ -60,6 +66,7 @@ import org.csploit.android.gui.dialogs.InputDialog;
 import org.csploit.android.gui.dialogs.InputDialog.InputDialogListener;
 import org.csploit.android.gui.dialogs.RedirectionDialog;
 import org.csploit.android.gui.dialogs.RedirectionDialog.RedirectionDialogListener;
+import org.csploit.android.net.Network;
 import org.csploit.android.net.Target;
 import org.csploit.android.net.http.proxy.Proxy;
 import org.csploit.android.net.http.proxy.Proxy.ProxyFilter;
@@ -90,6 +97,13 @@ public class MITM extends Plugin
   private ProgressBar mCurrentActivity = null;
   private SpoofSession mSpoofSession = null;
   private Child mConnectionKillerProcess = null;
+  private LiveLog mLog = null;
+  private TextView mHeaderSubtitle = null;
+  private TextView mTargetName = null;
+  private TextView mTargetDetail = null;
+  private TextView mStateChip = null;
+  private TextView mStopSession = null;
+  private String mRunningActionName = null;
 
   static class Action{
     public int resourceId;
@@ -142,8 +156,9 @@ public class MITM extends Plugin
       if(row == null){
         LayoutInflater inflater = (LayoutInflater) MITM.this.getSystemService(Context.LAYOUT_INFLATER_SERVICE);
         row = inflater.inflate(mLayoutId, parent, false);
-        if (getSharedPreferences("THEME", 0).getBoolean("isDark", true))
-            row.setBackgroundResource(R.drawable.card_background_dark);
+        // Diseno 04: tarjeta negra con borde verde fosforescente,
+        // icono en su caja y textos blanco/verde palido.
+        row.setBackgroundResource(R.drawable.bg_design04_card);
         holder = new ActionHolder();
         holder.icon = (ImageView) row.findViewById(R.id.actionIcon);
         holder.name = (TextView) row.findViewById(R.id.itemName);
@@ -153,17 +168,140 @@ public class MITM extends Plugin
 
       } else holder = (ActionHolder) row.getTag();
 
-      Action action = mActions.get(position);
+      final Action action = mActions.get(position);
 
       holder.icon.setImageResource(action.resourceId);
+      holder.icon.setBackgroundResource(R.drawable.bg_design04_icon);
+      holder.icon.setPadding(dp(8), dp(8), dp(8), dp(8));
       holder.name.setText(action.name);
+      holder.name.setTextColor(Color.WHITE);
       holder.description.setText(action.description);
+      holder.description.setTextColor(Color.rgb(0xB9, 0xD8, 0xC0));
+      holder.activity.setIndeterminateTintList(
+              ColorStateList.valueOf(Color.rgb(0x39, 0xFF, 0x6A)));
+      // Las filas se reciclan al desplazar: el indicador sigue
+      // a la accion en curso, no a la vista reutilizada.
+      holder.activity.setVisibility(action.name.equals(mRunningActionName)
+              ? View.VISIBLE : View.INVISIBLE);
 
-      row.setOnClickListener(action.listener);
-      row.setEnabled(action.enabler == null || action.enabler.isEnabled());
+      boolean enabled = action.enabler == null || action.enabler.isEnabled();
+      row.setEnabled(enabled);
+      row.setAlpha(enabled ? 1f : 0.45f);
+      row.setOnClickListener(new OnClickListener(){
+        @Override
+        public void onClick(View v){
+          if(mLog != null)
+            mLog.log("Acción: " + action.name + ".");
+          if(action.listener != null)
+            action.listener.onClick(v);
+          refreshSessionHeader();
+          // Algunas acciones confirman en dialogo o fallan de
+          // forma asincrona; el estado se relee poco despues.
+          new Handler(Looper.getMainLooper()).postDelayed(new Runnable(){
+            @Override
+            public void run(){
+              refreshSessionHeader();
+            }
+          }, 1200);
+        }
+      });
 
       return row;
     }
+  }
+
+  private int dp(int value){
+    return Math.round(value * getResources().getDisplayMetrics().density);
+  }
+
+  private boolean isSessionRunning(){
+    if(mSpoofSession != null || mConnectionKillerProcess != null)
+      return true;
+    if(mActionListView == null)
+      return false;
+    for(int i = 0; i < mActionListView.getChildCount(); i++){
+      View row = mActionListView.getChildAt(i);
+      if(row == null || !(row.getTag() instanceof ActionAdapter.ActionHolder))
+        continue;
+      ProgressBar activity = ((ActionAdapter.ActionHolder) row.getTag()).activity;
+      if(activity != null && activity.getVisibility() == View.VISIBLE)
+        return true;
+    }
+    return false;
+  }
+
+  private void syncRunningAction(){
+    if(mActionListView == null)
+      return;
+    for(int i = 0; i < mActionListView.getChildCount(); i++){
+      View row = mActionListView.getChildAt(i);
+      if(row == null || !(row.getTag() instanceof ActionAdapter.ActionHolder))
+        continue;
+      ProgressBar activity = ((ActionAdapter.ActionHolder) row.getTag()).activity;
+      int position = mActionListView.getPositionForView(row);
+      if(activity != null && activity.getVisibility() == View.VISIBLE
+              && position >= 0 && position < mActions.size()){
+        mRunningActionName = mActions.get(position).name;
+        return;
+      }
+    }
+    if(!isSessionRunning())
+      mRunningActionName = null;
+  }
+
+  /** Cabecera de la sesion con objetivo, red y estado reales. */
+  private void refreshSessionHeader(){
+    syncRunningAction();
+    if(mTargetName == null)
+      return;
+    Target target = System.getCurrentTarget();
+    Network network = System.getNetwork();
+    String networkLabel = "";
+    if(network != null){
+      String ssid = network.getSSID();
+      networkLabel = ssid != null && !ssid.isEmpty()
+              ? ssid : network.getNetworkRepresentation();
+    }
+    if(mHeaderSubtitle != null)
+      mHeaderSubtitle.setText(networkLabel.isEmpty()
+              ? "MitM" : networkLabel + " · MitM");
+    mTargetName.setText(target == null ? "Sin objetivo" : target.toString());
+    String detail;
+    if(target == null)
+      detail = "Elige un objetivo en Dispositivos";
+    else if(target.getType() == Target.Type.NETWORK)
+      detail = "Red completa · " + target.getDisplayAddress();
+    else if(network != null && network.haveGateway()
+            && network.getGatewayAddress() != null)
+      detail = target.getDisplayAddress() + " · Puerta "
+              + network.getGatewayAddress().getHostAddress();
+    else if(network != null && network.isTetheringEnabled())
+      detail = target.getDisplayAddress() + " · Tethering activo";
+    else
+      detail = target.getDisplayAddress() + " · Sin puerta de enlace";
+    mTargetDetail.setText(detail);
+
+    boolean running = isSessionRunning();
+    mStateChip.setText(running ? "● En vivo" : "○ Sin sesión");
+    mStateChip.setTextColor(running
+            ? Color.rgb(0x39, 0xFF, 0x6A) : Color.rgb(0xB9, 0xD8, 0xC0));
+    if(mStopSession != null){
+      mStopSession.setAlpha(running ? 1f : 0.35f);
+      mStopSession.setTextColor(running
+              ? Color.rgb(0x39, 0xFF, 0x6A) : Color.rgb(0xB9, 0xD8, 0xC0));
+    }
+    TextView actions = (TextView) findViewById(R.id.mitmStatActions);
+    if(actions != null)
+      actions.setText(String.valueOf(mActions.size()));
+    TextView proxy = (TextView) findViewById(R.id.mitmStatProxyPort);
+    if(proxy != null)
+      proxy.setText(String.valueOf(System.HTTP_PROXY_PORT));
+    TextView server = (TextView) findViewById(R.id.mitmStatServerPort);
+    if(server != null)
+      server.setText(String.valueOf(System.HTTP_SERVER_PORT));
+    TextView https = (TextView) findViewById(R.id.mitmStatHttpsPort);
+    if(https != null)
+      https.setText(String.valueOf(System.HTTPS_REDIR_PORT));
   }
 
   public MITM(){
@@ -209,6 +347,7 @@ public class MITM extends Plugin
           mSpoofSession = new SpoofSession(true, true, fileName, mimeType);
 
           if(mCurrentActivity != null)
+            if(mCurrentActivity != null)
             mCurrentActivity.setVisibility(View.VISIBLE);
 
           mSpoofSession.start(new OnSessionReadyListener(){
@@ -361,6 +500,8 @@ public class MITM extends Plugin
       @Override
       public void run(){
         new ErrorDialog(getString(R.string.error), error, MITM.this).show();
+        if(mLog != null)
+          mLog.log("Error de sesión: " + error);
 
         mCurrentActivity = null;
         setStoppedState();
@@ -369,19 +510,7 @@ public class MITM extends Plugin
   }
 
   private void setStoppedState(){
-    int rows = mActionListView.getChildCount(),
-      i;
-    boolean somethingIsRunning = false;
-    ActionAdapter.ActionHolder holder;
-    View row;
-
-    for(i = 0; i < rows && somethingIsRunning == false; i++){
-      if((row = mActionListView.getChildAt(i)) != null){
-        holder = (ActionAdapter.ActionHolder) row.getTag();
-        if(holder.activity.getVisibility() == View.VISIBLE)
-          somethingIsRunning = true;
-      }
-    }
+    boolean somethingIsRunning = isSessionRunning();
 
     if(somethingIsRunning){
       Logger.debug("Stopping current jobs ...");
@@ -390,14 +519,35 @@ public class MITM extends Plugin
         mSpoofSession.stop();
         mSpoofSession = null;
       }
+      // El boton de parada de la cabecera tambien debe matar el
+      // cortador de conexiones y devolver el reenvio en
+      // tethering, igual que tocar su accion otra vez.
+      if(mConnectionKillerProcess != null){
+        mConnectionKillerProcess.kill(2);
+        mConnectionKillerProcess = null;
+      }
+      Network network = System.getNetwork();
+      if(network != null && !network.haveGateway()
+              && network.isTetheringEnabled())
+        System.setForwarding(true);
 
-      for(i = 0; i < rows; i++){
-        if((row = mActionListView.getChildAt(i)) != null){
-          holder = (ActionAdapter.ActionHolder) row.getTag();
-          holder.activity.setVisibility(View.INVISIBLE);
+      if(mActionListView != null){
+        for(int i = 0; i < mActionListView.getChildCount(); i++){
+          View row = mActionListView.getChildAt(i);
+          if(row == null
+                  || !(row.getTag() instanceof ActionAdapter.ActionHolder))
+            continue;
+          ProgressBar activity =
+                  ((ActionAdapter.ActionHolder) row.getTag()).activity;
+          if(activity != null)
+            activity.setVisibility(View.INVISIBLE);
         }
       }
+      mRunningActionName = null;
+      if(mLog != null)
+        mLog.log("Sesión detenida.");
     }
+    refreshSessionHeader();
   }
 
   @Override
@@ -417,6 +567,39 @@ public class MITM extends Plugin
     mActionAdapter = new ActionAdapter(R.layout.plugin_mitm_list_item, mActions);
 
     mActionListView.setAdapter(mActionAdapter);
+
+    mLog = new LiveLog(this);
+    mHeaderSubtitle = (TextView) findViewById(R.id.mitmHeaderSubtitle);
+    mTargetName = (TextView) findViewById(R.id.mitmTargetName);
+    mTargetDetail = (TextView) findViewById(R.id.mitmTargetDetail);
+    mStateChip = (TextView) findViewById(R.id.mitmStateChip);
+    mStopSession = (TextView) findViewById(R.id.mitmStopSession);
+    BottomNav.setup(this, findViewById(R.id.mitmRoot),
+            BottomNav.TOOLS, null);
+    findViewById(R.id.mitmBack).setOnClickListener(new OnClickListener(){
+      @Override
+      public void onClick(View v){
+        onBackPressed();
+      }
+    });
+    findViewById(R.id.mitmMenu).setOnClickListener(new OnClickListener(){
+      @Override
+      public void onClick(View v){
+        // Ajustes reales de puertos/proxy de la sesion.
+        startActivityForResult(new Intent(MITM.this, SettingsActivity.class),
+                SettingsFragment.SETTINGS_DONE);
+      }
+    });
+    mStopSession.setOnClickListener(new OnClickListener(){
+      @Override
+      public void onClick(View v){
+        if(isSessionRunning())
+          setStoppedState();
+        else
+          Toast.makeText(MITM.this, "Sin sesión activa",
+                  Toast.LENGTH_SHORT).show();
+      }
+    });
 
     mImagePicker = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
     mImagePicker.setType("image/*");
@@ -567,6 +750,9 @@ public class MITM extends Plugin
                       public void run() {
                         Toast.makeText(MITM.this, "arpspoof error", Toast.LENGTH_LONG).show();
                         activity.setVisibility(View.INVISIBLE);
+                        mConnectionKillerProcess = null;
+                        mRunningActionName = null;
+                        refreshSessionHeader();
                       }
                     });
                   }
@@ -600,7 +786,9 @@ public class MITM extends Plugin
       }, new Action.ActionEnabler() {
       @Override
       public boolean isEnabled() {
-        return System.getNetwork().haveGateway() || System.getNetwork().isTetheringEnabled();
+        Network network = System.getNetwork();
+        return network != null && (network.haveGateway()
+                || network.isTetheringEnabled());
       }
     }));
 
@@ -942,6 +1130,7 @@ public class MITM extends Plugin
     (
       getString(R.string.mitm_custom),
       getString(R.string.mitm_custom_desc),
+      R.drawable.ic_hex_mitm_custom,
       new OnClickListener(){
       @Override
       public void onClick(View v){
@@ -1004,7 +1193,22 @@ public class MITM extends Plugin
         } else
           setStoppedState();
       }
-    }));
+    }, null));
+    refreshSessionHeader();
+    if(mLog != null){
+      Target target = System.getCurrentTarget();
+      mLog.log("Listo. Objetivo: "
+              + (target == null ? "sin objetivo" : target.toString())
+              + " · " + mActions.size() + " acciones.");
+    }
+  }
+
+  @Override
+  protected void onResume(){
+    super.onResume();
+    refreshSessionHeader();
+    if(mActionAdapter != null)
+      mActionAdapter.notifyDataSetChanged();
   }
 
   @Override

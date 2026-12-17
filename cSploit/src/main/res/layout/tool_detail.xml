@@ -1,263 +1,341 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Detalle de herramienta abierta, diseño futurista elegido
-     (imagen Trazar ruta): héroe con radar, estadísticas,
-     tabla Campo|Detalle, proceso y registro. Diseño 03: tarjeta con icono/nombre,
-     estado, tabla Campo|Detalle, proceso en vivo con registro,
-     resultado detallado y acción principal que desbloquea o
-     ejecuta. Ninguna tarjeta de Herramientas queda muerta. -->
+<!-- Detalle Core/herramienta, diseño 04 (imagen Catálogo,
+     pantalla 03): héroe centrado con icono, versión y estado
+     reales, última comprobación, tarjetas 2x2, detalle,
+     proceso en vivo y acciones a todo ancho. Negro y verde
+     fosforescente; ningún dato de ejemplo. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="@dimen/ui_screen_padding">
+    android:background="#020604"
+    android:orientation="vertical">
 
-    <LinearLayout
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_submenu_panel_ui"
-        android:orientation="vertical"
-        android:padding="@dimen/ui_card_padding">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:paddingStart="14dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="12dp">
 
-            <ImageView
-                android:id="@+id/toolIcon"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
-                android:background="@drawable/bg_device_green_ui"
-                android:contentDescription="@null"
-                android:padding="10dp"
-                app:srcCompat="@drawable/ic_hex_plugin" />
-
+            <!-- Héroe -->
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:background="@drawable/bg_design04_card"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <ImageView
+                    android:id="@+id/toolIcon"
+                    android:layout_width="84dp"
+                    android:layout_height="84dp"
+                    android:background="@drawable/bg_design04_icon"
+                    android:contentDescription="@null"
+                    android:padding="16dp"
+                    app:srcCompat="@drawable/ic_hex_plugin" />
 
                 <TextView
                     android:id="@+id/toolName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="@dimen/ui_title_size"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center"
+                    android:textColor="#FFFFFF"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/toolVersion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center"
+                    android:textColor="#39FF6A"
+                    android:textSize="17sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/toolDescription"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/ui_body_size" />
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:textColor="#B9D8C0"
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/toolStateChip"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_chip_open_ui"
-                    android:paddingStart="10dp"
-                    android:paddingTop="3dp"
-                    android:paddingEnd="10dp"
-                    android:paddingBottom="3dp"
-                    android:textColor="?attr/colorPrimary"
-                    android:textSize="@dimen/ui_small_size"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_design04_chip"
+                    android:paddingStart="12dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="4dp"
+                    android:textColor="#39FF6A"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/toolLastCheck"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:text="Comprobando estado…"
+                    android:textColor="#7FA98A"
+                    android:textSize="12sp" />
             </LinearLayout>
 
-            <ImageView
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:contentDescription="@null"
-                android:importantForAccessibility="no"
-                android:padding="2dp"
-                app:srcCompat="@drawable/ic_hex_radar" />
-        </LinearLayout>
-    </LinearLayout>
+            <!-- Tarjetas 2x2: Estado / Privilegio -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
 
-    <!-- Estadísticas reales de la herramienta (imagen: fila
-         Tiempo/Saltos/Pérdida): Estado, Privilegio, Componente -->
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_design04_card"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Estado"
+                        android:textColor="#B9D8C0"
+                        android:textSize="12sp" />
+                    <TextView
+                        android:id="@+id/toolStatState"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="—"
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_design04_card"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Privilegio"
+                        android:textColor="#B9D8C0"
+                        android:textSize="12sp" />
+                    <TextView
+                        android:id="@+id/toolStatPrivilege"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="—"
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Componente / Objetivo -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_design04_card"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Componente"
+                        android:textColor="#B9D8C0"
+                        android:textSize="12sp" />
+                    <TextView
+                        android:id="@+id/toolStatComponent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="—"
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_design04_card"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Objetivo"
+                        android:textColor="#B9D8C0"
+                        android:textSize="12sp" />
+                    <TextView
+                        android:id="@+id/toolStatTarget"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="—"
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Detalle Campo|Detalle -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_design04_card"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:letterSpacing="0.08"
+                        android:text="CAMPO"
+                        android:textColor="#39FF6A"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="2"
+                        android:letterSpacing="0.08"
+                        android:text="DETALLE"
+                        android:textColor="#39FF6A"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/toolDetailTable"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="monospace"
+                    android:textColor="#D7E8DA"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Proceso -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_design04_card"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="6dp"
+                    android:text="Proceso"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/toolStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="#D7E8DA"
+                    android:textSize="13sp" />
+
+                <ProgressBar
+                    android:id="@+id/toolProgress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="7dp"
+                    android:layout_marginTop="10dp"
+                    android:max="100"
+                    android:progress="0"
+                    android:progressDrawable="@drawable/progress_submenu_ui"
+                    android:visibility="invisible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical">
+                <include layout="@layout/submenu_live_log" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Acciones a todo ancho + pie de estado -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/bg_submenu_panel_ui"
-        android:orientation="horizontal"
-        android:padding="@dimen/ui_card_padding">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Estado"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="@dimen/ui_small_size" />
-            <TextView
-                android:id="@+id/toolStatState"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="2"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_body_size"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Privilegio"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="@dimen/ui_small_size" />
-            <TextView
-                android:id="@+id/toolStatPrivilege"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="2"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_body_size"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Componente"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="@dimen/ui_small_size" />
-            <TextView
-                android:id="@+id/toolStatComponent"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="2"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_body_size"
-                android:textStyle="bold" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/bg_submenu_panel_ui"
         android:orientation="vertical"
-        android:padding="@dimen/ui_card_padding">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:letterSpacing="0.08"
-                android:text="CAMPO"
-                android:textColor="?attr/colorPrimary"
-                android:textSize="@dimen/ui_label_size"
-                android:textStyle="bold" />
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="2"
-                android:letterSpacing="0.08"
-                android:text="DETALLE"
-                android:textColor="?attr/colorPrimary"
-                android:textSize="@dimen/ui_label_size"
-                android:textStyle="bold" />
-        </LinearLayout>
+        android:paddingStart="14dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="12dp">
 
         <TextView
-            android:id="@+id/toolDetailTable"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:fontFamily="monospace"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="@dimen/ui_small_size" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/bg_submenu_panel_ui"
-        android:orientation="vertical"
-        android:padding="@dimen/ui_card_padding">
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            android:text="Proceso"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="@dimen/ui_button_size"
+            android:layout_marginBottom="8dp"
+            android:text="Acciones"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
             android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/toolStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="@dimen/ui_body_size" />
-
-        <ProgressBar
-            android:id="@+id/toolProgress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:layout_marginTop="10dp"
-            android:indeterminate="true"
-            android:indeterminateTint="?attr/colorPrimary"
-            android:progressDrawable="@drawable/progress_submenu_ui"
-            android:visibility="invisible" />
-    </LinearLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
-    <include layout="@layout/submenu_live_log" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:orientation="horizontal">
 
         <LinearLayout
             android:id="@+id/toolPrimaryButton"
-            android:layout_width="0dp"
-            android:layout_height="@dimen/ui_button_height"
-            android:layout_weight="1.4"
-            android:background="@drawable/bg_button_primary_ui"
             android:clickable="true"
             android:focusable="true"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:background="@drawable/bg_button_phosphor_ui"
             android:foreground="?attr/selectableItemBackground"
             android:gravity="center"
             android:orientation="horizontal">
@@ -268,22 +346,21 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:maxLines="2"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:textColor="@color/md_on_primary_dark"
-                android:textSize="@dimen/ui_button_size"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:textColor="#02140A"
+                android:textSize="15sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/toolSecondaryButton"
-            android:layout_width="0dp"
-            android:layout_height="@dimen/ui_button_height"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_button_outline_ui"
             android:clickable="true"
             android:focusable="true"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="9dp"
+            android:background="@drawable/bg_button_outline_ui"
             android:foreground="?attr/selectableItemBackground"
             android:gravity="center"
             android:orientation="horizontal">
@@ -294,12 +371,39 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:maxLines="2"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
                 android:text="Comprobar de nuevo"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/ui_button_size"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
                 android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_design04_card"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="11dp">
+
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                app:srcCompat="@drawable/ic_hex_shield" />
+
+            <TextView
+                android:id="@+id/toolFooterText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:text="Comprobando estado…"
+                android:textColor="#D7E8DA"
+                android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

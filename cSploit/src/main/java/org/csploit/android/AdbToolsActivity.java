@@ -9,10 +9,14 @@ import android.content.SharedPreferences;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.os.Build;
+import android.graphics.Color;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -50,9 +54,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Pantalla de opciones de «Depuración inalámbrica» y «Conexión USB»
- * (bloque G), mismo diseño Material 3 oscuro verde/cian que
- * Herramientas. Todo es real: emparejamiento/conexión ADB, getprop,
+ * Pantalla de opciones de «Depuración inalámbrica» y «Conexión USB»,
+ * clon de las imágenes «Diseño completo nuevo 04» (negro, verde
+ * fosforescente): héroe con chip de estado, estadísticas,
+ * Emparejamiento, Conexión ADB, Dispositivos autorizados, Acciones,
+ * Modo de conexión/Capacidades, Permisos e Identificación USB. Todo es real: emparejamiento/conexión ADB, getprop,
  * shell con salida real y escaneo TCP de puertos comunes contra el
  * aparato conectado (o el escáner existente si el host es el
  * objetivo actual). Los errores se muestran distinguiendo timeout,
@@ -116,6 +122,17 @@ public class AdbToolsActivity extends AppCompatActivity {
         headerIcon.setImageResource(mUsbMode ? R.drawable.ic_hex_usb
                 : R.drawable.ic_hex_wireless_debug);
         headerIcon.setColorFilter(null);
+        TextView heroTitle = findViewById(R.id.adbHeroTitle);
+        if (mUsbMode)
+            heroTitle.setText("Dispositivo USB");
+        else
+            heroTitle.setText(R.string.ui_module_wireless_debug);
+        ((TextView) findViewById(R.id.adbStat1Label)).setText(
+                mUsbMode ? "Tipo" : "Autorizados");
+        ((TextView) findViewById(R.id.adbStat2Label)).setText(
+                mUsbMode ? "Interfaces" : "Última conexión");
+        ((TextView) findViewById(R.id.adbStat3Label)).setText(
+                mUsbMode ? "Permiso USB" : "ADB seguro");
         findViewById(R.id.adbWirelessCard).setVisibility(
                 mUsbMode ? View.GONE : View.VISIBLE);
         findViewById(R.id.adbUsbCard).setVisibility(
@@ -156,6 +173,34 @@ public class AdbToolsActivity extends AppCompatActivity {
                         disconnectAll();
                     }
                 });
+        findViewById(R.id.adbMenu).setOnClickListener(v -> showMenu());
+        findViewById(R.id.adbUsbDisconnectButton).setOnClickListener(
+                v -> disconnectAll());
+        findViewById(R.id.adbAuthorizedRefresh).setOnClickListener(
+                v -> {
+                    refreshStatus();
+                    if (isConnected())
+                        loadDeviceInfo();
+                });
+        findViewById(R.id.adbUsbCapsRefresh).setOnClickListener(
+                v -> {
+                    refreshUsbDevices();
+                    refreshTether();
+                });
+        findViewById(R.id.adbAddAction).setOnClickListener(v -> {
+            EditText host = findViewById(R.id.adbHost);
+            host.requestFocus();
+            host.setSelection(host.getText().length());
+        });
+        findViewById(R.id.adbSyncAction).setOnClickListener(v -> {
+            refreshStatus();
+            if (isConnected())
+                loadDeviceInfo();
+            else
+                toast(R.string.ui_adb_disconnected);
+        });
+        findViewById(R.id.adbCleanAction).setOnClickListener(
+                v -> forgetPairing());
         findViewById(R.id.adbUsbRefreshButton).setOnClickListener(
                 new View.OnClickListener() {
                     @Override
@@ -341,6 +386,7 @@ public class AdbToolsActivity extends AppCompatActivity {
         if (devices.isEmpty()) {
             mUsbDevice = null;
             text.setText(R.string.ui_adb_usb_none);
+            refreshUsbPanels(null);
             return;
         }
         mUsbDevice = devices.get(0);
@@ -361,6 +407,132 @@ public class AdbToolsActivity extends AppCompatActivity {
                                 R.string.ui_state_no_permission));
         }
         text.setText(builder.toString());
+        refreshUsbPanels(mUsbDevice);
+    }
+
+    /** Héroe, estadísticas, capacidades, permisos e identificación
+     *  USB con datos reales del aparato (o su ausencia declarada). */
+    private void refreshUsbPanels(UsbDevice device) {
+        TextView heroDetail = findViewById(R.id.adbHeroDetail);
+        TextView identify = findViewById(R.id.adbUsbIdentify);
+        LinearLayout caps = findViewById(R.id.adbUsbCapabilities);
+        caps.removeAllViews();
+        if (device == null) {
+            heroDetail.setText(R.string.ui_adb_usb_none);
+            identify.setText("");
+            setText(R.id.adbStat1Value, "—");
+            setText(R.id.adbStat2Value, "0");
+            setText(R.id.adbStat3Value, "—");
+            setText(R.id.adbUsbPermState,
+                    "Sin aparato USB conectado");
+            setText(R.id.adbUsbPermChip, "—");
+            setText(R.id.adbUsbAdbState,
+                    "Sin aparato USB conectado");
+            setText(R.id.adbUsbAdbChip, "—");
+            caps.addView(infoRow("Sin aparatos USB",
+                    "Conecta uno por OTG y pulsa «Buscar de nuevo».",
+                    "—", false));
+            return;
+        }
+        UsbManager manager = (UsbManager) getSystemService(USB_SERVICE);
+        boolean permission = manager != null
+                && manager.hasPermission(device);
+        boolean adb = UsbInspector.hasAdbInterface(device);
+        String name = Build.VERSION.SDK_INT >= 21
+                ? device.getProductName() : null;
+        String maker = Build.VERSION.SDK_INT >= 21
+                ? device.getManufacturerName() : null;
+        heroDetail.setText((name != null ? name : device.getDeviceName())
+                + (maker != null ? " · " + maker : "")
+                + " · " + String.format(Locale.US, "%04x:%04x",
+                        device.getVendorId(), device.getProductId())
+                + (Build.VERSION.SDK_INT >= 23
+                        ? " · USB " + device.getVersion() : ""));
+        setText(R.id.adbStat1Value,
+                UsbInspector.className(device.getDeviceClass()));
+        setText(R.id.adbStat2Value,
+                String.valueOf(device.getInterfaceCount()));
+        setText(R.id.adbStat3Value, permission ? "Concedido" : "Sin permiso");
+        setText(R.id.adbUsbPermState, permission
+                ? "Permitido para cSploit"
+                : "Requiere autorización");
+        setText(R.id.adbUsbPermChip,
+                permission ? "● Concedido" : "○ Pendiente");
+        setText(R.id.adbUsbAdbState, adb
+                ? (isConnected() ? "Conectado y autorizado"
+                        : "Interfaz ADB presente; falta conectar")
+                : "Sin interfaz ADB en este aparato");
+        setText(R.id.adbUsbAdbChip, adb ? "● Disponible" : "○ No expuesto");
+        for (UsbInspector.Capability capability
+                : UsbInspector.capabilities(device)) {
+            caps.addView(infoRow(capability.label, capability.evidence,
+                    capability.available ? "Disponible" : "No expuesto",
+                    capability.available));
+        }
+        identify.setText(UsbInspector.describe(device));
+    }
+
+    private void setText(int id, String value) {
+        ((TextView) findViewById(id)).setText(value);
+    }
+
+    /** Fila tarjeta de la imagen: icono, título, detalle y chip. */
+    private View infoRow(String title, String detail, String chip,
+                         boolean highlighted) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackgroundResource(highlighted
+                ? R.drawable.bg_design04_icon
+                : R.drawable.bg_design04_card);
+        int pad = dp(13);
+        row.setPadding(pad, pad, pad, pad);
+        LinearLayout.LayoutParams rowParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+        rowParams.topMargin = dp(8);
+        row.setLayoutParams(rowParams);
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(mUsbMode ? R.drawable.ic_hex_usb
+                : R.drawable.ic_hex_phone);
+        icon.setBackgroundResource(R.drawable.bg_design04_icon);
+        icon.setPadding(dp(9), dp(9), dp(9), dp(9));
+        row.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams textsParams =
+                new LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        textsParams.setMarginStart(dp(12));
+        texts.setLayoutParams(textsParams);
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextColor(Color.WHITE);
+        titleView.setTextSize(15);
+        titleView.setTypeface(null, android.graphics.Typeface.BOLD);
+        texts.addView(titleView);
+        TextView detailView = new TextView(this);
+        detailView.setText(detail);
+        detailView.setTextColor(Color.parseColor("#B9D8C0"));
+        detailView.setTextSize(13);
+        texts.addView(detailView);
+        row.addView(texts);
+        TextView chipView = new TextView(this);
+        chipView.setText(chip);
+        chipView.setTextColor(Color.parseColor(
+                highlighted ? "#39FF6A" : "#B9D8C0"));
+        chipView.setTextSize(12);
+        chipView.setTypeface(null, android.graphics.Typeface.BOLD);
+        chipView.setBackgroundResource(R.drawable.bg_design04_chip);
+        chipView.setPadding(dp(10), dp(3), dp(10), dp(3));
+        row.addView(chipView);
+        return row;
+    }
+
+    private int dp(int value) {
+        return Math.round(value
+                * getResources().getDisplayMetrics().density);
     }
 
     private void requestUsbPermission() {
@@ -481,6 +653,154 @@ public class AdbToolsActivity extends AppCompatActivity {
         }
         findViewById(R.id.adbScanExistingButton).setVisibility(
                 existingFits ? View.VISIBLE : View.GONE);
+        refreshPanels();
+    }
+
+    /** Chip de estado, estadísticas, autorizados y registro reales. */
+    private void refreshPanels() {
+        boolean connected = isConnected();
+        TextView chip = findViewById(R.id.adbStateChip);
+        chip.setText(connected ? "● En línea"
+                : "○ " + getString(R.string.ui_adb_disconnected));
+        chip.setTextColor(Color.parseColor(
+                connected ? "#39FF6A" : "#B9D8C0"));
+        if (!mUsbMode) {
+            String host = mConnectedHost != null ? mConnectedHost
+                    : hostInput();
+            int port = connected
+                    ? AdbWirelessManager.getInstance(this)
+                            .connectedPort()
+                    : portInput(R.id.adbConnectPort);
+            setText(R.id.adbConnDetail, host.isEmpty() ? ""
+                    : host + (port > 0 ? " : " + port : ""));
+            setText(R.id.adbConnState, connected
+                    ? "● Conexión segura establecida"
+                    : "○ Sin conexión · Empareja y conecta");
+            String local = localIpv4();
+            setText(R.id.adbNetValue, local != null ? local : "—");
+            setText(R.id.adbPortValue,
+                    port > 0 ? String.valueOf(port) : "—");
+            setText(R.id.adbHeroDetail, connected
+                    ? host + ":" + port + " · ADB por Wi-Fi"
+                    : "Permite depurar otro aparato por Wi-Fi sin cables");
+            setText(R.id.adbStat1Value, connected ? "1" : "0");
+            setText(R.id.adbStat2Value, lastAdbActivity());
+            setText(R.id.adbStat3Value, "TLS");
+            LinearLayout list = findViewById(R.id.adbAuthorizedList);
+            list.removeAllViews();
+            if (connected) {
+                list.addView(infoRow(
+                        mConnectedHost != null ? mConnectedHost : "ADB",
+                        "Puerto " + port
+                                + " · Conexión segura TLS",
+                        "Autorizado", true));
+            } else if (!host.isEmpty()) {
+                list.addView(infoRow(host,
+                        "Objetivo actual · Sin conectar todavía",
+                        "Sin autorizar", false));
+            } else {
+                list.addView(infoRow("Sin dispositivos autorizados",
+                        "Empareja un aparato con su código para verlo aquí.",
+                        "—", false));
+            }
+        }
+        if (mUsbMode)
+            refreshUsbPanels(mUsbDevice);
+        refreshActivityLog();
+    }
+
+    private String lastAdbActivity() {
+        long last = 0;
+        for (ActivityLog.Event event : ActivityLog.events()) {
+            if (event.type == ActivityLog.Type.ADB
+                    && event.timestamp > last)
+                last = event.timestamp;
+        }
+        if (last == 0)
+            return "—";
+        return new java.text.SimpleDateFormat("dd/MM HH:mm",
+                Locale.getDefault()).format(new java.util.Date(last));
+    }
+
+    private void refreshActivityLog() {
+        StringBuilder builder = new StringBuilder();
+        java.text.SimpleDateFormat format =
+                new java.text.SimpleDateFormat("dd/MM HH:mm",
+                        Locale.getDefault());
+        List<ActivityLog.Event> events = ActivityLog.events();
+        int shown = 0;
+        for (int i = events.size() - 1; i >= 0 && shown < 6; i--) {
+            ActivityLog.Event event = events.get(i);
+            if (event.type != ActivityLog.Type.ADB)
+                continue;
+            if (builder.length() > 0)
+                builder.append('\n');
+            builder.append(format.format(
+                    new java.util.Date(event.timestamp)))
+                    .append("  Conexión ADB registrada  ●");
+            shown++;
+        }
+        setText(R.id.adbActivityLog, shown == 0
+                ? "Sin actividad ADB registrada todavía."
+                : builder.toString());
+    }
+
+    /** IPv4 local real de la interfaz Wi-Fi/ethernet, si existe. */
+    private String localIpv4() {
+        try {
+            Enumeration<NetworkInterface> interfaces =
+                    NetworkInterface.getNetworkInterfaces();
+            while (interfaces.hasMoreElements()) {
+                NetworkInterface iface = interfaces.nextElement();
+                if (!iface.isUp() || iface.isLoopback())
+                    continue;
+                Enumeration<InetAddress> addresses =
+                        iface.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    InetAddress address = addresses.nextElement();
+                    if (address instanceof Inet4Address
+                            && !address.isLoopbackAddress())
+                        return address.getHostAddress();
+                }
+            }
+        } catch (Exception e) {
+            // Sin interfaces legibles: se muestra «—».
+        }
+        return null;
+    }
+
+    private void showMenu() {
+        String[] actions = {"Sincronizar estado",
+                getString(R.string.ui_adb_disconnect),
+                "Desconectar y olvidar emparejamiento"};
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(mUsbMode ? R.string.ui_module_usb
+                        : R.string.ui_module_wireless_debug)
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0) {
+                        if (mUsbMode) {
+                            refreshUsbDevices();
+                            refreshTether();
+                        }
+                        refreshStatus();
+                    } else if (which == 1) {
+                        disconnectAll();
+                    } else {
+                        forgetPairing();
+                    }
+                })
+                .show();
+    }
+
+    private void forgetPairing() {
+        confirmDialog("Olvidar emparejamiento",
+                "Se borra la clave ADB de cSploit; habrá que volver a emparejar/autorizar.",
+                () -> runAdvanced(() -> {
+                    disconnectAll();
+                    org.csploit.android.adb.AdbKeyStore.get(this)
+                            .reset();
+                    return "Desconectado y clave ADB borrada.";
+                }, false));
     }
 
     private void disconnectAll() {
@@ -514,10 +834,10 @@ public class AdbToolsActivity extends AppCompatActivity {
             public void run() {
                 try {
                     String info = shellBlocking(
-                            "getprop ro.product.manufacturer; "
-                                    + "getprop ro.product.model; "
-                                    + "getprop ro.build.version.release; "
-                                    + "getprop ro.build.version.sdk; id");
+                            "echo Fabricante: $(getprop ro.product.manufacturer); "
+                                    + "echo Modelo: $(getprop ro.product.model); "
+                                    + "echo Android: $(getprop ro.build.version.release) "
+                                    + "(SDK $(getprop ro.build.version.sdk)); id");
                     final String text = info.trim();
                     runOnUiThread(new Runnable() {
                         @Override
@@ -766,14 +1086,7 @@ public class AdbToolsActivity extends AppCompatActivity {
                         "El aparato autorizado se reiniciará.",
                         () -> runAdvancedShell("reboot; echo reiniciando")));
         addAdvancedButton(box, "Desconectar y olvidar emparejamiento",
-                () -> confirmDialog("Olvidar emparejamiento",
-                        "Se borra la clave ADB de cSploit; habrá que volver a emparejar/autorizar.",
-                        () -> runAdvanced(() -> {
-                            disconnectAll();
-                            org.csploit.android.adb.AdbKeyStore.get(this)
-                                    .reset();
-                            return "Desconectado y clave ADB borrada.";
-                        })));
+                this::forgetPairing);
         addAdvancedButton(box, "USB universal: identificar aparatos",
                 () -> runAdvanced(() -> {
                     List<UsbDevice> devices = UsbInspector.devices(this);
@@ -821,20 +1134,31 @@ public class AdbToolsActivity extends AppCompatActivity {
         String run() throws Exception;
     }
 
-    private void addAdvancedButton(android.widget.LinearLayout box,
+    private LinearLayout mAdvancedRow;
+
+    /** Acciones en cuadrícula de dos columnas, como la imagen. */
+    private void addAdvancedButton(LinearLayout box,
                                    String label, SimpleAction action) {
-        android.widget.Button button = new android.widget.Button(this);
+        if (mAdvancedRow == null || mAdvancedRow.getChildCount() >= 2) {
+            mAdvancedRow = new LinearLayout(this);
+            mAdvancedRow.setOrientation(LinearLayout.HORIZONTAL);
+            box.addView(mAdvancedRow);
+        }
+        Button button = new Button(this);
         button.setText(label);
         button.setAllCaps(false);
-        button.setBackgroundResource(R.drawable.bg_button_outline_ui);
-        android.widget.LinearLayout.LayoutParams params =
-                new android.widget.LinearLayout.LayoutParams(
-                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.topMargin = 8;
+        button.setTextColor(Color.WHITE);
+        button.setTextSize(13);
+        button.setMinHeight(dp(64));
+        button.setBackgroundResource(R.drawable.bg_design04_card);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        params.topMargin = dp(8);
+        if (mAdvancedRow.getChildCount() == 1)
+            params.setMarginStart(dp(9));
         button.setLayoutParams(params);
         button.setOnClickListener(v -> action.run());
-        box.addView(button);
+        mAdvancedRow.addView(button);
     }
 
     private void runAdvancedShell(String command) {
@@ -1262,6 +1586,9 @@ public class AdbToolsActivity extends AppCompatActivity {
 
     private void setWorking(boolean working) {
         mProgress.setVisibility(working ? View.VISIBLE : View.GONE);
+        if (working)
+            setText(R.id.adbStateChip,
+                    getString(R.string.ui_adb_working));
         if (working)
             mStatus.setText(R.string.ui_adb_working);
         else

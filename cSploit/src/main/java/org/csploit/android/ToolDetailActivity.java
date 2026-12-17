@@ -62,6 +62,9 @@ public class ToolDetailActivity extends AppCompatActivity {
             "ToolDetail.altPluginClass";
     public static final String EXTRA_ALT_LABEL =
             "ToolDetail.altLabel";
+    /** Versión instalada real del componente, o null. */
+    public static final String EXTRA_VERSION =
+            "ToolDetail.version";
 
     private LiveLog mLog;
     private TextView mStatus;
@@ -93,6 +96,14 @@ public class ToolDetailActivity extends AppCompatActivity {
                 .setText(text(intent, EXTRA_DESCRIPTION, ""));
         ((TextView) findViewById(R.id.toolStateChip))
                 .setText(text(intent, EXTRA_STATE, ""));
+        String version = intent.getStringExtra(EXTRA_VERSION);
+        TextView versionView =
+                (TextView) findViewById(R.id.toolVersion);
+        // Sin versión registrada no se inventa ninguna: se
+        // muestra el estado real en su lugar.
+        versionView.setText(version == null || version.isEmpty()
+                ? text(intent, EXTRA_STATE, "")
+                : "v" + version);
         mStatus = (TextView) findViewById(R.id.toolStatus);
         mProgress = (ProgressBar) findViewById(R.id.toolProgress);
         mLog = new LiveLog(this);
@@ -153,6 +164,8 @@ public class ToolDetailActivity extends AppCompatActivity {
             return;
         mBusy = true;
         mProgress.setVisibility(View.VISIBLE);
+        mProgress.setIndeterminate(false);
+        mProgress.setProgress(10);
         mStatus.setText("Comprobando " + mName + "…");
         if (again && mLog != null)
             mLog.log("Nueva comprobación pedida por el usuario.");
@@ -179,6 +192,12 @@ public class ToolDetailActivity extends AppCompatActivity {
                 Plugin plugin = pluginClass == null ? null
                         : findPlugin(pluginClass);
 
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        mProgress.setProgress(55);
+                    }
+                });
                 if (mLog != null) {
                     mLog.log("Objetivo: " + targetText);
                     mLog.log(component == null
@@ -229,7 +248,30 @@ public class ToolDetailActivity extends AppCompatActivity {
                     @Override
                     public void run() {
                         mBusy = false;
+                        mProgress.setProgress(100);
                         mProgress.setVisibility(View.INVISIBLE);
+                        String checkedAt = new java.text
+                                .SimpleDateFormat("HH:mm",
+                                        java.util.Locale.ROOT)
+                                .format(new java.util.Date());
+                        ((TextView) findViewById(
+                                R.id.toolLastCheck)).setText(
+                                "Última comprobación: hoy, "
+                                        + checkedAt);
+                        ((TextView) findViewById(
+                                R.id.toolStatTarget)).setText(
+                                targetText);
+                        String state = text(getIntent(),
+                                EXTRA_STATE, "");
+                        ((TextView) findViewById(
+                                R.id.toolFooterText)).setText(
+                                state.contains("Lista")
+                                        ? "Sistema listo · "
+                                                + state.replace(
+                                                        "● ", "")
+                                        : "Acción necesaria · "
+                                                + state.replace(
+                                                        "● ", ""));
                         ((TextView) findViewById(
                                 R.id.toolDetailTable))
                                 .setText(table.toString());
@@ -349,6 +391,7 @@ public class ToolDetailActivity extends AppCompatActivity {
             return;
         mBusy = true;
         mProgress.setVisibility(View.VISIBLE);
+        mProgress.setIndeterminate(true);
         mStatus.setText("Ejecutando «" + command
                 + "» en el daemon…");
         if (mLog != null)

@@ -14,7 +14,10 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -89,6 +92,10 @@ public class ActionFragment extends Fragment {
     private boolean mShowAllModules = true; // TODOS por defecto
 
     private ArrayList<Plugin> mAvailable = null;
+    /** Buscador/filtro del catálogo Core (imagen 04). */
+    private String mCatalogQuery = "";
+    private CoreToolCatalog.Filter mCatalogFilter =
+            CoreToolCatalog.Filter.TODOS;
     /** Caché por construcción de rejilla (se limpia en buildGrids). */
     private Map<String, String> mInstalledVersionsCache = null;
     private ArrayList<ModuleEntry> mEntries = null;
@@ -233,6 +240,7 @@ public class ActionFragment extends Fragment {
         // o requiera root/core se muestra con su motivo real.
         mAvailable = new ArrayList<Plugin>(System.getPlugins());
         mEntries = buildModuleEntries();
+        setupCatalogPanel();
         buildGrids();
 
         v.findViewById(R.id.tabServices).setOnClickListener(new View.OnClickListener() {
@@ -1008,14 +1016,234 @@ public class ActionFragment extends Fragment {
         // sola vez para todas las tarjetas. Sin apartado Resumen:
         // Herramientas muestra todos los módulos.
         mInstalledVersionsCache = null;
+        refreshCatalogPanel();
+        ArrayList<ModuleEntry> visible = visibleCatalogEntries();
+        boolean filtering = mCatalogFilter
+                != CoreToolCatalog.Filter.TODOS
+                || !mCatalogQuery.trim().isEmpty();
+        int count = (mShowAllModules || filtering)
+                ? visible.size()
+                : Math.min(INITIAL_MODULES, visible.size());
         buildModuleGrid((LinearLayout) mRoot.findViewById(
-                        R.id.modulesGridTools),
-                mShowAllModules ? mEntries.size()
-                        : Math.min(INITIAL_MODULES, mEntries.size()));
+                        R.id.modulesGridTools), visible, count);
+        View empty = mRoot.findViewById(R.id.catalogEmpty);
+        if (empty != null)
+            empty.setVisibility(visible.isEmpty()
+                    ? View.VISIBLE : View.GONE);
+    }
+
+    /** Buscador, chips de estado y héroe del catálogo Core. */
+    private void setupCatalogPanel() {
+        if (mRoot == null)
+            return;
+        EditText search = (EditText) mRoot.findViewById(
+                R.id.catalogSearch);
+        if (search != null)
+            search.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence text,
+                                              int start, int count,
+                                              int after) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence text,
+                                          int start, int before,
+                                          int count) {
+                    mCatalogQuery = text == null ? ""
+                            : text.toString();
+                    buildGrids();
+                }
+
+                @Override
+                public void afterTextChanged(Editable editable) {
+                }
+            });
+        bindCatalogChip(R.id.catalogFilterAll,
+                CoreToolCatalog.Filter.TODOS);
+        bindCatalogChip(R.id.catalogFilterInstalled,
+                CoreToolCatalog.Filter.INSTALADAS);
+        bindCatalogChip(R.id.catalogFilterReady,
+                CoreToolCatalog.Filter.LISTAS);
+        bindCatalogChip(R.id.catalogFilterNotInstalled,
+                CoreToolCatalog.Filter.NO_INSTALADAS);
+        View hero = mRoot.findViewById(R.id.coreHeroCard);
+        if (hero != null)
+            hero.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    // El héroe abre Actualizaciones: ahí se
+                    // instala/actualiza el core de verdad.
+                    AppLog.button("Catálogo: cSploit Core");
+                    startActivity(new Intent(getActivity(),
+                            UpdatesSettingsActivity.class));
+                    getActivity().overridePendingTransition(
+                            R.anim.fadeout, R.anim.fadein);
+                }
+            });
+        updateCatalogChips();
+    }
+
+    private void bindCatalogChip(int id,
+                                 final CoreToolCatalog.Filter filter) {
+        View chip = mRoot.findViewById(id);
+        if (chip == null)
+            return;
+        chip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                mCatalogFilter = filter;
+                updateCatalogChips();
+                buildGrids();
+            }
+        });
+    }
+
+    private void updateCatalogChips() {
+        if (mRoot == null)
+            return;
+        int[] ids = new int[]{R.id.catalogFilterAll,
+                R.id.catalogFilterInstalled,
+                R.id.catalogFilterReady,
+                R.id.catalogFilterNotInstalled};
+        CoreToolCatalog.Filter[] filters =
+                CoreToolCatalog.Filter.values();
+        for (int i = 0; i < ids.length; i++) {
+            TextView chip = (TextView) mRoot.findViewById(ids[i]);
+            if (chip == null)
+                continue;
+            boolean selected = filters[i] == mCatalogFilter;
+            chip.setBackgroundResource(selected
+                    ? R.drawable.bg_chip_filter_selected_ui
+                    : R.drawable.bg_chip_filter_ui);
+            chip.setTextColor(selected ? 0xFF02140A : 0xFFFFFFFF);
+            chip.setTypeface(null, selected
+                    ? Typeface.BOLD : Typeface.NORMAL);
+        }
+    }
+
+    /** Instalada: core en disco; módulo integrado en la app. */
+    private boolean entryInstalled(ModuleEntry entry) {
+        return entry.coreTool == null
+                || coreToolInstalled(entry.coreTool);
+    }
+
+    private boolean entryReady(ModuleEntry entry) {
+        return entry.coreTool != null
+                ? coreToolStatus(entry).isReady()
+                : blockedReason(entry) == null;
+    }
+
+    private ArrayList<ModuleEntry> visibleCatalogEntries() {
+        ArrayList<ModuleEntry> visible =
+                new ArrayList<ModuleEntry>();
+        for (ModuleEntry entry : mEntries) {
+            boolean searchOk = entry.coreTool != null
+                    ? CoreToolCatalog.matchesSearch(
+                            entry.coreTool, mCatalogQuery)
+                    : mCatalogQuery.trim().isEmpty()
+                            || (entryName(entry) + " "
+                            + entryDescription(entry))
+                            .toLowerCase(Locale.ROOT).contains(
+                                    mCatalogQuery.trim()
+                                            .toLowerCase(
+                                                    Locale.ROOT));
+            if (!searchOk)
+                continue;
+            boolean filterOk;
+            if (entry.coreTool != null) {
+                filterOk = CoreToolCatalog.matchesFilter(
+                        entry.coreTool, mCatalogFilter,
+                        coreToolInstalled(entry.coreTool),
+                        coreToolStatus(entry));
+            } else if (mCatalogFilter
+                    == CoreToolCatalog.Filter.INSTALADAS) {
+                filterOk = true; // integrada en la app
+            } else if (mCatalogFilter
+                    == CoreToolCatalog.Filter.LISTAS) {
+                filterOk = entryReady(entry);
+            } else if (mCatalogFilter
+                    == CoreToolCatalog.Filter.NO_INSTALADAS) {
+                filterOk = false;
+            } else {
+                filterOk = true;
+            }
+            if (filterOk)
+                visible.add(entry);
+        }
+        return visible;
+    }
+
+    /** Héroe y conteos del catálogo, todo medido ahora. */
+    private void refreshCatalogPanel() {
+        if (mRoot == null || mEntries == null)
+            return;
+        int installed = 0;
+        int ready = 0;
+        int coreWithComponent = 0;
+        int coreInstalled = 0;
+        for (ModuleEntry entry : mEntries) {
+            if (entryInstalled(entry))
+                installed++;
+            if (entryReady(entry))
+                ready++;
+            if (entry.coreTool != null
+                    && entry.coreTool.componentId != null) {
+                coreWithComponent++;
+                if (coreToolInstalled(entry.coreTool))
+                    coreInstalled++;
+            }
+        }
+        String coreVersion = System.getCoreVersion();
+        boolean coreInstalledNow = System.isCoreInstalled();
+        TextView version = (TextView) mRoot.findViewById(
+                R.id.coreVersionText);
+        if (version != null)
+            version.setText(coreInstalledNow
+                    ? (coreVersion == null
+                            ? "Core instalado · versión no registrada"
+                            : "v" + coreVersion + " · Instalado")
+                    : "Core no instalado · toca para instalarlo");
+        TextView chip = (TextView) mRoot.findViewById(
+                R.id.coreStateChip);
+        if (chip != null) {
+            chip.setText(coreInstalledNow
+                    ? "● Núcleo activo" : "○ Núcleo no instalado");
+            chip.setTextColor(coreInstalledNow
+                    ? 0xFF39FF6A : 0xFFFFB020);
+        }
+        TextView percent = (TextView) mRoot.findViewById(
+                R.id.corePercentText);
+        if (percent != null)
+            percent.setText(coreWithComponent == 0 ? "—"
+                    : Math.round(100f * coreInstalled
+                            / coreWithComponent) + "%");
+        setCatalogStat(R.id.catalogStatTools, mEntries.size());
+        setCatalogStat(R.id.catalogStatInstalled, installed);
+        setCatalogStat(R.id.catalogStatReady, ready);
+    }
+
+    private void setCatalogStat(int id, int value) {
+        TextView stat = (TextView) mRoot.findViewById(id);
+        if (stat != null)
+            stat.setText(String.valueOf(value));
+    }
+
+    /** Versión instalada real del componente, o null. */
+    private String coreToolVersion(ModuleEntry entry) {
+        if (entry.coreTool == null
+                || entry.coreTool.componentId == null
+                || !coreToolInstalled(entry.coreTool)
+                || mInstalledVersionsCache == null)
+            return null;
+        return mInstalledVersionsCache.get(
+                entry.coreTool.componentId);
     }
 
     // Cuadrícula de 2 columnas como la imagen central.
-    private void buildModuleGrid(LinearLayout grid, int count) {
+    private void buildModuleGrid(LinearLayout grid,
+                                 ArrayList<ModuleEntry> entries,
+                                 int count) {
         grid.removeAllViews();
         LayoutInflater inflater = LayoutInflater.from(getActivity());
         for (int i = 0; i < count; i += 2) {
@@ -1030,7 +1258,7 @@ public class ActionFragment extends Fragment {
             row.setLayoutParams(rowParams);
             for (int j = i; j < Math.min(i + 2, count); j++) {
                 View card = moduleCard(inflater, row,
-                        mEntries.get(j));
+                        entries.get(j));
                 LinearLayout.LayoutParams params =
                         new LinearLayout.LayoutParams(0,
                                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1116,8 +1344,15 @@ public class ActionFragment extends Fragment {
             // viene en el core), sin fingir disponibilidad.
             name.setText(entry.coreTool.name);
             description.setMaxLines(4);
-            description.setText(entry.coreTool.description);
-            badge.setText(coreToolBadge(coreToolStatus(entry)));
+            description.setText(entry.coreTool.category.label
+                    + " · " + entry.coreTool.description);
+            CoreToolCatalog.Status status =
+                    coreToolStatus(entry);
+            badge.setText(coreToolBadge(status));
+            badge.setTextColor(status.isReady() ? 0xFF39FF6A
+                    : status.state
+                            == CoreToolCatalog.State.NOT_IN_CORE
+                            ? 0xFFB9D8C0 : 0xFFFFB020);
             badge.setVisibility(View.VISIBLE);
         } else {
             if (entry.titleRes != 0)
@@ -1699,9 +1934,9 @@ public class ActionFragment extends Fragment {
             startActivity(intent);
             activity.overridePendingTransition(R.anim.fadeout, R.anim.fadein);
         } else {
-            // Sin layout propio (RouterPwn): primero su pantalla
-            // detallada diseño 03 con proceso/resultado y botón
-            // que abre la web, como el resto de Herramientas.
+            // Respaldo sin layout propio: pantalla detallada
+            // con proceso/resultado y botón que abre la web.
+            // RouterPwn ya tiene su panel propio (layout).
             openToolDetail(titleText,
                     getString(plugin.getDescription()),
                     moduleIcon(plugin), "● Lista para usar",
@@ -1733,11 +1968,30 @@ public class ActionFragment extends Fragment {
                                 String daemonCommand, String url,
                                 String altPluginClass,
                                 String altLabel) {
+        openToolDetail(name, description, iconRes, state, reason,
+                note, installed, requiresRoot, component, action,
+                actionLabel, pluginClass, daemonCommand, url,
+                altPluginClass, altLabel, null);
+    }
+
+    private void openToolDetail(String name, String description,
+                                int iconRes, String state,
+                                String reason, String note,
+                                boolean installed,
+                                boolean requiresRoot,
+                                String component, String action,
+                                String actionLabel,
+                                String pluginClass,
+                                String daemonCommand, String url,
+                                String altPluginClass,
+                                String altLabel, String version) {
         Activity activity = getActivity();
         if (activity == null)
             return;
         Intent intent = new Intent(activity,
                 ToolDetailActivity.class);
+        intent.putExtra(ToolDetailActivity.EXTRA_VERSION,
+                version);
         intent.putExtra(ToolDetailActivity.EXTRA_NAME, name);
         intent.putExtra(ToolDetailActivity.EXTRA_DESCRIPTION,
                 description);
@@ -1854,7 +2108,8 @@ public class ActionFragment extends Fragment {
                         "daemon",
                         "Ejecutar \u00ab" + tool.daemonCommand
                                 + "\u00bb",
-                        null, tool.daemonCommand, null, null, null);
+                        null, tool.daemonCommand, null, null, null,
+                        coreToolVersion(entry));
                 return;
             }
         }
@@ -1901,7 +2156,8 @@ public class ActionFragment extends Fragment {
                 status.reason, note, coreToolInstalled(tool),
                 tool.requiresRoot, tool.componentId, action,
                 actionLabel, tool.pluginClassName,
-                tool.daemonCommand, null, alt, altLabel);
+                tool.daemonCommand, null, alt, altLabel,
+                coreToolVersion(entry));
     }
 
     private String buildReport() {

@@ -108,6 +108,35 @@ public class CoreToolCatalogTest extends TestCase {
         assertTrue(ComponentRegistry.isKnown("handler-fusemounts"));
     }
 
+    public void testCategoriesSearchAndFilters() {
+        for (CoreToolCatalog.Entry entry : CoreToolCatalog.all())
+            assertNotNull(entry.id, entry.category);
+        assertEquals(CoreToolCatalog.Category.RED,
+                CoreToolCatalog.byId("nmap").category);
+        assertEquals(CoreToolCatalog.Category.EXPLOTACION,
+                CoreToolCatalog.byId("msf").category);
+        assertTrue(CoreToolCatalog.matchesSearch(
+                CoreToolCatalog.byId("nmap"), "escaneo"));
+        assertTrue(CoreToolCatalog.matchesSearch(
+                CoreToolCatalog.byId("tcpdump"), "análisis"));
+        assertFalse(CoreToolCatalog.matchesSearch(
+                CoreToolCatalog.byId("nmap"), "hydra"));
+        CoreToolCatalog.Entry ettercap =
+                CoreToolCatalog.byId("ettercap");
+        CoreToolCatalog.Status notInstalled =
+                CoreToolCatalog.evaluate(ettercap, false,
+                        false, true);
+        assertTrue(CoreToolCatalog.matchesFilter(ettercap,
+                CoreToolCatalog.Filter.NO_INSTALADAS, false,
+                notInstalled));
+        assertFalse(CoreToolCatalog.matchesFilter(ettercap,
+                CoreToolCatalog.Filter.LISTAS, false,
+                notInstalled));
+        assertTrue(CoreToolCatalog.matchesFilter(ettercap,
+                CoreToolCatalog.Filter.TODOS, false,
+                notInstalled));
+    }
+
     public void testRubyRunsFixedDaemonCommand() {
         CoreToolCatalog.Entry ruby = CoreToolCatalog.byId("ruby");
         assertEquals(CoreToolCatalog.Launch.DAEMON_COMMAND,
