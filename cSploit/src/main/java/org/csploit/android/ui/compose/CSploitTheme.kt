@@ -23,15 +23,21 @@ private val DarkColors = darkColorScheme(
     onPrimary = Color(0xFF031507),
     primaryContainer = Color(0xFF0B3316),
     onPrimaryContainer = Color(0xFFB9FFC9),
-    secondary = Color(0xFF22C55E),
-    onSecondary = Color(0xFF031507),
-    background = Color(0xFF020604),
-    onBackground = Color(0xFFF2FFF4),
-    surface = Color(0xFF07110A),
-    onSurface = Color(0xFFF2FFF4),
-    surfaceVariant = Color(0xFF0B1A0F),
-    onSurfaceVariant = Color(0xFFC7DCCB),
-    outline = Color(0xFF2F7A44),
+    secondary = Color(0xFF22D3EE),
+    onSecondary = Color(0xFF03202B),
+    secondaryContainer = Color(0xFF083344),
+    onSecondaryContainer = Color(0xFFCFFAFE),
+    tertiary = Color(0xFFA78BFA),
+    onTertiary = Color(0xFF1E1033),
+    tertiaryContainer = Color(0xFF2E1065),
+    onTertiaryContainer = Color(0xFFEDE9FE),
+    background = Color(0xFF05070F),
+    onBackground = Color(0xFFF2F7FF),
+    surface = Color(0xFF0B1220),
+    onSurface = Color(0xFFF2F7FF),
+    surfaceVariant = Color(0xFF14213A),
+    onSurfaceVariant = Color(0xFFC3D4EE),
+    outline = Color(0xFF2E5E8C),
     error = Color(0xFFFF8A80)
 )
 
@@ -55,11 +61,11 @@ fun CSploitTheme(dark: Boolean = true, content: @Composable () -> Unit) {
         colorScheme = if (dark) DarkColors else LightColors,
         typography = Typography(),
         shapes = Shapes(
-            extraSmall = RoundedCornerShape(10.dp),
-            small = RoundedCornerShape(14.dp),
-            medium = RoundedCornerShape(20.dp),
-            large = RoundedCornerShape(26.dp),
-            extraLarge = RoundedCornerShape(32.dp)
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(20.dp),
+            extraLarge = RoundedCornerShape(24.dp)
         ),
         content = content
     )

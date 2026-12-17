@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -61,6 +62,9 @@ val Phosphor = Color(0xFF39FF6A)
 val PhosphorBrand = Color(0xFF35FF0A)
 val PhosphorSecondary = Color(0xFF22C55E)
 val WarningAmber = Color(0xFFFFB020)
+val AccentCyan = Color(0xFF22D3EE)
+val AccentViolet = Color(0xFFA78BFA)
+val AccentMagenta = Color(0xFFF472B6)
 
 /** Nombre aprobado: c fosforescente, resto en color de superficie. */
 @Composable
@@ -91,27 +95,34 @@ fun CSploitCard(
     gradient: Boolean = false,
     design04: Boolean = false,
     onClick: (() -> Unit)? = null,
-    contentPadding: Dp = 18.dp,
+    contentPadding: Dp = 14.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(if (design04) 20.dp else 22.dp)
+    val shape = RoundedCornerShape(18.dp)
     var box = modifier
+        .shadow(10.dp, shape, clip = false,
+            ambientColor = AccentCyan, spotColor = Phosphor)
         .clip(shape)
         .background(
             when {
                 design04 -> Brush.linearGradient(
-                    listOf(Color(0xFF031007), Color(0xFF071A0D), Color(0xFF020604))
+                    listOf(Color(0xFF0A1F16), Color(0xFF0B1B33), Color(0xFF1B1035))
                 )
                 gradient -> Brush.linearGradient(
-                    listOf(colors.primaryContainer, colors.secondaryContainer)
+                    listOf(colors.primaryContainer, colors.secondaryContainer,
+                        colors.tertiaryContainer)
                 )
-                else -> SolidColor(colors.surface)
+                else -> Brush.linearGradient(
+                    listOf(Color(0xFF101E33), colors.surface, Color(0xFF120E2A))
+                )
             }
         )
         .border(
             1.dp,
-            if (design04) Color(0xFF1E7A35) else colors.outline,
+            Brush.linearGradient(
+                listOf(Phosphor, AccentCyan, AccentViolet)
+            ),
             shape
         )
     if (onClick != null)
@@ -135,14 +146,20 @@ fun CSploitChip(
         kind == ChipKind.FILTER_SELECTED
     ) 10.dp else 12.dp
     val shape = RoundedCornerShape(radius)
-    var box = modifier.clip(shape).background(
+    var box = modifier
+        .shadow(5.dp, shape, clip = false, spotColor = AccentCyan)
+        .clip(shape).background(
         when (kind) {
             ChipKind.SELECTED, ChipKind.FILTER_SELECTED ->
-                Brush.horizontalGradient(listOf(Phosphor, PhosphorSecondary))
-            ChipKind.ONLINE -> SolidColor(Color(0xFF0B3316))
-            ChipKind.AMBER -> SolidColor(Color(0xFF3A2A08))
-            ChipKind.FILTER -> SolidColor(Color(0xFF04150A))
-            ChipKind.NEUTRAL -> SolidColor(colors.surface)
+                Brush.horizontalGradient(listOf(Phosphor, AccentCyan))
+            ChipKind.ONLINE -> Brush.horizontalGradient(
+                listOf(Color(0xFF0B3316), Color(0xFF083344)))
+            ChipKind.AMBER -> Brush.horizontalGradient(
+                listOf(Color(0xFF3A2A08), Color(0xFF4A1030)))
+            ChipKind.FILTER -> Brush.horizontalGradient(
+                listOf(Color(0xFF0B1B33), Color(0xFF1B1035)))
+            ChipKind.NEUTRAL -> Brush.horizontalGradient(
+                listOf(colors.surfaceVariant, colors.surface))
         }
     )
     if (kind == ChipKind.NEUTRAL || kind == ChipKind.FILTER)
@@ -155,7 +172,7 @@ fun CSploitChip(
     if (onClick != null)
         box = box.clickable(role = Role.Button) { onClick() }
     Row(
-        modifier = box.padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = box.padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (iconRes != 0) {
@@ -177,7 +194,7 @@ fun CSploitChip(
                 ChipKind.FILTER -> Color.White
                 ChipKind.NEUTRAL -> colors.onSurfaceVariant
             },
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = if (kind == ChipKind.SELECTED ||
                 kind == ChipKind.FILTER_SELECTED
             ) FontWeight.Bold else FontWeight.Normal,
@@ -203,16 +220,17 @@ fun CSploitSearchBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(58.dp),
+            .height(48.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(58.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(colors.surface)
-                .border(1.dp, colors.outline, RoundedCornerShape(20.dp))
+                .height(48.dp)
+                .shadow(7.dp, RoundedCornerShape(16.dp), clip = false, spotColor = AccentCyan)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.horizontalGradient(listOf(colors.surfaceVariant, colors.surface)))
+                .border(1.dp, Brush.horizontalGradient(listOf(Phosphor, AccentCyan)), RoundedCornerShape(16.dp))
                 .padding(start = 14.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -228,7 +246,7 @@ fun CSploitSearchBar(
                     Text(
                         text = hint,
                         color = colors.onSurfaceVariant,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         maxLines = 1
                     )
                 BasicTextField(
@@ -237,7 +255,7 @@ fun CSploitSearchBar(
                     singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(
                         color = colors.onSurface,
-                        fontSize = 16.sp
+                        fontSize = 15.sp
                     ),
                     cursorBrush = SolidColor(colors.primary),
                     keyboardOptions = KeyboardOptions(
@@ -310,10 +328,13 @@ fun CSploitCircleButton(
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .size(48.dp)
+            .size(42.dp)
+            .shadow(6.dp, CircleShape, clip = false, spotColor = AccentViolet)
             .clip(CircleShape)
-            .background(colors.surface)
-            .border(1.dp, colors.outline, CircleShape)
+            .background(Brush.linearGradient(
+                listOf(colors.surfaceVariant, colors.tertiaryContainer)))
+            .border(1.dp, Brush.linearGradient(
+                listOf(AccentCyan, AccentViolet)), CircleShape)
             .clickable(role = Role.Button) { onClick() }
             .padding(8.dp),
         contentAlignment = Alignment.Center
@@ -338,12 +359,14 @@ fun CSploitPrimaryButton(
 ) {
     Row(
         modifier = modifier
-            .height(54.dp)
+            .height(46.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .clip(RoundedCornerShape(16.dp))
+            .shadow(8.dp, RoundedCornerShape(14.dp), clip = false,
+                spotColor = Phosphor)
+            .clip(RoundedCornerShape(14.dp))
             .background(
                 Brush.horizontalGradient(
-                    listOf(Phosphor, PhosphorSecondary)
+                    listOf(Phosphor, AccentCyan, AccentViolet)
                 )
             )
             .clickable(enabled = enabled, role = Role.Button) { onClick() }
@@ -383,10 +406,15 @@ fun CSploitOutlineButton(
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = modifier
-            .height(54.dp)
+            .height(46.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, colors.outline, RoundedCornerShape(16.dp))
+            .shadow(6.dp, RoundedCornerShape(14.dp), clip = false,
+                spotColor = AccentCyan)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Brush.horizontalGradient(
+                listOf(colors.surfaceVariant, colors.surface)))
+            .border(1.dp, Brush.horizontalGradient(
+                listOf(AccentCyan, AccentViolet)), RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, role = Role.Button) { onClick() }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -404,8 +432,8 @@ fun CSploitOutlineButton(
         }
         Text(
             text = text,
-            color = PhosphorSecondary,
-            fontSize = 16.sp,
+            color = AccentCyan,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
@@ -427,19 +455,23 @@ fun CSploitDeviceIcon(
 ) {
     val (start, end, stroke) = when (kind) {
         DeviceIconKind.ORANGE ->
-            Triple(Color(0xFF3A2408), Color(0xFF6E4210), WarningAmber)
+            Triple(Color(0xFF6E4210), Color(0xFF7A1030), WarningAmber)
         DeviceIconKind.PURPLE ->
-            Triple(Color(0xFF0A2E18), Color(0xFF166534), Phosphor)
-        else ->
-            Triple(Color(0xFF0B3316), Color(0xFF14532D), Phosphor)
+            Triple(Color(0xFF2E1065), Color(0xFF6D1039), AccentMagenta)
+        DeviceIconKind.BLUE ->
+            Triple(Color(0xFF083344), Color(0xFF1E3A8A), AccentCyan)
+        DeviceIconKind.GREEN ->
+            Triple(Color(0xFF0B3316), Color(0xFF083344), Phosphor)
     }
     Box(
         modifier = modifier
             .size(size)
             .alpha(alpha)
-            .clip(RoundedCornerShape(16.dp))
+            .shadow(7.dp, RoundedCornerShape(14.dp), clip = false,
+                spotColor = stroke)
+            .clip(RoundedCornerShape(14.dp))
             .background(Brush.linearGradient(listOf(start, end)))
-            .border(1.dp, stroke, RoundedCornerShape(16.dp))
+            .border(1.dp, stroke, RoundedCornerShape(14.dp))
             .padding(iconPadding),
         contentAlignment = Alignment.Center
     ) {
@@ -460,7 +492,8 @@ fun CSploitDivider(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(MaterialTheme.colorScheme.outline)
+            .background(Brush.horizontalGradient(
+                listOf(Phosphor, AccentCyan, AccentViolet)))
     )
 }
 

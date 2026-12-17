@@ -37,7 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -152,20 +154,26 @@ fun CSploitBottomNav(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 22.dp)
+                .padding(top = 20.dp)
+                .shadow(12.dp, RoundedCornerShape(
+                    topStart = 20.dp, topEnd = 20.dp), clip = false,
+                    spotColor = AccentCyan)
                 .clip(
                     RoundedCornerShape(
-                        topStart = 24.dp, topEnd = 24.dp
+                        topStart = 20.dp, topEnd = 20.dp
                     )
                 )
-                .background(colors.surface)
+                .background(Brush.horizontalGradient(listOf(
+                    Color(0xFF0A1F16), colors.surface,
+                    colors.tertiaryContainer)))
                 .border(
-                    1.dp, colors.outline,
-                    RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                    1.dp, Brush.horizontalGradient(listOf(
+                        Phosphor, AccentCyan, AccentViolet)),
+                    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
                 )
                 .padding(
-                    start = 8.dp, top = 8.dp,
-                    end = 8.dp, bottom = 10.dp
+                    start = 6.dp, top = 6.dp,
+                    end = 6.dp, bottom = 8.dp
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -200,12 +208,14 @@ fun CSploitBottomNav(
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .size(64.dp)
+                .size(58.dp)
                 .scale(if (scanning) pulse else 1f)
+                .shadow(12.dp, CircleShape, clip = false,
+                    spotColor = Phosphor)
                 .clip(CircleShape)
                 .background(
                     Brush.linearGradient(
-                        listOf(Phosphor, PhosphorSecondary)
+                        listOf(Phosphor, AccentCyan, AccentViolet)
                     )
                 )
                 .border(4.dp, colors.background, CircleShape)
@@ -237,7 +247,7 @@ fun CSploitBottomNav(
                     else R.string.ui_scan
                 ),
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(34.dp)
                     .rotate(if (scanning) sweepRotation else 0f),
                 contentScale = ContentScale.Fit
             )
@@ -254,19 +264,23 @@ private fun NavItem(
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val tint = if (selected) Phosphor else colors.onSurfaceVariant
+    val tint = if (selected) Color(0xFF031507)
+        else colors.onSurfaceVariant
     Column(
         modifier = modifier
-            .height(62.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                if (selected) colors.primaryContainer
-                else androidx.compose.ui.graphics.Color.Transparent
-            )
+            .height(52.dp)
             .then(
-                if (selected) Modifier.border(
-                    1.dp, Phosphor, RoundedCornerShape(14.dp)
+                if (selected) Modifier.shadow(
+                    7.dp, RoundedCornerShape(12.dp), clip = false,
+                    spotColor = AccentCyan
                 ) else Modifier
+            )
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (selected) Brush.horizontalGradient(
+                    listOf(Phosphor, AccentCyan)
+                ) else Brush.horizontalGradient(listOf(
+                    Color.Transparent, Color.Transparent))
             )
             .clickable(role = Role.Button) { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -276,14 +290,14 @@ private fun NavItem(
         Image(
             painter = painterResource(iconRes),
             contentDescription = stringResource(labelRes),
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(21.dp),
             contentScale = ContentScale.Fit,
             colorFilter = ColorFilter.tint(tint)
         )
         Text(
             text = stringResource(labelRes),
             color = tint,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             maxLines = 1,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             modifier = Modifier.offset(y = 3.dp)
