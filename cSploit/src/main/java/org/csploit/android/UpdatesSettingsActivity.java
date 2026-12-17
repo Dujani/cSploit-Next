@@ -402,8 +402,24 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                         UpdateService.PERCENT, 0);
                 mInstallPhase = intent.getStringExtra(
                         UpdateService.PHASE);
+                // Solo banner y tarjeta en curso: refrescar
+                // todas las tarjetas en cada porcentaje hacía
+                // parpadear la pantalla.
                 refreshBanner();
-                refreshComponents();
+                for (Holder holder : mHolderList) {
+                    if (holder.info.id.equals(mInstallingId)) {
+                        holder.updateButton.setText(
+                                (mInstallPhase != null
+                                        ? mInstallPhase
+                                        : "Descargando")
+                                        + "… " + mInstallPercent
+                                        + "%");
+                        holder.progress.setVisibility(
+                                View.VISIBLE);
+                        holder.progress.setProgress(
+                                mInstallPercent);
+                    }
+                }
                 return;
             } else if (UpdateService.ERROR.equals(action)) {
                 String detail = intent.getStringExtra(
@@ -756,9 +772,12 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
             // Sin manifiesto firmado no hay tarjetas muertas de
             // datos: Rapid7/RouterPwn/Ettercap/keygens aparecen
             // cuando el manifiesto firmado las ofrezca de verdad.
-            boolean hidden = !signedManifest
+            // Sin tarjetas muertas: lo que la app aún no
+            // consume no se muestra hasta que lo consuma.
+            boolean hidden = !holder.info.consumable
+                    || (!signedManifest
                     && HIDDEN_UNTIL_SIGNED_MANIFEST.contains(
-                            holder.info.id);
+                            holder.info.id));
             holder.card.setVisibility(hidden
                     ? View.GONE : View.VISIBLE);
             if (hidden)

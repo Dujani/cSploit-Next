@@ -652,7 +652,9 @@ public class UpdateService extends IntentService
     // get notification manager
     mNotificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
     // get notification builder
-    mBuilder = new NotificationCompat.Builder(this, getBaseContext().getString(R.string.csploitChannelId));
+    mBuilder = new NotificationCompat.Builder(this, "csploit_updates_silent");
+    mBuilder.setOnlyAlertOnce(true).setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW);
     // create a broadcast receiver to get actions
     // performed on the notification by the user
     mReceiver = new BroadcastReceiver() {
@@ -699,7 +701,7 @@ public class UpdateService extends IntentService
      if(mBuilder!=null&&mNotificationManager!=null) {
        mBuilder.setContentIntent(PendingIntent.getActivity(this, DOWNLOAD_COMPLETE_CODE, contentIntent,
                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
-               .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+               .setChannelId("csploit_updates_silent");
        Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
      }
     }
@@ -769,7 +771,7 @@ public class UpdateService extends IntentService
               .setContentText("")
               .setContentInfo("")
               .setProgress(100, 0, true)
-              .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+              .setChannelId("csploit_updates_silent");
       Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
     }
 
@@ -851,7 +853,7 @@ public class UpdateService extends IntentService
             if (percentage != old_percentage && mBuilder!=null && mNotificationManager!=null) {
               mBuilder.setProgress(100, percentage, false)
                       .setContentInfo(percentage + "%")
-                      .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+                      .setChannelId("csploit_updates_silent");
               Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
               old_percentage = percentage;
             }
@@ -1069,7 +1071,7 @@ public class UpdateService extends IntentService
               .setContentText(getString(R.string.connecting))
               .setSmallIcon(R.drawable.ic_hex_download)
               .setProgress(100, 0, true)
-              .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+              .setChannelId("csploit_updates_silent");
       Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
 
       // Fase 2: primero el manifiesto firmado; sin firma válida ni
@@ -1163,7 +1165,7 @@ public class UpdateService extends IntentService
       previous_percentage=-1;
 
       mBuilder.setContentText(file.getName())
-              .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+              .setChannelId("csploit_updates_silent");
       Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
 
       Logger.info(String.format("downloading '%s' from %s to '%s'",
@@ -1184,7 +1186,7 @@ public class UpdateService extends IntentService
           if (percentage != previous_percentage) {
             mBuilder.setProgress(100, percentage, false)
                     .setContentInfo(percentage + "%")
-                    .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+                    .setChannelId("csploit_updates_silent");
             Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
             previous_percentage = percentage;
           }
@@ -1274,7 +1276,7 @@ public class UpdateService extends IntentService
             .setContentInfo("")
             .setSmallIcon(R.drawable.ic_hex_updates)
             .setProgress(100, 0, false)
-            .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+            .setChannelId("csploit_updates_silent");
     Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
 
     Logger.info(String.format("extracting '%s' to '%s'", mCurrentTask.path, mCurrentTask.outputDir));
@@ -1283,14 +1285,14 @@ public class UpdateService extends IntentService
     which = null;
 
     try {
+      // Sin daemon/root: env del core si existe, si no el del
+      // sistema. Antes se pedía por raw al daemon y sin core
+      // instalado la instalación de ruby moría con
+      // "cannot start commands".
       if (mCurrentTask.fixShebang) {
-        which = System.getTools().raw.async("which env", new Raw.RawReceiver() {
-          @Override
-          public void onNewLine(String line) {
-            sb.delete(0, sb.length());
-            sb.append(line);
-          }
-        });
+        File coreEnv = new File(getFilesDir(), "tools/env");
+        envPath = coreEnv.isFile() ? coreEnv.getAbsolutePath()
+                : "/system/bin/env";
       }
 
       // Fase 1: destino canonicalizado y sin ser él mismo un symlink.
@@ -1318,12 +1320,6 @@ public class UpdateService extends IntentService
       if (f.exists() && f.isDirectory() && (list = f.listFiles()) != null && list.length > 2)
         wipe();
 
-      if (mCurrentTask.fixShebang) {
-        if(execShell(which, "cancelled while retrieving env path") != 0) {
-          throw new RuntimeException("cannot find 'env' executable");
-        }
-        envPath = sb.toString();
-      }
 
       while (mRunning && (entry = is.getNextEntry()) != null) {
         entryCount++;
@@ -1482,7 +1478,7 @@ public class UpdateService extends IntentService
             if (percentage != old_percentage) {
               mBuilder.setProgress(100, percentage, false)
                       .setContentInfo(percentage + "%")
-                      .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+                      .setChannelId("csploit_updates_silent");
               Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
               old_percentage = percentage;
             }
@@ -1529,7 +1525,7 @@ public class UpdateService extends IntentService
 
       mBuilder.setContentInfo("")
               .setProgress(100, 100, true)
-              .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+              .setChannelId("csploit_updates_silent");
       Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
     } finally {
       if(is != null)
@@ -1550,7 +1546,7 @@ public class UpdateService extends IntentService
             .setContentInfo("")
             .setSmallIcon(R.drawable.ic_hex_download)
             .setProgress(100, 0, true)
-            .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+            .setChannelId("csploit_updates_silent");
     Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
     Child bundleInstallTask;
 
@@ -1563,7 +1559,7 @@ public class UpdateService extends IntentService
       }
 
       mBuilder.setContentText(getString(R.string.installing_msf_gems))
-              .setChannelId(getBaseContext().getString(R.string.csploitChannelId));
+              .setChannelId("csploit_updates_silent");
       Notifications.post(this, mNotificationManager, NOTIFICATION_ID, mBuilder.build());
 
       // remove cache version file

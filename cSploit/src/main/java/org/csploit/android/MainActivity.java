@@ -57,6 +57,14 @@ public class MainActivity extends AppCompatActivity {
               (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
       if (mNotificationManager != null) {
           mNotificationManager.createNotificationChannel(mChannel);
+          // Canal de descargas silencioso: progreso sin pitido
+          // ni aviso emergente en cada porcentaje.
+          NotificationChannel updates = new NotificationChannel(
+                  "csploit_updates_silent", "Descargas cSploit",
+                  NotificationManager.IMPORTANCE_LOW);
+          updates.setSound(null, null);
+          updates.enableVibration(false);
+          mNotificationManager.createNotificationChannel(updates);
       }
     }
     SharedPreferences themePrefs = getSharedPreferences("THEME", 0);
