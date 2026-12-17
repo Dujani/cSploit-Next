@@ -227,7 +227,7 @@ open class WifiScannerFragment : ListFragment() {
                 )
             )
             Toast.makeText(
-                activity!!, getString(R.string.wifi_key_copied),
+                requireActivity(), getString(R.string.wifi_key_copied),
                 Toast.LENGTH_SHORT
             ).show()
             mClipboard!!.setText(mCurrentKey)
@@ -268,7 +268,7 @@ open class WifiScannerFragment : ListFragment() {
             ErrorDialog(
                 getString(R.string.wifi_connect_failed_title),
                 getString(R.string.wifi_connect_unavailable, mCurrentAp!!.SSID),
-                activity!!
+                requireActivity()
             ).show()
 
         val configurations: List<WifiConfiguration> =
@@ -287,12 +287,12 @@ open class WifiScannerFragment : ListFragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val themePrefs: SharedPreferences =
-            activity!!.getSharedPreferences("THEME", 0)
+            requireActivity().getSharedPreferences("THEME", 0)
         val isDark: Boolean = themePrefs.getBoolean("isDark", true)
         if (isDark)
-            activity!!.setTheme(R.style.DarkTheme)
+            requireActivity().setTheme(R.style.DarkTheme)
         else
-            activity!!.setTheme(R.style.AppTheme)
+            requireActivity().setTheme(R.style.AppTheme)
         setHasOptionsMenu(true)
     }
 
@@ -307,27 +307,27 @@ open class WifiScannerFragment : ListFragment() {
 
     override fun onViewCreated(v: View, savedInstanceState: Bundle?) {
         val themePrefs: SharedPreferences =
-            activity!!.getSharedPreferences("THEME", 0)
+            requireActivity().getSharedPreferences("THEME", 0)
         val isDark: Boolean = themePrefs.getBoolean("isDark", true)
         mIsDark = isDark
         if (isDark) {
-            activity!!.setTheme(R.style.DarkTheme)
+            requireActivity().setTheme(R.style.DarkTheme)
             v.setBackgroundColor(
                 ContextCompat.getColor(
-                    activity!!, R.color.background_window_dark
+                    requireActivity(), R.color.background_window_dark
                 )
             )
         } else {
-            activity!!.setTheme(R.style.AppTheme)
+            requireActivity().setTheme(R.style.AppTheme)
             v.setBackgroundColor(
                 ContextCompat.getColor(
-                    activity!!, R.color.background_window
+                    requireActivity(), R.color.background_window
                 )
             )
         }
-        mWifiManager = activity!!.getSystemService(Context.WIFI_SERVICE)
+        mWifiManager = requireActivity().getSystemService(Context.WIFI_SERVICE)
             as WifiManager?
-        mClipboard = activity!!.getSystemService(Context.CLIPBOARD_SERVICE)
+        mClipboard = requireActivity().getSystemService(Context.CLIPBOARD_SERVICE)
             as ClipboardManager?
         mWifiMatcher = WirelessMatcher(resources.openRawResource(R.raw.alice))
         mScanReceiver = ScanReceiver()
@@ -491,7 +491,7 @@ open class WifiScannerFragment : ListFragment() {
                     radar.endUserScan()
                 if (activity == null)
                     return@execute
-                activity!!.runOnUiThread {
+                requireActivity().runOnUiThread {
                     var summary: String = getString(
                         R.string.ui_devices_found, found
                     ) + " \u00b7 " + getString(
@@ -503,7 +503,7 @@ open class WifiScannerFragment : ListFragment() {
                             R.string.ui_scan_background_kept
                         )
                     Toast.makeText(
-                        activity!!, summary,
+                        requireActivity(), summary,
                         Toast.LENGTH_LONG
                     ).show()
                     updateDiscoveryPanel()
@@ -519,9 +519,9 @@ open class WifiScannerFragment : ListFragment() {
                 radar.stop()
                 if (activity == null)
                     return@execute
-                activity!!.runOnUiThread {
+                requireActivity().runOnUiThread {
                     Toast.makeText(
-                        activity!!,
+                        requireActivity(),
                         getString(R.string.ui_discovery_off)
                             + " \u00b7 " + getString(
                             R.string.ui_devices_found,
@@ -555,7 +555,7 @@ open class WifiScannerFragment : ListFragment() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (activity == null || intent == null)
                 return
-            activity!!.runOnUiThread {
+            requireActivity().runOnUiThread {
                 if (NetworkRadar.NRDR_START_FAILED.equals(
                         intent.action
                     )
@@ -581,7 +581,7 @@ open class WifiScannerFragment : ListFragment() {
         val scanAction = Runnable {
             startWifiScan(true)
             val intent = Intent(
-                activity!!,
+                requireActivity(),
                 MainActivity::class.java
             )
             intent.addFlags(
@@ -594,7 +594,7 @@ open class WifiScannerFragment : ListFragment() {
             startActivity(intent)
         }
 
-        BottomNav.setup(activity!!, v, BottomNav.NETWORK, scanAction)
+        BottomNav.setup(requireActivity(), v, BottomNav.NETWORK, scanAction)
 
         val scanNetworksButton: View? =
             v.findViewById(R.id.scanNetworksButton)
@@ -617,7 +617,7 @@ open class WifiScannerFragment : ListFragment() {
                     intent.putExtra(
                         Settings
                             .EXTRA_APP_PACKAGE,
-                        activity!!.packageName
+                        requireActivity().packageName
                     )
                     startActivity(intent)
                 } catch (e: Exception) {
@@ -626,7 +626,7 @@ open class WifiScannerFragment : ListFragment() {
                             .ACTION_APPLICATION_DETAILS_SETTINGS
                     )
                     intent.data = Uri.parse(
-                        "package:" + activity!!
+                        "package:" + requireActivity()
                             .packageName
                     )
                     startActivity(intent)
@@ -661,7 +661,7 @@ open class WifiScannerFragment : ListFragment() {
         val devicesRow: View? = v.findViewById(R.id.devicesRow)
         if (devicesRow != null)
             devicesRow.setOnClickListener {
-                val intent = Intent(activity!!, MainActivity::class.java)
+                val intent = Intent(requireActivity(), MainActivity::class.java)
                 intent.addFlags(
                     Intent.FLAG_ACTIVITY_CLEAR_TOP
                         or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -724,7 +724,7 @@ open class WifiScannerFragment : ListFragment() {
 
     private fun onSurfaceColor(): Int {
         return ContextCompat.getColor(
-            activity!!,
+            requireActivity(),
             if (mIsDark) R.color.md_on_surface_dark
             else R.color.md_on_surface_light
         )
@@ -732,7 +732,7 @@ open class WifiScannerFragment : ListFragment() {
 
     private fun secondaryColor(): Int {
         return ContextCompat.getColor(
-            activity!!,
+            requireActivity(),
             if (mIsDark) R.color.md_secondary_dark
             else R.color.md_secondary_light
         )
@@ -762,7 +762,7 @@ open class WifiScannerFragment : ListFragment() {
                 chip.setBackgroundResource(R.drawable.bg_chip_selected_ui)
                 chip.setTextColor(
                     ContextCompat.getColor(
-                        activity!!, R.color.md_on_primary_dark
+                        requireActivity(), R.color.md_on_primary_dark
                     )
                 )
                 chip.setTypeface(null, Typeface.BOLD)
@@ -822,7 +822,7 @@ open class WifiScannerFragment : ListFragment() {
     private fun locationServicesEnabled(): Boolean {
         if (activity == null)
             return false
-        val lm: LocationManager? = activity!!
+        val lm: LocationManager? = requireActivity()
             .getSystemService(Context.LOCATION_SERVICE)
             as LocationManager?
         if (lm == null)
@@ -860,11 +860,11 @@ open class WifiScannerFragment : ListFragment() {
         val message: String
         val button: String?
         if (blocker == EMPTY_PERMISSION) {
-            val asked: Boolean = activity!!.getSharedPreferences("WIFI", 0)
+            val asked: Boolean = requireActivity().getSharedPreferences("WIFI", 0)
                 .getBoolean("perm_requested", false)
             val rationale: Boolean =
                 ActivityCompat.shouldShowRequestPermissionRationale(
-                    activity!!, NetworkManager.wifiScanPermission()
+                    requireActivity(), NetworkManager.wifiScanPermission()
                 )
             title = getString(R.string.wifi_perm_title)
             message = getString(
@@ -925,7 +925,7 @@ open class WifiScannerFragment : ListFragment() {
             EMPTY_APP_SETTINGS -> {
                 val intent = Intent(
                     Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", activity!!.packageName, null)
+                    Uri.fromParts("package", requireActivity().packageName, null)
                 )
                 startActivity(intent)
             }
@@ -953,7 +953,7 @@ open class WifiScannerFragment : ListFragment() {
     private fun requestWifiPermissionWithExplanation() {
         if (activity == null)
             return
-        AlertDialog.Builder(activity!!)
+        AlertDialog.Builder(requireActivity())
             .setTitle(R.string.wifi_perm_title)
             .setMessage(
                 if (Build.VERSION.SDK_INT >= 33)
@@ -967,7 +967,7 @@ open class WifiScannerFragment : ListFragment() {
                     override fun onClick(
                         dialog: DialogInterface?, which: Int
                     ) {
-                        activity!!.getSharedPreferences("WIFI", 0)
+                        requireActivity().getSharedPreferences("WIFI", 0)
                             .edit().putBoolean("perm_requested", true).apply()
                         requestPermissions(
                             arrayOf(NetworkManager.wifiScanPermission()),
@@ -1002,7 +1002,7 @@ open class WifiScannerFragment : ListFragment() {
             if (mStatusText != null)
                 mStatusText!!.setText(getString(R.string.wifi_perm_denied))
             Toast.makeText(
-                activity!!, R.string.wifi_perm_denied,
+                requireActivity(), R.string.wifi_perm_denied,
                 Toast.LENGTH_LONG
             ).show()
             refreshEmptyState()
@@ -1016,7 +1016,7 @@ open class WifiScannerFragment : ListFragment() {
                 MenuItemCompat.setActionView(
                     menuScan,
                     if (scanning && activity != null)
-                        ProgressBar(activity!!) else null
+                        ProgressBar(requireActivity()) else null
                 )
         }
     }
@@ -1554,7 +1554,7 @@ open class WifiScannerFragment : ListFragment() {
             return
         ErrorDialog(
             getString(R.string.wifi_unsupported_title),
-            getString(messageRes, ap.SSID), activity!!
+            getString(messageRes, ap.SSID), requireActivity()
         ).show()
         if (mStatusText != null)
             mStatusText!!.setText(getString(messageRes, ap.SSID))
@@ -1584,7 +1584,7 @@ open class WifiScannerFragment : ListFragment() {
             }
             if (needsPassword(ap) && (key == null || key.isEmpty())) {
                 Toast.makeText(
-                    activity!!, R.string.wifi_key_empty,
+                    requireActivity(), R.string.wifi_key_empty,
                     Toast.LENGTH_LONG
                 ).show()
                 return false
@@ -1605,7 +1605,7 @@ open class WifiScannerFragment : ListFragment() {
         ErrorDialog(
             getString(R.string.wifi_connect_failed_title),
             getString(R.string.wifi_legacy_failed, ap.SSID),
-            activity!!
+            requireActivity()
         ).show()
         if (mStatusText != null)
             mStatusText!!.setText(
@@ -1645,7 +1645,7 @@ open class WifiScannerFragment : ListFragment() {
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .setNetworkSpecifier(builder.build())
             .build()
-        val cm: ConnectivityManager? = activity!!
+        val cm: ConnectivityManager? = requireActivity()
             .getSystemService(Context.CONNECTIVITY_SERVICE)
             as ConnectivityManager?
         if (cm == null)
@@ -1678,7 +1678,7 @@ open class WifiScannerFragment : ListFragment() {
                             )
                         )
                     Toast.makeText(
-                        activity!!,
+                        requireActivity(),
                         getString(
                             R.string.wifi_connected_modern, ap.SSID
                         ),
@@ -1707,7 +1707,7 @@ open class WifiScannerFragment : ListFragment() {
                         getString(
                             R.string.wifi_connect_unavailable, ap.SSID
                         ),
-                        activity!!
+                        requireActivity()
                     ).show()
                     updateCurrentNetworkCard()
                 }
@@ -1738,7 +1738,7 @@ open class WifiScannerFragment : ListFragment() {
             ErrorDialog(
                 getString(R.string.wifi_connect_failed_title),
                 getString(R.string.wifi_connect_unavailable, ap.SSID),
-                activity!!
+                requireActivity()
             ).show()
             return false
         }
@@ -1753,7 +1753,7 @@ open class WifiScannerFragment : ListFragment() {
         mCurrentKey = key
         mCurrentAp = ap
 
-        activity!!.runOnUiThread {
+        requireActivity().runOnUiThread {
             if (key != null)
                 mStatusText!!.setText(
                     Html.fromHtml(
@@ -1876,13 +1876,13 @@ open class WifiScannerFragment : ListFragment() {
             ErrorDialog(
                 getString(R.string.wifi_unsupported_title),
                 getString(R.string.wifi_crack_unsupported_modern),
-                activity!!
+                requireActivity()
             ).show()
             return
         }
 
         val dialog: ProgressDialog = ProgressDialog.show(
-            activity!!, "", getString(R.string.generating_keys), true, false
+            requireActivity(), "", getString(R.string.generating_keys), true, false
         )
 
         Thread {
@@ -1892,13 +1892,13 @@ open class WifiScannerFragment : ListFragment() {
                 val keys: MutableList<String>? = keygen.getKeys()
 
                 if (keys == null || keys.size == 0) {
-                    activity!!.runOnUiThread {
+                    requireActivity().runOnUiThread {
                         ErrorDialog(
                             getString(R.string.error),
                             if (keygen.getErrorMessage()!!.isEmpty())
                                 getString(R.string.wifi_error_keys)
                             else keygen.getErrorMessage(),
-                            activity!!
+                            requireActivity()
                         ).show()
                     }
                 } else {
@@ -1946,7 +1946,7 @@ open class WifiScannerFragment : ListFragment() {
                 WifiCrackDialog(
                     result.SSID,
                     resources.getString(R.string.enter_key_or_crack),
-                    activity!!,
+                    requireActivity(),
                     object : WifiCrackDialogListener {
                         override fun onManualConnect(key: String) {
                             connectToNetwork(result, key)
@@ -1960,12 +1960,12 @@ open class WifiScannerFragment : ListFragment() {
             } else {
                 InputDialog(
                     result.SSID, getString(R.string.enter_wifi_key),
-                    null, true, true, activity!!,
+                    null, true, true, requireActivity(),
                     object : InputDialogListener {
                         override fun onInputEntered(input: String) {
                             if (input.isEmpty()) {
                                 Toast.makeText(
-                                    activity!!, R.string.wifi_key_empty,
+                                    requireActivity(), R.string.wifi_key_empty,
                                     Toast.LENGTH_LONG
                                 ).show()
                                 return
@@ -1977,7 +1977,7 @@ open class WifiScannerFragment : ListFragment() {
             }
         } else {
             // Red abierta/OWE: confirmar antes de cambiar la conexión.
-            AlertDialog.Builder(activity!!)
+            AlertDialog.Builder(requireActivity())
                 .setTitle(result.SSID)
                 .setMessage(
                     getString(R.string.wifi_open_confirm, result.SSID)
@@ -2004,7 +2004,7 @@ open class WifiScannerFragment : ListFragment() {
         if (mScanning) {
             val menuScan: MenuItem? = mMenu!!.findItem(R.id.scan)
             MenuItemCompat.setActionView(
-                menuScan, ProgressBar(activity!!)
+                menuScan, ProgressBar(requireActivity())
             )
         }
         super.onCreateOptionsMenu(menu, mi)
@@ -2033,16 +2033,16 @@ open class WifiScannerFragment : ListFragment() {
         val intent = Intent()
         intent.putExtras(bundle)
 
-        activity!!.setResult(AppCompatActivity.RESULT_OK, intent)
-        activity!!.finish()
-        activity!!.overridePendingTransition(
+        requireActivity().setResult(AppCompatActivity.RESULT_OK, intent)
+        requireActivity().finish()
+        requireActivity().overridePendingTransition(
             R.anim.fadeout, R.anim.fadein
         )
     }
 
     open inner class ScanAdapter :
         ArrayAdapter<ScanResult>(
-            this@WifiScannerFragment.activity!!,
+            this@WifiScannerFragment.requireActivity(),
             R.layout.wifi_scanner_list_item
         ) {
         private var mResults: ArrayList<ScanResult>
@@ -2211,7 +2211,7 @@ open class WifiScannerFragment : ListFragment() {
             )
             drawable.setColor(
                 ContextCompat.getColor(
-                    activity!!,
+                    requireActivity(),
                     if (on) R.color.md_primary_dark
                     else R.color.md_outline_dark
                 )
@@ -2226,7 +2226,7 @@ open class WifiScannerFragment : ListFragment() {
             var holder: ResultHolder? = null
 
             if (row == null) {
-                val inflater: LayoutInflater = activity!!
+                val inflater: LayoutInflater = requireActivity()
                     .getSystemService(Context.LAYOUT_INFLATER_SERVICE)
                     as LayoutInflater
                 row = inflater.inflate(
@@ -2310,7 +2310,7 @@ open class WifiScannerFragment : ListFragment() {
                 )
                 holder!!.statusChip!!.setTextColor(
                     ContextCompat.getColor(
-                        activity!!, R.color.md_primary_dark
+                        requireActivity(), R.color.md_primary_dark
                     )
                 )
                 holder!!.statusChip!!.setText(
@@ -2330,7 +2330,7 @@ open class WifiScannerFragment : ListFragment() {
                 )
                 holder!!.statusChip!!.setTextColor(
                     ContextCompat.getColor(
-                        activity!!, R.color.md_warning
+                        requireActivity(), R.color.md_warning
                     )
                 )
                 holder!!.statusChip!!.setText(

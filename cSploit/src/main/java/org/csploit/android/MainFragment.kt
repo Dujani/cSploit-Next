@@ -198,15 +198,15 @@ open class MainFragment : Fragment() {
 
     private fun onInitializationError(message: String?) {
         if (activity == null) return
-        activity!!.runOnUiThread(object : Runnable {
+        requireActivity().runOnUiThread(object : Runnable {
             override fun run() {
                 try {
-                    if (activity == null || activity!!.isFinishing
-                            || activity!!.isDestroyed || !isAdded)
+                    if (activity == null || requireActivity().isFinishing
+                            || requireActivity().isDestroyed || !isAdded)
                         return
                     FatalDialog(getString(R.string.initialization_error),
                             message, message != null && message.contains(">"),
-                            activity!!).show()
+                            requireActivity()).show()
                 } catch (ignored: Throwable) {
                     // Diálogo imposible (p. ej. permiso en pantalla):
                     // la app sigue abierta, el estado queda en la UI.
@@ -217,7 +217,7 @@ open class MainFragment : Fragment() {
 
     private fun onCoreUpdated() {
         System.onCoreInstalled()
-        activity!!.runOnUiThread(object : Runnable {
+        requireActivity().runOnUiThread(object : Runnable {
             override fun run() {
                 init()
                 startAllServices()
@@ -235,14 +235,14 @@ open class MainFragment : Fragment() {
     }
 
     override fun onViewCreated(v: View, savedInstanceState: Bundle?) {
-        val themePrefs: SharedPreferences = activity!!.getSharedPreferences("THEME", 0)
+        val themePrefs: SharedPreferences = requireActivity().getSharedPreferences("THEME", 0)
         val isDark: Boolean = themePrefs.getBoolean("isDark", true)
         if (isDark) {
-            activity!!.setTheme(R.style.DarkTheme)
-            v.setBackgroundColor(ContextCompat.getColor(activity!!, R.color.background_window_dark))
+            requireActivity().setTheme(R.style.DarkTheme)
+            v.setBackgroundColor(ContextCompat.getColor(requireActivity(), R.color.background_window_dark))
         } else {
-            activity!!.setTheme(R.style.AppTheme)
-            v.setBackgroundColor(ContextCompat.getColor(activity!!, R.color.background_window))
+            requireActivity().setTheme(R.style.AppTheme)
+            v.setBackgroundColor(ContextCompat.getColor(requireActivity(), R.color.background_window))
         }
         mRootView = v
         mIsDark = isDark
@@ -305,14 +305,14 @@ open class MainFragment : Fragment() {
                 ThreadHelper.getSharedExecutor().execute(object : Runnable {
                     override fun run() {
 
-                        startActivityForResult(Intent(activity!!,
+                        startActivityForResult(Intent(requireActivity(),
                                 ActionActivity::class.java), WIFI_CONNECTION_REQUEST)
 
-                        activity!!.overridePendingTransition(R.anim.fadeout, R.anim.fadein)
+                        requireActivity().overridePendingTransition(R.anim.fadeout, R.anim.fadein)
                     }
                 })
 
-                Toast.makeText(activity!!,
+                Toast.makeText(requireActivity(),
                         getString(R.string.selected_) + System.getCurrentTarget(),
                         Toast.LENGTH_SHORT).show()
 
@@ -366,13 +366,13 @@ open class MainFragment : Fragment() {
         startRefreshTicker()
         // Botón central desde otro apartado: escaneo de red
         // automático con panel, una sola vez por pulsación.
-        if (activity != null && activity!!.intent != null
-                && activity!!.intent.getBooleanExtra(
+        if (activity != null && requireActivity().intent != null
+                && requireActivity().intent.getBooleanExtra(
                         MainActivity.EXTRA_START_NETWORK_SCAN, false)) {
-            activity!!.intent.removeExtra(
+            requireActivity().intent.removeExtra(
                     MainActivity.EXTRA_START_NETWORK_SCAN)
             if (view != null) {
-                view!!.post(object : Runnable {
+                requireView().post(object : Runnable {
                     override fun run() {
                         startScanWithState()
                     }
@@ -495,7 +495,7 @@ open class MainFragment : Fragment() {
         // Sin botón «Escanear» duplicado en la cabecera: el
         // escaneo de red lo lanza el botón central.
 
-        BottomNav.setup(activity!!, v, BottomNav.DEVICES,
+        BottomNav.setup(requireActivity(), v, BottomNav.DEVICES,
                 object : Runnable {
                     override fun run() {
                         startScanWithState()
@@ -520,7 +520,7 @@ open class MainFragment : Fragment() {
             mChips!![i]!!.setBackgroundResource(if (selected)
                     R.drawable.bg_chip_selected_ui
                     else R.drawable.bg_chip_ui)
-            mChips!![i]!!.setTextColor(ContextCompat.getColor(activity!!,
+            mChips!![i]!!.setTextColor(ContextCompat.getColor(requireActivity(),
                     if (selected) R.color.md_on_primary_dark
                             else (if (mIsDark) R.color.md_on_surface_variant_dark
                             else R.color.md_on_surface_variant_light)))
@@ -604,7 +604,7 @@ open class MainFragment : Fragment() {
                 R.string.ui_connected else R.string.ui_disconnected)
         mNetworkStatus!!.setBackgroundResource(if (connected)
                 R.drawable.bg_chip_online_ui else R.drawable.bg_chip_ui)
-        mNetworkStatus!!.setTextColor(ContextCompat.getColor(activity!!,
+        mNetworkStatus!!.setTextColor(ContextCompat.getColor(requireActivity(),
                 if (connected) R.color.md_primary_dark
                         else (if (mIsDark) R.color.md_on_surface_variant_dark
                         else R.color.md_on_surface_variant_light)))
@@ -830,7 +830,7 @@ open class MainFragment : Fragment() {
 
     private fun notifyMenuChanged() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.HONEYCOMB)
-            activity!!.invalidateOptionsMenu()
+            requireActivity().invalidateOptionsMenu()
         else
             configureMenu()
     }
@@ -905,7 +905,7 @@ open class MainFragment : Fragment() {
     /** Menú real de la cabecera (mismo R.menu.main de siempre). */
     private fun showHeaderMenu(anchor: View, onlyItemId: Int) {
         val popup =
-                android.widget.PopupMenu(activity!!, anchor)
+                android.widget.PopupMenu(requireActivity(), anchor)
         popup.menuInflater.inflate(R.menu.main,
                 popup.menu)
         val menu: Menu = popup.menu
@@ -947,7 +947,7 @@ open class MainFragment : Fragment() {
         mMenu = menu
         configureMenu()
         super.onCreateOptionsMenu(menu, inflater)
-        activity!!.onCreateOptionsMenu(menu)
+        requireActivity().onCreateOptionsMenu(menu)
     }
 
     private fun isConnectivityAvailable(): Boolean {
@@ -976,13 +976,13 @@ open class MainFragment : Fragment() {
         Services.getMsfRpcdService().buildMenuItem(item)
 
         mMenu = menu
-        activity!!.onPrepareOptionsMenu(menu)
+        requireActivity().onPrepareOptionsMenu(menu)
     }
 
     private fun initSystem(): Boolean {
         // retry
         try {
-            System.init(activity!!.applicationContext)
+            System.init(requireActivity().applicationContext)
         } catch (e: Exception) {
             val isFatal = e !is NoRouteToHostException
 
@@ -1031,7 +1031,7 @@ open class MainFragment : Fragment() {
         isAnyNetInterfaceAvailable = mIfaces!!.size > 0
 
         if (menuChanged) {
-            activity!!.runOnUiThread(object : Runnable {
+            requireActivity().runOnUiThread(object : Runnable {
                 override fun run() {
                     notifyMenuChanged()
                 }
@@ -1069,10 +1069,10 @@ open class MainFragment : Fragment() {
 
         val msg: String? = toastMessage
 
-        activity!!.runOnUiThread(object : Runnable {
+        requireActivity().runOnUiThread(object : Runnable {
             override fun run() {
                 if (msg != null) {
-                    Toast.makeText(activity!!, msg, Toast.LENGTH_LONG).show()
+                    Toast.makeText(requireActivity(), msg, Toast.LENGTH_LONG).show()
                 }
                 if (mTargetAdapter != null)
                     mTargetAdapter!!.applyFilter()
@@ -1090,10 +1090,10 @@ open class MainFragment : Fragment() {
         stopNetworkRadar()
         System.markNetworkAsDisconnected()
 
-        activity!!.runOnUiThread(object : Runnable {
+        requireActivity().runOnUiThread(object : Runnable {
             override fun run() {
                 ConfirmDialog(getString(R.string.connection_lost),
-                        getString(R.string.connection_lost_prompt), activity!!,
+                        getString(R.string.connection_lost_prompt), requireActivity(),
                         object : ConfirmDialogListener {
                             override fun onConfirm() {
                                 mOfflineMode = false
@@ -1116,7 +1116,7 @@ open class MainFragment : Fragment() {
         System.markInitialNetworkTargetsAsConnected()
         startNetworkRadar()
         if (activity != null) {
-            activity!!.runOnUiThread(object : Runnable {
+            requireActivity().runOnUiThread(object : Runnable {
                 override fun run() {
                     if (mTargetAdapter != null)
                         mTargetAdapter!!.applyFilter()
@@ -1141,7 +1141,7 @@ open class MainFragment : Fragment() {
         } else if (isAnyNetInterfaceAvailable) {
             val title = getString(R.string.iface_dialog_title)
 
-            ListChoiceDialog(title, mIfaces!!, activity!!, object : ChoiceDialog.ChoiceDialogListener {
+            ListChoiceDialog(title, mIfaces!!, requireActivity(), object : ChoiceDialog.ChoiceDialogListener {
                 override fun onChoice(index: Int) {
                     System.setIfname(mIfaces!![index])
                     onNetworkInterfaceChanged()
@@ -1149,7 +1149,7 @@ open class MainFragment : Fragment() {
             }).show()
         } else {
             ErrorDialog(getString(android.R.string.dialog_alert_title),
-                    getString(R.string.iface_error_no_available), activity!!).show()
+                    getString(R.string.iface_error_no_available), requireActivity()).show()
         }
     }
 
@@ -1165,7 +1165,7 @@ open class MainFragment : Fragment() {
         InputDialog(getString(R.string.target_alias),
                 getString(R.string.set_alias),
                 if (target.hasAlias()) target.getAlias() else "", true,
-                false, activity!!, object : InputDialogListener {
+                false, requireActivity(), object : InputDialogListener {
             override fun onInputEntered(input: String) {
                 target.setAlias(input)
                 // Fuera de sesion: por MAC/host en preferencias, para
@@ -1222,7 +1222,7 @@ open class MainFragment : Fragment() {
                         // quedó oculto por el filtro): estado claro,
                         // sin selected[0] y sin cerrar el modo, para
                         // que se pueda limpiar el filtro/búsqueda.
-                        Toast.makeText(activity!!,
+                        Toast.makeText(requireActivity(),
                                 R.string.ui_no_visible_selected,
                                 Toast.LENGTH_LONG).show()
                         return true
@@ -1267,7 +1267,7 @@ open class MainFragment : Fragment() {
                     if (commonPlugins.isEmpty()) {
                         ErrorDialog(getString(R.string.error),
                                 getString(R.string.ui_no_common_actions),
-                                activity!!).show()
+                                requireActivity()).show()
                         return true
                     }
                     val actions = IntArray(commonPlugins.size)
@@ -1279,7 +1279,7 @@ open class MainFragment : Fragment() {
                     val globalPositions: IntArray = mTargetAdapter!!
                             .getSelectedGlobalPositions()
                     MultipleChoiceDialog(R.string.choose_method,
-                            actions, activity!!,
+                            actions, requireActivity(),
                             object : MultipleChoiceDialog
                                     .MultipleChoiceDialogListener {
                                 override fun onChoice(choices: IntArray) {
@@ -1287,7 +1287,7 @@ open class MainFragment : Fragment() {
                                         return
                                     if (choices.isEmpty()
                                             || globalPositions.isEmpty()) {
-                                        Toast.makeText(activity!!,
+                                        Toast.makeText(requireActivity(),
                                                 R.string.ui_no_action_selected,
                                                 Toast.LENGTH_SHORT).show()
                                         return
@@ -1303,7 +1303,7 @@ open class MainFragment : Fragment() {
                                                 actions[choices[i]]
                                     }
                                     val intent = Intent(
-                                            activity!!,
+                                            requireActivity(),
                                             MultiAttackService::class.java)
                                     intent.putExtra(
                                             MultiAttackService.MULTI_TARGETS,
@@ -1311,7 +1311,7 @@ open class MainFragment : Fragment() {
                                     intent.putExtra(
                                             MultiAttackService.MULTI_ACTIONS,
                                             selectedActions)
-                                    activity!!.startService(intent)
+                                    requireActivity().startService(intent)
                                 }
                             }).show()
                     mode.finish() // Action picked, so close the CAB
@@ -1337,7 +1337,7 @@ open class MainFragment : Fragment() {
         if (!isConnectivityAvailable() || mIsUpdateDownloading)
             return
         if (System.getSettings().getBoolean("PREF_CHECK_UPDATES", true)) {
-            UpdateChecker(activity!!, force).start()
+            UpdateChecker(requireActivity(), force).start()
             mIsUpdateDownloading = true
             schedulePeriodicUpdateCheck()
         } else {
@@ -1421,7 +1421,7 @@ open class MainFragment : Fragment() {
                                            cancelled: Boolean) {
                         if (activity == null)
                             return
-                        activity!!.runOnUiThread(object : Runnable {
+                        requireActivity().runOnUiThread(object : Runnable {
                             override fun run() {
                                 onSweepFinished(alive, added,
                                         elapsedMillis, cancelled)
@@ -1475,7 +1475,7 @@ open class MainFragment : Fragment() {
                     DeviceState.countRealDevices(System.getTargets())) +
                     " · " + getString(R.string.ui_elapsed,
                     formatElapsed(elapsedMillis / 1000L))
-            Toast.makeText(activity!!, summary,
+            Toast.makeText(requireActivity(), summary,
                     Toast.LENGTH_LONG).show()
         }
     }
@@ -1601,7 +1601,7 @@ open class MainFragment : Fragment() {
                         .getNetworkRadar().endUserScan()
                 if (activity == null)
                     return
-                activity!!.runOnUiThread(object : Runnable {
+                requireActivity().runOnUiThread(object : Runnable {
                     override fun run() {
                         showScanSummary(found, elapsedMillis,
                                 keepBackground)
@@ -1622,7 +1622,7 @@ open class MainFragment : Fragment() {
         if (keepBackground)
             summary += " · " + getString(
                     R.string.ui_scan_background_kept)
-        Toast.makeText(activity!!, summary,
+        Toast.makeText(requireActivity(), summary,
                 Toast.LENGTH_LONG).show()
     }
 
@@ -1643,7 +1643,7 @@ open class MainFragment : Fragment() {
         // Barrido girando + pulso; al parar/cancelar/fallar se
         // detiene al instante, sin esperar al vigilante.
         BottomNav.setCenterAnimation(
-                view!!.findViewById<View>(R.id.navScanCenter),
+                requireView().findViewById<View>(R.id.navScanCenter),
                 animate)
     }
 
@@ -1761,7 +1761,7 @@ open class MainFragment : Fragment() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (activity == null || intent == null)
                 return
-            activity!!.runOnUiThread(object : Runnable {
+            requireActivity().runOnUiThread(object : Runnable {
                 override fun run() {
                     onScanStateIntent(intent.action)
                 }
@@ -1805,7 +1805,7 @@ open class MainFragment : Fragment() {
         if (mScanPanelVisible && !mScanFailedState
                 && Services.getNetworkRadar().isUserScanActive()
                 && activity != null
-                && !activity!!.isFinishing) {
+                && !requireActivity().isFinishing) {
             mScanStopRequested = true
             showScanSummary(DeviceState.countRealDevices(
                     System.getTargets()),
@@ -1849,7 +1849,7 @@ open class MainFragment : Fragment() {
 
             R.id.add -> {
                 InputDialog(getString(R.string.add_custom_target),
-                        getString(R.string.enter_url), activity!!,
+                        getString(R.string.enter_url), requireActivity(),
                         object : InputDialogListener {
                             override fun onInputEntered(input: String) {
                                 val target: Target? = Target.getFromString(input)
@@ -1862,7 +1862,7 @@ open class MainFragment : Fragment() {
                                 } else
                                     ErrorDialog(getString(R.string.error),
                                             getString(R.string.invalid_target),
-                                            activity!!).show()
+                                            requireActivity()).show()
                             }
                         }).show()
                 return true
@@ -1884,27 +1884,27 @@ open class MainFragment : Fragment() {
                 mRadarReceiver.unregister()
                 mUpdateReceiver.unregister()
 
-                startActivityForResult(Intent(activity!!,
+                startActivityForResult(Intent(requireActivity(),
                         WifiScannerActivity::class.java), WIFI_CONNECTION_REQUEST)
-                activity!!.overridePendingTransition(R.anim.fadeout, R.anim.fadein)
+                requireActivity().overridePendingTransition(R.anim.fadeout, R.anim.fadein)
                 return true
             }
 
             R.id.new_session -> {
                 ConfirmDialog(getString(R.string.warning),
-                        getString(R.string.warning_new_session), activity!!,
+                        getString(R.string.warning_new_session), requireActivity(),
                         object : ConfirmDialogListener {
                             override fun onConfirm() {
                                 try {
                                     System.reset()
 
                                     Toast.makeText(
-                                            activity!!,
+                                            requireActivity(),
                                             getString(R.string.new_session_started),
                                             Toast.LENGTH_SHORT).show()
                                 } catch (e: Exception) {
                                     FatalDialog(getString(R.string.error), e
-                                            .toString(), activity!!).show()
+                                            .toString(), requireActivity()).show()
                                 }
                             }
 
@@ -1919,7 +1919,7 @@ open class MainFragment : Fragment() {
             R.id.save_session -> {
                 InputDialog(getString(R.string.save_session),
                         getString(R.string.enter_session_name),
-                        System.getSessionName(), true, false, activity!!,
+                        System.getSessionName(), true, false, requireActivity(),
                         object : InputDialogListener {
                             override fun onInputEntered(input: String) {
                                 val name = input.trim().replace("/", "")
@@ -1930,19 +1930,19 @@ open class MainFragment : Fragment() {
                                         val filename = System.saveSession(name)
 
                                         Toast.makeText(
-                                                activity!!,
+                                                requireActivity(),
                                                 getString(R.string.session_saved_to) +
                                                         filename + " .",
                                                 Toast.LENGTH_SHORT).show()
                                     } catch (e: IOException) {
                                         ErrorDialog(getString(R.string.error),
-                                                e.toString(), activity!!)
+                                                e.toString(), requireActivity())
                                                 .show()
                                     }
                                 } else
                                     ErrorDialog(getString(R.string.error),
                                             getString(R.string.invalid_session),
-                                            activity!!).show()
+                                            requireActivity()).show()
                             }
                         }).show()
                 return true
@@ -1956,7 +1956,7 @@ open class MainFragment : Fragment() {
                     SpinnerDialog(getString(R.string.select_session),
                             getString(R.string.select_session_file),
                             sessions.toTypedArray(),
-                            activity!!, object : SpinnerDialogListener {
+                            requireActivity(), object : SpinnerDialogListener {
                         override fun onItemSelected(index: Int) {
                             val session = sessions[index]
 
@@ -1965,28 +1965,28 @@ open class MainFragment : Fragment() {
                             } catch (e: Exception) {
                                 e.printStackTrace()
                                 ErrorDialog(getString(R.string.error),
-                                        e.message, activity!!)
+                                        e.message, requireActivity())
                                         .show()
                             }
                         }
                     }).show()
                 } else
                     ErrorDialog(getString(R.string.error),
-                            getString(R.string.no_session_found), activity!!)
+                            getString(R.string.no_session_found), requireActivity())
                             .show()
                 return true
             }
 
             R.id.settings -> {
-                startActivity(Intent(activity!!, SettingsUiActivity::class.java))
-                activity!!.overridePendingTransition(R.anim.fadeout, R.anim.fadein)
+                startActivity(Intent(requireActivity(), SettingsUiActivity::class.java))
+                requireActivity().overridePendingTransition(R.anim.fadeout, R.anim.fadein)
                 return true
             }
 
             R.id.ss_monitor -> {
                 Thread(object : Runnable {
                     override fun run() {
-                        Services.getNetworkRadar().onMenuClick(activity!!, item)
+                        Services.getNetworkRadar().onMenuClick(requireActivity(), item)
                     }
                 }).start()
                 return true
@@ -1995,7 +1995,7 @@ open class MainFragment : Fragment() {
             R.id.ss_msfrpcd -> {
                 Thread(object : Runnable {
                     override fun run() {
-                        Services.getMsfRpcdService().onMenuClick(activity!!, item)
+                        Services.getMsfRpcdService().onMenuClick(requireActivity(), item)
                     }
                 }).start()
                 return true
@@ -2011,7 +2011,7 @@ open class MainFragment : Fragment() {
             }
 
             R.id.about -> {
-                AboutDialog(activity!!).show()
+                AboutDialog(requireActivity()).show()
                 return true
             }
 
@@ -2022,7 +2022,7 @@ open class MainFragment : Fragment() {
 
     fun onBackPressed() {
         if (mLastBackPressTime < java.lang.System.currentTimeMillis() - 4000) {
-            mToast = Toast.makeText(activity!!, getString(R.string.press_back),
+            mToast = Toast.makeText(requireActivity(), getString(R.string.press_back),
                     Toast.LENGTH_SHORT)
             mToast!!.show()
             mLastBackPressTime = java.lang.System.currentTimeMillis()
@@ -2031,10 +2031,10 @@ open class MainFragment : Fragment() {
                 mToast!!.cancel()
 
             ConfirmDialog(getString(R.string.exit),
-                    getString(R.string.close_confirm), activity!!,
+                    getString(R.string.close_confirm), requireActivity(),
                     object : ConfirmDialogListener {
                         override fun onConfirm() {
-                            activity!!.finish()
+                            requireActivity().finish()
                         }
 
                         override fun onCancel() {
@@ -2371,11 +2371,11 @@ open class MainFragment : Fragment() {
                 return
             if (target == null) {
                 // update the whole list
-                activity!!.runOnUiThread(this)
+                requireActivity().runOnUiThread(this)
                 return
             }
 
-            activity!!.runOnUiThread(object : Runnable {
+            requireActivity().runOnUiThread(object : Runnable {
                 override fun run() {
                     var index = -1
                     synchronized(this@TargetAdapter) {
@@ -2603,7 +2603,7 @@ open class MainFragment : Fragment() {
         private fun startUpdateDownload(update: Update) {
             // Único camino de descarga (para RPC, historial y
             // arranque del servicio): UpdateFlow.
-            UpdateFlow.startDownload(activity!!, update)
+            UpdateFlow.startDownload(requireActivity(), update)
             mIsUpdateDownloading = true
         }
 
@@ -2622,8 +2622,8 @@ open class MainFragment : Fragment() {
 
         private fun canShowDialog(): Boolean {
             return activity != null && isAdded
-                    && !activity!!.isFinishing
-                    && !activity!!.isDestroyed
+                    && !requireActivity().isFinishing
+                    && !requireActivity().isDestroyed
         }
 
         /**
@@ -2663,14 +2663,14 @@ open class MainFragment : Fragment() {
                 mIsUpdateDownloading = false
                 if (!canShowDialog())
                     return
-                activity!!.runOnUiThread(object : Runnable {
+                requireActivity().runOnUiThread(object : Runnable {
                     override fun run() {
                         if (!canShowDialog())
                             return
                         ErrorDialog(getString(
                                 R.string.ui_install_blocked_title),
                                 status + "\n\n" + update!!.prompt,
-                                activity!!).show()
+                                requireActivity()).show()
                     }
                 })
                 return
@@ -2684,7 +2684,7 @@ open class MainFragment : Fragment() {
                 mIsUpdateDownloading = false
                 return
             }
-            activity!!.runOnUiThread(object : Runnable {
+            requireActivity().runOnUiThread(object : Runnable {
                 override fun run() {
                     if (!canShowDialog()) {
                         mIsUpdateDownloading = false
@@ -2712,7 +2712,7 @@ open class MainFragment : Fragment() {
                     }
                     ConfirmDialog(getString(
                             R.string.compatible_update_available),
-                            message, activity!!, object : ConfirmDialogListener {
+                            message, requireActivity(), object : ConfirmDialogListener {
                         override fun onConfirm() {
                             // SI = instalar todos los compatibles
                             // seguidos, no solo el primero.
@@ -2737,14 +2737,14 @@ open class MainFragment : Fragment() {
 
         private fun themeColor(attr: Int): Int {
             val value = TypedValue()
-            activity!!.theme.resolveAttribute(attr, value, true)
+            requireActivity().theme.resolveAttribute(attr, value, true)
             return value.data
         }
 
         private fun warningColor(): Int {
-            val dark = activity!!.getSharedPreferences("THEME", 0)
+            val dark = requireActivity().getSharedPreferences("THEME", 0)
                     .getBoolean("isDark", true)
-            return ContextCompat.getColor(activity!!,
+            return ContextCompat.getColor(requireActivity(),
                     if (dark) R.color.md_warning else R.color.md_warning_light)
         }
 
@@ -2791,7 +2791,7 @@ open class MainFragment : Fragment() {
                 return
             if (!canShowDialog())
                 return
-            activity!!.runOnUiThread(object : Runnable {
+            requireActivity().runOnUiThread(object : Runnable {
                 override fun run() {
                     if (!canShowDialog())
                         return
@@ -2807,7 +2807,7 @@ open class MainFragment : Fragment() {
                     ErrorDialog(getString(
                             R.string.incompatible_update_title),
                             message,
-                            activity!!).show()
+                            requireActivity()).show()
                 }
             })
         }
@@ -2866,24 +2866,24 @@ open class MainFragment : Fragment() {
             // diálogo con reintento lo muestra ella; aquí solo
             // cuando Dispositivos tiene el foco (sin duplicar).
             if (!canShowDialog()
-                    || !activity!!.hasWindowFocus()) {
+                    || !requireActivity().hasWindowFocus()) {
                 System.reloadTools()
                 return
             }
-            activity!!.runOnUiThread(object : Runnable {
+            requireActivity().runOnUiThread(object : Runnable {
                 override fun run() {
                     if (!canShowDialog())
                         return
                     if (update == null) {
                         ErrorDialog(getString(R.string.error),
-                                text, activity!!).show()
+                                text, requireActivity()).show()
                         return
                     }
                     // Causa en español + reintento al pulsar Sí:
                     // la descarga solo se repite si Dujani lo pide.
                     ConfirmDialog(getString(R.string.error),
                             text + "\n\n¿Reintentarlo ahora?",
-                            activity!!,
+                            requireActivity(),
                             object : ConfirmDialogListener {
                         override fun onConfirm() {
                             startUpdateDownload(update!!)
@@ -2935,18 +2935,18 @@ open class MainFragment : Fragment() {
                         // descarga solo si Dujani acepta ir a
                         // Actualizaciones y pulsa Actualizar.
                         mNoCoreOfferShown = true
-                        activity!!.runOnUiThread(object : Runnable {
+                        requireActivity().runOnUiThread(object : Runnable {
                             override fun run() {
                                 if (!canShowDialog())
                                     return
                                 ConfirmDialog(
                                         getString(R.string.ui_updates_settings),
                                         getString(R.string.no_core_found),
-                                        activity!!,
+                                        requireActivity(),
                                         object : ConfirmDialogListener {
                                     override fun onConfirm() {
                                         startActivity(Intent(
-                                                activity!!,
+                                                requireActivity(),
                                                 UpdatesSettingsActivity::class.java))
                                     }
 
@@ -2999,7 +2999,7 @@ open class MainFragment : Fragment() {
         }
 
         override fun onReceive(context: Context?, intent: Intent?) {
-            synchronized(activity!!) {
+            synchronized(requireActivity()) {
                 if (mTask != null) {
                     mTask!!.cancel()
                 }
@@ -3014,7 +3014,7 @@ open class MainFragment : Fragment() {
 
         override fun unregister() {
             super.unregister()
-            synchronized(activity!!) {
+            synchronized(requireActivity()) {
                 if (mTask != null) {
                     mTask!!.cancel()
                 }
@@ -3022,8 +3022,8 @@ open class MainFragment : Fragment() {
         }
 
         private fun check() {
-            synchronized(activity!!) {
-                activity!!.runOnUiThread(object : Runnable {
+            synchronized(requireActivity()) {
+                requireActivity().runOnUiThread(object : Runnable {
                     override fun run() {
                         loadInterfaces()
 

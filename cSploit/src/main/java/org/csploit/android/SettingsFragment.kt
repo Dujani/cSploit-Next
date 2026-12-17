@@ -52,13 +52,13 @@ class SettingsFragment : Fragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val themePrefs: SharedPreferences =
-            activity!!.getSharedPreferences("THEME", 0)
+            requireActivity().getSharedPreferences("THEME", 0)
         if (themePrefs.getBoolean("isDark", true))
-            activity!!.setTheme(R.style.PrefsThemeDark)
+            requireActivity().setTheme(R.style.PrefsThemeDark)
         else
-            activity!!.setTheme(R.style.PrefsTheme)
+            requireActivity().setTheme(R.style.PrefsTheme)
         super.onCreate(savedInstanceState)
-        activity!!.supportFragmentManager.beginTransaction()
+        requireActivity().supportFragmentManager.beginTransaction()
             .replace(android.R.id.content, PrefsFrag())
             .commit()
     }
@@ -85,21 +85,21 @@ class SettingsFragment : Fragment() {
         override fun onViewCreated(v: View, savedInstanceState: Bundle?) {
             super.onViewCreated(v, savedInstanceState)
             val themePrefs: SharedPreferences =
-                activity!!.getSharedPreferences("THEME", 0)
+                requireActivity().getSharedPreferences("THEME", 0)
             val isDark: Boolean = themePrefs.getBoolean("isDark", true)
             if (isDark) {
-                activity!!.setTheme(R.style.PrefsThemeDark)
+                requireActivity().setTheme(R.style.PrefsThemeDark)
                 v.setBackgroundColor(
                     ContextCompat.getColor(
-                        activity!!,
+                        requireActivity(),
                         R.color.background_window_dark
                     )
                 )
             } else {
-                activity!!.setTheme(R.style.PrefsTheme)
+                requireActivity().setTheme(R.style.PrefsTheme)
                 v.setBackgroundColor(
                     ContextCompat.getColor(
-                        activity!!, R.color.background_window
+                        requireActivity(), R.color.background_window
                     )
                 )
             }
@@ -107,11 +107,11 @@ class SettingsFragment : Fragment() {
 
         override fun onCreate(savedInstanceState: Bundle?) {
             val themePrefs: SharedPreferences =
-                activity!!.baseContext.getSharedPreferences("THEME", 0)
+                requireActivity().baseContext.getSharedPreferences("THEME", 0)
             if (themePrefs.getBoolean("isDark", true))
-                context!!.setTheme(R.style.PrefsThemeDark)
+                requireContext().setTheme(R.style.PrefsThemeDark)
             else
-                activity!!.setTheme(R.style.PrefsTheme)
+                requireActivity().setTheme(R.style.PrefsTheme)
             super.onCreate(savedInstanceState)
 
             mSavePath = preferenceScreen.findPreference("PREF_SAVE_PATH")
@@ -187,13 +187,13 @@ class SettingsFragment : Fragment() {
                         newValue: Any?
                     ): Boolean {
                         val themePrefs: SharedPreferences =
-                            activity!!.baseContext
+                            requireActivity().baseContext
                                 .getSharedPreferences("THEME", 0)
                         themePrefs.edit()
                             .putBoolean("isDark", newValue as Boolean)
                             .apply()
                         Toast.makeText(
-                            activity!!.baseContext,
+                            requireActivity().baseContext,
                             getString(R.string.please_restart),
                             Toast.LENGTH_LONG
                         ).show()
@@ -229,7 +229,7 @@ class SettingsFragment : Fragment() {
             ConfirmDialog(
                 getString(R.string.warning),
                 message,
-                activity!!,
+                requireActivity(),
                 object : ConfirmDialog.ConfirmDialogListener {
                     override fun onConfirm() {
                         InternalBroadcasts.send(
@@ -249,7 +249,7 @@ class SettingsFragment : Fragment() {
             ConfirmDialog(
                 getString(R.string.warning),
                 getString(R.string.delete_previous_location),
-                activity!!,
+                requireActivity(),
                 object : ConfirmDialog.ConfirmDialogListener {
                     override fun onConfirm() {
                         val i =
@@ -557,7 +557,7 @@ class SettingsFragment : Fragment() {
                         if (currentValue != defaultValue) {
                             val fPref: Preference = preference
                             ChoiceDialog(
-                                activity!!,
+                                requireActivity(),
                                 getString(R.string.choose_an_option),
                                 arrayOf(
                                     getString(R.string.restore_default_path),
@@ -646,7 +646,7 @@ class SettingsFragment : Fragment() {
         override fun onOptionsItemSelected(item: MenuItem): Boolean {
             return when (item.itemId) {
                 android.R.id.home -> {
-                    activity!!.onBackPressed()
+                    requireActivity().onBackPressed()
                     true
                 }
                 else -> super.onOptionsItemSelected(item)
@@ -656,7 +656,7 @@ class SettingsFragment : Fragment() {
         override fun onDestroy() {
             val receiver = mReceiver
             if (receiver != null) {
-                activity!!.unregisterReceiver(receiver)
+                requireActivity().unregisterReceiver(receiver)
                 mReceiver = null
             }
             super.onDestroy()
@@ -664,8 +664,8 @@ class SettingsFragment : Fragment() {
     }
 
     fun onBackPressed() {
-        activity!!.finish()
-        activity!!.overridePendingTransition(R.anim.fadeout, R.anim.fadein)
+        requireActivity().finish()
+        requireActivity().overridePendingTransition(R.anim.fadeout, R.anim.fadein)
     }
 
     companion object {

@@ -273,7 +273,7 @@ open class ActionFragment : Fragment() {
                 }
                 if (scanner == null) {
                     Toast.makeText(
-                        getActivity()!!,
+                        requireActivity(),
                         R.string.something_went_wrong,
                         Toast.LENGTH_SHORT
                     ).show()
@@ -348,7 +348,7 @@ open class ActionFragment : Fragment() {
             status.setBackgroundResource(R.drawable.bg_chip_ui)
             status.setTextColor(
                 ContextCompat.getColor(
-                    getActivity()!!,
+                    requireActivity(),
                     R.color.md_secondary_dark
                 )
             )
@@ -357,7 +357,7 @@ open class ActionFragment : Fragment() {
             status.setBackgroundResource(R.drawable.bg_chip_online_ui)
             status.setTextColor(
                 ContextCompat.getColor(
-                    getActivity()!!,
+                    requireActivity(),
                     R.color.md_primary_dark
                 )
             )
@@ -638,7 +638,7 @@ open class ActionFragment : Fragment() {
                     latency.setText(result.toString() + " ms")
                     latency.setTextColor(
                         ContextCompat.getColor(
-                            getActivity()!!, R.color.md_primary_dark
+                            requireActivity(), R.color.md_primary_dark
                         )
                     )
                 } else {
@@ -676,7 +676,7 @@ open class ActionFragment : Fragment() {
             )
 
         for (port in ports) {
-            val row = LinearLayout(getActivity()!!)
+            val row = LinearLayout(requireActivity())
             row.setOrientation(LinearLayout.HORIZONTAL)
             row.setGravity(Gravity.CENTER_VERTICAL)
             row.setBackgroundResource(R.drawable.bg_card_ui)
@@ -688,7 +688,7 @@ open class ActionFragment : Fragment() {
             rowParams.bottomMargin = dp(10)
             row.setLayoutParams(rowParams)
 
-            val icon = ImageView(getActivity()!!)
+            val icon = ImageView(requireActivity())
             icon.setImageResource(R.drawable.ic_hex_service)
             icon.setBackgroundResource(0)
             icon.setColorFilter(null)
@@ -696,7 +696,7 @@ open class ActionFragment : Fragment() {
             icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
             row.addView(icon, LinearLayout.LayoutParams(dp(40), dp(40)))
 
-            val texts = LinearLayout(getActivity()!!)
+            val texts = LinearLayout(requireActivity())
             texts.setOrientation(LinearLayout.VERTICAL)
             val textsParams = LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
@@ -709,7 +709,7 @@ open class ActionFragment : Fragment() {
                 .append(port.getProtocol()!!.name.lowercase(Locale.US))
             if (port.haveService())
                 title.append(" · ").append(port.getService()!!.trim())
-            val titleView = TextView(getActivity()!!)
+            val titleView = TextView(requireActivity())
             titleView.setText(title.toString())
             titleView.setTextSize(14f)
             titleView.setTypeface(Typeface.DEFAULT_BOLD)
@@ -722,7 +722,7 @@ open class ActionFragment : Fragment() {
             texts.addView(titleView)
 
             if (port.haveVersion()) {
-                val versionView = TextView(getActivity()!!)
+                val versionView = TextView(requireActivity())
                 versionView.setText(port.getVersion()!!.trim())
                 versionView.setTextSize(12f)
                 versionView.setTextColor(
@@ -927,7 +927,7 @@ open class ActionFragment : Fragment() {
             R.color.gray_text
         )
         val indicatorColor: Int = ContextCompat.getColor(
-            getActivity()!!,
+            requireActivity(),
             R.color.md_primary_dark
         )
 
@@ -1181,11 +1181,11 @@ open class ActionFragment : Fragment() {
                 AppLog.button("Catálogo: cSploit Core")
                 startActivity(
                     Intent(
-                        getActivity()!!,
+                        requireActivity(),
                         UpdatesSettingsActivity::class.java
                     )
                 )
-                getActivity()!!.overridePendingTransition(
+                requireActivity().overridePendingTransition(
                     R.anim.fadeout, R.anim.fadein
                 )
             }
@@ -1393,10 +1393,10 @@ open class ActionFragment : Fragment() {
         count: Int
     ) {
         grid.removeAllViews()
-        val inflater: LayoutInflater = LayoutInflater.from(getActivity()!!)
+        val inflater: LayoutInflater = LayoutInflater.from(requireActivity())
         var i: Int = 0
         while (i < count) {
-            val row = LinearLayout(getActivity()!!)
+            val row = LinearLayout(requireActivity())
             row.setOrientation(LinearLayout.HORIZONTAL)
             val rowParams =
                 LinearLayout.LayoutParams(
@@ -1426,7 +1426,7 @@ open class ActionFragment : Fragment() {
             }
             if (count - i == 1) {
                 // Hueco para que la última tarjeta no se estire.
-                val spacer = View(getActivity()!!)
+                val spacer = View(requireActivity())
                 val params =
                     LinearLayout.LayoutParams(
                         0,
@@ -1622,7 +1622,7 @@ open class ActionFragment : Fragment() {
         try {
             if (mInstalledVersionsCache == null)
                 mInstalledVersionsCache = InstalledVersions.readAll(
-                    getActivity()!!.getFilesDir(),
+                    requireActivity().getFilesDir(),
                     File(System.getRubyPath()!!),
                     File(System.getMsfPath()!!),
                     System.getAppVersionName()
@@ -1630,7 +1630,7 @@ open class ActionFragment : Fragment() {
             val versions: Map<String, String> = mInstalledVersionsCache!!
             if (versions.containsKey(componentId))
                 return true
-            val filesDir: File = getActivity()!!.getFilesDir()
+            val filesDir: File = requireActivity().getFilesDir()
             if (componentId.startsWith("handler-")) {
                 val handlers = File(filesDir, "handlers")
                 val names: Array<String>? = handlers.list()
