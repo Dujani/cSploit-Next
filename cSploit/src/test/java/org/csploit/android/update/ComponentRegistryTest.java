@@ -21,8 +21,10 @@ public class ComponentRegistryTest extends TestCase {
 
   public void testRegistryCoversEverything() {
     String[] expected = new String[]{"apk", "core", "daemon",
-            "handler-nmap", "handler-hydra", "handler-ettercap",
+            "client", "handler-nmap", "handler-hydra",
+            "handler-ettercap", "handler-blind", "handler-raw",
             "nmap", "hydra", "ettercap", "tcpdump", "ruby", "msf",
+            "msf-gems", "msf-gems-pure", "libraries",
             "gems", "openssl", "libpcap", "data-exploitdb",
             "data-cve", "data-nmap"};
     for (String id : expected)
@@ -98,7 +100,7 @@ public class ComponentRegistryTest extends TestCase {
 
   public void testHandlerConfig() {
     HandlerConfig config = HandlerConfig.parse(
-            "handler_abi=1\n"
+            "handler_abi=2\n"
                     + "tool=nmap\n"
                     + "tool_version=>=7.90,<8.0\n"
                     + "pattern.host=^Host: (\\S+)\n"
@@ -113,7 +115,7 @@ public class ComponentRegistryTest extends TestCase {
     assertNull(HandlerConfig.parse(
             "handler_abi=99\ntool=nmap\npattern.host=^Host:\n"));
     assertNull(HandlerConfig.parse(
-            "handler_abi=1\ntool=nmap\npattern.host=([roto\n"));
+            "handler_abi=2\ntool=nmap\npattern.host=([roto\n"));
   }
 
   public void testDeviceAndApkIncompatibility() {

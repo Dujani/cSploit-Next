@@ -140,6 +140,10 @@
                     <!-- Solo refleja el estado real del sistema; tocar la fila
                          abre los ajustes de notificaciones de Android. -->
                     <com.google.android.material.materialswitch.MaterialSwitch
+                        android:text=""
+                        android:switchTextOn=""
+                        android:switchTextOff=""
+                        app:showText="false"
                         android:id="@+id/switchNotifications"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -206,6 +210,10 @@
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+                        android:text=""
+                        android:switchTextOn=""
+                        android:switchTextOff=""
+                        app:showText="false"
                         android:id="@+id/switchDarkTheme"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -269,6 +277,10 @@
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+                        android:text=""
+                        android:switchTextOn=""
+                        android:switchTextOff=""
+                        app:showText="false"
                         android:id="@+id/switchAutoScan"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -332,6 +344,10 @@
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+                        android:text=""
+                        android:switchTextOn=""
+                        android:switchTextOff=""
+                        app:showText="false"
                         android:id="@+id/switchSaveResults"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -395,6 +411,10 @@
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+                        android:text=""
+                        android:switchTextOn=""
+                        android:switchTextOff=""
+                        app:showText="false"
                         android:id="@+id/switchSafeMode"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"

@@ -78,6 +78,22 @@ public class NetworkManager
     return configurations != null ? configurations : Collections.<WifiConfiguration>emptyList();
   }
 
+  /**
+   * Espera antes del reintento automatico numero {@code attempt}
+   * (0-based) cuando Android rechaza un escaneo por su limite por
+   * uid: 15 s, 30 s y despues 60 s. Es solo el espaciado del
+   * reintento en segundo plano; la app sigue usable con los
+   * resultados cacheados y el usuario puede pedir otro escaneo en
+   * cualquier momento, sin limite propio.
+   */
+  public static long scanRetryDelayMillis(int attempt) {
+    if (attempt <= 0)
+      return 15000L;
+    if (attempt == 1)
+      return 30000L;
+    return 60000L;
+  }
+
   /** Resultados de escaneo con la misma comprobación de permiso. */
   @SuppressLint("MissingPermission") // permiso comprobado en hasWifiScanPermission
   public static List<ScanResult> scanResults(Context context, WifiManager wifiManager){

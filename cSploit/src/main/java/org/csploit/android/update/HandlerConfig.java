@@ -13,7 +13,7 @@ import java.util.regex.PatternSyntaxException;
  *
  * <p>Formato clave=valor:</p>
  * <pre>
- * handler_abi=1
+ * handler_abi=2
  * tool=nmap
  * tool_version=&gt;=7.90,&lt;8.0
  * pattern.host=^Host: (\S+)

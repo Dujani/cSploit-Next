@@ -554,4 +554,61 @@ public final class PrivilegeProvider {
             return null;
         }
     }
+
+    /**
+     * Dispara un escaneo WiFi desde shell/root con el comando fijo
+     * {@code cmd wifi start-scan}: el limite de escaneos de Android
+     * es por uid, asi que el escaneo de shell/root no consume la
+     * cuota de la app ni queda bloqueado por ella. Los resultados
+     * se leen despues de la cache de WifiManager. Prioridad root y
+     * despues Shizuku; si ninguno esta activo o el comando no es
+     * viable en esta version de Android, devuelve false y el
+     * llamante usa WifiManager.startScan() como siempre.
+     * Llamar fuera del hilo principal.
+     */
+    public static boolean startWifiScanViaShell() {
+        if (isRootActive() && startWifiScanViaRoot())
+            return true;
+        if (isShizukuActive()) {
+            String output = execShell(new String[]{"cmd", "wifi", "start-scan"});
+            if (output != null) {
+                String lower = output.toLowerCase(java.util.Locale.US);
+                if (!lower.contains("[exit") && !lower.contains("[error")
+                        && !lower.contains("exception")
+                        && !lower.contains("permission denied")
+                        && !lower.contains("unknown command"))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    /** Solo con el daemon root ya activo: su ya concedido, sin pedirlo. */
+    private static boolean startWifiScanViaRoot() {
+        Process process = null;
+        try {
+            // Comando fijo, sin datos del usuario ni de la red.
+            process = Runtime.getRuntime().exec(new String[]{
+                    "su", "-c", "cmd wifi start-scan >/dev/null 2>&1"});
+            long deadline = java.lang.System.currentTimeMillis() + 10000L;
+            while (java.lang.System.currentTimeMillis() < deadline) {
+                try {
+                    return process.exitValue() == 0;
+                } catch (IllegalThreadStateException e) {
+                    Thread.sleep(100L);
+                }
+            }
+            Logger.warning("root wifi scan timed out");
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (Exception e) {
+            Logger.warning("root wifi scan failed: " + e.getMessage());
+            return false;
+        } finally {
+            if (process != null)
+                process.destroy();
+        }
+    }
 }

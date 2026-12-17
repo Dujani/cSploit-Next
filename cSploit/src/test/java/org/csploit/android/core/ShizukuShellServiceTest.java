@@ -23,6 +23,9 @@ public class ShizukuShellServiceTest {
                 new String[]{"dumpsys", "connectivity"}));
         assertTrue(ShizukuShellService.isAllowed(new String[]{
                 "ping", "-c", "3", "-W", "2", "192.168.1.1"}));
+        // Escaneo WiFi como shell, fuera de la cuota de la app.
+        assertTrue(ShizukuShellService.isAllowed(
+                new String[]{"cmd", "wifi", "start-scan"}));
     }
 
     @Test
@@ -43,5 +46,11 @@ public class ShizukuShellServiceTest {
                 "ping", "-c", "3", "-W", "2", "-f"}));
         assertFalse(ShizukuShellService.isAllowed(new String[]{
                 "ip", "route", "show", "dev", "wlan0;id"}));
+        assertFalse(ShizukuShellService.isAllowed(
+                new String[]{"cmd", "wifi", "set-wifi-enabled", "disabled"}));
+        assertFalse(ShizukuShellService.isAllowed(
+                new String[]{"cmd", "wifi", "start-scan", "extra"}));
+        assertFalse(ShizukuShellService.isAllowed(
+                new String[]{"cmd", "connectivity", "airplane-mode", "enable"}));
     }
 }

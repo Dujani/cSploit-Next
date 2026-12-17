@@ -34,8 +34,11 @@ public final class ComponentNames {
       return context.getString(R.string.ui_component_core);
     if ("daemon".equals(id))
       return context.getString(R.string.ui_component_daemon);
-    if ("gems".equals(id))
-      return context.getString(R.string.ui_component_gems);
+    if ("gems".equals(id) || "msf-gems".equals(id)
+            || "msf-gems-pure".equals(id))
+      return context.getString(R.string.ui_component_gems)
+              + ("msf-gems-pure".equals(id) ? " (pure)"
+                      : "msf-gems".equals(id) ? " (native)" : "");
     if ("network-radar".equals(id))
       return context.getString(R.string.ui_component_network_radar);
     if ("data-nmap".equals(id))

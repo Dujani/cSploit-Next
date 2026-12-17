@@ -73,6 +73,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import org.csploit.android.core.ManagedReceiver;
+import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
 import org.csploit.android.gui.BottomNav;
 import org.csploit.android.helpers.ThreadHelper;
@@ -139,6 +140,17 @@ public class WifiScannerFragment extends ListFragment
     private int mBlockedCause = EMPTY_NONE;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private Runnable mScanTimeout = null;
+    // Reintento automatico espaciado cuando Android limita los
+    // escaneos: la pantalla sigue usable con la cache de
+    // WifiManager y sin mensaje bloqueante. Sin limite propio: un
+    // toque del usuario siempre intenta escanear al momento.
+    private static final int MAX_SCAN_RETRIES = 8;
+    private Runnable mScanRetry = null;
+    private int mScanAttempt = 0;
+    private int mScanGeneration = 0;
+    private boolean mAwaitingScanResults = false;
+    private boolean mScanRetryPending = false;
+    private long mScanAttemptStartedElapsed = 0L;
     private ConnectivityManager.NetworkCallback mNetworkCallback = null;
     private boolean mModernConnecting = false;
 
@@ -883,13 +895,201 @@ public class WifiScannerFragment extends ListFragment
         }
     }
 
-    private void finishScanUi() {
-        mScanning = false;
+    private void cancelScanCallbacks() {
         if(mScanTimeout != null) {
             mHandler.removeCallbacks(mScanTimeout);
             mScanTimeout = null;
         }
+        if(mScanRetry != null) {
+            mHandler.removeCallbacks(mScanRetry);
+            mScanRetry = null;
+        }
+        mScanRetryPending = false;
+    }
+
+    private void finishScanUi() {
+        mScanning = false;
+        mAwaitingScanResults = false;
+        cancelScanCallbacks();
         setScanningUi(false);
+    }
+
+    /**
+     * Muestra ya los resultados cacheados de WifiManager (los del
+     * ultimo escaneo, sea de esta app, del sistema o de shell) para
+     * que la pantalla nunca quede bloqueada esperando ni vacia por
+     * el limite de escaneos. Devuelve el timestamp mas reciente
+     * (microsegundos desde el arranque) o 0 si no hay cache.
+     */
+    private long showCachedScanResults() {
+        if(getActivity() == null || mAdapter == null)
+            return 0L;
+        List<ScanResult> results = NetworkManager.scanResults(
+                getActivity(), mWifiManager);
+        long newest = 0L;
+        for(ScanResult result : results) {
+            if(result.timestamp > newest)
+                newest = result.timestamp;
+        }
+        if(!results.isEmpty()) {
+            mAdapter.reset();
+            for(ScanResult result : results)
+                mAdapter.addResult(result);
+            mAdapter.notifyDataSetChanged();
+            updateCurrentNetworkCard();
+            updateFoundCount();
+            updateFilterChips();
+        }
+        return newest;
+    }
+
+    /** Escaneo conseguido: cache al dia, sin reintentos pendientes. */
+    private void onScanSucceeded() {
+        mScanAttempt = 0;
+        finishScanUi();
+        if(mStatusText != null)
+            mStatusText.setText(getString(R.string.wifi_scan_finished));
+        refreshEmptyState();
+    }
+
+    /**
+     * Android rechazo o no completo el escaneo (limite por uid u
+     * otro fallo transitorio): se conserva la cache en pantalla y
+     * se reintenta solo, espaciado, sin toast ni mensaje que
+     * bloquee. Al agotar los reintentos se para en silencio con lo
+     * ultimo conocido; el usuario puede volver a pedirlo cuando
+     * quiera.
+     */
+    private void scheduleScanRetry(final int generation) {
+        if(generation != mScanGeneration || getActivity() == null)
+            return;
+        mAwaitingScanResults = false;
+        if(mScanTimeout != null) {
+            mHandler.removeCallbacks(mScanTimeout);
+            mScanTimeout = null;
+        }
+        showCachedScanResults();
+        if(mScanAttempt >= MAX_SCAN_RETRIES) {
+            finishScanUi();
+            if(mStatusText != null)
+                mStatusText.setText(getString(
+                        mAdapter != null && mAdapter.hasResults()
+                                ? R.string.wifi_scan_finished
+                                : R.string.wifi_empty_no_results));
+            refreshEmptyState();
+            return;
+        }
+        long delay = NetworkManager.scanRetryDelayMillis(mScanAttempt++);
+        mScanning = true;
+        mScanRetryPending = true;
+        setScanningUi(true);
+        if(mStatusText != null)
+            mStatusText.setText(getString(R.string.wifi_scanning));
+        refreshEmptyState();
+        mScanRetry = new Runnable() {
+            @Override
+            public void run() {
+                mScanRetry = null;
+                mScanRetryPending = false;
+                if(generation == mScanGeneration && getActivity() != null)
+                    attemptWifiScan(generation);
+            }
+        };
+        mHandler.postDelayed(mScanRetry, delay);
+    }
+
+    /**
+     * Espera de resultados de un intento ya disparado. Si el aviso
+     * no llega, se mira la cache: si trae resultados de este
+     * intento se dan por buenos; si no, reintento espaciado.
+     */
+    private void awaitScanResults(final int generation) {
+        mAwaitingScanResults = true;
+        if(mScanTimeout != null)
+            mHandler.removeCallbacks(mScanTimeout);
+        mScanTimeout = new Runnable() {
+            @Override
+            public void run() {
+                mScanTimeout = null;
+                if(generation != mScanGeneration || !mScanning)
+                    return;
+                long newest = showCachedScanResults();
+                if(newest >= mScanAttemptStartedElapsed * 1000L)
+                    onScanSucceeded();
+                else
+                    scheduleScanRetry(generation);
+            }
+        };
+        mHandler.postDelayed(mScanTimeout, 20000L);
+    }
+
+    /** Camino normal sin privilegios: WifiManager.startScan(). */
+    private void attemptWifiScanViaManager(final int generation) {
+        boolean started;
+        try {
+            started = mWifiManager != null && mWifiManager.startScan();
+        } catch(SecurityException e) {
+            started = false;
+            System.errorLogging(e);
+        }
+        if(started)
+            awaitScanResults(generation);
+        else
+            // Limite de Android u otro rechazo: cache + reintento
+            // automatico espaciado, sin bloquear la app.
+            scheduleScanRetry(generation);
+    }
+
+    /**
+     * Un intento de escaneo: con root/Shizuku activo se dispara
+     * desde shell (cmd wifi start-scan, fuera de la cuota de la
+     * app) y los resultados se leen de la cache de WifiManager;
+     * si no es viable, se cae al startScan normal.
+     */
+    private void attemptWifiScan(final int generation) {
+        if(generation != mScanGeneration || getActivity() == null)
+            return;
+        int blocker = currentBlocker();
+        if(blocker != EMPTY_NONE) {
+            // Bloqueo real (no el limite de escaneos): se para el
+            // reintento y queda el estado vacio con su causa; al
+            // volver a la pantalla se reanuda si ya se resolvio.
+            mBlockedCause = blocker;
+            finishScanUi();
+            refreshEmptyState();
+            return;
+        }
+        mScanning = true;
+        mScanAttemptStartedElapsed = SystemClock.elapsedRealtime();
+        setScanningUi(true);
+        refreshEmptyState();
+        if(mStatusText != null)
+            mStatusText.setText(getString(R.string.wifi_scanning));
+        if(PrivilegeProvider.isRootActive()
+                || PrivilegeProvider.isShizukuActive()) {
+            mAwaitingScanResults = true;
+            ThreadHelper.getSharedExecutor().execute(new Runnable() {
+                @Override
+                public void run() {
+                    final boolean started =
+                            PrivilegeProvider.startWifiScanViaShell();
+                    mHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if(generation != mScanGeneration
+                                    || getActivity() == null)
+                                return;
+                            if(started)
+                                awaitScanResults(generation);
+                            else
+                                attemptWifiScanViaManager(generation);
+                        }
+                    });
+                }
+            });
+        } else {
+            attemptWifiScanViaManager(generation);
+        }
     }
 
     private void toggleWifiScan() {
@@ -899,18 +1099,41 @@ public class WifiScannerFragment extends ListFragment
             startWifiScan();
     }
 
-    /** Detener = dejar de esperar resultados; Android no cancela el escaneo. */
+    /** Detener = dejar de esperar y cancelar el reintento pendiente. */
     private void stopWifiScan() {
+        mScanGeneration++;
+        mScanAttempt = 0;
         finishScanUi();
         if(mStatusText != null)
             mStatusText.setText(getString(R.string.wifi_scan_stopped));
         refreshEmptyState();
     }
 
-    /** Escaneo WiFi compartido por menú, botón, refresh y centro. */
+    /**
+     * Escaneo WiFi compartido por menú, botón, refresh y centro.
+     * Sin limite propio: cada peticion muestra la cache al momento
+     * e intenta escanear; si Android lo limita, queda el reintento
+     * automatico espaciado sin bloquear la pantalla.
+     */
     private void startWifiScan() {
-        if(mWifiManager == null || getActivity() == null || mScanning)
+        if(mWifiManager == null || getActivity() == null)
             return;
+        if(mScanning) {
+            showCachedScanResults();
+            if(mScanRetryPending) {
+                // El usuario no espera al reintento: intento ya,
+                // salvo bloqueo real nuevo (WiFi/permiso/ubicacion).
+                cancelScanCallbacks();
+                mScanAttempt = 0;
+                if(currentBlocker() != EMPTY_NONE) {
+                    finishScanUi();
+                    startWifiScan();
+                } else {
+                    attemptWifiScan(mScanGeneration);
+                }
+            }
+            return;
+        }
         int blocker = currentBlocker();
         mBlockedCause = blocker;
         if(blocker != EMPTY_NONE) {
@@ -935,45 +1158,17 @@ public class WifiScannerFragment extends ListFragment
                 return;
             }
         }
-        mScanning = true;
-        setScanningUi(true);
-        refreshEmptyState();
-        if(mStatusText != null)
-            mStatusText.setText(getString(R.string.wifi_scanning));
-        boolean started;
-        try {
-            started = mWifiManager.startScan();
-        } catch(SecurityException e) {
-            started = false;
-            System.errorLogging(e);
-        }
-        if(!started) {
-            finishScanUi();
-            if(mStatusText != null)
-                mStatusText.setText(getString(R.string.wifi_scan_throttled));
-            Toast.makeText(getActivity(), R.string.wifi_scan_throttled,
-                    Toast.LENGTH_LONG).show();
-            refreshEmptyState();
-            return;
-        }
-        mScanTimeout = new Runnable() {
-            @Override
-            public void run() {
-                if(mScanning) {
-                    finishScanUi();
-                    if(mStatusText != null)
-                        mStatusText.setText(getString(R.string.wifi_scan_timeout));
-                    refreshEmptyState();
-                }
-            }
-        };
-        mHandler.postDelayed(mScanTimeout, 30000);
+        mScanAttempt = 0;
+        final int generation = ++mScanGeneration;
+        // Cache primero: la lista se ve ya, escanee o no Android.
+        showCachedScanResults();
+        attemptWifiScan(generation);
     }
 
     @Override
     public void onDestroyView() {
-        if(mScanTimeout != null)
-            mHandler.removeCallbacks(mScanTimeout);
+        mScanGeneration++;
+        cancelScanCallbacks();
         if(mScanReceiver != null)
             mScanReceiver.unregister();
         if(mConnectionReceiver != null)
@@ -1084,7 +1279,10 @@ public class WifiScannerFragment extends ListFragment
         }
 
         String localIp = null, subnet = null, gateway = null, mask = null;
-        if(network != null) {
+        // Solo una WiFi/LAN real conectada aporta IP/subred/puerta;
+        // con solo datos moviles network es null y todo queda en
+        // desconocido, sin subred /30 ni puerta 0.0.0.0.
+        if(network != null && network.isConnected()) {
             try {
                 localIp = network.getLocalAddressAsString();
             } catch(Exception e) {
@@ -1096,8 +1294,11 @@ public class WifiScannerFragment extends ListFragment
                 System.errorLogging(e);
             }
             try {
-                InetAddress address = network.getGatewayAddress();
-                gateway = address == null ? null : address.getHostAddress();
+                InetAddress address = network.haveGateway()
+                        ? network.getGatewayAddress() : null;
+                gateway = address == null
+                        || "0.0.0.0".equals(address.getHostAddress())
+                        ? null : address.getHostAddress();
             } catch(Exception e) {
                 System.errorLogging(e);
             }
@@ -1832,32 +2033,20 @@ public class WifiScannerFragment extends ListFragment
             if(!SCAN_RESULTS_AVAILABLE_ACTION.equals(intent.getAction()) || !mScanning)
                 return; // detenido por el usuario: resultados ignorados
             boolean updated = intent.getBooleanExtra(EXTRA_RESULTS_UPDATED, true);
-            List<ScanResult> results = NetworkManager.scanResults(context, mWifiManager);
-            finishScanUi();
             if(updated) {
-                mAdapter.reset();
-                for(ScanResult result : results){
-                    mAdapter.addResult(result);
-                }
-                mStatusText.setText(getString(R.string.wifi_scan_finished));
-            } else {
-                // Fallo o límite de escaneos: conservar lo último conocido
-                // solo si no hay resultados en caché que mostrar.
-                if(!mAdapter.hasResults() && !results.isEmpty()) {
-                    for(ScanResult result : results){
-                        mAdapter.addResult(result);
-                    }
-
-                }
-                mStatusText.setText(getString(R.string.wifi_scan_failed));
-                Toast.makeText(context, R.string.wifi_scan_failed,
-                        Toast.LENGTH_LONG).show();
+                // Resultados frescos (de la app, del sistema o del
+                // escaneo shell): se lee la cache de WifiManager.
+                showCachedScanResults();
+                onScanSucceeded();
+                updateCurrentNetworkCard();
+            } else if(mAwaitingScanResults) {
+                // Fallo o limite de escaneos de Android: cache en
+                // pantalla y reintento automatico espaciado, sin
+                // toast ni mensaje bloqueante.
+                scheduleScanRetry(mScanGeneration);
             }
-            mAdapter.notifyDataSetChanged();
-            updateCurrentNetworkCard();
-            updateFoundCount();
-            refreshEmptyState();
-            updateFilterChips();
+            // Si ya habia reintento pendiente, este aviso tardio no
+            // cambia nada.
         }
     }
 

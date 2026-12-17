@@ -37,12 +37,15 @@ public class ConfirmDialog extends AlertDialog{
     this.setTitle(title);
 
     setIcon(R.drawable.ic_hex_check);
-    this.setMessage(message);
+    // Desplazable y acotado: con listas largas de actualizaciones
+    // setMessage dejaba SI/NO fuera de pantalla/sin responder.
+    this.setView(DialogMessages.scrollable(activity, message));
 
     final ConfirmDialogListener listener = confirmDialogListener;
 
     this.setButton(BUTTON_POSITIVE, activity.getString(R.string.yes), new DialogInterface.OnClickListener(){
       public void onClick(DialogInterface dialog, int id){
+        dialog.dismiss();
         listener.onConfirm();
       }
     });

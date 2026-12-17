@@ -76,6 +76,10 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
     private String mIncompatibleSummary;
     private String mStatus;
     private Update mPendingUpdate;
+    // Todos los compatibles instalables por id (no solo el
+    // primero): el botón de cada tarjeta instala el suyo.
+    private final Map<String, Update> mPendingUpdates =
+            new HashMap<String, Update>();
     private boolean mChecking;
     private boolean mInstalling;
     private boolean mHasResult;
@@ -240,6 +244,29 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                         UpdateService.UPDATE);
                 mPendingUpdate = extra instanceof Update
                         ? (Update) extra : null;
+                mPendingUpdates.clear();
+                Object queue = intent.getSerializableExtra(
+                        UpdateChecker.EXTRA_UPDATES);
+                if (queue instanceof List) {
+                    for (Object item : (List<?>) queue) {
+                        if (!(item instanceof Update))
+                            continue;
+                        Update candidate = (Update) item;
+                        String id = componentIdOf(candidate);
+                        if (id != null)
+                            mPendingUpdates.put(id, candidate);
+                        if (id != null
+                                && candidate.changelog != null)
+                            mChangelogs.put(id,
+                                    candidate.changelog);
+                    }
+                }
+                if (mPendingUpdates.isEmpty()
+                        && mPendingUpdate != null) {
+                    String id = componentIdOf(mPendingUpdate);
+                    if (id != null)
+                        mPendingUpdates.put(id, mPendingUpdate);
+                }
                 if (mPendingUpdate != null
                         && mPendingUpdate.changelog != null) {
                     String id = componentIdOf(mPendingUpdate);
@@ -251,14 +278,25 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                             .equals(action)) {
                 mChecking = false;
                 mPendingUpdate = null;
+                mPendingUpdates.clear();
                 loadPersistedState();
             } else if (UpdateService.DONE.equals(action)) {
                 // La activación (puntero + overlay + salud) ya la
-                // hizo UpdateService vía UpdateFlow antes de DONE;
-                // MainFragment relanza el comprobador y su resultado
-                // actualizará el banner. Aquí solo se refresca.
+                // hizo UpdateService vía UpdateFlow antes de DONE.
+                // Se retira solo el instalado: el resto de
+                // compatibles sigue instalable desde su tarjeta.
                 mInstalling = false;
-                mPendingUpdate = null;
+                Object done = intent.getSerializableExtra(
+                        UpdateService.UPDATE);
+                String doneId = done instanceof Update
+                        ? componentIdOf((Update) done) : null;
+                if (doneId != null)
+                    mPendingUpdates.remove(doneId);
+                if (mPendingUpdate != null
+                        && doneId != null
+                        && doneId.equals(
+                                componentIdOf(mPendingUpdate)))
+                    mPendingUpdate = null;
                 refreshInstalledVersions();
             } else if (UpdateService.ERROR.equals(action)) {
                 // Sin diálogo propio: el aviso de error es solo de
@@ -508,6 +546,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                 icon = R.drawable.ic_hex_logo;
                 break;
             case DAEMON:
+            case CLIENT:
                 icon = R.drawable.ic_hex_shield;
                 break;
             case HANDLER:
@@ -626,11 +665,13 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
                     message);
             return;
         }
-        if (mPendingUpdate != null
-                && info.id.equals(componentIdOf(mPendingUpdate))) {
+        Update pending = mPendingUpdates.get(info.id);
+        if (pending != null) {
             // Único camino de instalación (para RPC, historial y
             // activación con overlay/salud en UpdateService).
-            UpdateFlow.startDownload(this, mPendingUpdate);
+            // Cada tarjeta instala su componente, no solo el
+            // primero de la cola.
+            UpdateFlow.startDownload(this, pending);
             mInstalling = true;
             Toast.makeText(this,
                     getString(R.string.ui_update) + ": "
@@ -639,9 +680,10 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
             refreshBanner();
             refreshComponents();
         } else {
-            // Compatible según el resumen, pero el comprobador solo
-            // entrega un Update por pasada (se instala de uno en
-            // uno): se relanza forzado y se indica, sin simular nada.
+            // Compatible según el resumen persistido, pero sin
+            // Update en esta sesión (p. ej. tras reabrir la
+            // pantalla): se relanza forzado y se indica, sin
+            // simular nada.
             Toast.makeText(this, R.string.ui_checking,
                     Toast.LENGTH_SHORT).show();
             startCheck();

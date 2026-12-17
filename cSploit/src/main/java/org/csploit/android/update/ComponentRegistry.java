@@ -20,7 +20,8 @@ import java.util.Map;
 public final class ComponentRegistry {
 
   public enum Kind {
-    APK, CORE, DAEMON, HANDLER, TOOL, LIBRARY, RUNTIME, DATA_SOURCE
+    APK, CORE, DAEMON, CLIENT, HANDLER, TOOL, LIBRARY, RUNTIME,
+    DATA_SOURCE
   }
 
   public static final class Info {
@@ -34,16 +35,21 @@ public final class ComponentRegistry {
     /** Interfaz/ABI de handler que la app sabe cargar (handlers). */
     public final String handlerAbi;
     /**
-     * true si la ejecución consume de verdad la versión activada:
-     * apk/core/ruby/msf se instalan en su ruta real y las
-     * herramientas (y datos nmap/ettercap) se aplican como overlay
-     * sobre {@code tools/<herramienta>} (ver ComponentOverlay).
-     * El resto (daemon, handlers, librerías, gemas y demás fuentes
-     * de datos) aún no puede consumirse: el daemon carga handlers y
-     * librerías desde el core con una disposición que no está en
-     * este repo y las fuentes de datos se consultan en línea.
-     * Esos componentes se marcan no compatibles con ese motivo:
-     * no se descargan ni se activan fingiendo una actualización.
+     * true si la ejecución consume de verdad la versión activada.
+     * Los paquetes del core (core-v2.0.0) ya vienen con la
+     * disposición de {@code filesDir}: {@code cSploitd} en la raíz,
+     * {@code handlers/*.so}, {@code lib/} (cliente y librerías) y
+     * {@code tools/<herramienta>/} (herramientas, ruby, msf y
+     * gemas). Por eso daemon, cliente, handlers, herramientas,
+     * librerías, ruby, msf y gemas se aplican como overlay sobre
+     * {@code "."} (= filesDir, ver ComponentOverlay), no sobre
+     * {@code tools/<id>}: eso anidaría {@code tools/nmap/tools/nmap}.
+     * Solo quedan no consumibles las librerías sueltas (se
+     * actualizan en conjunto como {@code libraries}), el id
+     * heredado {@code gems} (sustituido por {@code msf-gems} y
+     * {@code msf-gems-pure}) y las fuentes de datos que se
+     * consultan en línea: se marcan no compatibles con ese
+     * motivo, sin descargar ni activar fingiendo una actualización.
      */
     public final boolean consumable;
     /**
@@ -67,8 +73,13 @@ public final class ComponentRegistry {
     }
   }
 
-  /** ABI de handler soportada por esta versión de la app. */
-  public static final String SUPPORTED_HANDLER_ABI = "1";
+  /**
+   * ABI de handler soportada por esta versión de la app: la del
+   * core actual ({@code CSPLOIT_HANDLER_ABI_VERSION=2} en
+   * handler_abi.h / HANDLER_ABI=2 al empaquetar). Con "1" los
+   * handler-* 2.0 salían no compatibles aunque se consumieran.
+   */
+  public static final String SUPPORTED_HANDLER_ABI = "2";
 
   private static final Map<String, Info> REGISTRY =
           new LinkedHashMap<String, Info>();
@@ -87,10 +98,14 @@ public final class ComponentRegistry {
             consumable, overlayTarget));
   }
 
-  /** Herramienta del core: se consume como overlay en tools/<id>. */
-  private static void addTool(String id, String name, Kind kind,
-                              boolean healthCheck) {
-    add(id, name, kind, healthCheck, true, "tools/" + id);
+  /**
+   * Pieza del core con disposición filesDir: el paquete ya trae
+   * su ruta real (cSploitd, handlers/*.so, lib/, tools/<id>/),
+   * así que el overlay va sobre "." (= filesDir).
+   */
+  private static void addCorePiece(String id, String name,
+                                   Kind kind, boolean healthCheck) {
+    add(id, name, kind, healthCheck, true, ".");
   }
 
   static {
@@ -99,26 +114,42 @@ public final class ComponentRegistry {
     // sin tocar ids ni claves del manifiesto.
     add("apk", "Application (APK)", Kind.APK, false, true, null);
     add("core", "Full core", Kind.CORE, true, true, null);
-    add("daemon", "cSploitd daemon", Kind.DAEMON, true);
-    // Handlers: uno por herramienta, con su configuración de
-    // parseo en el paquete (handler.json) e interfaz versionada.
+    // Daemon (cSploitd en la raíz de filesDir) y cliente JNI
+    // (lib/libcSploitClient.so): overlay sobre filesDir.
+    addCorePiece("daemon", "cSploitd daemon", Kind.DAEMON, true);
+    addCorePiece("client", "cSploit client", Kind.CLIENT, true);
+    // Handlers: uno por .so en handlers/ (los de cSploitHandlers,
+    // incluidos blind y raw), con interfaz versionada.
     String[] tools = new String[]{"nmap", "hydra", "ettercap",
             "tcpdump", "arpspoof", "network-radar", "fusemounts",
-            "msfrpcd"};
+            "msfrpcd", "blind", "raw"};
     for (String tool : tools)
-      add("handler-" + tool, tool + " handler", Kind.HANDLER, true);
-    // Herramientas dentro del core.
-    addTool("nmap", "Nmap", Kind.TOOL, false);
-    addTool("hydra", "Hydra", Kind.TOOL, false);
-    addTool("ettercap", "Ettercap", Kind.TOOL, false);
-    addTool("tcpdump", "Tcpdump", Kind.TOOL, false);
-    addTool("arpspoof", "Arpspoof", Kind.TOOL, false);
-    addTool("network-radar", "Network radar", Kind.TOOL, true);
-    addTool("fusemounts", "Fusemounts", Kind.TOOL, false);
-    // Runtime y framework.
-    add("ruby", "Ruby", Kind.RUNTIME, true, true, null);
-    add("msf", "Metasploit Framework", Kind.RUNTIME, true, true, null);
+      addCorePiece("handler-" + tool, tool + " handler",
+              Kind.HANDLER, true);
+    // Herramientas dentro del core: el paquete trae tools/<id>/.
+    addCorePiece("nmap", "Nmap", Kind.TOOL, false);
+    addCorePiece("hydra", "Hydra", Kind.TOOL, false);
+    addCorePiece("ettercap", "Ettercap", Kind.TOOL, false);
+    addCorePiece("tcpdump", "Tcpdump", Kind.TOOL, false);
+    addCorePiece("arpspoof", "Arpspoof", Kind.TOOL, false);
+    addCorePiece("network-radar", "Network radar", Kind.TOOL, true);
+    addCorePiece("fusemounts", "Fusemounts", Kind.TOOL, false);
+    // Runtime y framework: tools/ruby, tools/msf y las gemas
+    // precompiladas tools/msf-gems{,-pure}; compatibles en
+    // conjunto vía requires del manifiesto (ver
+    // CompatibilityChecker: se evalúan con la versión efectiva
+    // de cada uno, no uno a uno contra lo viejo).
+    addCorePiece("ruby", "Ruby", Kind.RUNTIME, true);
+    addCorePiece("msf", "Metasploit Framework", Kind.RUNTIME, true);
+    addCorePiece("msf-gems", "MSF gems (native)", Kind.RUNTIME,
+            true);
+    addCorePiece("msf-gems-pure", "MSF gems (pure)", Kind.RUNTIME,
+            true);
+    // Id heredado: ya no se publica; las gemas son msf-gems*.
     add("gems", "Ruby/MSF gems", Kind.RUNTIME, true);
+    // Librerías base en conjunto: el paquete trae lib/ e include/.
+    addCorePiece("libraries", "Core libraries", Kind.LIBRARY,
+            false);
     // Librerías del core.
     // id -> nombre propio visible (el id no cambia).
     String[][] libraries = new String[][]{

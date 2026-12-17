@@ -29,6 +29,12 @@ public class ComponentUpdate extends Update {
     File staging = new File(context.getFilesDir(),
             "components/" + componentId + "/.staging-" + version);
     executableOutputDir = outputDir = staging.getAbsolutePath();
+    // Ruby/MSF/gemas traen scripts con shebang /usr/bin/env que
+    // hay que reescribir al env real, como hacían Ruby/MsfUpdate.
+    fixShebang = "ruby".equals(componentId)
+            || "msf".equals(componentId)
+            || "msf-gems".equals(componentId)
+            || "msf-gems-pure".equals(componentId);
     ComponentRegistry.Info info = ComponentRegistry.get(componentId);
     prompt = String.format(context.getString(
             R.string.new_component_found),

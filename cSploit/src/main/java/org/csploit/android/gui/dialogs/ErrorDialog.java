@@ -31,7 +31,8 @@ public class ErrorDialog extends AlertDialog {
     this.setTitle(title);
 
     setIcon(R.drawable.ic_hex_warning);
-    this.setMessage(message);
+    // Desplazable y acotado: el botón Ok siempre visible.
+    this.setView(DialogMessages.scrollable(activity, message));
     this.setCancelable(false);
     this.setButton(BUTTON_POSITIVE, "Ok", new DialogInterface.OnClickListener(){
       public void onClick(DialogInterface dialog, int id){

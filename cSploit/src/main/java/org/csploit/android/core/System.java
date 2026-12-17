@@ -429,7 +429,8 @@ public class System {
 
     mCoreInitialized = true;
     Services.getNetworkRadar().onAutoScanChanged();
-    getNetwork().onCoreAttached();
+    if (getNetwork() != null)
+      getNetwork().onCoreAttached();
   }
 
   public static void setIfname(String ifname) {
@@ -445,7 +446,8 @@ public class System {
       uncaughtReloadNetworkMapping();
       return true;
     } catch (NoRouteToHostException nrthe) {
-      // swallow bitch
+      // Sin WiFi/LAN real: uncaughtReloadNetworkMapping ya dejo la
+      // app sin red local ni dispositivos sembrados.
     } catch (Exception e) {
       errorLogging(e);
     }
@@ -453,7 +455,24 @@ public class System {
   }
 
   private static void uncaughtReloadNetworkMapping() throws UnknownHostException, SocketException {
-    mNetwork = new Network(mContext, mIfname);
+    Network network;
+    try {
+      network = new Network(mContext, mIfname);
+    } catch (NoRouteToHostException nrthe) {
+      // Solo datos moviles/VPN o sin conexion: no hay red local.
+      // Se retira cualquier red anterior y sus objetivos para no
+      // mostrar una «red local» que ya no existe (ni sembrar la
+      // interfaz movil con puerta 0.0.0.0).
+      mNetwork = null;
+      mIfname = null;
+      mInitialized = false;
+      synchronized (mTargets) {
+        mTargets.clear();
+      }
+      notifyTargetListChanged();
+      throw nrthe;
+    }
+    mNetwork = network;
     mIfname = mNetwork.getInterface().getName();
 
     reset();
@@ -462,7 +481,7 @@ public class System {
   }
 
   public static boolean checkNetworking(final FragmentActivity current) {
-    if (!mNetwork.isConnected()) {
+    if (mNetwork == null || !mNetwork.isConnected()) {
 
       Intent intent = new Intent();
       intent.putExtra(WifiScannerFragment.CONNECTED, false);
@@ -596,7 +615,7 @@ public class System {
   }
 
   public static String getDefaultRubyPath() {
-    return mContext.getFilesDir().getAbsolutePath() + "/ruby";
+    return mContext.getFilesDir().getAbsolutePath() + "/tools/ruby";
   }
 
   public static String getRubyPath() {
@@ -604,7 +623,7 @@ public class System {
   }
 
   public static String getDefaultMsfPath() {
-    return mContext.getFilesDir().getAbsolutePath() + "/msf";
+    return mContext.getFilesDir().getAbsolutePath() + "/tools/msf";
   }
 
   public static String getMsfPath() {
@@ -1251,7 +1270,8 @@ public class System {
 
       if(mNetwork.haveGateway()) {
         gateway = new Target(mNetwork.getGatewayAddress(), mNetwork.getGatewayHardware());
-        gateway.setAlias(mNetwork.getSSID());
+        if (!mNetwork.getSSID().isEmpty())
+          gateway.setAlias(mNetwork.getSSID());
         String gatewayAlias = DeviceState.persistentAlias(gateway);
         if (gatewayAlias != null)
           gateway.setAlias(gatewayAlias);
@@ -1287,7 +1307,7 @@ public class System {
             }
             break;
           case ENDPOINT:
-            if (mNetwork.isInternal(t.getAddress())) {
+            if (mNetwork == null || mNetwork.isInternal(t.getAddress())) {
               t.setConneced(false);
             }
             break;
@@ -1298,6 +1318,8 @@ public class System {
   }
 
   public static void markInitialNetworkTargetsAsConnected() {
+    if (mNetwork == null)
+      return;
     InetAddress localAddress = mNetwork.getLocalAddress();
     boolean haveGateway = mNetwork.haveGateway();
     InetAddress gatewayAddress = mNetwork.getGatewayAddress();

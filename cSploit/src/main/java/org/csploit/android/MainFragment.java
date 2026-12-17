@@ -117,6 +117,7 @@ import java.io.File;
 import java.net.InetAddress;
 import java.io.IOException;
 import java.net.NoRouteToHostException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -595,10 +596,17 @@ public class MainFragment extends Fragment {
         boolean connected = false;
         try {
             Network network = System.getNetwork();
-            if (network != null) {
-                subnet = network.getNetworkRepresentation();
-                InetAddress gatewayAddress = network.getGatewayAddress();
-                if (gatewayAddress != null)
+            if (network != null && network.isConnected()) {
+                // Solo WiFi/LAN real: sin ella network es null y la
+                // tarjeta queda en desconocido/desconectado, sin la
+                // subred movil ni puerta 0.0.0.0.
+                String representation = network.getNetworkRepresentation();
+                if (!representation.isEmpty())
+                    subnet = representation;
+                InetAddress gatewayAddress = network.haveGateway()
+                        ? network.getGatewayAddress() : null;
+                if (gatewayAddress != null
+                        && !"0.0.0.0".equals(gatewayAddress.getHostAddress()))
                     gateway = gatewayAddress.getHostAddress();
                 InetAddress netmask = network.getNetmaskAddress();
                 if (netmask != null)
@@ -1044,7 +1052,9 @@ public class MainFragment extends Fragment {
 
     private void loadInterfaces() {
         boolean menuChanged;
-        List<String> interfaces = Network.getAvailableInterfaces();
+        // Solo interfaces WiFi/LAN reales: la movil no se ofrece
+        // como interfaz de red local.
+        List<String> interfaces = Network.getAvailableInterfaces(getActivity());
         int size = interfaces.size();
 
         if (mIfaces != null) {
@@ -2576,6 +2586,12 @@ public class MainFragment extends Fragment {
 
     private class UpdateReceiver extends ManagedReceiver {
         private IntentFilter mFilter = null;
+        // Compatibles aceptados pendientes de instalar seguidos:
+        // al aceptar el diálogo se instalan todos, sin volver a
+        // preguntar SI/NO por cada componente.
+        private final ArrayDeque<Update> mQueue =
+                new ArrayDeque<Update>();
+        private boolean mQueueStartedByUs = false;
 
         public UpdateReceiver() {
             mFilter = new IntentFilter();
@@ -2599,20 +2615,67 @@ public class MainFragment extends Fragment {
             mIsUpdateDownloading = true;
         }
 
+        /** Instala todos los compatibles aceptados, en orden. */
+        private void startQueue(List<Update> updates) {
+            mQueue.clear();
+            if (updates != null)
+                mQueue.addAll(updates);
+            mQueueStartedByUs = !mQueue.isEmpty();
+            Update first = mQueue.poll();
+            if (first != null)
+                startUpdateDownload(first);
+            else
+                mIsUpdateDownloading = false;
+        }
+
+        private boolean canShowDialog() {
+            return getActivity() != null && isAdded()
+                    && !getActivity().isFinishing()
+                    && !getActivity().isDestroyed();
+        }
+
+        /**
+         * Resumen para el diálogo: primeras líneas y cuenta del
+         * resto. La lista completa queda en Actualizaciones y en
+         * el historial; el diálogo además es desplazable.
+         */
+        private String summarizeForDialog(String summary) {
+            if (summary == null)
+                return null;
+            String[] lines = summary.split("\n");
+            int max = 12;
+            if (lines.length <= max)
+                return summary;
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < max; i++) {
+                if (i > 0)
+                    sb.append('\n');
+                sb.append(lines[i]);
+            }
+            sb.append("\n\u2026 (+").append(lines.length - max)
+                    .append(')');
+            return sb.toString();
+        }
+
         private void onUpdateAvailable(final Update update,
                                        final boolean mandatory,
                                        final String compatibleSummary,
                                        final String incompatibleSummary,
-                                       final String status) {
+                                       final String status,
+                                       final List<Update> updates) {
             if (status != null) {
                 // Hay versión nueva pero no se puede instalar aún
                 // (sin clave de firma configurada o sin manifiesto
                 // firmado): se informa sin prometer instalación ni
                 // auto-descargar nada que UpdateService rechazaría.
                 mIsUpdateDownloading = false;
+                if (!canShowDialog())
+                    return;
                 getActivity().runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
+                        if (!canShowDialog())
+                            return;
                         new ErrorDialog(getString(
                                 R.string.ui_install_blocked_title),
                                 status + "\n\n" + update.prompt,
@@ -2625,19 +2688,30 @@ public class MainFragment extends Fragment {
             // el paquete sigue exigiendo firma verificada.
             if (!mandatory && System.getSettings().getBoolean(
                     "PREF_UPDATES_AUTO_DOWNLOAD", false)) {
-                startUpdateDownload(update);
+                startQueue(updates);
+                return;
+            }
+            if (!canShowDialog()) {
+                // Sin actividad viva no hay diálogo que responder:
+                // el resultado queda persistido para Actualizaciones.
+                mIsUpdateDownloading = false;
                 return;
             }
             getActivity().runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    if (!canShowDialog()) {
+                        mIsUpdateDownloading = false;
+                        return;
+                    }
                     // Diseno: compatible en verde, no compatible en ambar.
                     SpannableStringBuilder message =
                             new SpannableStringBuilder();
                     if (compatibleSummary != null) {
                         appendColored(message, getString(
                                 R.string.compatible_update_list)
-                                + "\n" + compatibleSummary,
+                                + "\n" + summarizeForDialog(
+                                        compatibleSummary),
                                 themeColor(androidx.appcompat.R.attr.colorPrimary));
                         message.append("\n\n");
                     }
@@ -2646,7 +2720,8 @@ public class MainFragment extends Fragment {
                         message.append("\n\n");
                         appendColored(message, getString(
                                 R.string.incompatible_update_info)
-                                + "\n" + incompatibleSummary,
+                                + "\n" + summarizeForDialog(
+                                        incompatibleSummary),
                                 warningColor());
                     }
                     new ConfirmDialog(getString(
@@ -2654,11 +2729,15 @@ public class MainFragment extends Fragment {
                             message, getActivity(), new ConfirmDialogListener() {
                         @Override
                         public void onConfirm() {
-                            startUpdateDownload(update);
+                            // SI = instalar todos los compatibles
+                            // seguidos, no solo el primero.
+                            startQueue(updates);
                         }
 
                         @Override
                         public void onCancel() {
+                            mQueue.clear();
+                            mQueueStartedByUs = false;
                             mIsUpdateDownloading = false;
                             if (!mandatory) {
                                 return;
@@ -2696,14 +2775,29 @@ public class MainFragment extends Fragment {
         }
 
         private void onUpdateAvailable(Update update, Intent intent) {
-            onUpdateAvailable(update,
-                    (update instanceof CoreUpdate) && !System.isCoreInstalled(),
+            List<Update> updates = new ArrayList<Update>();
+            Object extra = intent.getSerializableExtra(
+                    UpdateChecker.EXTRA_UPDATES);
+            if (extra instanceof List) {
+                for (Object item : (List<?>) extra)
+                    if (item instanceof Update)
+                        updates.add((Update) item);
+            }
+            if (updates.isEmpty() && update != null)
+                updates.add(update);
+            boolean mandatory = false;
+            if (!System.isCoreInstalled())
+                for (Update candidate : updates)
+                    if (candidate instanceof CoreUpdate)
+                        mandatory = true;
+            onUpdateAvailable(update, mandatory,
                     intent.getStringExtra(
                             UpdateChecker.EXTRA_COMPATIBLE_SUMMARY),
                     intent.getStringExtra(
                             UpdateChecker.EXTRA_INCOMPATIBLE_SUMMARY),
                     intent.getStringExtra(
-                            UpdateChecker.EXTRA_STATUS));
+                            UpdateChecker.EXTRA_STATUS),
+                    updates);
         }
 
         private void onUpdateIncompatible(final String summary) {
@@ -2711,15 +2805,21 @@ public class MainFragment extends Fragment {
             if (!System.getSettings().getBoolean(
                     "PREF_UPDATES_NOTIFY_INCOMPATIBLE", true))
                 return;
+            if (!canShowDialog())
+                return;
             getActivity().runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    if (!canShowDialog())
+                        return;
                     SpannableStringBuilder message =
                             new SpannableStringBuilder(getString(
                                     R.string.incompatible_update_info));
                     if (summary != null) {
                         message.append("\n");
-                        appendColored(message, summary, warningColor());
+                        appendColored(message,
+                                summarizeForDialog(summary),
+                                warningColor());
                     }
                     new ErrorDialog(getString(
                             R.string.incompatible_update_title),
@@ -2731,8 +2831,6 @@ public class MainFragment extends Fragment {
 
         private void onUpdateDone(Update update) {
 
-            mIsUpdateDownloading = false;
-
             // La activación del componente (puntero + overlay +
             // salud/rollback) ya la hizo UpdateService vía
             // UpdateFlow antes de anunciar DONE: aquí solo queda
@@ -2740,7 +2838,12 @@ public class MainFragment extends Fragment {
 
             System.reloadTools();
 
-            if ((update instanceof MsfUpdate) || (update instanceof RubyUpdate)) {
+            String doneId = UpdateFlow.componentIdOf(update);
+            if ((update instanceof MsfUpdate)
+                    || (update instanceof RubyUpdate)
+                    || "ruby".equals(doneId) || "msf".equals(doneId)
+                    || "msf-gems".equals(doneId)
+                    || "msf-gems-pure".equals(doneId)) {
                 startRPCServer();
             }
 
@@ -2748,13 +2851,29 @@ public class MainFragment extends Fragment {
                 onCoreUpdated();
             }
 
-            // restart update checker after a successful update
-            // (forzado: puede quedar otro componente compatible)
-            startUpdateChecker(true);
+            // Siguiente compatible aceptado, sin re-preguntar.
+            Update next = mQueue.poll();
+            if (next != null) {
+                startUpdateDownload(next);
+                return;
+            }
+            boolean wasOurs = mQueueStartedByUs;
+            mQueueStartedByUs = false;
+            mIsUpdateDownloading = false;
+            // Solo se recomprueba (y se vuelve a preguntar) si la
+            // cola la arrancó este diálogo/auto-descarga; si la
+            // instalación vino de la pantalla de Actualizaciones,
+            // no se le encima un diálogo al usuario.
+            if (wasOurs)
+                startUpdateChecker(true);
         }
 
         private void onUpdateError(final Update update, final int message) {
 
+            // Un fallo corta la cola: no se sigue instalando el
+            // resto a ciegas ni queda el estado colgado.
+            mQueue.clear();
+            mQueueStartedByUs = false;
             mIsUpdateDownloading = false;
 
             if (update instanceof CoreUpdate) {

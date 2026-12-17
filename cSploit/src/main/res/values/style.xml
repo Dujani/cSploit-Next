@@ -173,7 +173,12 @@
         <item name="rippleColor">?attr/colorSecondary</item>
     </style>
 
-    <style name="Widget.CSploitSwitch" parent="Widget.MaterialComponents.CompoundButton.Switch" />
+    <style name="Widget.CSploitSwitch" parent="Widget.MaterialComponents.CompoundButton.Switch">
+        <item name="android:text"></item>
+        <item name="android:switchTextOn"></item>
+        <item name="android:switchTextOff"></item>
+        <item name="showText">false</item>
+    </style>
     <style name="Widget.CSploitCheckBox" parent="Widget.MaterialComponents.CompoundButton.CheckBox" />
 
     <style name="ShapeAppearance.CSploit.Small" parent="ShapeAppearance.MaterialComponents.SmallComponent">

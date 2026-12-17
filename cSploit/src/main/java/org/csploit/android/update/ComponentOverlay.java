@@ -15,9 +15,13 @@ import java.util.List;
  * Consumo real de un componente activado en
  * {@code components/<id>/current}: sus archivos se aplican como
  * overlay (copia que fusiona, archivo a archivo) sobre el
- * directorio del core del que la ejecución lee de verdad
- * ({@code tools/<herramienta>}, datos de nmap/ettercap). Sin
- * esto, activar el puntero no cambiaba nada en ejecución.
+ * directorio del core del que la ejecución lee de verdad. Los
+ * paquetes del core traen la disposición de {@code filesDir}
+ * ({@code cSploitd}, {@code handlers/*.so}, {@code lib/},
+ * {@code tools/<herramienta>/}), así que su destino es
+ * {@code "."} (= filesDir); los datos de nmap/ettercap van sobre
+ * su carpeta. Sin esto, activar el puntero no cambiaba nada en
+ * ejecución.
  *
  * <p>Seguridad y reversibilidad:</p>
  * <ul>
@@ -58,7 +62,11 @@ public final class ComponentOverlay {
 
   private static File targetDir(File filesDir,
                                 ComponentRegistry.Info info) {
-    return info.overlayTarget == null ? null
+    if (info.overlayTarget == null)
+      return null;
+    // "." = filesDir: el paquete ya trae su ruta real dentro
+    // (cSploitd, handlers/, lib/, tools/<id>/).
+    return ".".equals(info.overlayTarget) ? filesDir
             : new File(filesDir, info.overlayTarget);
   }
 
@@ -171,7 +179,7 @@ public final class ComponentOverlay {
   /**
    * Reaplica cada componente consumible cuya versión activada no
    * esté aplicada (p. ej. tras actualizar el core, que sobrescribe
-   * {@code tools/}). Devuelve cuántos se reaplicaron.
+   * {@code filesDir}). Devuelve cuántos se reaplicaron.
    */
   public static int reapplyAll(File filesDir) {
     ComponentInstaller installer = new ComponentInstaller(
@@ -208,6 +216,13 @@ public final class ComponentOverlay {
         rel = rel.substring(0, rel.length() - 1);
       if ("VERSION".equals(rel))
         continue; // lo escribe el instalador; no es del core
+      if (rel.equals("components")
+              || rel.startsWith("components/")
+              || rel.startsWith(".csploit-component-"))
+        // Con destino "." un paquete no puede pisar el estado del
+        // instalador (punteros, backups, marcadores de overlay).
+        throw new IOException("ruta reservada en el paquete: "
+                + rel);
       if (child.isDirectory()) {
         copyTree(root, child, target, backup, entries);
       } else if (child.isFile()) {
@@ -256,19 +271,35 @@ public final class ComponentOverlay {
     File parent = to.getParentFile();
     if (parent != null && !parent.isDirectory() && !parent.mkdirs())
       throw new IOException("no se pudo crear " + parent);
-    InputStream in = new FileInputStream(from);
+    // Temporal + rename: no se trunca en sitio un binario/.so
+    // que pueda estar en ejecución/cargado (daemon, handlers,
+    // cliente, librerías); el proceso viejo conserva su inode.
+    File tmp = new File(parent, to.getName() + ".tmp-"
+            + System.nanoTime());
     try {
-      OutputStream out = new FileOutputStream(to);
+      InputStream in = new FileInputStream(from);
       try {
-        byte[] buffer = new byte[8192];
-        int read;
-        while ((read = in.read(buffer)) != -1)
-          out.write(buffer, 0, read);
+        OutputStream out = new FileOutputStream(tmp);
+        try {
+          byte[] buffer = new byte[8192];
+          int read;
+          while ((read = in.read(buffer)) != -1)
+            out.write(buffer, 0, read);
+        } finally {
+          out.close();
+        }
       } finally {
-        out.close();
+        in.close();
+      }
+      if (from.canExecute())
+        tmp.setExecutable(true, false);
+      if (!tmp.renameTo(to)) {
+        to.delete();
+        if (!tmp.renameTo(to))
+          throw new IOException("no se pudo aplicar " + to);
       }
     } finally {
-      in.close();
+      tmp.delete();
     }
     if (from.canExecute())
       to.setExecutable(true, false);

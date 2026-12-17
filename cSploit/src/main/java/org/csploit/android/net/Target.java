@@ -643,10 +643,15 @@ public class Target implements Comparable<Target>
 
       if(vendor != null) desc += " - " + vendor;
 
-      if(mEndpoint.getAddress().equals(System.getNetwork().getGatewayAddress()))
+      // Sin WiFi/LAN real no hay puerta ni direccion local que
+      // atribuir a ningun objetivo.
+      Network network = System.getNetwork();
+      if(network != null && network.haveGateway()
+              && mEndpoint.getAddress().equals(network.getGatewayAddress()))
         desc += "\n" + System.getContext().getString(R.string.gateway_router);
 
-      else if(mEndpoint.getAddress().equals(System.getNetwork().getLocalAddress()))
+      else if(network != null
+              && mEndpoint.getAddress().equals(network.getLocalAddress()))
         desc += System.getContext().getString(R.string.this_device);
 
       return desc.trim();

@@ -92,6 +92,7 @@ public class ShizukuShellService extends IShizukuShellService.Stub {
      *   id
      *   ip route|neigh|addr [show] [dev <interfaz>]
      *   dumpsys wifi|connectivity
+     *   cmd wifi start-scan
      *   ping -c <1-5> -W <1-3> <host>
      * Cualquier otra cosa (incluido cualquier intento de encadenar
      * comandos) se rechaza.
@@ -122,6 +123,13 @@ public class ShizukuShellService extends IShizukuShellService.Stub {
         if (cmd[0].equals("dumpsys"))
             return cmd.length == 2 && (cmd[1].equals("wifi")
                     || cmd[1].equals("connectivity"));
+
+        // Disparar un escaneo WiFi como shell: no consume la cuota
+        // de escaneos de la app (el limite de Android es por uid).
+        // Comando fijo y cerrado, sin argumentos del usuario.
+        if (cmd[0].equals("cmd"))
+            return cmd.length == 3 && cmd[1].equals("wifi")
+                    && cmd[2].equals("start-scan");
 
         if (cmd[0].equals("ping")) {
             return cmd.length == 6

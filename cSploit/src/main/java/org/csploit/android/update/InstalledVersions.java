@@ -16,13 +16,15 @@ import java.util.Map;
  *
  * <p>Fuentes, de más a menos específica:</p>
  * <ol>
- *   <li>APK: versión de la app; core/ruby/msf: su {@code VERSION}.</li>
+ *   <li>APK: versión de la app; core: su {@code VERSION}.</li>
  *   <li>Puntero {@code components/<id>/current} (componente
- *   actualizado y activado).</li>
- *   <li>Marcador del overlay aplicado en el destino real
- *   ({@code tools/<herramienta>}).</li>
- *   <li>{@code VERSION} dentro del destino real de la herramienta
- *   (lo que trae el core).</li>
+ *   actualizado y activado) y marcador del overlay aplicado en
+ *   filesDir.</li>
+ *   <li>{@code VERSION} en la ruta real del core
+ *   ({@code tools/<id>/VERSION}: herramientas, ruby y msf); para
+ *   ruby/msf, la ruta heredada configurada solo como reserva,
+ *   para que un {@code VERSION} viejo no tape el overlay nuevo
+ *   y se reofrezca la misma actualización en bucle.</li>
  *   <li>Manifiesto local del core si existe
  *   ({@code VERSIONS}, {@code components-versions.txt} o
  *   {@code tools/VERSIONS}, líneas {@code id=versión} o
@@ -49,24 +51,31 @@ public final class InstalledVersions {
       return versions;
     put(versions, "apk", apkVersion);
     put(versions, "core", readFirstLine(new File(filesDir, "VERSION")));
-    if (rubyDir != null)
-      put(versions, "ruby",
-              readFirstLine(new File(rubyDir, "VERSION")));
-    if (msfDir != null)
-      put(versions, "msf", readFirstLine(new File(msfDir, "VERSION")));
 
     ComponentInstaller installer = new ComponentInstaller(
             new File(filesDir, "components"));
+    // Ruby/MSF del core viven en tools/<id> (overlay "."); la
+    // ruta heredada (filesDir/ruby|msf o la configurada) solo
+    // rellena si no hay puntero/marcador/VERSION del core.
+    put(versions, "ruby", runtimeVersion(filesDir, installer,
+            "ruby", rubyDir));
+    put(versions, "msf", runtimeVersion(filesDir, installer,
+            "msf", msfDir));
     for (ComponentRegistry.Info info : ComponentRegistry.all()) {
       if (versions.containsKey(info.id))
         continue;
       String version = installer.installedVersion(info.id);
       if (version == null && info.overlayTarget != null) {
-        File target = new File(filesDir, info.overlayTarget);
+        File target = ".".equals(info.overlayTarget) ? filesDir
+                : new File(filesDir, info.overlayTarget);
         version = readFirstLine(new File(target,
                 ComponentOverlay.markerName(info.id)));
-        if (version == null && info.kind == ComponentRegistry.Kind.TOOL)
-          version = readFirstLine(new File(target, "VERSION"));
+        if (version == null
+                && info.kind == ComponentRegistry.Kind.TOOL)
+          // La herramienta vive en tools/<id> aunque su overlay
+          // sea "."; filesDir/VERSION es la del core, no la suya.
+          version = readFirstLine(new File(filesDir,
+                  "tools/" + info.id + "/VERSION"));
       }
       put(versions, info.id, version);
     }
@@ -82,6 +91,21 @@ public final class InstalledVersions {
           put(versions, entry.getKey(), entry.getValue());
     }
     return versions;
+  }
+
+  private static String runtimeVersion(File filesDir,
+                                       ComponentInstaller installer,
+                                       String id, File legacyDir) {
+    String version = installer.installedVersion(id);
+    if (version == null)
+      version = readFirstLine(new File(filesDir,
+              ComponentOverlay.markerName(id)));
+    if (version == null)
+      version = readFirstLine(new File(filesDir,
+              "tools/" + id + "/VERSION"));
+    if (version == null && legacyDir != null)
+      version = readFirstLine(new File(legacyDir, "VERSION"));
+    return version;
   }
 
   /** Parsea líneas {@code id=versión} / {@code id versión}. */

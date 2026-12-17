@@ -47,6 +47,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -69,6 +70,12 @@ public class UpdateChecker extends Thread
   public static final String EXTRA_STATUS = "update_status";
   /** Notas de cambios firmadas por componente (HashMap id->texto). */
   public static final String EXTRA_CHANGELOGS = "changelogs";
+  /**
+   * Todos los compatibles instalables (ArrayList&lt;Update&gt;),
+   * en orden de instalación (APK al final): al aceptar se
+   * instalan todos seguidos, no solo el primero re-preguntando.
+   */
+  public static final String EXTRA_UPDATES = "compatible_updates";
 
   /** Manifiesto de release firmado publicado junto a los assets. */
   public static final String DEFAULT_RELEASE_MANIFEST_URL =
@@ -116,6 +123,15 @@ public class UpdateChecker extends Thread
                           String compatibleSummary,
                           String incompatibleSummary, String status,
                           HashMap<String, String> changelogs) {
+    sendResult(msg, update, compatibleSummary,
+            incompatibleSummary, status, changelogs, null);
+  }
+
+  private void sendResult(String msg, Update update,
+                          String compatibleSummary,
+                          String incompatibleSummary, String status,
+                          HashMap<String, String> changelogs,
+                          ArrayList<Update> updates) {
     UpdateHistory.saveLastResult(System.getSettings(),
             compatibleSummary, incompatibleSummary, status,
             changelogs);
@@ -137,6 +153,8 @@ public class UpdateChecker extends Thread
       intent.putExtra(EXTRA_STATUS, status);
     if (changelogs != null && !changelogs.isEmpty())
       intent.putExtra(EXTRA_CHANGELOGS, changelogs);
+    if (updates != null && !updates.isEmpty())
+      intent.putExtra(EXTRA_UPDATES, updates);
     InternalBroadcasts.send(mContext, intent);
   }
 
@@ -364,13 +382,16 @@ public class UpdateChecker extends Thread
       update = new ApkUpdate(mContext, component.url, component.version);
     else if ("core".equals(component.id))
       update = new CoreUpdate(mContext, component.url, component.version);
-    else if ("ruby".equals(component.id))
-      update = new RubyUpdate(mContext, component.url, component.version);
-    else if ("msf".equals(component.id))
-      update = new MsfUpdate(mContext, component.url, component.version);
-    // Cualquier otra pieza consumible del registro (herramientas
-    // y datos con overlay); las no consumibles ya vienen marcadas
-    // no compatibles y nunca llegan aquí.
+    // Ruby/MSF del manifiesto firmado también van como
+    // componente con overlay sobre filesDir: su paquete trae
+    // tools/ruby y tools/msf, mientras que Ruby/MsfUpdate
+    // extraían en filesDir/ruby|msf y quedaba
+    // filesDir/ruby/tools/ruby (no consumible de verdad). El
+    // camino heredado de GitHub sigue usando Ruby/MsfUpdate.
+    // Igual el resto de piezas consumibles (daemon, cliente,
+    // handlers, herramientas, librerías, gemas y datos con
+    // overlay); las no consumibles ya vienen marcadas no
+    // compatibles y nunca llegan aquí.
     else if (ComponentRegistry.isKnown(component.id))
       update = new ComponentUpdate(mContext, component.id,
               component.url, component.version);
@@ -475,12 +496,27 @@ public class UpdateChecker extends Thread
         changelogs.put(decision.componentId,
                 decision.component.changelog);
     if (!compatible.isEmpty()) {
-      // Se instala de uno en uno: al terminar, MainFragment
-      // relanza el comprobador y ofrece el siguiente.
-      Update update = buildUpdate(compatible.get(0));
-      if (update != null) {
-        sendResult(UPDATE_AVAILABLE, update, compatibleSummary,
-                incompatibleSummary, null, changelogs);
+      // Todos los compatibles en una cola (APK al final, para
+      // que el instalador del sistema no corte el resto): al
+      // aceptar el diálogo se instalan seguidos sin re-preguntar
+      // por cada uno. El Update suelto es el primero de la cola.
+      ArrayList<Update> updates = new ArrayList<Update>();
+      Update apkUpdate = null;
+      for (CompatibilityChecker.Decision decision : compatible) {
+        Update candidate = buildUpdate(decision);
+        if (candidate == null)
+          continue;
+        if ("apk".equals(decision.componentId))
+          apkUpdate = candidate;
+        else
+          updates.add(candidate);
+      }
+      if (apkUpdate != null)
+        updates.add(apkUpdate);
+      if (!updates.isEmpty()) {
+        sendResult(UPDATE_AVAILABLE, updates.get(0),
+                compatibleSummary, incompatibleSummary, null,
+                changelogs, updates);
         return true;
       }
     }
@@ -527,9 +563,20 @@ public class UpdateChecker extends Thread
 
     boolean canCheckMsf = System.isCoreInitialized() && prefs.getBoolean("MSF_ENABLED", true);
 
-    boolean checkRuby = canCheckMsf && prefs.getBoolean("PREF_UPDATES_RUBY", true);
+    // Manifiesto firmado: ruby/msf/gemas se evalúan en conjunto
+    // por sus requires, sin exigir core inicializado ni ruby ya
+    // instalado (si no, en una instalación nueva ruby/msf
+    // quedaban desactivados y las gemas salían no compatibles
+    // por requerirlos). Solo mandan los ajustes del usuario.
+    // El camino heredado conserva sus requisitos de siempre.
+    boolean checkRuby = prefs.getBoolean("PREF_UPDATES_RUBY", true);
 
-    boolean checkMsf = canCheckMsf && prefs.getBoolean("PREF_UPDATES_MSF", true) &&
+    boolean checkMsf = prefs.getBoolean("MSF_ENABLED", true)
+            && prefs.getBoolean("PREF_UPDATES_MSF", true);
+
+    boolean legacyCheckRuby = canCheckMsf && checkRuby;
+
+    boolean legacyCheckMsf = canCheckMsf && checkMsf &&
             System.getLocalRubyVersion() != null;
 
     Set<String> enabled = new HashSet<String>(
@@ -542,11 +589,15 @@ public class UpdateChecker extends Thread
       enabled.remove("ruby");
     if (!checkMsf)
       enabled.remove("msf");
-    // PREF_UPDATES_GEMS tenía interfaz sin efecto: ahora excluye
-    // el componente gems de la comprobación (viene marcado no
-    // consumible, pero el ajuste manda sobre si se informa).
-    if (!prefs.getBoolean("PREF_UPDATES_GEMS", true))
+    // PREF_UPDATES_GEMS excluye las gemas de la comprobación:
+    // el id heredado y los actuales msf-gems{,-pure}. Ojo: si
+    // msf las requiere y están desactivadas, el conjunto
+    // ruby/msf/gemas se marca no compatible con ese motivo.
+    if (!prefs.getBoolean("PREF_UPDATES_GEMS", true)) {
       enabled.remove("gems");
+      enabled.remove("msf-gems");
+      enabled.remove("msf-gems-pure");
+    }
 
     if (checkSignedReleaseManifest(prefs, enabled)) {
       Logger.debug("Service stopped.");
@@ -569,10 +620,10 @@ public class UpdateChecker extends Thread
     if(update == null && checkCore)
       update = getCoreUpdate();
 
-    if(update == null && checkRuby)
+    if(update == null && legacyCheckRuby)
       update = getRubyUpdate();
 
-    if(update == null && checkMsf)
+    if(update == null && legacyCheckMsf)
       update = getMsfUpdate();
 
     HashMap<String, String> changelogs =

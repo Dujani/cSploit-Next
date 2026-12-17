@@ -67,7 +67,9 @@ public final class NetworkHelper {
   }
 
   public static String getIfaceGateway(String iface) {
-    Pattern pattern = Pattern.compile(String.format("^%s\\t+00000000\\t+([0-9A-F]{8})", iface), Pattern.CASE_INSENSITIVE);
+    if (iface == null)
+      return null;
+    Pattern pattern = Pattern.compile(String.format("^%s\\t+00000000\\t+([0-9A-F]{8})", Pattern.quote(iface)), Pattern.CASE_INSENSITIVE);
     BufferedReader reader = null;
     String line;
 
@@ -91,6 +93,10 @@ public final class NetworkHelper {
           }
         }
         String res = sb.toString();
+        // 0.0.0.0 es una ruta por defecto on-link (tipica de datos
+        // moviles punto a punto), no una puerta de enlace.
+        if ("0.0.0.0".equals(res))
+          continue;
         Logger.debug("found system default gateway for interface " + iface + ": " + res);
         return res;
       }
@@ -119,7 +125,9 @@ public final class NetworkHelper {
       Matcher matcher = Pattern.compile(
               "^default via ([0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+)",
               Pattern.MULTILINE).matcher(routes);
-      return matcher.find() ? matcher.group(1) : null;
+      if (!matcher.find() || "0.0.0.0".equals(matcher.group(1)))
+        return null;
+      return matcher.group(1);
     }
 
     final StringBuilder sb = new StringBuilder();
