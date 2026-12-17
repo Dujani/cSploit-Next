@@ -1609,10 +1609,10 @@ open class PortScanner : Plugin(
                                 mCustomPorts = normalized.toString()
                                 hideParametersField()
                                 if (mMenu != null)
-                                mMenu!!.findItem(
-                                        R.id.scanner_custom_parameters
-                                    )
-                                        .setChecked(false)
+                                    mMenu!!.findItem(
+                                            R.id.scanner_custom_parameters
+                                        )
+                                            .setChecked(false)
                                 showIdleStatus()
                             } catch (e: IllegalArgumentException) {
                                 val msg = "Lista de puertos no válida: " +
