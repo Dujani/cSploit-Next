@@ -38,6 +38,7 @@ import org.csploit.android.gui.dialogs.ChoiceDialog;
 import org.csploit.android.gui.dialogs.ConfirmDialog;
 import org.csploit.android.net.GitHubParser;
 import org.csploit.android.services.Services;
+import org.csploit.android.services.UpdateChecker;
 import org.csploit.android.tools.Raw;
 
 import java.io.File;
@@ -141,6 +142,12 @@ public class SettingsFragment extends Fragment {
                     getPreferenceScreen().findPreference(
                             "PREF_RELEASE_MANIFEST_URL");
             if (manifestUrl != null) {
+                // Migra el default erróneo persistido por
+                // versiones anteriores (404) a la URL real.
+                String resolved = UpdateChecker.resolveManifestUrl(
+                        manifestUrl.getText());
+                if (!resolved.equals(manifestUrl.getText()))
+                    manifestUrl.setText(resolved);
                 manifestUrl.setOnPreferenceChangeListener(
                         new Preference.OnPreferenceChangeListener() {
                             @Override

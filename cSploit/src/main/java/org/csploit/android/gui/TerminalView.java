@@ -46,7 +46,7 @@ public class TerminalView extends AppCompatEditText {
     }
 
     private static final int MAX_HISTORY = 100;
-    private static final int MAX_CHARS = 200000;
+    private static final int MAX_CHARS = 1000000;
 
     private OnSubmitListener listener;
     /** Inicio de la zona editable (tras el prompt). */
@@ -75,8 +75,17 @@ public class TerminalView extends AppCompatEditText {
         init();
     }
 
+    /** Seguir la salida nueva solo si el usuario está abajo. */
+    private boolean followOutput = true;
+
     private void init() {
+        // Texto ajustado al ancho (no cortado) y scroll vertical
+        // propio a altura completa.
         setHorizontallyScrolling(false);
+        setVerticalScrollBarEnabled(true);
+        setScrollbarFadingEnabled(false);
+        if (android.os.Build.VERSION.SDK_INT >= 23)
+            setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
         setOnEditorActionListener(new OnEditorActionListener() {
             @Override
             public boolean onEditorAction(android.widget.TextView v,
@@ -156,6 +165,7 @@ public class TerminalView extends AppCompatEditText {
 
     /** Muestra el prompt al inicio de la línea de entrada. */
     public void showPrompt(String prompt) {
+        followOutput = true;
         String next = prompt == null ? "" : prompt;
         if (promptVisible) {
             setPromptText(next);
@@ -279,18 +289,28 @@ public class TerminalView extends AppCompatEditText {
         internalEdit = false;
     }
 
+    private int maxScrollY() {
+        if (getLayout() == null)
+            return 0;
+        return Math.max(0, getLayout().getLineTop(
+                getLayout().getLineCount()) - getHeight()
+                + getPaddingBottom());
+    }
+
     private void scrollToBottom() {
+        if (!followOutput)
+            return;
         post(new Runnable() {
             @Override
             public void run() {
-                if (getLayout() == null)
-                    return;
-                int bottom = getLayout().getLineTop(
-                        getLayout().getLineCount()) - getHeight();
-                scrollTo(0, Math.max(0, bottom));
+                scrollTo(0, maxScrollY());
             }
         });
     }
+
+    // followOutput se actualiza al tocar/desplazar (onTouchEvent),
+    // no en onScrollChanged: al llegar salida nueva el máximo
+    // crece y parecería que el usuario subió.
 
     // ------------------------------------------------------------------
     // Entrada: Enter, historial, Ctrl+C/L, teclado al tocar
@@ -432,6 +452,18 @@ public class TerminalView extends AppCompatEditText {
             touchDownAt = event.getEventTime();
         }
         boolean handled = super.onTouchEvent(event);
+        if (event.getAction() == MotionEvent.ACTION_MOVE
+                || event.getAction() == MotionEvent.ACTION_UP) {
+            // Si el usuario sube a leer, la salida nueva no le
+            // arrastra al fondo; al volver abajo se reanuda.
+            final int max = maxScrollY();
+            post(new Runnable() {
+                @Override
+                public void run() {
+                    followOutput = maxScrollY() - getScrollY() <= 48;
+                }
+            });
+        }
         // Teclado solo al tocar, no al desplazar para leer.
         if (event.getAction() == MotionEvent.ACTION_UP
                 && event.getEventTime() - touchDownAt < 300

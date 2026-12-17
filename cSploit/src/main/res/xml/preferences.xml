@@ -105,7 +105,7 @@
             android:title="@string/pref_updates_msf" />
 
         <EditTextPreference
-            android:defaultValue="https://github.com/Dujani/cSploit-Next/releases/latest/download/release-manifest.txt"
+            android:defaultValue="https://github.com/Dujani/android.native/releases/download/core-v2.0.0/release-manifest.txt"
             android:dependency="PREF_CHECK_UPDATES"
             android:inputType="textUri"
             android:key="PREF_RELEASE_MANIFEST_URL"

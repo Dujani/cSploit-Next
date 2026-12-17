@@ -48,6 +48,7 @@ import org.csploit.android.core.ActivityLog;
 import org.csploit.android.core.System;
 import org.csploit.android.helpers.ThreadHelper;
 import org.csploit.android.gui.BottomNav;
+import org.csploit.android.gui.BrandHeader;
 import org.csploit.android.gui.dialogs.AboutDialog;
 import org.csploit.android.services.Services;
 
@@ -111,6 +112,7 @@ public class SettingsUiActivity extends AppCompatActivity {
         else
             setTheme(R.style.AppTheme);
         setContentView(R.layout.settings_ui);
+        BrandHeader.applyGradient((TextView) findViewById(R.id.brandSploitText));
         if (getSupportActionBar() != null)
             getSupportActionBar().hide();
 
@@ -180,7 +182,8 @@ public class SettingsUiActivity extends AppCompatActivity {
         // ActionFragment, para que el interruptor refleje el comportamiento
         // real antes de tocarlo.
         bindPreferenceSwitch(R.id.rowSaveResults, R.id.switchSaveResults,
-                settings, "PREF_SAVE_RESULTS", false, isDark);
+                settings, "PREF_SAVE_RESULTS", false, isDark, null,
+                R.id.txtSaveResultsState);
 
         // Informes guardados al exportar desde Herramientas con
         // Guardar resultados activo: visor con lista/abrir/
@@ -211,7 +214,8 @@ public class SettingsUiActivity extends AppCompatActivity {
 
         // Modo seguro: pide confirmacion antes de ejecutar un modulo.
         bindPreferenceSwitch(R.id.rowSafeMode, R.id.switchSafeMode,
-                settings, "PREF_SAFE_MODE", false, isDark);
+                settings, "PREF_SAFE_MODE", false, isDark, null,
+                R.id.txtSafeModeState);
 
         // Debajo de Modo seguro: Shizuku y Root con boton de
         // activacion y chip de estado real (PrivilegeProvider).
@@ -705,20 +709,50 @@ public class SettingsUiActivity extends AppCompatActivity {
                                       final String key, boolean defValue,
                                       boolean isDark,
                                       final PreferenceChangeListener listener) {
+        bindPreferenceSwitch(rowId, switchId, settings, key,
+                defValue, isDark, listener, 0);
+    }
+
+    private void bindPreferenceSwitch(int rowId, int switchId,
+                                      final SharedPreferences settings,
+                                      final String key, boolean defValue,
+                                      boolean isDark,
+                                      final PreferenceChangeListener listener,
+                                      int stateViewId) {
         MaterialSwitch materialSwitch = findViewById(switchId);
         styleSwitch(materialSwitch, isDark);
-        materialSwitch.setChecked(settings.getBoolean(key, defValue));
+        materialSwitch.setVisibility(View.VISIBLE);
+        final TextView stateView = stateViewId != 0
+                ? (TextView) findViewById(stateViewId) : null;
+        boolean initial = settings.getBoolean(key, defValue);
+        materialSwitch.setChecked(initial);
+        updateSwitchStateLabel(stateView, initial);
         materialSwitch.setOnCheckedChangeListener(
                 new CompoundButton.OnCheckedChangeListener() {
                     @Override
                     public void onCheckedChanged(CompoundButton buttonView,
                                                  boolean isChecked) {
                         settings.edit().putBoolean(key, isChecked).apply();
+                        updateSwitchStateLabel(stateView, isChecked);
                         if (listener != null)
                             listener.onPreferenceChanged(isChecked);
                     }
                 });
         bindRowToggle(rowId, materialSwitch);
+    }
+
+    /** Estado claro junto al interruptor: Activado/Desactivado. */
+    private void updateSwitchStateLabel(TextView stateView,
+                                        boolean enabled) {
+        if (stateView == null)
+            return;
+        stateView.setVisibility(View.VISIBLE);
+        stateView.setText(enabled
+                ? R.string.ui_state_enabled
+                : R.string.ui_state_disabled);
+        stateView.setTextColor(ContextCompat.getColor(this, enabled
+                ? R.color.md_primary_dark
+                : R.color.md_on_surface_variant_dark));
     }
 
     /** Tocar cualquier parte de la fila alterna su interruptor. */
@@ -737,8 +771,10 @@ public class SettingsUiActivity extends AppCompatActivity {
                 new int[]{android.R.attr.state_checked},
                 new int[]{}
         };
+        // Pista apagada bien visible sobre la tarjeta (antes se
+        // confundía con el fondo y el interruptor parecía no estar).
         int trackUnchecked = ContextCompat.getColor(this, isDark
-                ? R.color.md_surface_variant_dark
+                ? R.color.md_on_surface_variant_dark
                 : R.color.md_outline_light);
         materialSwitch.setTrackTintList(new ColorStateList(states, new int[]{
                 ContextCompat.getColor(this, R.color.md_primary_dark),
@@ -746,7 +782,7 @@ public class SettingsUiActivity extends AppCompatActivity {
         }));
         materialSwitch.setThumbTintList(new ColorStateList(states, new int[]{
                 Color.WHITE,
-                ContextCompat.getColor(this, R.color.md_on_surface_variant_dark)
+                Color.WHITE
         }));
     }
 

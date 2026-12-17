@@ -90,6 +90,23 @@ public class TermuxRepoTest {
     }
 
     @Test
+    public void aptPkgInstallParsesEachTool() {
+        assertTrue(TermuxRepo.isPackageCommand("apt install nmap"));
+        assertTrue(TermuxRepo.isPackageCommand("apt-get update"));
+        assertTrue(TermuxRepo.isPackageCommand("pkg install hydra"));
+        assertFalse(TermuxRepo.isPackageCommand("aptitude install nmap"));
+        assertEquals(java.util.Arrays.asList("nmap", "hydra"),
+                TermuxRepo.installPackages("apt install -y nmap hydra"));
+        assertEquals(java.util.Arrays.asList("tcpdump"),
+                TermuxRepo.installPackages("pkg install tcpdump"));
+        assertTrue(TermuxRepo.installPackages("apt update").isEmpty());
+        assertEquals("install",
+                TermuxRepo.packageSubcommand("apt-get install nmap"));
+        assertEquals("update",
+                TermuxRepo.packageSubcommand("pkg update"));
+    }
+
+    @Test
     public void termuxCommandDetection() {
         assertTrue(TermuxRepo.isTermuxCommand("termux update"));
         assertTrue(TermuxRepo.isTermuxCommand("pkg install nmap"));

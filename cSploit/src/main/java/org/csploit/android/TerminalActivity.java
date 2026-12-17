@@ -97,7 +97,10 @@ public class TerminalActivity extends AppCompatActivity {
 
     private List<DistroManager.Installed> installed =
             new ArrayList<DistroManager.Installed>();
-    /** null = shell de Android; si no, distribucion elegida. */
+    /** Tipo de shell elegido en el selector de arriba. */
+    private enum ShellKind {ANDROID, SHIZUKU, ROOT, DISTRO}
+    private ShellKind shellKind = ShellKind.ANDROID;
+    /** Distribución elegida si shellKind == DISTRO. */
     private DistroManager.Installed selectedDistro;
     private volatile Process currentProcess;
     private volatile OutputStream currentStdin;
@@ -141,8 +144,12 @@ public class TerminalActivity extends AppCompatActivity {
                 + "autorizados por USB o inalámbrico: prueba "
                 + "«adb devices» o «adb help». Repositorios de "
                 + "Termux: «termux update», «termux install "
-                + "<paquete>» y «termux run <comando>» (o «pkg "
-                + "install <paquete>»).");
+                + "<paquete>» y «termux run <comando>». Instalar "
+                + "herramientas: «pkg install <herramienta>» o "
+                + "«apt install <herramienta>» según el shell "
+                + "elegido arriba (Android/Shizuku/Root usan el "
+                + "repositorio de Termux; una distribución usa "
+                + "su gestor real).");
         if (installed.isEmpty())
             appendOutput("Aún no hay ninguna distribución instalada: "
                     + "elige una de la lista para instalarla. "
@@ -271,14 +278,11 @@ public class TerminalActivity extends AppCompatActivity {
                     selectedDistro.distro.id, selectedDistro.variant);
             selectedDistro = stillThere;
         }
-        if (selectedDistro == null && !installed.isEmpty())
-            selectedDistro = installed.get(0);
-        // Sin proot ni root no se puede entrar: por defecto el
-        // shell de Android, salvo que el usuario elija entrar a
-        // mano (entonces se le explica al ejecutar).
-        if (selectedDistro != null && !userPickedInsideMode
-                && entryMethod(selectedDistro) == null)
-            selectedDistro = null;
+        // El shell lo elige el usuario arriba; por defecto
+        // Android. Una distribución solo entra si la elige.
+        if (shellKind == ShellKind.DISTRO
+                && selectedDistro == null)
+            shellKind = ShellKind.ANDROID;
         refreshStatus();
         refreshInstalledList();
         refreshToolInfo();
@@ -357,6 +361,7 @@ public class TerminalActivity extends AppCompatActivity {
                     AppLog.button("Terminal: Usar "
                             + entry.label());
                     selectedDistro = entry;
+                    shellKind = ShellKind.DISTRO;
                     userPickedInsideMode = true;
                     refreshModeSpinner();
                     appendOutput("Distribución elegida: "
@@ -373,6 +378,7 @@ public class TerminalActivity extends AppCompatActivity {
                         AppLog.button("Terminal: Instalar "
                                 + "pendientes en " + entry.label());
                         selectedDistro = entry;
+                        shellKind = ShellKind.DISTRO;
                         refreshModeSpinner();
                         installPendingPackages(entry);
                     }
@@ -633,6 +639,7 @@ public class TerminalActivity extends AppCompatActivity {
                     + ", ya instalada, por ser compatible. No se "
                     + "descarga nada.");
             selectedDistro = existing;
+            shellKind = ShellKind.DISTRO;
             refreshModeSpinner();
             return;
         }
@@ -749,6 +756,8 @@ public class TerminalActivity extends AppCompatActivity {
                         public void run() {
                             selectedDistro = distroManager.find(
                                     distro.id, variant);
+                            if (selectedDistro != null)
+                                shellKind = ShellKind.DISTRO;
                             refreshAll();
                         }
                     });
@@ -835,17 +844,24 @@ public class TerminalActivity extends AppCompatActivity {
     private void refreshModeSpinner() {
         List<String> labels = new ArrayList<String>();
         labels.add(getString(R.string.ui_terminal_mode_android));
+        labels.add(getString(R.string.ui_terminal_mode_shizuku));
+        labels.add(getString(R.string.ui_terminal_mode_root));
         for (DistroManager.Installed entry : installed)
             labels.add(getString(R.string.ui_terminal_mode_inside,
                     entry.label()));
         modeSpinner.setAdapter(new ArrayAdapter<String>(this,
                 android.R.layout.simple_spinner_dropdown_item, labels));
         int selection = 0;
-        if (selectedDistro != null) {
+        if (shellKind == ShellKind.SHIZUKU)
+            selection = 1;
+        else if (shellKind == ShellKind.ROOT)
+            selection = 2;
+        else if (shellKind == ShellKind.DISTRO
+                && selectedDistro != null) {
             for (int i = 0; i < installed.size(); i++)
                 if (installed.get(i).rootfsDir.equals(
                         selectedDistro.rootfsDir))
-                    selection = i + 1;
+                    selection = i + 3;
         }
         modeSpinner.setSelection(selection);
         modeSpinner.setOnItemSelectedListener(
@@ -854,16 +870,31 @@ public class TerminalActivity extends AppCompatActivity {
                     public void onItemSelected(AdapterView<?> parent,
                                                View view, int position,
                                                long id) {
-                        selectedDistro = position == 0
-                                ? null : installed.get(position - 1);
-                        userPickedInsideMode = position > 0;
+                        ShellKind before = shellKind;
+                        DistroManager.Installed beforeDistro =
+                                selectedDistro;
+                        if (position == 0) {
+                            shellKind = ShellKind.ANDROID;
+                        } else if (position == 1) {
+                            shellKind = ShellKind.SHIZUKU;
+                        } else if (position == 2) {
+                            shellKind = ShellKind.ROOT;
+                        } else {
+                            shellKind = ShellKind.DISTRO;
+                            selectedDistro =
+                                    installed.get(position - 3);
+                            userPickedInsideMode = true;
+                        }
                         refreshModeInfo();
-                        String mode = selectedDistro == null
-                                ? "shell de Android"
-                                : selectedDistro.label();
+                        String mode = shellLabel();
                         if (!mode.equals(lastModeLogged)) {
                             lastModeLogged = mode;
-                            AppLog.button("Terminal: modo " + mode);
+                            AppLog.button("Terminal: shell " + mode);
+                            if (before != shellKind
+                                    || beforeDistro != selectedDistro)
+                                appendOutput("Shell cambiado a: "
+                                        + mode + ". Los próximos "
+                                        + "comandos se ejecutan ahí.");
                         }
                         if (!commandRunning)
                             outputView.setPromptText(promptText());
@@ -874,6 +905,22 @@ public class TerminalActivity extends AppCompatActivity {
                     }
                 });
         refreshModeInfo();
+    }
+
+    private String shellLabel() {
+        switch (shellKind) {
+            case SHIZUKU:
+                return getString(R.string.ui_terminal_mode_shizuku);
+            case ROOT:
+                return getString(R.string.ui_terminal_mode_root);
+            case DISTRO:
+                return selectedDistro != null
+                        ? selectedDistro.label()
+                        : getString(R.string.ui_terminal_mode_android);
+            case ANDROID:
+            default:
+                return getString(R.string.ui_terminal_mode_android);
+        }
     }
 
     /**
@@ -888,7 +935,16 @@ public class TerminalActivity extends AppCompatActivity {
     }
 
     private void refreshModeInfo() {
-        if (selectedDistro == null) {
+        if (shellKind == ShellKind.SHIZUKU) {
+            modeInfo.setText(R.string.ui_terminal_mode_shizuku_info);
+            return;
+        }
+        if (shellKind == ShellKind.ROOT) {
+            modeInfo.setText(R.string.ui_terminal_mode_root_info);
+            return;
+        }
+        if (shellKind != ShellKind.DISTRO
+                || selectedDistro == null) {
             modeInfo.setText(R.string.ui_terminal_mode_android_info);
             return;
         }
@@ -950,11 +1006,23 @@ public class TerminalActivity extends AppCompatActivity {
 
     /** Prompt visible según el modo elegido. */
     private String promptText() {
-        if (selectedDistro == null)
-            return "csploit@android:~$ ";
-        return "csploit@" + selectedDistro.distro.id + ":~"
-                + (privilege() == EntryMode.Privilege.ROOT
-                        ? "# " : "$ ");
+        switch (shellKind) {
+            case SHIZUKU:
+                return "csploit@shizuku:~$ ";
+            case ROOT:
+                return "csploit@root:~# ";
+            case DISTRO:
+                if (selectedDistro != null)
+                    return "csploit@" + selectedDistro.distro.id
+                            + ":~"
+                            + (privilege()
+                            == EntryMode.Privilege.ROOT
+                            ? "# " : "$ ");
+                break;
+            default:
+                break;
+        }
+        return "csploit@android:~$ ";
     }
 
     private void clearConsole() {
@@ -988,23 +1056,37 @@ public class TerminalActivity extends AppCompatActivity {
                     + "el botón Detener o envíale entrada.");
             return;
         }
-        final DistroManager.Installed entry = selectedDistro;
+        final ShellKind kind = shellKind;
+        final DistroManager.Installed entry =
+                kind == ShellKind.DISTRO ? selectedDistro : null;
         if (echo)
             appendOutput("$ " + command);
         // La línea tecleada ya se ve tras el prompt; al registro
         // va redactada por AppLog.
-        AppLog.command(command + "  [modo: "
-                + (entry == null ? "shell de Android"
-                        : entry.label() + ", " + privilegeLabel())
-                + "]");
+        AppLog.command(command + "  [shell: " + shellLabel()
+                + ", " + privilegeLabel() + "]");
         commandRunning = true;
         stopButton.setEnabled(true);
         executor.execute(new Runnable() {
             @Override
             public void run() {
                 try {
+                    // pkg/apt install <herramienta> según el modo:
+                    // distribución = su gestor real; Android/
+                    // Shizuku/Root = repositorio Termux (en esos
+                    // shells no hay apt del sistema).
+                    if (TermuxRepo.isPackageCommand(command)
+                            && !command.trim().startsWith("termux run")) {
+                        runPackageCommand(command, kind, entry);
+                        return;
+                    }
                     if (TermuxRepo.isTermuxCommand(command)) {
                         runTermuxCommand(command);
+                        return;
+                    }
+                    if (kind == ShellKind.SHIZUKU
+                            && !AdbBridge.isAdbCommand(command)) {
+                        runShizukuCommand(command);
                         return;
                     }
                     if (AdbBridge.isAdbCommand(command)) {
@@ -1043,6 +1125,89 @@ public class TerminalActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    /**
+     * pkg/apt según el shell elegido. En una distribución se
+     * traduce a su gestor real (apt/apk/pacman/dnf/zypper/xbps/
+     * emerge) instalando cada herramienta pedida; en Android,
+     * Shizuku o Root se usa el repositorio oficial de Termux
+     * sobre el prefijo propio, porque esos shells no traen apt.
+     */
+    private void runPackageCommand(String command, ShellKind kind,
+                                   DistroManager.Installed entry)
+            throws Exception {
+        String sub = TermuxRepo.packageSubcommand(command);
+        if (kind == ShellKind.DISTRO && entry != null) {
+            String translated = null;
+            if ("install".equals(sub)) {
+                java.util.List<String> packages =
+                        TermuxRepo.installPackages(command);
+                if (packages.isEmpty()) {
+                    appendOutput("Uso: pkg/apt install "
+                            + "<herramienta> [otra...]");
+                    return;
+                }
+                appendOutput("Instalando en " + entry.label()
+                        + " con " + entry.distro.family.manager
+                        + ": " + packages);
+                translated = DistroCatalog.installCommand(
+                        entry.distro.family,
+                        packages.toArray(new String[0]));
+            } else if ("update".equals(sub)) {
+                translated = DistroCatalog.updateIndexCommand(
+                        entry.distro.family);
+            } else if ("search".equals(sub)) {
+                String[] parts = command.trim().split("\\s+");
+                translated = DistroCatalog.searchCommand(
+                        entry.distro.family,
+                        parts.length > 2 ? parts[2] : "");
+            } else if ("list".equals(sub)
+                    || "list-installed".equals(sub)) {
+                translated = "ls /usr/bin /usr/local/bin 2>/dev/null";
+            }
+            if (translated == null || translated.length() == 0) {
+                appendOutput("Subcomando no soportado en "
+                        + entry.label() + ": " + sub
+                        + ". Usa install/update/search/list o el "
+                        + "gestor " + entry.distro.family.manager
+                        + " directamente.");
+                return;
+            }
+            List<String> argv = buildArgv(translated, entry);
+            if (argv != null)
+                runProcess(argv, entry);
+            return;
+        }
+        // Android/Shizuku/Root: normalizar apt/apt-get/pkg a
+        // termux y ejecutar contra el repositorio oficial.
+        String normalized = command.trim()
+                .replaceFirst("^(apt-get|apt|pkg)\\b", "termux");
+        if ("termux".equals(normalized))
+            normalized = "termux help";
+        appendOutput("Sin apt del sistema en este shell: se usa "
+                + "el repositorio de Termux (prefijo propio).");
+        runTermuxCommand(normalized);
+    }
+
+    /** Comando real en el proceso de Shizuku (uid shell/root). */
+    private void runShizukuCommand(String command) {
+        if (!PrivilegeProvider.isShizukuActive()) {
+            appendOutput("Shizuku no está activo: actívalo en "
+                    + "Ajustes (debajo de Modo seguro) y vuelve a "
+                    + "elegir el shell de Shizuku. El comando NO "
+                    + "se ejecutó en otro shell.");
+            return;
+        }
+        String output = PrivilegeProvider.execTerminalShell(command);
+        if (output == null) {
+            appendOutput("Shizuku no respondió (servicio sin "
+                    + "enlazar o permiso retirado). El comando NO "
+                    + "se ejecutó en otro shell.");
+            return;
+        }
+        for (String line : output.split("\n", -1))
+            appendOutput(line);
     }
 
     /**
@@ -1117,6 +1282,14 @@ public class TerminalActivity extends AppCompatActivity {
                                    DistroManager.Installed entry) {
         List<String> argv = new ArrayList<String>();
         if (entry == null) {
+            if (shellKind == ShellKind.ROOT) {
+                // Shell root real vía su; si no está concedido,
+                // el error de su se muestra tal cual.
+                argv.add("su");
+                argv.add("-c");
+                argv.add(command);
+                return argv;
+            }
             argv.add("/system/bin/sh");
             argv.add("-c");
             argv.add(command);
@@ -1295,6 +1468,7 @@ public class TerminalActivity extends AppCompatActivity {
                 + ", ya instalada, por ser compatible. No se descarga "
                 + "ninguna distribución.");
         selectedDistro = compatible;
+        shellKind = ShellKind.DISTRO;
         refreshModeSpinner();
         if (entryMethod(compatible) == null) {
             appendOutput("Pero no se puede entrar en "
@@ -1378,34 +1552,21 @@ public class TerminalActivity extends AppCompatActivity {
     }
 
     private void packageManagerAction(boolean updateOnly) {
-        if (selectedDistro == null) {
-            appendOutput("El gestor de paquetes es de la "
-                    + "distribución: elige una instalada en el modo "
-                    + "de la consola. En el shell de Android puedes "
-                    + "escribir comandos libres, pero no hay "
-                    + "apt/apk/pacman/dnf/zypper/xbps/emerge.");
-            return;
-        }
-        if (entryMethod(selectedDistro) == null) {
-            appendOutput("No se puede entrar en "
-                    + selectedDistro.label() + " todavía (sin proot "
-                    + "en el APK y sin root activo), así que su "
-                    + "gestor " + selectedDistro.distro.family.manager
-                    + " aún no puede ejecutarse dentro. Activa root "
-                    + "en Ajustes para entrar por chroot.");
-            return;
-        }
+        // Botones pkg: mismo camino que teclear apt/pkg, según
+        // el shell elegido arriba.
         if (updateOnly) {
-            runCommand(DistroCatalog.updateIndexCommand(
-                    selectedDistro.distro.family));
+            runCommand("apt update");
             return;
         }
         final EditText input = new EditText(this);
         input.setHint(R.string.ui_terminal_pkg_hint);
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.ui_terminal_pkg_install_in,
-                        selectedDistro.label(),
-                        selectedDistro.distro.family.manager))
+                        shellLabel(),
+                        shellKind == ShellKind.DISTRO
+                                && selectedDistro != null
+                                ? selectedDistro.distro.family.manager
+                                : "pkg/apt (Termux)"))
                 .setView(input)
                 .setPositiveButton(R.string.ui_terminal_install,
                         new DialogInterface.OnClickListener() {
@@ -1416,9 +1577,7 @@ public class TerminalActivity extends AppCompatActivity {
                                         .toString().trim();
                                 if (text.length() == 0)
                                     return;
-                                runCommand(DistroCatalog.installCommand(
-                                        selectedDistro.distro.family,
-                                        text.split("\\s+")));
+                                runCommand("apt install " + text);
                             }
                         })
                 .setNegativeButton(R.string.cancel, null)

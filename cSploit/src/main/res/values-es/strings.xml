@@ -508,6 +508,7 @@
     <string name="ui_scan_no_interface">Sin interfaz de red disponible</string>
     <string name="ui_scan_daemon_unavailable">El daemon del núcleo no responde</string>
     <string name="ui_scan_monitor_continuous">Monitor continuo: los dispositivos aparecen según se encuentran. Detén para ver el resumen.</string>
+    <string name="ui_scan_sweep_subtitle">Barrido de la red local: los dispositivos aparecen en Dispositivos según responden.</string>
     <string name="ui_scan_background_kept">El descubrimiento en segundo plano sigue activo</string>
     <string name="ui_discovery_on">Descubrimiento de dispositivos activo</string>
     <string name="ui_discovery_off">Descubrimiento de dispositivos detenido</string>
@@ -543,7 +544,7 @@
     <string name="ui_component_data_nmap">Datos de Nmap (servicios/MAC/scripts)</string>
     <string name="ui_component_wifi_keygens">Datos de generadores de claves WiFi</string>
     <string name="ui_not_installed">no instalado</string>
-    <string name="ui_filter_5ghz">5/6 GHz</string>
+    <string name="ui_filter_5ghz">5 GHz</string>
     <string name="child_not_started">No se pudo iniciar el proceso</string>
     <string name="choose_an_option">Elige una opción</string>
     <string name="clear_event_log">Borrar registro de eventos</string>
@@ -737,4 +738,22 @@
     <string name="ui_app_log_exported">Registro exportado.</string>
     <string name="checksum_failed">La descarga no pasó la verificación de firma/hash y no se instaló. Pulsa Reintentar para descargarla de nuevo.</string>
     <string name="no_core_found">Todavía no hay un core instalado en este dispositivo. ¿Quieres ir a Actualizaciones para descargarlo? Nada se descarga hasta que pulses Actualizar.</string>
+    <string name="ui_download">Descargar</string>
+    <string name="ui_not_downloaded">No descargado</string>
+    <string name="ui_available_version">Disponible: %1$s</string>
+    <string name="ui_state_enabled">Activado</string>
+    <string name="ui_quick_actions">Acciones rápidas</string>
+    <string name="ui_scan_now">Escanear ahora</string>
+    <string name="ui_view_less">Ver menos</string>
+    <string name="ui_no_compatible_update">No hay una actualización compatible disponible para este componente.</string>
+    <string name="ui_terminal_shell_type">Tipo de shell</string>
+    <string name="ui_terminal_mode_shizuku">Shell de Shizuku</string>
+    <string name="ui_terminal_mode_root">Shell root</string>
+    <string name="ui_terminal_mode_shizuku_info">Los comandos se ejecutan a través de Shizuku con su identidad (shell uid 2000, o root si Shizuku se arrancó con root). Activa Shizuku en Ajustes si no está activo; pkg/apt install usa el repositorio de Termux.</string>
+    <string name="ui_terminal_mode_root_info">Los comandos se ejecutan como root a través de su. Si root no está concedido se muestra el error real de su; pkg/apt install usa el repositorio de Termux.</string>
+    <string name="ui_terminal_tools_distros">Herramientas y distribuciones</string>
+    <string name="ui_module_requires_root">Requiere root</string>
+    <string name="ui_module_not_for_target">No disponible para este objetivo</string>
+    <string name="ui_module_requires_router">Solo para la puerta de enlace/router</string>
+    <string name="ui_module_requires_core">Requiere el core: descárgalo en Actualizaciones</string>
 </resources>

@@ -450,6 +450,30 @@ public final class DistroCatalog {
         }
     }
 
+    /** Comando de búsqueda del gestor de la distribución. */
+    public static String searchCommand(Family family, String query) {
+        String safe = query == null ? ""
+                : query.replaceAll("[^A-Za-z0-9._+\\-]", "");
+        switch (family) {
+            case APT:
+                return "apt-cache search " + safe;
+            case APK:
+                return "apk search " + safe;
+            case PACMAN:
+                return "pacman -Ss " + safe;
+            case DNF:
+                return "dnf search " + safe;
+            case ZYPPER:
+                return "zypper search " + safe;
+            case XBPS:
+                return "xbps-query -Rs " + safe;
+            case EMERGE:
+                return "emerge --search " + safe;
+            default:
+                return "";
+        }
+    }
+
     /** Comando para actualizar solo los indices del gestor. */
     public static String updateIndexCommand(Family family) {
         switch (family) {

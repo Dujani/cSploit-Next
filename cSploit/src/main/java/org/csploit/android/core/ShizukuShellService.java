@@ -18,17 +18,21 @@ import java.io.InputStream;
  * spoofing, sniffing e inyeccion de paquetes siguen exigiendo el
  * daemon root de cSploit (ver PrivilegeProvider).
  *
- * Seguridad: no es una shell generica. Solo ejecuta la lista blanca
- * cerrada de comandos de diagnostico de {@link #isAllowed(String[])},
- * comprobada aqui dentro del proceso privilegiado (no solo en la app),
- * sin pasar nunca por un interprete de comandos: los argumentos van
- * tal cual a ProcessBuilder y cada uno se valida contra un patron.
- * La salida se acota para que un dumpsys enorme no inunde el binder.
+ * Seguridad: el diagnostico no es una shell generica: solo la lista
+ * blanca cerrada de {@link #isAllowed(String[])}, comprobada aqui
+ * dentro del proceso privilegiado y sin interprete de comandos.
+ * {@link #execShell(String)} es aparte: la shell de la Terminal,
+ * solo invocada cuando el usuario elige el shell de Shizuku en el
+ * selector y teclea el comando; corre con la identidad que el
+ * usuario concedio a esta app via Shizuku. La salida se acota para
+ * que un comando enorme no inunde el binder.
  */
 public class ShizukuShellService extends IShizukuShellService.Stub {
 
     /** Tope de salida devuelta por comando (bytes). */
     private static final int MAX_OUTPUT_BYTES = 64 * 1024;
+    /** Tope de salida de la shell de Terminal (binder ~1 MB). */
+    private static final int MAX_SHELL_OUTPUT_BYTES = 512 * 1024;
 
     /** Constructor por defecto (Shizuku anterior a v13). */
     public ShizukuShellService() {
@@ -61,21 +65,55 @@ public class ShizukuShellService extends IShizukuShellService.Stub {
     }
 
     @Override
+    public String execShell(String command) throws RemoteException {
+        if (command == null || command.trim().isEmpty())
+            return "";
+        Process process = null;
+        try {
+            process = new ProcessBuilder("/system/bin/sh", "-c",
+                    command)
+                    .redirectErrorStream(true)
+                    .start();
+            // Sin stdin interactivo: se cierra para que un
+            // comando que espere entrada no cuelgue el binder.
+            try {
+                process.getOutputStream().close();
+            } catch (Exception ignored) {
+            }
+            String output = readBounded(process.getInputStream(),
+                    MAX_SHELL_OUTPUT_BYTES);
+            int exit = process.waitFor();
+            return output + "[proceso terminado, código "
+                    + exit + "]";
+        } catch (Exception e) {
+            return "[error: " + e.getMessage() + "]";
+        } finally {
+            if (process != null)
+                process.destroy();
+        }
+    }
+
+    @Override
     public void destroy() throws RemoteException {
         // Transaccion 16777114 de Shizuku: detener el UserService.
         java.lang.System.exit(0);
     }
 
     private static String readBounded(InputStream in) throws Exception {
+        return readBounded(in, MAX_OUTPUT_BYTES);
+    }
+
+    private static String readBounded(InputStream in, int maxBytes)
+            throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buffer = new byte[4096];
         int read;
         boolean truncated = false;
         while ((read = in.read(buffer)) != -1) {
-            if (out.size() + read <= MAX_OUTPUT_BYTES) {
+            if (out.size() + read <= maxBytes) {
                 out.write(buffer, 0, read);
             } else {
-                int room = MAX_OUTPUT_BYTES - out.size();
+                int room = maxBytes - out.size();
                 if (room > 0)
                     out.write(buffer, 0, room);
                 truncated = true;

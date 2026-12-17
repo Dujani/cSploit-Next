@@ -24,9 +24,10 @@
             android:layout_width="@dimen/ui_icon_container"
             android:layout_height="@dimen/ui_icon_container"
             android:contentDescription="@string/image"
-            android:padding="12dp"
+            android:padding="13dp"
             android:scaleType="centerInside"
-            app:srcCompat="@drawable/ic_hex_computer" />
+            app:srcCompat="@drawable/ic_ui_computer"
+            android:background="@drawable/bg_device_blue_ui" />
 
         <LinearLayout
             android:layout_width="0dp"
