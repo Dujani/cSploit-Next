@@ -312,7 +312,7 @@ class ToolDetailActivity : AppCompatActivity() {
                             )
                         } else {
                             LinearProgressIndicator(
-                                progressValue = { progressValue / 100f },
+                                progress = { progressValue / 100f },
                                 color = CfgPhosphor,
                                 modifier = Modifier
                                     .fillMaxWidth()

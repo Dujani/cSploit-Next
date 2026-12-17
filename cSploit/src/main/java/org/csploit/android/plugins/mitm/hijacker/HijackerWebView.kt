@@ -157,7 +157,7 @@ open class HijackerWebView : AppCompatActivity() {
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (progressVisible)
                             LinearProgressIndicator(
-                                progressValue = { progressValue / 100f },
+                                progress = { progressValue / 100f },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         val keyboard =
