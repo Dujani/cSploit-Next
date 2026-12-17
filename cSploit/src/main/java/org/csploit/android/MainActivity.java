@@ -44,6 +44,11 @@ public class MainActivity extends AppCompatActivity {
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
+    // Tema antes de super: AppCompat y sus diálogos exigen tema
+    // AppCompat/Material aplicado desde el inicio.
+    SharedPreferences earlyThemePrefs = getSharedPreferences("THEME", 0);
+    setTheme(earlyThemePrefs.getBoolean("isDark", true)
+            ? R.style.DarkTheme : R.style.AppTheme);
     super.onCreate(savedInstanceState);
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
       NotificationChannel mChannel = new NotificationChannel(getString(R.string.csploitChannelId),

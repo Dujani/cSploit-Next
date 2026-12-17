@@ -41,7 +41,7 @@
         <item name="actionModeBackground">@color/md_surface_variant_light</item>
         <item name="android:colorForeground">@color/md_on_surface_light</item>
         <item name="android:colorForegroundInverse">@color/md_background_light</item>
-        <item name="alertDialogTheme">@style/Theme.CSploitDialog</item>
+        <item name="alertDialogTheme">@style/Theme.CSploitDialogLight</item>
         <item name="popupMenuStyle">@style/Theme.CSploitPopupMenu</item>
         <item name="materialButtonStyle">@style/Widget.CSploitButton</item>
         <item name="floatingActionButtonStyle">@style/Widget.CSploitFab</item>
@@ -138,10 +138,23 @@
         <item name="android:textColor">@color/md_on_surface_variant_dark</item>
     </style>
 
-    <style name="Theme.CSploitDialog" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
-        <item name="colorSurface">?attr/colorSurface</item>
-        <item name="colorOnSurface">?attr/colorOnSurface</item>
-        <item name="colorPrimary">?attr/colorPrimary</item>
+    <style name="Theme.CSploitDialog" parent="Theme.MaterialComponents.Dialog.Alert">
+        <item name="colorSurface">@color/md_surface_dark</item>
+        <item name="colorOnSurface">@color/md_on_surface_dark</item>
+        <item name="colorPrimary">@color/md_primary_dark</item>
+        <item name="colorOnPrimary">@color/md_on_primary_dark</item>
+        <item name="android:windowBackground">@color/md_surface_dark</item>
+        <item name="android:textColorPrimary">@color/md_on_surface_dark</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.CSploit.Medium</item>
+    </style>
+
+    <style name="Theme.CSploitDialogLight" parent="Theme.MaterialComponents.Light.Dialog.Alert">
+        <item name="colorSurface">@color/md_surface_light</item>
+        <item name="colorOnSurface">@color/md_on_surface_light</item>
+        <item name="colorPrimary">@color/md_primary_light</item>
+        <item name="colorOnPrimary">@color/md_on_primary_light</item>
+        <item name="android:windowBackground">@color/md_surface_light</item>
+        <item name="android:textColorPrimary">@color/md_on_surface_light</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.CSploit.Medium</item>
     </style>
 
