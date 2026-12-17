@@ -691,7 +691,7 @@
     <string name="ui_ai_status">Estado</string>
     <string name="ui_ai_free_note">Los niveles gratuitos dependen de cada proveedor y pueden cambiar; tienen límites.</string>
     <string name="ui_ai_downloads">Descargas</string>
-    <string name="ui_ai_downloads_note">Modelos GGUF pequeños instruct/chat (Q4/Q5) compatibles con el motor del teléfono y con las herramientas de la app. Pulsa Descargar, elige uno y se descarga dentro de la app, verifica el SHA-256 y queda como modelo local usable; las herramientas se ejecutan con el permiso elegido arriba.</string>
+    <string name="ui_ai_downloads_note">Modelos GGUF pequeños instruct/chat (Q4/Q5) compatibles con el motor del teléfono y con las herramientas de la app. Pulsa un modelo y elige Descargar o Cancelar descarga; se descarga dentro de la app, verifica el SHA-256 y queda como modelo local usable; las herramientas se ejecutan con el permiso elegido arriba.</string>
     <string name="ui_ai_download_from_url">Descargar desde URL</string>
     <string name="ui_ai_download_choose">IA locales compatibles</string>
     <string name="ui_module_terminal">Terminal</string>

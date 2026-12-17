@@ -54,6 +54,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * deciden si se ejecutan. Sin respuestas simuladas.
  */
 public class AiActivity extends AppCompatActivity {
+    public static final String EXTRA_TOOL_NAME = "ai_tool_name";
+    public static final String EXTRA_TOOL_PROMPT = "ai_tool_prompt";
+    public static final String EXTRA_AUTO_SEND = "ai_auto_send";
+
     private static final int REQUEST_IMPORT_MODEL = 7101;
 
     private AiSettings settings;
@@ -63,6 +67,7 @@ public class AiActivity extends AppCompatActivity {
             new ArrayList<AiClient.Message>();
     private volatile boolean busy;
     private volatile boolean downloadCancelled;
+    private volatile String activeDownloadName;
 
     private Spinner providerSpinner;
     private Spinner permissionSpinner;
@@ -100,6 +105,26 @@ public class AiActivity extends AppCompatActivity {
                 + "ejecutan segun el permiso elegido; MITM, root y acciones "
                 + "intrusivas siempre piden confirmacion.");
         updateStatus("Listo. Proveedor: " + settings.provider().label);
+        handleToolRequest();
+    }
+
+    /** Herramienta elegida en Herramientas > IA: se pide de verdad. */
+    private void handleToolRequest() {
+        Intent intent = getIntent();
+        if (intent == null)
+            return;
+        String prompt = intent.getStringExtra(EXTRA_TOOL_PROMPT);
+        if (prompt == null || prompt.trim().isEmpty())
+            return;
+        String toolName = intent.getStringExtra(EXTRA_TOOL_NAME);
+        appendTranscript("Sistema", "Herramienta elegida para usar con IA: "
+                + (toolName == null ? "herramienta" : toolName)
+                + ". Se ejecutará con el proveedor y el permiso "
+                + "elegidos; las acciones intrusivas pedirán confirmación.");
+        inputView.setText(prompt);
+        inputView.setSelection(inputView.getText().length());
+        if (intent.getBooleanExtra(EXTRA_AUTO_SEND, false))
+            inputView.post(this::sendChat);
     }
 
     private void bindViews() {
@@ -138,8 +163,6 @@ public class AiActivity extends AppCompatActivity {
         });
         findViewById(R.id.aiImportModel).setOnClickListener(v -> importModel());
         findViewById(R.id.aiDownload).setOnClickListener(v -> downloadModel());
-        findViewById(R.id.aiDownloadCatalog).setOnClickListener(
-                v -> showDownloadChooser());
         catalogToggle.setOnClickListener(v -> toggleCatalog());
         updateCatalogToggleLabel();
         inputView.setOnEditorActionListener((view, actionId, event) -> {
@@ -532,30 +555,6 @@ public class AiActivity extends AppCompatActivity {
         startDownload(url, name, expectedSha, -1L, name);
     }
 
-    /** Boton Descargar: lista los modelos compatibles y descarga el elegido. */
-    private void showDownloadChooser() {
-        if (busy) {
-            updateStatus("Espera a que termine la tarea actual o pulsa Cancelar.");
-            return;
-        }
-        String[] items = new String[AiModelCatalog.DOWNLOADS.length];
-        for (int i = 0; i < items.length; i++) {
-            AiModelCatalog.DownloadableModel model =
-                    AiModelCatalog.DOWNLOADS[i];
-            items[i] = model.label() + "\n" + model.note;
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.ui_ai_download_choose)
-                .setItems(items, (dialog, which) -> {
-                    AiModelCatalog.DownloadableModel model =
-                            AiModelCatalog.DOWNLOADS[which];
-                    startDownload(model.url, model.fileName, model.sha256,
-                            model.sizeBytes, model.name);
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-    }
-
     /**
      * Descarga dentro de la app con progreso, verifica tamano y
      * SHA-256 si estan disponibles (en el catalogo siempre) y la
@@ -570,6 +569,7 @@ public class AiActivity extends AppCompatActivity {
             return;
         }
         downloadCancelled = false;
+        activeDownloadName = displayName;
         showDownloadProgress(0, "Descargando " + displayName + "...");
         runBackground("Descargando " + displayName + "...", () -> {
             try {
@@ -660,6 +660,7 @@ public class AiActivity extends AppCompatActivity {
                 integrateLocalModel(target, displayName,
                         "Descargado y verificado. SHA-256 " + sha);
             } finally {
+                activeDownloadName = null;
                 runOnUiThread(this::hideDownloadProgress);
             }
         }, false);
@@ -845,9 +846,9 @@ public class AiActivity extends AppCompatActivity {
 
     /**
      * Apartado Descargas: lista visible de IA locales GGUF
-     * compatibles (instruct/chat Q4/Q5, con tamano). Tocar una la
-     * descarga automaticamente dentro de la app; el boton
-     * Descargar abre la misma lista para elegir.
+     * compatibles (instruct/chat Q4/Q5, con tamano). Al tocar
+     * un modelo aparecen Descargar y Cancelar descarga; no hay
+     * boton Descargar general.
      */
     private void setupDownloads() {
         LinearLayout list = findViewById(R.id.aiDownloadList);
@@ -863,9 +864,7 @@ public class AiActivity extends AppCompatActivity {
             button.setGravity(android.view.Gravity.START
                     | android.view.Gravity.CENTER_VERTICAL);
             button.setBackgroundResource(R.drawable.bg_button_outline_ui);
-            button.setOnClickListener(v -> startDownload(model.url,
-                    model.fileName, model.sha256, model.sizeBytes,
-                    model.name));
+            button.setOnClickListener(v -> showModelDownloadOptions(model));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -873,6 +872,36 @@ public class AiActivity extends AppCompatActivity {
             button.setLayoutParams(params);
             list.addView(button);
         }
+    }
+
+    /** Opciones al pulsar un modelo: descargar o cancelar. */
+    private void showModelDownloadOptions(
+            AiModelCatalog.DownloadableModel model) {
+        String active = activeDownloadName;
+        String message = model.label() + "\n" + model.note
+                + " RAM estimada "
+                + AiModelCatalog.formatSize(
+                        AiModelCatalog.estimatedRamBytes(model.sizeBytes))
+                + ".\n\nSe descargará dentro de la app, se verificará "
+                + "el SHA-256 y quedará integrado como modelo local."
+                + (active == null ? ""
+                        : "\n\nDescarga en curso: " + active + ".");
+        new AlertDialog.Builder(this)
+                .setTitle(model.name)
+                .setMessage(message)
+                .setPositiveButton("Descargar", (dialog, which) ->
+                        startDownload(model.url, model.fileName,
+                                model.sha256, model.sizeBytes, model.name))
+                .setNegativeButton("Cancelar descarga", (dialog, which) -> {
+                    if (activeDownloadName == null) {
+                        updateStatus("No hay ninguna descarga en curso.");
+                    } else {
+                        downloadCancelled = true;
+                        updateStatus("Cancelando descarga de "
+                                + activeDownloadName + "...");
+                    }
+                })
+                .show();
     }
 
     private interface BackgroundTask {

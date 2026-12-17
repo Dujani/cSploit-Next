@@ -101,6 +101,15 @@ public class TerminalCatalogTest {
                 DistroCatalog.byId("alpine")));
         assertTrue(ToolCatalog.byId("hashcat").compatibleWith(
                 DistroCatalog.byId("arch")));
+        // Herramientas pedidas desde Herramientas > Terminal.
+        for (String id : new String[]{"traceroute", "curl", "ruby",
+                "hping3"}) {
+            assertNotNull(id, ToolCatalog.byId(id));
+            assertTrue(id, ToolCatalog.byId(id).compatibleWith(
+                    DistroCatalog.byId("kali")));
+        }
+        assertEquals(ToolCatalog.Privilege.ROOT_RAW,
+                ToolCatalog.byId("hping3").privilege);
     }
 
     @Test

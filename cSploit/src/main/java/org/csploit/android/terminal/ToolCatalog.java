@@ -394,6 +394,70 @@ public final class ToolCatalog {
                 "python3 --version",
                 null));
 
+        list.add(new Tool(
+                "traceroute", "Traceroute",
+                "Ruta y saltos hasta el objetivo.",
+                arr("traceroute"),
+                pkgs(Family.APT, "traceroute", Family.APK, "traceroute",
+                        Family.PACMAN, "traceroute", Family.DNF, "traceroute",
+                        Family.ZYPPER, "traceroute", Family.XBPS, "traceroute",
+                        Family.EMERGE, "net-analyzer/traceroute"),
+                null, "kali", Variant.MINIMA,
+                "Ligera: basta la Mínima.",
+                Privilege.NORMAL,
+                "Ninguna destacada.",
+                "Trazar ruta ya funciona en la app sin root por ping/TTL.",
+                "traceroute 192.168.1.1",
+                "Algunos saltos pueden no responder y salir como *."));
+
+        list.add(new Tool(
+                "curl", "curl",
+                "Peticiones HTTP/HTTPS y cabeceras del objetivo.",
+                arr("curl"),
+                pkgs(Family.APT, "curl", Family.APK, "curl",
+                        Family.PACMAN, "curl", Family.DNF, "curl",
+                        Family.ZYPPER, "curl", Family.XBPS, "curl",
+                        Family.EMERGE, "net-misc/curl"),
+                null, "alpine", Variant.MINIMA,
+                "Ligera: en Alpine ocupa casi nada, basta la Mínima.",
+                Privilege.NORMAL,
+                "OpenSSL y certificados CA.",
+                null,
+                "curl -I http://192.168.1.1",
+                null));
+
+        list.add(new Tool(
+                "ruby", "Ruby",
+                "Intérprete Ruby para scripts y Metasploit.",
+                arr("ruby"),
+                pkgs(Family.APT, "ruby", Family.APK, "ruby",
+                        Family.PACMAN, "ruby", Family.DNF, "ruby",
+                        Family.ZYPPER, "ruby", Family.XBPS, "ruby",
+                        Family.EMERGE, "dev-lang/ruby"),
+                null, "kali", Variant.MAXIMA,
+                "Varias dependencias: mejor la Máxima.",
+                Privilege.NORMAL,
+                "Librerías nativas y gemas según el script.",
+                "El core ya trae Ruby para Metasploit con root/daemon.",
+                "ruby -v",
+                null));
+
+        list.add(new Tool(
+                "hping3", "hping3",
+                "Paquetes TCP/UDP/ICMP a medida para pruebas de red.",
+                arr("hping3"),
+                pkgs(Family.APT, "hping3", Family.PACMAN, "hping",
+                        Family.DNF, "hping3", Family.ZYPPER, "hping",
+                        Family.XBPS, "hping3",
+                        Family.EMERGE, "net-analyzer/hping"),
+                null, "kali", Variant.MINIMA,
+                "Ligera: basta la Mínima.",
+                Privilege.ROOT_RAW,
+                "libpcap y socket crudo.",
+                "Forjador de paquetes ya existe en la app con root.",
+                "hping3 -S -p 80 192.168.1.1",
+                "Socket crudo: exige root; Shizuku no basta."));
+
         return list;
     }
 }

@@ -14,6 +14,7 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -1148,7 +1149,7 @@ public class ActionFragment extends Fragment {
         card.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                launchPlugin(entry);
+                showToolModeDialog(entry);
             }
         });
         return card;
@@ -1283,6 +1284,285 @@ public class ActionFragment extends Fragment {
      * escaneo preset al abrir; el resto abre su módulo como siempre.
      * El título de la confirmación es el de la tarjeta pulsada.
      */
+    /** Nombre visible de una tarjeta de Herramientas. */
+    private String entryName(ModuleEntry entry) {
+        if (entry.coreTool != null)
+            return entry.coreTool.name;
+        if (entry.titleRes != 0)
+            return getString(entry.titleRes);
+        return entry.plugin != null
+                ? getString(entry.plugin.getName()) : "Herramienta";
+    }
+
+    private String entryDescription(ModuleEntry entry) {
+        if (entry.coreTool != null)
+            return entry.coreTool.description;
+        if (entry.descriptionRes != 0)
+            return getString(entry.descriptionRes);
+        return entry.plugin != null
+                ? getString(entry.plugin.getDescription()) : "";
+    }
+
+    private String targetHost() {
+        if (mTarget == null || mTarget.getAddress() == null)
+            return "";
+        return mTarget.getAddress().getHostAddress();
+    }
+
+    /** Herramienta de terminal equivalente en ToolCatalog. */
+    private String terminalToolId(ModuleEntry entry) {
+        if (entry.coreTool != null) {
+            String id = entry.coreTool.id;
+            if ("dnsspoof".equals(id) || "arpspoof".equals(id))
+                return "ettercap";
+            if ("msf".equals(id) || "msfrpcd".equals(id))
+                return "metasploit";
+            if ("network-radar".equals(id))
+                return "nmap";
+            if ("fusemounts".equals(id))
+                return "python3";
+            if ("sslstrip".equals(id))
+                return "nikto";
+            return id;
+        }
+        if (entry.action == ACTION_WIRELESS_DEBUG
+                || entry.action == ACTION_USB)
+            return "netcat";
+        String className = entry.plugin == null ? ""
+                : pluginClassName(entry.plugin);
+        if ("PortScanner".equals(className)
+                || "Inspector".equals(className))
+            return "nmap";
+        if ("ExploitFinder".equals(className))
+            return "nikto";
+        if ("Sessions".equals(className))
+            return "metasploit";
+        if ("MITM".equals(className))
+            return "ettercap";
+        if ("Traceroute".equals(className))
+            return "traceroute";
+        if ("LoginCracker".equals(className))
+            return "hydra";
+        if ("PacketForger".equals(className))
+            return "hping3";
+        if ("RouterPwn".equals(className))
+            return "curl";
+        return "nmap";
+    }
+
+    private String shellQuote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
+    }
+
+    /** Comando real que arranca al elegir Terminal. */
+    private String terminalCommand(ModuleEntry entry) {
+        String host = targetHost();
+        String quoted = shellQuote(host);
+        if (entry.action == ACTION_WIRELESS_DEBUG
+                || entry.action == ACTION_USB)
+            return "adb devices";
+        if (entry.coreTool != null) {
+            String id = entry.coreTool.id;
+            if ("ruby".equals(id))
+                return "ruby -v";
+            if ("msf".equals(id) || "msfrpcd".equals(id))
+                return "msfconsole -q";
+            if ("network-radar".equals(id)) {
+                String subnet = host;
+                int dot = host.lastIndexOf('.');
+                if (dot > 0)
+                    subnet = host.substring(0, dot) + ".0/24";
+                return "nmap -sn " + shellQuote(subnet);
+            }
+            if ("fusemounts".equals(id))
+                return "mount | grep -i fuse || echo 'Sin montajes FUSE visibles'";
+            if ("sslstrip".equals(id))
+                return "echo 'sslstrip no viene en el core; se comprueba el servicio web con Nikto'; nikto -h http://" + host;
+            if ("dnsspoof".equals(id) || "arpspoof".equals(id)
+                    || "ettercap".equals(id))
+                return "ettercap -T -M arp:remote /" + host + "//";
+            if ("tcpdump".equals(id))
+                return "tcpdump -n host " + quoted;
+            if ("hydra".equals(id))
+                return "hydra -h";
+            if ("nmap".equals(id))
+                return "nmap -sV " + quoted;
+        }
+        String className = entry.plugin == null ? ""
+                : pluginClassName(entry.plugin);
+        if ("PortScanner".equals(className)) {
+            return entry.presetPorts == null
+                    ? "nmap -sV " + quoted
+                    : "nmap -sV -p " + entry.presetPorts + " " + quoted;
+        }
+        if ("Inspector".equals(className))
+            return "nmap -sV " + quoted;
+        if ("ExploitFinder".equals(className))
+            return "nikto -h http://" + host;
+        if ("Sessions".equals(className))
+            return "msfconsole -q";
+        if ("MITM".equals(className))
+            return "ettercap -T -M arp:remote /" + host + "//";
+        if ("Traceroute".equals(className))
+            return "traceroute " + quoted;
+        if ("LoginCracker".equals(className))
+            return "hydra -h";
+        if ("PacketForger".equals(className))
+            return "hping3 -S -p 80 " + quoted;
+        if ("RouterPwn".equals(className))
+            return "curl -I http://" + host;
+        return "nmap -sV " + quoted;
+    }
+
+    /** Petición real que se envía a la IA al elegir IA. */
+    private String aiToolPrompt(ModuleEntry entry) {
+        String name = entryName(entry);
+        String host = targetHost();
+        String base = "Usa la herramienta «" + name + "» sobre el objetivo "
+                + host + ". Ejecuta el proceso adecuado con las "
+                + "herramientas internas disponibles y el permiso que "
+                + "tengo elegido; no inventes resultados. Si la acción "
+                + "es intrusiva o necesita datos que faltan, pide mi "
+                + "confirmación o esos datos antes de actuar. ";
+        String className = entry.plugin == null ? ""
+                : pluginClassName(entry.plugin);
+        if (entry.presetPorts != null)
+            return base + "Descubre servicios con discover_services "
+                    + "para ese host y resume puerto, servicio, estado "
+                    + "y versión real si aparece.";
+        if ("PortScanner".equals(className)
+                || (entry.coreTool != null
+                && "nmap".equals(entry.coreTool.id)))
+            return base + "Haz port_scan de los puertos comunes "
+                    + "21,22,23,25,53,80,110,139,143,443,445,3306,3389,5900,8080 "
+                    + "y resume puerto, servicio, estado y detalle.";
+        if ("Inspector".equals(className))
+            return base + "Haz fingerprint de ese host y resume "
+                    + "servicios y versiones reales detectadas.";
+        if ("ExploitFinder".equals(className))
+            return base + "Consulta vulnerabilities del objetivo actual "
+                    + "y fingerprint si hace falta; separa hallazgos "
+                    + "reales de posibilidades sin confirmar.";
+        if (entry.action == ACTION_WIRELESS_DEBUG
+                || entry.action == ACTION_USB)
+            return base + "Consulta adb_status y usb_info y dime el "
+                    + "estado real y el siguiente paso.";
+        return base + "Si no hay una herramienta interna equivalente, "
+                + "dilo claramente, consulta lo que sí puedas "
+                + "(dispositivos, privilegios o vulnerabilidades) y "
+                + "prepara los pasos exactos sin fingir que la "
+                + "herramienta ya se ejecutó.";
+    }
+
+    /**
+     * Al seleccionar una herramienta: IA, Terminal o Manualmente.
+     * Las tarjetas IA y Terminal se abren directo para no pedir
+     * el modo dentro de sí mismas.
+     */
+    private void showToolModeDialog(final ModuleEntry entry) {
+        Activity activity = getActivity();
+        if (activity == null || entry == null)
+            return;
+        if (entry.action == ACTION_AI || entry.action == ACTION_TERMINAL) {
+            launchPlugin(entry);
+            return;
+        }
+        LinearLayout layout = new LinearLayout(activity);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(dp(20), dp(8), dp(20), dp(4));
+        TextView message = new TextView(activity);
+        message.setText(entryDescription(entry)
+                + "\n\nElige cómo usarla sobre " + targetHost() + ":");
+        layout.addView(message);
+
+        final AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setTitle(entryName(entry))
+                .setView(layout)
+                .setNegativeButton(R.string.cancel, null)
+                .create();
+
+        Button ai = new Button(activity);
+        ai.setText("IA");
+        ai.setAllCaps(false);
+        ai.setBackgroundResource(R.drawable.bg_button_primary_ui);
+        ai.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                dialog.dismiss();
+                AppLog.button("Herramientas: " + entryName(entry) + " con IA");
+                Intent intent = new Intent(activity, AiActivity.class);
+                intent.putExtra(AiActivity.EXTRA_TOOL_NAME, entryName(entry));
+                intent.putExtra(AiActivity.EXTRA_TOOL_PROMPT,
+                        aiToolPrompt(entry));
+                intent.putExtra(AiActivity.EXTRA_AUTO_SEND, true);
+                startActivity(intent);
+                activity.overridePendingTransition(R.anim.fadeout,
+                        R.anim.fadein);
+            }
+        });
+        LinearLayout.LayoutParams aiParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        aiParams.topMargin = dp(14);
+        ai.setLayoutParams(aiParams);
+        layout.addView(ai);
+
+        Button terminal = new Button(activity);
+        terminal.setText("Terminal");
+        terminal.setAllCaps(false);
+        terminal.setBackgroundResource(R.drawable.bg_button_outline_ui);
+        terminal.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                dialog.dismiss();
+                AppLog.button("Herramientas: " + entryName(entry)
+                        + " con Terminal");
+                Intent intent = new Intent(activity, TerminalActivity.class);
+                intent.putExtra(TerminalActivity.EXTRA_TOOL_NAME,
+                        entryName(entry));
+                intent.putExtra(TerminalActivity.EXTRA_TERMINAL_TOOL_ID,
+                        terminalToolId(entry));
+                intent.putExtra(TerminalActivity.EXTRA_COMMAND,
+                        terminalCommand(entry));
+                intent.putExtra(TerminalActivity.EXTRA_TARGET_HOST,
+                        targetHost());
+                startActivity(intent);
+                activity.overridePendingTransition(R.anim.fadeout,
+                        R.anim.fadein);
+            }
+        });
+        LinearLayout.LayoutParams terminalParams =
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+        terminalParams.topMargin = dp(10);
+        terminal.setLayoutParams(terminalParams);
+        layout.addView(terminal);
+
+        Button manual = new Button(activity);
+        manual.setText("Manualmente");
+        manual.setAllCaps(false);
+        manual.setBackgroundResource(R.drawable.bg_button_outline_ui);
+        manual.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                dialog.dismiss();
+                AppLog.button("Herramientas: " + entryName(entry)
+                        + " manualmente");
+                launchPlugin(entry);
+            }
+        });
+        LinearLayout.LayoutParams manualParams =
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+        manualParams.topMargin = dp(10);
+        manual.setLayoutParams(manualParams);
+        layout.addView(manual);
+
+        dialog.show();
+    }
+
     private void launchPlugin(final ModuleEntry entry) {
         if (entry == null)
             return;

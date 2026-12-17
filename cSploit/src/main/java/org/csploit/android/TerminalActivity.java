@@ -71,6 +71,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class TerminalActivity extends AppCompatActivity {
 
+    public static final String EXTRA_TOOL_NAME = "terminal_tool_name";
+    public static final String EXTRA_TERMINAL_TOOL_ID =
+            "terminal_tool_id";
+    public static final String EXTRA_COMMAND = "terminal_command";
+    public static final String EXTRA_TARGET_HOST = "terminal_target_host";
+
     private static final String ACTION_USB_PERMISSION =
             BuildConfig.APPLICATION_ID + ".TERMINAL_USB_PERMISSION";
 
@@ -110,6 +116,11 @@ public class TerminalActivity extends AppCompatActivity {
     /** El usuario eligio entrar en una distribucion a mano. */
     private boolean userPickedInsideMode;
     private BroadcastReceiver usbPermissionReceiver;
+    /** Herramienta pedida desde Herramientas > Terminal. */
+    private ToolCatalog.Tool pendingTool;
+    private String pendingToolName;
+    private String pendingCommand;
+    private boolean pendingAutoRun;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -161,6 +172,228 @@ public class TerminalActivity extends AppCompatActivity {
             appendOutput("Aún no hay ninguna distribución instalada: "
                     + "elige una de la lista para instalarla. "
                     + "Mientras tanto, el shell de Android ya funciona.");
+        handleRequestedTool();
+    }
+
+
+    /**
+     * Herramienta elegida en Herramientas > Terminal. Si una
+     * distribución compatible ya está instalada se usa esa sin
+     * descargar nada; si no, se pregunta cuál de las 12 descargar
+     * y después Mínima/Máxima/Ultra, con la recomendada marcada.
+     * Al terminar la instalación el proceso arranca solo.
+     */
+    private void handleRequestedTool() {
+        Intent intent = getIntent();
+        if (intent == null)
+            return;
+        String toolId = intent.getStringExtra(EXTRA_TERMINAL_TOOL_ID);
+        if (toolId == null)
+            return;
+        ToolCatalog.Tool tool = ToolCatalog.byId(toolId);
+        pendingToolName = intent.getStringExtra(EXTRA_TOOL_NAME);
+        pendingCommand = intent.getStringExtra(EXTRA_COMMAND);
+        pendingAutoRun = true;
+        if (tool == null) {
+            appendOutput("Herramienta de terminal desconocida: " + toolId);
+            return;
+        }
+        pendingTool = tool;
+        int index = ToolCatalog.all().indexOf(tool);
+        if (index >= 0)
+            toolSpinner.setSelection(index);
+        refreshToolInfo();
+        refreshDistroList();
+        String shownName = pendingToolName == null
+                ? tool.name : pendingToolName;
+        appendOutput("Herramienta elegida con Terminal: " + shownName
+                + ". Comando preparado: " + pendingCommand);
+        if (!toolCompatibleWithPrivilege(tool)) {
+            appendOutput(tool.name + " no es compatible en modo "
+                    + privilegeLabel() + ": necesita root (red cruda, "
+                    + "CAP_NET_RAW/CAP_NET_ADMIN). No se descarga "
+                    + "ninguna distribución porque dentro de proot "
+                    + "tampoco tendría ese privilegio. Activa root "
+                    + "en Ajustes o usa Manualmente.");
+            return;
+        }
+        DistroManager.Installed compatible =
+                distroManager.compatibleInstalledFor(tool);
+        if (compatible != null) {
+            appendOutput("Se usará " + compatible.label()
+                    + ", ya instalada, por ser compatible. "
+                    + "No se descarga ninguna distribución.");
+            runToolInDistro(compatible, tool, pendingCommand);
+            return;
+        }
+        appendOutput("Ninguna distribución instalada es compatible con "
+                + tool.name + ": elige cuál descargar.");
+        showDistroChooser(tool, pendingCommand, true);
+    }
+
+    /** Lista las 12 distribuciones para descargar una. */
+    private void showDistroChooser(final ToolCatalog.Tool tool,
+                                   final String command,
+                                   final boolean autoRun) {
+        pendingTool = tool;
+        pendingCommand = command;
+        pendingAutoRun = autoRun;
+        final List<DistroCatalog.Distro> distros = DistroCatalog.all();
+        String[] labels = new String[distros.size()];
+        for (int i = 0; i < distros.size(); i++) {
+            DistroCatalog.Distro distro = distros.get(i);
+            StringBuilder label = new StringBuilder();
+            if (distro.id.equals(tool.recommendedDistroId))
+                label.append("★ ");
+            label.append(distro.name).append(" · ")
+                    .append(distro.family.manager);
+            if (distro.installable) {
+                label.append(" · ≈ ").append(distro.baseDownloadMb)
+                        .append(" MiB base");
+                if (tool.packageFor(distro) == null)
+                    label.append(" · sin paquete para ")
+                            .append(tool.name);
+            } else {
+                label.append(" · no instalable todavía");
+            }
+            if (distro.id.equals(tool.recommendedDistroId))
+                label.append(" · recomendada ")
+                        .append(tool.recommendedVariant.label);
+            labels[i] = label.toString();
+        }
+        DistroCatalog.Distro recommended =
+                DistroCatalog.byId(tool.recommendedDistroId);
+        new AlertDialog.Builder(this)
+                .setTitle("¿Qué distribución descargar para "
+                        + tool.name + "?")
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        DistroCatalog.Distro distro = distros.get(which);
+                        AppLog.button("Terminal: distribución elegida "
+                                + distro.name + " para " + tool.name);
+                        if (!distro.installable) {
+                            new AlertDialog.Builder(TerminalActivity.this)
+                                    .setTitle(distro.name)
+                                    .setMessage(distro.notInstallableReason)
+                                    .setPositiveButton("Ver distribuciones",
+                                            new DialogInterface.OnClickListener() {
+                                                @Override
+                                                public void onClick(
+                                                        DialogInterface d,
+                                                        int w) {
+                                                    showDistroChooser(tool,
+                                                            command, autoRun);
+                                                }
+                                            })
+                                    .setNegativeButton(R.string.cancel, null)
+                                    .show();
+                            return;
+                        }
+                        if (tool.packageFor(distro) == null) {
+                            new AlertDialog.Builder(TerminalActivity.this)
+                                    .setTitle(distro.name)
+                                    .setMessage("En " + distro.name
+                                            + " no consta paquete de "
+                                            + tool.name + ". Elige otra "
+                                            + "distribución; la recomendada es "
+                                            + (recommended == null ? "-"
+                                                    : recommended.name)
+                                            + " en tamaño "
+                                            + tool.recommendedVariant.label
+                                            + ".")
+                                    .setPositiveButton("Ver distribuciones",
+                                            new DialogInterface.OnClickListener() {
+                                                @Override
+                                                public void onClick(
+                                                        DialogInterface d,
+                                                        int w) {
+                                                    showDistroChooser(tool,
+                                                            command, autoRun);
+                                                }
+                                            })
+                                    .setNegativeButton(R.string.cancel, null)
+                                    .show();
+                            return;
+                        }
+                        chooseVariant(distro, tool);
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    /** Ejecuta la herramienta dentro de una distro ya instalada. */
+    private void runToolInDistro(DistroManager.Installed entry,
+                                 ToolCatalog.Tool tool,
+                                 String command) {
+        selectedDistro = entry;
+        shellKind = ShellKind.DISTRO;
+        userPickedInsideMode = true;
+        refreshModeSpinner();
+        if (entryMethod(entry) == null) {
+            appendOutput("No se puede entrar en " + entry.label()
+                    + " todavía (sin proot en el APK y sin root "
+                    + "activo), así que " + tool.name
+                    + " no se ejecuta dentro. Activa root en Ajustes "
+                    + "para entrar por chroot.");
+            return;
+        }
+        String run = command == null || command.trim().isEmpty()
+                ? tool.exampleCommand : command;
+        if (AdbBridge.isAdbCommand(run)) {
+            appendOutput("Arrancando proceso en Terminal: " + run);
+            runCommand(run);
+            return;
+        }
+        if (distroManager.toolPresent(entry, tool)) {
+            appendOutput(tool.name + " ya está dentro de "
+                    + entry.label() + ". Arrancando proceso: " + run);
+            runCommand(run);
+            return;
+        }
+        String pkg = tool.packageFor(entry.distro);
+        if (pkg == null) {
+            appendOutput("En " + entry.label() + " no consta paquete de "
+                    + tool.name + "; elige otra distribución.");
+            showDistroChooser(tool, run, pendingAutoRun);
+            return;
+        }
+        java.util.LinkedHashSet<String> packages =
+                new java.util.LinkedHashSet<String>();
+        for (String pending : entry.pendingPackages)
+            packages.add(pending);
+        packages.add(pkg);
+        String[] packageArray = packages.toArray(new String[0]);
+        appendOutput("Falta " + tool.name + " dentro de "
+                + entry.label() + ": se instalará solo lo necesario ("
+                + join(packageArray) + ") con "
+                + entry.distro.family.manager
+                + " y después arrancará el proceso.");
+        String prepare = DistroCatalog.prepareCommand(entry.distro);
+        String install = DistroCatalog.installCommand(
+                entry.distro.family, packageArray);
+        String chain = (prepare != null ? prepare + "; " : "")
+                + install + " && " + run;
+        runCommand(chain);
+    }
+
+    /** Tras instalar una distro, continúa con la herramienta. */
+    private void continuePendingTool(DistroManager.Installed entry) {
+        if (entry == null || pendingTool == null)
+            return;
+        selectedDistro = entry;
+        shellKind = ShellKind.DISTRO;
+        userPickedInsideMode = true;
+        refreshModeSpinner();
+        if (pendingAutoRun) {
+            runToolInDistro(entry, pendingTool, pendingCommand);
+        } else {
+            appendOutput("Distribución lista: " + entry.label()
+                    + ". Comando de ejemplo preparado: "
+                    + pendingTool.exampleCommand);
+            outputView.setInputText(pendingTool.exampleCommand);
+        }
     }
 
     @Override
@@ -660,6 +893,14 @@ public class TerminalActivity extends AppCompatActivity {
 
     private void chooseVariant(final DistroCatalog.Distro distro) {
         ToolCatalog.Tool tool = selectedTool();
+        pendingTool = tool;
+        pendingCommand = tool.exampleCommand;
+        pendingAutoRun = false;
+        chooseVariant(distro, tool);
+    }
+
+    private void chooseVariant(final DistroCatalog.Distro distro,
+                               final ToolCatalog.Tool tool) {
         final DistroCatalog.Variant[] variants =
                 DistroCatalog.Variant.values();
         String[] labels = new String[variants.length];
@@ -707,7 +948,7 @@ public class TerminalActivity extends AppCompatActivity {
                             public void onClick(DialogInterface dialog,
                                                 int which) {
                                 confirmInstall(distro,
-                                        variants[chosen[0]]);
+                                        variants[chosen[0]], tool);
                             }
                         })
                 .setNegativeButton(R.string.cancel, null)
@@ -715,7 +956,8 @@ public class TerminalActivity extends AppCompatActivity {
     }
 
     private void confirmInstall(final DistroCatalog.Distro distro,
-                                final DistroCatalog.Variant variant) {
+                                final DistroCatalog.Variant variant,
+                                final ToolCatalog.Tool tool) {
         DistroManager.Installed existing =
                 distroManager.find(distro.id, variant);
         if (existing != null) {
@@ -725,6 +967,8 @@ public class TerminalActivity extends AppCompatActivity {
             selectedDistro = existing;
             shellKind = ShellKind.DISTRO;
             refreshModeSpinner();
+            if (pendingTool != null)
+                continuePendingTool(existing);
             return;
         }
         String message = "Se descargará el rootfs ARM64 oficial de "
@@ -752,7 +996,16 @@ public class TerminalActivity extends AppCompatActivity {
                             @Override
                             public void onClick(DialogInterface dialog,
                                                 int which) {
-                                installDistro(distro, variant);
+                                installDistro(distro, variant,
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                continuePendingTool(
+                                                        distroManager.find(
+                                                                distro.id,
+                                                                variant));
+                                            }
+                                        });
                             }
                         })
                 .setNegativeButton(R.string.cancel, null)
@@ -761,6 +1014,12 @@ public class TerminalActivity extends AppCompatActivity {
 
     private void installDistro(final DistroCatalog.Distro distro,
                                final DistroCatalog.Variant variant) {
+        installDistro(distro, variant, null);
+    }
+
+    private void installDistro(final DistroCatalog.Distro distro,
+                               final DistroCatalog.Variant variant,
+                               final Runnable afterInstall) {
         installCancelled.set(false);
         installProgress.setVisibility(View.VISIBLE);
         installProgress.setProgress(0);
@@ -843,6 +1102,8 @@ public class TerminalActivity extends AppCompatActivity {
                             if (selectedDistro != null)
                                 shellKind = ShellKind.DISTRO;
                             refreshAll();
+                            if (afterInstall != null)
+                                afterInstall.run();
                         }
                     });
                 } catch (Exception e) {
@@ -1541,11 +1802,10 @@ public class TerminalActivity extends AppCompatActivity {
                     + "compatible con " + tool.name + ". Recomendada: "
                     + (recommended != null ? recommended.name : "-")
                     + " en tamaño " + tool.recommendedVariant.label
-                    + " (" + tool.variantReason + ") Elígela en la "
-                    + "lista de distribuciones de abajo; la "
+                    + " (" + tool.variantReason + ") Elige cuál de "
+                    + "las 12 distribuciones descargar; la "
                     + "recomendada va marcada con ★.");
-            if (recommended != null && recommended.installable)
-                chooseVariant(recommended);
+            showDistroChooser(tool, tool.exampleCommand, false);
             return;
         }
         appendOutput("Se usará " + compatible.label()
