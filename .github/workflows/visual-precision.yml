@@ -8,6 +8,7 @@ on:
       - 'cSploit/src/main/java/org/csploit/android/*Fragment.kt'
       - 'cSploit/src/main/java/org/csploit/android/*Activity.kt'
       - '.github/workflows/visual-precision.yml'
+      - 'tools/precision/**'
   workflow_dispatch:
 
 permissions:
