@@ -91,11 +91,11 @@ fun CSploitCard(
     gradient: Boolean = false,
     design04: Boolean = false,
     onClick: (() -> Unit)? = null,
-    contentPadding: Dp = 14.dp,
+    contentPadding: Dp = 18.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(if (design04) 16.dp else 18.dp)
+    val shape = RoundedCornerShape(if (design04) 20.dp else 22.dp)
     var box = modifier
         .clip(shape)
         .background(
@@ -155,7 +155,7 @@ fun CSploitChip(
     if (onClick != null)
         box = box.clickable(role = Role.Button) { onClick() }
     Row(
-        modifier = box.padding(horizontal = 14.dp, vertical = 7.dp),
+        modifier = box.padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (iconRes != 0) {
@@ -177,7 +177,7 @@ fun CSploitChip(
                 ChipKind.FILTER -> Color.White
                 ChipKind.NEUTRAL -> colors.onSurfaceVariant
             },
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = if (kind == ChipKind.SELECTED ||
                 kind == ChipKind.FILTER_SELECTED
             ) FontWeight.Bold else FontWeight.Normal,
@@ -203,16 +203,16 @@ fun CSploitSearchBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .height(58.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(52.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .height(58.dp)
+                .clip(RoundedCornerShape(20.dp))
                 .background(colors.surface)
-                .border(1.dp, colors.outline, RoundedCornerShape(18.dp))
+                .border(1.dp, colors.outline, RoundedCornerShape(20.dp))
                 .padding(start = 14.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -228,7 +228,7 @@ fun CSploitSearchBar(
                     Text(
                         text = hint,
                         color = colors.onSurfaceVariant,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         maxLines = 1
                     )
                 BasicTextField(
@@ -237,7 +237,7 @@ fun CSploitSearchBar(
                     singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(
                         color = colors.onSurface,
-                        fontSize = 15.sp
+                        fontSize = 16.sp
                     ),
                     cursorBrush = SolidColor(colors.primary),
                     keyboardOptions = KeyboardOptions(
@@ -252,7 +252,7 @@ fun CSploitSearchBar(
                 // Filtro dentro del buscador (Dispositivos).
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(colors.surface)
                         .border(
@@ -280,9 +280,9 @@ fun CSploitSearchBar(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(colors.surface)
-                    .border(1.dp, colors.outline, RoundedCornerShape(18.dp))
+                    .border(1.dp, colors.outline, RoundedCornerShape(20.dp))
                     .clickable(role = Role.Button) { onFilter() }
                     .padding(14.dp),
                 contentAlignment = Alignment.Center
@@ -310,7 +310,7 @@ fun CSploitCircleButton(
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .size(40.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .background(colors.surface)
             .border(1.dp, colors.outline, CircleShape)
@@ -338,9 +338,9 @@ fun CSploitPrimaryButton(
 ) {
     Row(
         modifier = modifier
-            .height(48.dp)
+            .height(54.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(
                 Brush.horizontalGradient(
                     listOf(Phosphor, PhosphorSecondary)
@@ -364,7 +364,7 @@ fun CSploitPrimaryButton(
         Text(
             text = text,
             color = Color(0xFF031507),
-            fontSize = 15.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
@@ -383,10 +383,10 @@ fun CSploitOutlineButton(
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = modifier
-            .height(48.dp)
+            .height(54.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, colors.outline, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, colors.outline, RoundedCornerShape(16.dp))
             .clickable(enabled = enabled, role = Role.Button) { onClick() }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -405,7 +405,7 @@ fun CSploitOutlineButton(
         Text(
             text = text,
             color = PhosphorSecondary,
-            fontSize = 15.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
@@ -437,9 +437,9 @@ fun CSploitDeviceIcon(
         modifier = modifier
             .size(size)
             .alpha(alpha)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(Brush.linearGradient(listOf(start, end)))
-            .border(1.dp, stroke, RoundedCornerShape(14.dp))
+            .border(1.dp, stroke, RoundedCornerShape(16.dp))
             .padding(iconPadding),
         contentAlignment = Alignment.Center
     ) {

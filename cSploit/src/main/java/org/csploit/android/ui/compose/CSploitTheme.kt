@@ -3,7 +3,10 @@ package org.csploit.android.ui.compose
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -27,8 +30,8 @@ private val DarkColors = darkColorScheme(
     surface = Color(0xFF07110A),
     onSurface = Color(0xFFF2FFF4),
     surfaceVariant = Color(0xFF0B1A0F),
-    onSurfaceVariant = Color(0xFF9DB8A4),
-    outline = Color(0xFF1E4D2A),
+    onSurfaceVariant = Color(0xFFC7DCCB),
+    outline = Color(0xFF2F7A44),
     error = Color(0xFFFF8A80)
 )
 
@@ -50,6 +53,14 @@ private val LightColors = lightColorScheme(
 fun CSploitTheme(dark: Boolean = true, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (dark) DarkColors else LightColors,
+        typography = Typography(),
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(10.dp),
+            small = RoundedCornerShape(14.dp),
+            medium = RoundedCornerShape(20.dp),
+            large = RoundedCornerShape(26.dp),
+            extraLarge = RoundedCornerShape(32.dp)
+        ),
         content = content
     )
 }

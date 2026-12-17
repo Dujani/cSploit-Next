@@ -45,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.csploit.android.ActionActivity
@@ -256,7 +257,7 @@ private fun NavItem(
     val tint = if (selected) Phosphor else colors.onSurfaceVariant
     Column(
         modifier = modifier
-            .height(56.dp)
+            .height(62.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(
                 if (selected) colors.primaryContainer
@@ -282,9 +283,10 @@ private fun NavItem(
         Text(
             text = stringResource(labelRes),
             color = tint,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             maxLines = 1,
-            modifier = Modifier.offset(y = 2.dp)
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            modifier = Modifier.offset(y = 3.dp)
         )
     }
 }
