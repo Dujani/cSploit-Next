@@ -13,6 +13,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -33,6 +34,7 @@ import org.csploit.android.core.System;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -74,6 +76,10 @@ public class AiActivity extends AppCompatActivity {
     private EditText inputView;
     private EditText downloadUrlInput;
     private EditText downloadShaInput;
+    private Button catalogToggle;
+    private LinearLayout catalogLayout;
+    private ProgressBar downloadProgress;
+    private TextView downloadProgressText;
     private boolean keyVisible;
 
     @Override
@@ -86,6 +92,7 @@ public class AiActivity extends AppCompatActivity {
         setupProviderSpinner();
         setupPermissionSpinner();
         setupCatalog();
+        setupDownloads();
         refreshLocalModelInfo();
         appendTranscript("IA", "Configura un proveedor por API, un servidor "
                 + "local Ollama/LM Studio en tu red, o importa/descarga un "
@@ -108,6 +115,10 @@ public class AiActivity extends AppCompatActivity {
         inputView = findViewById(R.id.aiInput);
         downloadUrlInput = findViewById(R.id.aiDownloadUrl);
         downloadShaInput = findViewById(R.id.aiDownloadSha);
+        catalogToggle = findViewById(R.id.aiCatalogToggle);
+        catalogLayout = findViewById(R.id.aiCatalog);
+        downloadProgress = findViewById(R.id.aiDownloadProgress);
+        downloadProgressText = findViewById(R.id.aiDownloadProgressText);
 
         findViewById(R.id.aiBack).setOnClickListener(v -> finish());
         findViewById(R.id.aiSave).setOnClickListener(v -> saveSettings(true));
@@ -127,6 +138,17 @@ public class AiActivity extends AppCompatActivity {
         });
         findViewById(R.id.aiImportModel).setOnClickListener(v -> importModel());
         findViewById(R.id.aiDownload).setOnClickListener(v -> downloadModel());
+        findViewById(R.id.aiDownloadCatalog).setOnClickListener(
+                v -> showDownloadChooser());
+        catalogToggle.setOnClickListener(v -> toggleCatalog());
+        updateCatalogToggleLabel();
+        inputView.setOnEditorActionListener((view, actionId, event) -> {
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) {
+                sendChat();
+                return true;
+            }
+            return false;
+        });
         cloudConsent.setChecked(settings.cloudConsent());
         cloudConsent.setOnCheckedChangeListener((button, checked) -> {
             settings.setCloudConsent(checked);
@@ -350,11 +372,22 @@ public class AiActivity extends AppCompatActivity {
     }
 
     private void chatLoop(AiProvider provider) throws Exception {
+        StringBuilder toolNames = new StringBuilder();
+        for (String tool : AiTools.TOOL_NAMES) {
+            if (toolNames.length() > 0)
+                toolNames.append(", ");
+            toolNames.append(tool);
+        }
         String system = "Eres la IA integrada de cSploit. Responde en espanol. "
                 + "Usa herramientas reales cuando necesites datos o acciones. "
-                + "Si no tienes tool-calling, pide una accion con un bloque "
-                + "```csploit-action {\"tool\":\"query_devices\",\"arguments\":{}}```. "
+                + "Herramientas internas disponibles: " + toolNames + ". "
+                + "Si no tienes tool-calling, pide UNA accion por bloque "
+                + "```csploit-action {\"tool\":\"query_devices\",\"arguments\":{}}``` "
+                + "y espera el resultado antes de responder. Para port_scan usa "
+                + "arguments {\"host\":\"192.168.1.1\",\"ports\":\"80,443\"}; "
+                + "para fingerprint/discover_services {\"host\":\"192.168.1.1\"}. "
                 + "Nunca inventes dispositivos, puertos, vulnerabilidades ni resultados. "
+                + "Las herramientas se ejecutan con el permiso elegido por el usuario; "
                 + "MITM, root y explotacion requieren confirmacion expresa.";
         for (int round = 0; round < 6; round++) {
             AiClient.Response response;
@@ -459,6 +492,7 @@ public class AiActivity extends AppCompatActivity {
                 || data.getData() == null)
             return;
         Uri uri = data.getData();
+        downloadCancelled = false;
         runBackground("Importando modelo GGUF...", () -> {
             String name = queryDisplayName(uri);
             if (name == null || name.isEmpty())
@@ -474,14 +508,12 @@ public class AiActivity extends AppCompatActivity {
                     throw new IllegalStateException("No se pudo abrir el archivo");
                 copy(in, out, -1, null);
             }
-            settings.setLocalModelPath(target.getAbsolutePath());
-            runOnUiThread(() -> {
-                refreshLocalModelInfo();
-                updateStatus("Modelo importado: " + target.getName());
-            });
-        });
+            integrateLocalModel(target, target.getName(),
+                    "Importado desde archivo.");
+        }, false);
     }
 
+    /** Descarga manual desde la URL pegada por el usuario. */
     private void downloadModel() {
         String url = downloadUrlInput.getText().toString().trim();
         if (!url.startsWith("https://") && !url.startsWith("http://")) {
@@ -490,75 +522,236 @@ public class AiActivity extends AppCompatActivity {
         }
         String expectedSha = downloadShaInput.getText().toString().trim()
                 .toLowerCase(Locale.ROOT);
+        String name = url.substring(url.lastIndexOf('/') + 1);
+        int query = name.indexOf('?');
+        if (query >= 0)
+            name = name.substring(0, query);
+        if (name.isEmpty() || !name.toLowerCase(Locale.ROOT)
+                .endsWith(".gguf"))
+            name = "modelo-descargado.gguf";
+        startDownload(url, name, expectedSha, -1L, name);
+    }
+
+    /** Boton Descargar: lista los modelos compatibles y descarga el elegido. */
+    private void showDownloadChooser() {
+        if (busy) {
+            updateStatus("Espera a que termine la tarea actual o pulsa Cancelar.");
+            return;
+        }
+        String[] items = new String[AiModelCatalog.DOWNLOADS.length];
+        for (int i = 0; i < items.length; i++) {
+            AiModelCatalog.DownloadableModel model =
+                    AiModelCatalog.DOWNLOADS[i];
+            items[i] = model.label() + "
+" + model.note;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ui_ai_download_choose)
+                .setItems(items, (dialog, which) -> {
+                    AiModelCatalog.DownloadableModel model =
+                            AiModelCatalog.DOWNLOADS[which];
+                    startDownload(model.url, model.fileName, model.sha256,
+                            model.sizeBytes, model.name);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /**
+     * Descarga dentro de la app con progreso, verifica tamano y
+     * SHA-256 si estan disponibles (en el catalogo siempre) y la
+     * cabecera GGUF, y deja el modelo integrado como proveedor
+     * local usable con las herramientas y permisos existentes.
+     */
+    private void startDownload(String url, String fileName,
+                               String expectedSha, long expectedSize,
+                               String displayName) {
+        if (busy) {
+            updateStatus("Espera a que termine la tarea actual o pulsa Cancelar.");
+            return;
+        }
         downloadCancelled = false;
-        runBackground("Descargando modelo...", () -> {
-            String name = url.substring(url.lastIndexOf('/') + 1);
-            int query = name.indexOf('?');
-            if (query >= 0)
-                name = name.substring(0, query);
-            if (name.isEmpty() || !name.toLowerCase(Locale.ROOT)
-                    .endsWith(".gguf"))
-                name = "modelo-descargado.gguf";
-            File target = new File(modelsDir(), name);
-            File partial = new File(modelsDir(), name + ".part");
-            HttpURLConnection connection = (HttpURLConnection)
-                    new URL(url).openConnection();
-            connection.setConnectTimeout(20000);
-            connection.setReadTimeout(120000);
-            connection.setInstanceFollowRedirects(true);
-            int code = connection.getResponseCode();
-            if (code < 200 || code >= 300)
-                throw new IllegalStateException("Descarga HTTP " + code);
-            long total = connection.getContentLengthLong();
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            try (InputStream in = connection.getInputStream();
-                 OutputStream out = new FileOutputStream(partial)) {
-                copy(in, out, total, digest);
+        showDownloadProgress(0, "Descargando " + displayName + "...");
+        runBackground("Descargando " + displayName + "...", () -> {
+            try {
+                File target = new File(modelsDir(), fileName);
+                // Ya descargado y verificado: integrar sin re-descargar.
+                if (target.isFile() && expectedSize > 0
+                        && target.length() == expectedSize
+                        && (expectedSha == null || expectedSha.isEmpty()
+                        || expectedSha.equals(sha256Of(target)))) {
+                    integrateLocalModel(target, displayName,
+                            "Ya estaba descargado y verificado (SHA-256 OK).");
+                    return;
+                }
+                if (expectedSize > 0) {
+                    long free = modelsDir().getUsableSpace();
+                    if (free > 0 && free < expectedSize + 64L * 1024L * 1024L)
+                        throw new IllegalStateException(
+                                "Espacio insuficiente: quedan "
+                                        + AiModelCatalog.formatSize(free)
+                                        + " y el modelo ocupa "
+                                        + AiModelCatalog.formatSize(expectedSize));
+                }
+                File partial = new File(modelsDir(), fileName + ".part");
+                HttpURLConnection connection = (HttpURLConnection)
+                        new URL(url).openConnection();
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(120000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("User-Agent", "cSploit-Next");
+                int code = connection.getResponseCode();
+                if (code < 200 || code >= 300)
+                    throw new IllegalStateException("Descarga HTTP " + code);
+                long total = connection.getContentLengthLong();
+                if (total <= 0)
+                    total = expectedSize;
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                long[] downloaded = new long[1];
+                try (InputStream in = connection.getInputStream();
+                     OutputStream out = new FileOutputStream(partial)) {
+                    downloaded[0] = copy(in, out, total, digest,
+                            (done, size) -> {
+                                int percent = size > 0
+                                        ? (int) Math.min(100L, done * 100L / size)
+                                        : 0;
+                                runOnUiThread(() -> showDownloadProgress(
+                                        percent,
+                                        "Descargando " + displayName + ": "
+                                                + percent + "% ("
+                                                + AiModelCatalog.formatSize(done)
+                                                + " / "
+                                                + AiModelCatalog.formatSize(size)
+                                                + ")"));
+                            });
+                } catch (Exception e) {
+                    partial.delete();
+                    throw e;
+                }
+                if (downloadCancelled) {
+                    partial.delete();
+                    throw new IllegalStateException("Descarga cancelada");
+                }
+                if (expectedSize > 0 && downloaded[0] != expectedSize) {
+                    partial.delete();
+                    throw new IllegalStateException(
+                            "Tamano no coincide: descargados "
+                                    + downloaded[0] + " de " + expectedSize
+                                    + " bytes; modelo descartado.");
+                }
+                String sha = hex(digest.digest());
+                if (expectedSha != null && !expectedSha.isEmpty()
+                        && !expectedSha.equalsIgnoreCase(sha)) {
+                    partial.delete();
+                    throw new IllegalStateException(
+                            "SHA-256 no coincide. Calculado: " + sha
+                                    + "; modelo descartado.");
+                }
+                if (!hasGgufMagic(partial)) {
+                    partial.delete();
+                    throw new IllegalStateException(
+                            "El archivo descargado no es GGUF "
+                                    + "(sin cabecera GGUF); descartado.");
+                }
+                if (target.exists())
+                    target.delete();
+                if (!partial.renameTo(target))
+                    throw new IllegalStateException(
+                            "No se pudo guardar el modelo");
+                integrateLocalModel(target, displayName,
+                        "Descargado y verificado. SHA-256 " + sha);
+            } finally {
+                runOnUiThread(this::hideDownloadProgress);
             }
-            if (downloadCancelled) {
-                partial.delete();
-                throw new IllegalStateException("Descarga cancelada");
-            }
-            String sha = hex(digest.digest());
-            if (!expectedSha.isEmpty() && !expectedSha.equals(sha)) {
-                partial.delete();
-                throw new IllegalStateException(
-                        "SHA-256 no coincide. Calculado: " + sha);
-            }
-            if (target.exists())
-                target.delete();
-            if (!partial.renameTo(target))
-                throw new IllegalStateException("No se pudo guardar el modelo");
-            settings.setLocalModelPath(target.getAbsolutePath());
-            runOnUiThread(() -> {
-                refreshLocalModelInfo();
-                updateStatus("Modelo descargado: " + target.getName()
-                        + " SHA-256 " + sha);
-            });
+        }, false);
+    }
+
+    /** Deja el GGUF como modelo local activo y proveedor seleccionado. */
+    private void integrateLocalModel(File target, String displayName,
+                                     String detail) {
+        settings.setLocalModelPath(target.getAbsolutePath());
+        settings.setProvider(AiProvider.LOCAL_PHONE);
+        runOnUiThread(() -> {
+            providerSpinner.setSelection(AiProvider.LOCAL_PHONE.ordinal());
+            refreshLocalModelInfo();
+            updateStatus("Modelo local integrado: " + displayName + ". "
+                    + detail);
+            appendTranscript("Sistema", "Modelo local integrado: "
+                    + displayName + " (" + target.getName() + ", "
+                    + AiModelCatalog.formatSize(target.length())
+                    + "). Ya puedes preguntarle abajo; usara las "
+                    + "herramientas internas segun el permiso elegido "
+                    + "(solo consultar / preguntar / marcadas).");
         });
     }
 
-    private interface ProgressCopy {
+    private void showDownloadProgress(int percent, String text) {
+        downloadProgress.setVisibility(View.VISIBLE);
+        downloadProgress.setProgress(percent);
+        downloadProgressText.setVisibility(View.VISIBLE);
+        downloadProgressText.setText(text);
+        updateStatus(text);
     }
 
-    private void copy(InputStream in, OutputStream out, long total,
+    private void hideDownloadProgress() {
+        downloadProgress.setVisibility(View.GONE);
+        downloadProgressText.setVisibility(View.GONE);
+    }
+
+    private String sha256Of(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] buffer = new byte[128 * 1024];
+            int read;
+            while ((read = in.read(buffer)) != -1)
+                digest.update(buffer, 0, read);
+        }
+        return hex(digest.digest());
+    }
+
+    private boolean hasGgufMagic(File file) {
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] magic = new byte[4];
+            return in.read(magic) == 4
+                    && magic[0] == 'G' && magic[1] == 'G'
+                    && magic[2] == 'U' && magic[3] == 'F';
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private interface CopyProgress {
+        void onProgress(long done, long total);
+    }
+
+    private long copy(InputStream in, OutputStream out, long total,
                       MessageDigest digest) throws Exception {
+        return copy(in, out, total, digest, null);
+    }
+
+    private long copy(InputStream in, OutputStream out, long total,
+                      MessageDigest digest, CopyProgress progress)
+            throws Exception {
         byte[] buffer = new byte[128 * 1024];
         long done = 0;
+        int lastPercent = -1;
         int read;
         while ((read = in.read(buffer)) != -1) {
             if (downloadCancelled)
-                throw new IllegalStateException("Cancelado");
+                throw new IllegalStateException("Descarga cancelada");
             out.write(buffer, 0, read);
             if (digest != null)
                 digest.update(buffer, 0, read);
             done += read;
-            if (total > 0) {
-                int percent = (int) (done * 100 / total);
-                runOnUiThread(() -> updateStatus(
-                        "Descargando modelo: " + percent + "%"));
+            if (progress != null && total > 0) {
+                int percent = (int) (done * 100L / total);
+                if (percent != lastPercent) {
+                    lastPercent = percent;
+                    progress.onProgress(done, total);
+                }
             }
         }
+        return done;
     }
 
     private File modelsDir() {
@@ -609,8 +802,24 @@ public class AiActivity extends AppCompatActivity {
         return null;
     }
 
+    /**
+     * Boton "Paginas de descarga y plataformas": despliega/oculta
+     * la lista de paginas (Hugging Face, Ollama, etc.).
+     */
+    private void toggleCatalog() {
+        boolean show = catalogLayout.getVisibility() != View.VISIBLE;
+        catalogLayout.setVisibility(show ? View.VISIBLE : View.GONE);
+        updateCatalogToggleLabel();
+    }
+
+    private void updateCatalogToggleLabel() {
+        boolean shown = catalogLayout != null
+                && catalogLayout.getVisibility() == View.VISIBLE;
+        catalogToggle.setText(getString(R.string.ui_ai_catalog)
+                + (shown ? " \u25B2" : " \u25BC"));
+    }
+
     private void setupCatalog() {
-        LinearLayout catalog = findViewById(R.id.aiCatalog);
         for (AiModelCatalog.Entry entry : AiModelCatalog.ENTRIES) {
             Button button = new Button(this);
             button.setText(entry.name + " - " + entry.note);
@@ -629,7 +838,41 @@ public class AiActivity extends AppCompatActivity {
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             params.topMargin = 8;
             button.setLayoutParams(params);
-            catalog.addView(button);
+            catalogLayout.addView(button);
+        }
+        catalogLayout.setVisibility(View.GONE);
+        updateCatalogToggleLabel();
+    }
+
+    /**
+     * Apartado Descargas: lista visible de IA locales GGUF
+     * compatibles (instruct/chat Q4/Q5, con tamano). Tocar una la
+     * descarga automaticamente dentro de la app; el boton
+     * Descargar abre la misma lista para elegir.
+     */
+    private void setupDownloads() {
+        LinearLayout list = findViewById(R.id.aiDownloadList);
+        for (AiModelCatalog.DownloadableModel model
+                : AiModelCatalog.DOWNLOADS) {
+            Button button = new Button(this);
+            button.setText(model.label() + "\n" + model.note
+                    + " RAM estimada "
+                    + AiModelCatalog.formatSize(
+                            AiModelCatalog.estimatedRamBytes(model.sizeBytes))
+                    + ".");
+            button.setAllCaps(false);
+            button.setGravity(android.view.Gravity.START
+                    | android.view.Gravity.CENTER_VERTICAL);
+            button.setBackgroundResource(R.drawable.bg_button_outline_ui);
+            button.setOnClickListener(v -> startDownload(model.url,
+                    model.fileName, model.sha256, model.sizeBytes,
+                    model.name));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.topMargin = 8;
+            button.setLayoutParams(params);
+            list.addView(button);
         }
     }
 
@@ -638,6 +881,11 @@ public class AiActivity extends AppCompatActivity {
     }
 
     private void runBackground(String status, BackgroundTask task) {
+        runBackground(status, task, true);
+    }
+
+    private void runBackground(String status, BackgroundTask task,
+                               boolean announceReady) {
         if (busy)
             return;
         busy = true;
@@ -645,7 +893,8 @@ public class AiActivity extends AppCompatActivity {
         new Thread(() -> {
             try {
                 task.run();
-                runOnUiThread(() -> updateStatus("Listo."));
+                if (announceReady)
+                    runOnUiThread(() -> updateStatus("Listo."));
             } catch (Exception e) {
                 String message = e.getMessage() == null
                         ? e.toString() : e.getMessage();
