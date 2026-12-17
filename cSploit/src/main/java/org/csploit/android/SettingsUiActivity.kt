@@ -75,7 +75,6 @@ import org.csploit.android.ui.compose.CSploitCircleButton
 import org.csploit.android.ui.compose.CSploitScreenHeader
 import org.csploit.android.ui.compose.CSploitSectionHeader
 import org.csploit.android.ui.compose.CSploitTheme
-import org.csploit.android.ui.compose.CfgBottomNav
 import org.csploit.android.ui.compose.CfgCard
 import org.csploit.android.ui.compose.CfgChip
 import org.csploit.android.ui.compose.CfgChipKind
@@ -88,6 +87,16 @@ import org.csploit.android.ui.compose.CfgPhosphor
 import org.csploit.android.ui.compose.CfgPrimaryButton
 import org.csploit.android.ui.compose.CfgScreen
 import org.csploit.android.ui.compose.CfgSwitchRow
+import org.csploit.android.ui.compose.CSploitCard
+import org.csploit.android.ui.compose.CSploitChip
+import org.csploit.android.ui.compose.ChipKind
+import org.csploit.android.ui.compose.CSploitDesign
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import org.csploit.android.services.Services
 import java.io.File
 import java.text.DateFormat
@@ -170,7 +179,7 @@ class SettingsUiActivity : AppCompatActivity() {
         if (version == null)
             version = ""
 
-        CfgScreen(bottomBar = { CfgBottomNav(this, BottomNav.SETTINGS) }) {
+        CfgScreen(navSelected = BottomNav.SETTINGS) {
             CSploitBrandHeader()
 
             // Cabecera del rediseño: la marca va sola arriba;
@@ -190,6 +199,12 @@ class SettingsUiActivity : AppCompatActivity() {
                 )
             }
             Spacer(modifier = Modifier.height(24.dp))
+            CSploitSectionHeader(
+                title = stringResource(
+                    R.string.ui_section_appearance_alerts
+                )
+            )
+            Spacer(modifier = Modifier.height(14.dp))
             CfgCard {
                 // Tema oscuro: misma preferencia que el resto de la
                 // app (THEME/isDark), sincronizada con
@@ -224,7 +239,21 @@ class SettingsUiActivity : AppCompatActivity() {
                     checked = NotificationManagerCompat.from(this)
                         .areNotificationsEnabled()
                 ) { openNotificationSettings() }
-                CfgDivider()
+            }
+            // Temas > Diseños: selector funcional de los 3
+            // diseños; se aplica completo y persiste.
+            Spacer(modifier = Modifier.height(28.dp))
+            CSploitSectionHeader(
+                title = stringResource(R.string.ui_themes_designs)
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            DesignSelector()
+            Spacer(modifier = Modifier.height(28.dp))
+            CSploitSectionHeader(
+                title = stringResource(R.string.ui_section_scan_data)
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            CfgCard {
                 // Escaneo automatico: avisa a NetworkRadar en el
                 // momento; al activarlo escanea los ya conocidos.
                 PreferenceSwitchRow(
@@ -253,8 +282,14 @@ class SettingsUiActivity : AppCompatActivity() {
                     settings, "PREF_SAFE_MODE", false,
                     showState = true
                 )
-                CfgDivider()
-                // Debajo de Modo seguro: Shizuku y Root con boton
+            }
+            Spacer(modifier = Modifier.height(28.dp))
+            CSploitSectionHeader(
+                title = stringResource(R.string.ui_section_privileges)
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            CfgCard {
+                // Shizuku y Root con boton
                 // de activacion y chip de estado real.
                 PrivilegeRow(shizuku = true)
                 CfgDivider()
@@ -403,6 +438,223 @@ class SettingsUiActivity : AppCompatActivity() {
                             SettingsActivity::class.java
                         )
                     )
+                }
+            }
+        }
+    }
+
+    /**
+     * Selector Temas > Diseños: vista previa fiel en miniatura
+     * de cada imagen (1 riel cian→violeta, 2 muelle azul/cian/
+     * violeta, 3 muelle magenta→naranja), estado seleccionado
+     * con borde degradado y chip; al tocar se guarda y se
+     * aplica en vivo a toda la app (CSploitDesign).
+     */
+    @Composable
+    private fun DesignSelector() {
+        val current = CSploitDesign.current
+        val options = listOf(
+            Triple(
+                CSploitDesign.OPTION_1,
+                R.string.ui_design_option_1,
+                R.string.ui_design_option_1_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_2,
+                R.string.ui_design_option_2,
+                R.string.ui_design_option_2_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_3,
+                R.string.ui_design_option_3,
+                R.string.ui_design_option_3_desc
+            )
+        )
+        Column(verticalArrangement =
+            androidx.compose.foundation.layout.Arrangement
+                .spacedBy(12.dp)) {
+            options.forEach { (design, titleRes, descRes) ->
+                val selected = design == current
+                val (accentA, accentB, bg) = when (design) {
+                    CSploitDesign.OPTION_1 -> Triple(
+                        Color(0xFF22D3EE), Color(0xFF8B5CF6),
+                        Color(0xFF050A1E)
+                    )
+                    CSploitDesign.OPTION_2 -> Triple(
+                        Color(0xFF38BDF8), Color(0xFF8B5CF6),
+                        Color(0xFF040818)
+                    )
+                    else -> Triple(
+                        Color(0xFFFF2D78), Color(0xFFFF8A1E),
+                        Color(0xFF060612)
+                    )
+                }
+                CSploitCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    gradient = selected,
+                    onClick = {
+                        CSploitDesign.save(
+                            this@SettingsUiActivity, design
+                        )
+                        AppLog.navigation(
+                            "Ajustes → Diseño " + design
+                        )
+                        refreshTick++
+                    },
+                    contentPadding = 14.dp
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Miniatura fiel: fondo, héroe degradado,
+                        // tarjetas y navegación del diseño.
+                        Box(
+                            modifier = Modifier
+                                .width(72.dp)
+                                .height(104.dp)
+                                .shadow(
+                                    8.dp, RoundedCornerShape(14.dp),
+                                    clip = false
+                                )
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(bg)
+                                .border(
+                                    if (selected) 2.dp else 1.dp,
+                                    Brush.linearGradient(
+                                        listOf(accentA, accentB)
+                                    ),
+                                    RoundedCornerShape(14.dp)
+                                )
+                                .padding(7.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(30.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(accentA, accentB)
+                                            )
+                                        )
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Row(
+                                    horizontalArrangement =
+                                        androidx.compose.foundation
+                                            .layout.Arrangement
+                                            .spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(20.dp)
+                                            .clip(
+                                                RoundedCornerShape(6.dp)
+                                            )
+                                            .background(
+                                                accentA.copy(
+                                                    alpha = 0.35f
+                                                )
+                                            )
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(20.dp)
+                                            .clip(
+                                                RoundedCornerShape(6.dp)
+                                            )
+                                            .background(
+                                                accentB.copy(
+                                                    alpha = 0.35f
+                                                )
+                                            )
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                if (design ==
+                                    CSploitDesign.OPTION_1
+                                ) {
+                                    // Riel lateral izquierdo.
+                                    Box(
+                                        modifier = Modifier
+                                            .width(16.dp)
+                                            .height(30.dp)
+                                            .clip(
+                                                RoundedCornerShape(7.dp)
+                                            )
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        accentA, accentB
+                                                    )
+                                                )
+                                            )
+                                    )
+                                } else {
+                                    // Muelle inferior + centro.
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(16.dp)
+                                            .clip(
+                                                RoundedCornerShape(8.dp)
+                                            )
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(
+                                                        accentA, accentB
+                                                    )
+                                                )
+                                            )
+                                    )
+                                }
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 14.dp)
+                        ) {
+                            Text(
+                                stringResource(titleRes),
+                                color = MaterialTheme.colorScheme
+                                    .onSurface,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                stringResource(descRes),
+                                color = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(top = 3.dp)
+                            )
+                            if (selected) {
+                                Spacer(Modifier.height(8.dp))
+                                CSploitChip(
+                                    text = "● " + stringResource(
+                                        R.string.ui_design_active
+                                    ),
+                                    kind = ChipKind.ONLINE
+                                )
+                            }
+                        }
+                        Image(
+                            painter = painterResource(
+                                if (selected)
+                                    R.drawable.ic_hex_check
+                                else R.drawable.ic_ui_chevron
+                            ),
+                            contentDescription = stringResource(
+                                titleRes
+                            ),
+                            modifier = Modifier.size(26.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
                 }
             }
         }

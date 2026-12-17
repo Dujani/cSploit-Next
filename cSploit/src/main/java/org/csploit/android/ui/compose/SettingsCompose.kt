@@ -86,12 +86,12 @@ import org.csploit.android.services.Services
 
 // Alias de los tokens v4 (CSploitTokens): sin colores propios.
 // CfgDesignBg pasa del verde #020604 al fondo unico #05070F.
-val CfgPhosphor = CSploitTokens.Phosphor
-val CfgPhosphorDark = CSploitTokens.OnAccent
-val CfgDesignBg = CSploitTokens.Background
-val CfgDesignBorder = CSploitTokens.BorderGreen
-val CfgDesignMuted = CSploitTokens.Muted
-val CfgWarning = CSploitTokens.Amber
+val CfgPhosphor get() = CSploitTokens.Phosphor
+val CfgPhosphorDark get() = CSploitTokens.OnAccent
+val CfgDesignBg get() = CSploitTokens.Background
+val CfgDesignBorder get() = CSploitTokens.BorderGreen
+val CfgDesignMuted get() = CSploitTokens.Muted
+val CfgWarning get() = CSploitTokens.Amber
 
 // ------------------------------------------------------------------
 // Dialogos Compose (sustituyen los dialogos de vistas)
@@ -432,15 +432,20 @@ fun CfgSwitchRow(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer),
+                .size(50.dp)
+                .shadow(8.dp, CircleShape, clip = false)
+                .clip(CircleShape)
+                .background(CSploitTokens.cardContainerBrush())
+                .border(
+                    1.5.dp, CSploitTokens.reliefBorderBrush(),
+                    CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(26.dp),
                 contentScale = ContentScale.Fit
             )
         }
@@ -498,15 +503,20 @@ fun CfgNavRow(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer),
+                .size(50.dp)
+                .shadow(8.dp, CircleShape, clip = false)
+                .clip(CircleShape)
+                .background(CSploitTokens.cardContainerBrush())
+                .border(
+                    1.5.dp, CSploitTokens.reliefBorderBrush(),
+                    CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(26.dp),
                 contentScale = ContentScale.Fit
             )
         }
@@ -530,12 +540,26 @@ fun CfgNavRow(
                 )
             }
         }
-        Image(
-            painter = painterResource(R.drawable.ic_ui_chevron),
-            contentDescription = null,
-            modifier = Modifier.size(24.dp).padding(start = 8.dp),
-            contentScale = ContentScale.Fit
-        )
+        Box(
+            modifier = Modifier
+                .padding(start = 8.dp)
+                .size(38.dp)
+                .shadow(6.dp, CircleShape, clip = false)
+                .clip(CircleShape)
+                .background(CSploitTokens.controlBrush())
+                .border(
+                    1.dp, CSploitTokens.reliefBorderBrush(),
+                    CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_ui_chevron),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                contentScale = ContentScale.Fit
+            )
+        }
     }
 }
 
@@ -780,19 +804,39 @@ fun CfgBrandTopBar(
 @Composable
 fun CfgScreen(
     bottomBar: @Composable (() -> Unit)? = null,
+    navSelected: Int? = null,
     content: @Composable () -> Unit
 ) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 20.dp)
-        ) { content() }
-        bottomBar?.invoke()
+        if (navSelected != null) {
+            CSploitNavScaffold(selected = navSelected) { contentModifier ->
+                Column(
+                    modifier = contentModifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            start = 16.dp, top = 16.dp,
+                            end = 16.dp, bottom = 20.dp
+                        )
+                ) { content() }
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            start = 16.dp, top = 16.dp,
+                            end = 16.dp, bottom = 20.dp
+                        )
+                ) { content() }
+                bottomBar?.invoke()
+            }
+        }
     }
 }

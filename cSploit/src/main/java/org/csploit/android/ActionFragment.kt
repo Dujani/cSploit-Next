@@ -42,6 +42,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import org.csploit.android.ui.compose.CSploitTokens
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
@@ -65,7 +69,7 @@ import org.csploit.android.core.PrivilegeProvider
 import org.csploit.android.core.System
 import org.csploit.android.gui.BottomNav
 import org.csploit.android.ui.compose.CSploitActivityChart
-import org.csploit.android.ui.compose.CSploitBottomNav
+import org.csploit.android.ui.compose.CSploitNavScaffold
 import org.csploit.android.ui.compose.CSploitCard
 import org.csploit.android.ui.compose.CSploitChip
 import org.csploit.android.ui.compose.CSploitDeviceIcon
@@ -77,6 +81,8 @@ import org.csploit.android.ui.compose.CSploitPrimaryButton
 import org.csploit.android.ui.compose.CSploitSearchBar
 import org.csploit.android.ui.compose.CSploitTheme
 import org.csploit.android.ui.compose.ChipKind
+import org.csploit.android.ui.compose.CSploitStateKind
+import org.csploit.android.ui.compose.CSploitStatePanel
 import org.csploit.android.ui.compose.ComposeBrandTopBar
 import org.csploit.android.ui.compose.DeviceIconKind
 import org.csploit.android.ui.compose.Phosphor
@@ -2245,20 +2251,24 @@ open class ActionFragment : Fragment() {
         val colors = MaterialTheme.colorScheme
         @Suppress("UNUSED_EXPRESSION") mGridTick
         Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                ComposeBrandTopBar(onBack = { onBackPressed() })
+            // Opción 3: contenido desplazable + muelle
+            // inferior; el escaneo central lleva a
+            // Dispositivos (el de puertos, en su acción).
+            CSploitNavScaffold(
+                selected = BottomNav.TOOLS
+            ) { contentModifier ->
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
+                    modifier = contentModifier
                         .verticalScroll(rememberScrollState())
                         .padding(
-                            start = 20.dp, top = 16.dp,
-                            end = 20.dp, bottom = 20.dp
+                            start = 16.dp, top = 16.dp,
+                            end = 16.dp, bottom = 20.dp
                         )
                 ) {
+                    ComposeBrandTopBar(onBack = { onBackPressed() })
+                    Spacer(Modifier.height(14.dp))
                     DeviceDetailCard()
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(16.dp))
                     ToolsTabs()
                     if (mSelectedTab == TAB_SERVICES) {
                         ServicesSection()
@@ -2266,9 +2276,6 @@ open class ActionFragment : Fragment() {
                         ToolsSection()
                     }
                 }
-                // Botón central: escaneo de red en Dispositivos, no
-                // el escáner de puertos (ese queda en su tarjeta).
-                CSploitBottomNav(selected = BottomNav.TOOLS)
             }
         }
         ToolModeDialog()
@@ -2283,18 +2290,7 @@ open class ActionFragment : Fragment() {
             contentPadding = 16.dp
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CSploitDeviceIcon(
-                    iconRes = mDetailIconRes,
-                    kind = mDetailIconKind,
-                    size = 64.dp,
-                    iconPadding = 15.dp,
-                    contentDescriptionRes = R.string.image
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 14.dp)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = mDetailName,
@@ -2329,6 +2325,14 @@ open class ActionFragment : Fragment() {
                         )
                     }
                 }
+                CSploitDeviceIcon(
+                    iconRes = mDetailIconRes,
+                    kind = mDetailIconKind,
+                    size = 72.dp,
+                    iconPadding = 17.dp,
+                    contentDescriptionRes = R.string.image,
+                    modifier = Modifier.padding(start = 12.dp)
+                )
             }
             Spacer(Modifier.height(16.dp))
             Row(
@@ -2359,46 +2363,56 @@ open class ActionFragment : Fragment() {
         }
     }
 
-    /** Pestañas como control segmentado tonal. */
+    /** Pestañas como dos baldosas grandes con icono. */
     @Composable
     private fun ToolsTabs() {
         val colors = MaterialTheme.colorScheme
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(
-                    androidx.compose.foundation.shape
-                        .RoundedCornerShape(999.dp)
-                )
-                .background(colors.surfaceContainerHigh)
-                .border(
-                    1.dp, colors.outlineVariant,
-                    androidx.compose.foundation.shape
-                        .RoundedCornerShape(999.dp)
-                )
-                .padding(5.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             listOf(
-                TAB_SERVICES to R.string.ui_services,
-                TAB_TOOLS to R.string.ui_tools
-            ).forEach { (tab, labelRes) ->
+                Triple(
+                    TAB_SERVICES, R.string.ui_services,
+                    R.drawable.ic_hex_service
+                ),
+                Triple(
+                    TAB_TOOLS, R.string.ui_tools,
+                    R.drawable.ic_hex_tools
+                )
+            ).forEach { (tab, labelRes, iconRes) ->
                 val selected = mSelectedTab == tab
-                Box(
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .clip(
-                            androidx.compose.foundation.shape
-                                .RoundedCornerShape(999.dp)
+                        .height(86.dp)
+                        .shadow(
+                            if (selected) 11.dp else 5.dp,
+                            RoundedCornerShape(22.dp), clip = false
                         )
+                        .clip(RoundedCornerShape(22.dp))
                         .background(
-                            if (selected) colors.primaryContainer
-                            else colors.surfaceContainerHigh
+                            if (selected)
+                                CSploitTokens.cardContainerBrush()
+                            else CSploitTokens.controlBrush()
                         )
-                        .clickable(role = Role.Tab) { selectTab(tab) },
-                    contentAlignment = Alignment.Center
+                        .border(
+                            1.5.dp,
+                            CSploitTokens.reliefBorderBrush(),
+                            RoundedCornerShape(22.dp)
+                        )
+                        .clickable(role = Role.Tab) { selectTab(tab) }
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
+                    Image(
+                        painter = painterResource(iconRes),
+                        contentDescription = stringResource(labelRes),
+                        modifier = Modifier.size(34.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Spacer(Modifier.height(5.dp))
                     Text(
                         text = stringResource(labelRes),
                         color = if (selected)
@@ -2423,25 +2437,24 @@ open class ActionFragment : Fragment() {
             )
             Spacer(Modifier.height(14.dp))
             if (mServicesPorts.isEmpty()) {
-                CSploitCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = mServicesEmptyText,
-                        color = colors.secondary,
-                        fontSize = 13.sp
-                    )
-                }
+                CSploitStatePanel(
+                    kind = CSploitStateKind.EMPTY,
+                    title = mServicesEmptyText
+                )
             } else {
-                mServicesPorts.forEach { port ->
+                mServicesPorts.chunked(2).forEach { pair ->
+                  Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                  ) {
+                   pair.forEach { port ->
                     CSploitCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                        contentPadding = 16.dp
+                        modifier = Modifier.weight(1f),
+                        contentPadding = 14.dp
                     ) {
-                        Row(
-                            verticalAlignment =
-                                Alignment.CenterVertically
-                        ) {
+                        Column {
                             Image(
                                 painter = painterResource(
                                     R.drawable.ic_hex_service
@@ -2453,9 +2466,7 @@ open class ActionFragment : Fragment() {
                                 contentScale = ContentScale.Fit
                             )
                             Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(start = 12.dp)
+                                modifier = Modifier.padding(top = 8.dp)
                             ) {
                                 val title = StringBuilder()
                                 title.append(port.getNumber()).append('/')
@@ -2486,6 +2497,9 @@ open class ActionFragment : Fragment() {
                             }
                         }
                     }
+                   }
+                   if (pair.size == 1) Spacer(Modifier.weight(1f))
+                  }
                 }
             }
         }
@@ -2524,6 +2538,25 @@ open class ActionFragment : Fragment() {
                 }
             }
             Spacer(Modifier.height(16.dp))
+            // Acciones rápidas ARRIBA (antes al final).
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CSploitPrimaryButton(
+                    text = stringResource(R.string.ui_scan_now),
+                    iconRes = R.drawable.ic_ui_radar,
+                    onClick = { onScanNowClick() },
+                    modifier = Modifier.weight(1f)
+                )
+                CSploitOutlineButton(
+                    text = stringResource(R.string.ui_export_report),
+                    iconRes = R.drawable.ic_ui_export,
+                    onClick = { exportReport() },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(16.dp))
             CoreHeroCard()
             Spacer(Modifier.height(12.dp))
             CatalogStatsCard()
@@ -2548,61 +2581,64 @@ open class ActionFragment : Fragment() {
                 )
             }
             Spacer(Modifier.height(10.dp))
-            // Cuadrícula de 2 columnas como la imagen central.
+            // Tarjetas de 2 columnas AGRUPADAS por categoría
+            // real (módulos / acceso / Red / Análisis /
+            // Explotación / Utilidades) con encabezado.
             val shown = mVisibleEntries.take(mVisibleCount)
-            shown.chunked(2).forEach { rowEntries ->
+            val categories = LinkedHashMap<String, MutableList<ModuleEntry>>()
+            for (entry in shown) {
+                val label = when {
+                    entry.coreTool != null ->
+                        entry.coreTool!!.category.label
+                    entry.action != ACTION_NONE -> "Acceso y consola"
+                    else -> "Módulos del objetivo"
+                }
+                categories.getOrPut(label) { mutableListOf() }.add(entry)
+            }
+            for ((label, entries) in categories) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 10.dp)
                 ) {
-                    rowEntries.forEach { entry ->
-                        ModuleCard(
-                            entry = entry,
-                            modifier = Modifier.weight(1f)
-                        )
+                    Text(
+                        text = label.uppercase(),
+                        color = colors.primary,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    CSploitChip(
+                        text = entries.size.toString(),
+                        kind = ChipKind.NEUTRAL
+                    )
+                }
+                entries.chunked(2).forEach { rowEntries ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
+                        horizontalArrangement =
+                            Arrangement.spacedBy(10.dp)
+                    ) {
+                        rowEntries.forEach { entry ->
+                            ModuleCard(
+                                entry = entry,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(2 - rowEntries.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
-                    if (rowEntries.size == 1)
-                        Spacer(Modifier.weight(1f))
                 }
             }
             if (mCatalogEmpty) {
-                CSploitCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    design04 = true
-                ) {
-                    Text(
-                        text = "Ninguna herramienta coincide con la " +
-                            "búsqueda o el filtro.",
-                        color = colors.onSurfaceVariant,
-                        fontSize = 13.sp
-                    )
-                }
+                CSploitStatePanel(
+                    kind = CSploitStateKind.EMPTY,
+                    title = "Ninguna herramienta coincide con la " +
+                        "búsqueda o el filtro."
+                )
             }
             Spacer(Modifier.height(24.dp))
-            CSploitSectionHeader(
-                title = stringResource(R.string.ui_quick_actions)
-            )
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                CSploitPrimaryButton(
-                    text = stringResource(R.string.ui_scan_now),
-                    iconRes = R.drawable.ic_ui_radar,
-                    onClick = { onScanNowClick() },
-                    modifier = Modifier.weight(1f)
-                )
-                CSploitOutlineButton(
-                    text = stringResource(R.string.ui_export_report),
-                    iconRes = R.drawable.ic_ui_export,
-                    onClick = { exportReport() },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(12.dp))
             ActivityLogCard()
         }
     }
@@ -2700,61 +2736,73 @@ open class ActionFragment : Fragment() {
 
     @Composable
     private fun ModuleCard(entry: ModuleEntry, modifier: Modifier) {
+        // Tarjeta opción 3: icono grande en contenedor
+        // degradado a la izquierda, nombre/descripción/
+        // estado a la derecha y chevron. Mismo toque real
+        // (diálogo IA/Terminal/Manualmente).
         val colors = MaterialTheme.colorScheme
         val data = moduleCardData(entry)
         CSploitCard(
             modifier = modifier.alpha(data.alpha),
             design04 = true,
-            onClick = { showToolModeDialog(entry) }
+            onClick = { showToolModeDialog(entry) },
+            contentPadding = 14.dp
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(
-                            androidx.compose.foundation.shape
-                                .RoundedCornerShape(14.dp)
-                        )
-                        .background(colors.primaryContainer),
+                        .size(58.dp)
+                        .shadow(10.dp, RoundedCornerShape(18.dp), clip = false)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(CSploitTokens.cardContainerBrush())
+                        .border(
+                            1.5.dp,
+                            CSploitTokens.reliefBorderBrush(),
+                            RoundedCornerShape(18.dp)
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         painter = painterResource(data.iconRes),
                         contentDescription = null,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(34.dp),
                         contentScale = ContentScale.Fit
                     )
                 }
-                Spacer(Modifier.weight(1f))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
+                    Text(
+                        text = data.name,
+                        color = colors.onSurface,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = data.description,
+                        color = colors.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (data.badge != null) {
+                        Spacer(Modifier.height(8.dp))
+                        CSploitChip(
+                            text = data.badge,
+                            kind = ChipKind.ONLINE
+                        )
+                    }
+                }
                 Image(
                     painter = painterResource(R.drawable.ic_ui_chevron),
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(20.dp),
                     contentScale = ContentScale.Fit
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = data.name,
-                color = colors.onSurface,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = data.description,
-                color = colors.onSurfaceVariant,
-                fontSize = 12.sp,
-                maxLines = data.descriptionMaxLines,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (data.badge != null) {
-                Spacer(Modifier.height(10.dp))
-                CSploitChip(
-                    text = data.badge,
-                    kind = ChipKind.ONLINE
                 )
             }
         }

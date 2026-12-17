@@ -446,6 +446,17 @@
     <string name="ui_dark_theme_desc">Material 3 · Verde / Cian</string>
     <string name="ui_save_results">Guardar resultados</string>
     <string name="ui_save_results_desc">Historial en el almacenamiento interno</string>
+    <string name="ui_section_appearance_alerts">Apariencia y avisos</string>
+    <string name="ui_section_scan_data">Escaneo y datos</string>
+    <string name="ui_section_privileges">Privilegios</string>
+    <string name="ui_themes_designs">Temas · Diseños</string>
+    <string name="ui_design_option_1">Diseño 1 · Riel lateral</string>
+    <string name="ui_design_option_1_desc">Cian a violeta, riel lateral flotante</string>
+    <string name="ui_design_option_2">Diseño 2 · Muelle azul</string>
+    <string name="ui_design_option_2_desc">Azul, cian y violeta, muelle inferior</string>
+    <string name="ui_design_option_3">Diseño 3 · Muelle magenta</string>
+    <string name="ui_design_option_3_desc">Magenta a naranja, muelle inferior (principal)</string>
+    <string name="ui_design_active">Activo</string>
     <string name="ui_general">General</string>
     <string name="ui_updates">Actualizaciones</string>
     <string name="ui_updates_desc">Buscar nuevas versiones</string>

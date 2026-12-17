@@ -176,7 +176,7 @@ class UpdatesSettingsActivity : AppCompatActivity() {
     private fun UpdatesScreen() {
         @Suppress("UNUSED_EXPRESSION")
         uiTick
-        CfgScreen(bottomBar = { CfgBottomNav(this, BottomNav.SETTINGS) }) {
+        CfgScreen(navSelected = BottomNav.SETTINGS) {
             // Marca aprobada + engranaje a los ajustes completos
             // (antes ActionBar con titulo y menu).
             CfgBrandTopBar(onBack = { finish() }) {

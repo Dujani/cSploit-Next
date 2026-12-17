@@ -1,6 +1,12 @@
 package org.csploit.android.ui.compose
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -63,13 +71,13 @@ import org.csploit.android.R
  */
 
 // Alias de los tokens (CSploitTokens): sin colores propios.
-val Phosphor = CSploitTokens.Phosphor
-val PhosphorBrand = CSploitTokens.PhosphorBrand
-val PhosphorSecondary = CSploitTokens.PhosphorSecondary
-val WarningAmber = CSploitTokens.Amber
-val AccentCyan = CSploitTokens.Cyan
-val AccentViolet = CSploitTokens.Violet
-val AccentMagenta = CSploitTokens.Magenta
+val Phosphor get() = CSploitTokens.Phosphor
+val PhosphorBrand get() = CSploitTokens.PhosphorBrand
+val PhosphorSecondary get() = CSploitTokens.PhosphorSecondary
+val WarningAmber get() = CSploitTokens.Amber
+val AccentCyan get() = CSploitTokens.Cyan
+val AccentViolet get() = CSploitTokens.Violet
+val AccentMagenta get() = CSploitTokens.Magenta
 
 /** Nombre aprobado: c fosforescente, resto en color de superficie. */
 @Composable
@@ -162,12 +170,17 @@ fun CSploitSectionHeader(
     ) {
         Box(
             modifier = Modifier
-                .width(4.dp)
-                .height(20.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(colors.primary)
+                .width(10.dp)
+                .height(28.dp)
+                .shadow(5.dp, RoundedCornerShape(5.dp), clip = false)
+                .clip(RoundedCornerShape(5.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(CSploitTokens.Phosphor, colors.primary)
+                    )
+                )
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             text = title,
             color = colors.onSurface,
@@ -196,10 +209,11 @@ fun CSploitStatTile(
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier
+            .shadow(6.dp, RoundedCornerShape(CSploitTokens.RadiusControl), clip = false)
             .clip(RoundedCornerShape(CSploitTokens.RadiusControl))
-            .background(colors.surfaceContainerHigh)
+            .background(CSploitTokens.controlBrush())
             .border(
-                1.dp, colors.outlineVariant,
+                1.dp, CSploitTokens.reliefBorderBrush(),
                 RoundedCornerShape(CSploitTokens.RadiusControl)
             )
             .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -250,7 +264,11 @@ fun CSploitCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(CSploitTokens.RadiusCard)
-    var box = modifier.csploitRelief(
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    var box = modifier
+        .scale(if (pressed && onClick != null) 0.98f else 1f)
+        .csploitRelief(
         shape = shape,
         brush = when {
             gradient -> CSploitTokens.cardContainerBrush()
@@ -259,7 +277,10 @@ fun CSploitCard(
         }
     )
     if (onClick != null)
-        box = box.clickable(role = Role.Button) { onClick() }
+        box = box.clickable(
+            interactionSource = interaction, indication = null,
+            role = Role.Button
+        ) { onClick() }
     Column(modifier = box.padding(contentPadding), content = content)
 }
 
@@ -276,13 +297,18 @@ fun CSploitChip(
     kind: ChipKind,
     modifier: Modifier = Modifier,
     iconRes: Int = 0,
+    enabled: Boolean = true,
     onClick: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(CSploitTokens.RadiusChip)
     val selected = kind == ChipKind.SELECTED ||
         kind == ChipKind.FILTER_SELECTED
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     var box = modifier
+        .alpha(if (enabled) 1f else 0.45f)
+        .scale(if (pressed && enabled && onClick != null) 0.96f else 1f)
         .clip(shape)
         .background(
             when (kind) {
@@ -301,7 +327,10 @@ fun CSploitChip(
             shape
         )
     if (onClick != null)
-        box = box.clickable(role = Role.Button) { onClick() }
+        box = box.clickable(
+            interactionSource = interaction, indication = null,
+            enabled = enabled, role = Role.Button
+        ) { onClick() }
     Row(
         modifier = box.padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -348,7 +377,8 @@ fun CSploitSearchBar(
     searchIconRes: Int = R.drawable.ic_ui_search,
     filterIconRes: Int = 0,
     filterContentDescriptionRes: Int = 0,
-    onFilter: (() -> Unit)? = null
+    onFilter: (() -> Unit)? = null,
+    isError: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
     val pill = RoundedCornerShape(CSploitTokens.RadiusChip)
@@ -362,9 +392,19 @@ fun CSploitSearchBar(
             modifier = Modifier
                 .weight(1f)
                 .height(56.dp)
+                .shadow(7.dp, pill, clip = false)
                 .clip(pill)
-                .background(colors.surfaceContainerHigh)
-                .border(1.dp, colors.outlineVariant, pill)
+                .background(CSploitTokens.controlBrush())
+                .border(
+                    1.5.dp,
+                    if (isError) Brush.horizontalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.error,
+                            MaterialTheme.colorScheme.error
+                        )
+                    ) else CSploitTokens.reliefBorderBrush(),
+                    pill
+                )
                 .padding(start = 8.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -465,10 +505,11 @@ fun CSploitCircleButton(
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .size(44.dp)
+            .size(48.dp)
+            .shadow(7.dp, CircleShape, clip = false)
             .clip(CircleShape)
-            .background(colors.surfaceContainerHigh)
-            .border(1.dp, colors.outlineVariant, CircleShape)
+            .background(CSploitTokens.controlBrush())
+            .border(1.5.dp, CSploitTokens.reliefBorderBrush(), CircleShape)
             .clickable(role = Role.Button) { onClick() },
         contentAlignment = Alignment.Center
     ) {
@@ -488,22 +529,37 @@ fun CSploitPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconRes: Int = 0,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    loading: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(CSploitTokens.RadiusControl)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Row(
         modifier = modifier
-            .height(52.dp)
-            .alpha(if (enabled) 1f else 0.5f)
+            .height(56.dp)
+            .alpha(if (enabled && !loading) 1f else 0.55f)
+            .scale(if (pressed && enabled && !loading) 0.98f else 1f)
+            .shadow(12.dp, shape, clip = false)
             .clip(shape)
-            .background(colors.primary)
-            .clickable(enabled = enabled, role = Role.Button) { onClick() }
+            .background(CSploitTokens.accentBrush())
+            .border(1.dp, CSploitTokens.Phosphor.copy(alpha = 0.7f), shape)
+            .clickable(
+                interactionSource = interaction, indication = null,
+                enabled = enabled && !loading, role = Role.Button
+            ) { onClick() }
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        if (iconRes != 0) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                color = colors.onPrimary, strokeWidth = 2.5.dp
+            )
+            Spacer(Modifier.width(8.dp))
+        } else if (iconRes != 0) {
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = null,
@@ -534,14 +590,21 @@ fun CSploitOutlineButton(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(CSploitTokens.RadiusControl)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Row(
         modifier = modifier
-            .height(52.dp)
+            .height(56.dp)
             .alpha(if (enabled) 1f else 0.5f)
+            .scale(if (pressed && enabled) 0.98f else 1f)
+            .shadow(7.dp, shape, clip = false)
             .clip(shape)
-            .background(colors.surfaceContainerHigh)
-            .border(1.dp, colors.outline, shape)
-            .clickable(enabled = enabled, role = Role.Button) { onClick() }
+            .background(CSploitTokens.controlBrush())
+            .border(1.5.dp, CSploitTokens.reliefBorderBrush(), shape)
+            .clickable(
+                interactionSource = interaction, indication = null,
+                enabled = enabled, role = Role.Button
+            ) { onClick() }
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -590,12 +653,26 @@ fun CSploitDeviceIcon(
         DeviceIconKind.BLUE -> colors.secondaryContainer
         DeviceIconKind.GREEN -> colors.primaryContainer
     }
+    val iconShape = if (CSploitDesign.current ==
+        CSploitDesign.OPTION_3
+    ) CircleShape else RoundedCornerShape(18.dp)
     Box(
         modifier = modifier
             .size(size)
             .alpha(alpha)
-            .clip(RoundedCornerShape(CSploitTokens.RadiusControl))
-            .background(container)
+            .shadow(8.dp, iconShape, clip = false)
+            .clip(iconShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        container.copy(alpha = 1f),
+                        container.copy(alpha = 0.55f)
+                    )
+                )
+            )
+            .border(
+                1.5.dp, CSploitTokens.reliefBorderBrush(), iconShape
+            )
             .padding(iconPadding),
         contentAlignment = Alignment.Center
     ) {
@@ -677,6 +754,69 @@ fun CSploitActivityChart(values: IntArray, modifier: Modifier = Modifier) {
             val x = padLeft + stepX * i
             val y = baseline - height * values[i] / max.toFloat()
             drawCircle(lineColor, radius = 3.dp.toPx(), center = Offset(x, y))
+        }
+    }
+}
+
+
+enum class CSploitStateKind { EMPTY, LOADING, ERROR }
+
+/**
+ * Panel de estado del motor único: vacío / cargando / error,
+ * con la misma tarjeta con relieve y degradado opción 3.
+ * La acción (si la hay) es siempre real, nunca decorativa.
+ */
+@Composable
+fun CSploitStatePanel(
+    kind: CSploitStateKind,
+    title: String,
+    message: String = "",
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    CSploitCard(modifier = modifier.fillMaxWidth(), contentPadding = 22.dp) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            when (kind) {
+                CSploitStateKind.LOADING -> CircularProgressIndicator(
+                    modifier = Modifier.size(44.dp),
+                    color = CSploitTokens.Phosphor, strokeWidth = 4.dp
+                )
+                CSploitStateKind.ERROR -> Image(
+                    painter = painterResource(R.drawable.ic_hex_warning),
+                    contentDescription = title,
+                    modifier = Modifier.size(52.dp),
+                    contentScale = ContentScale.Fit
+                )
+                CSploitStateKind.EMPTY -> Image(
+                    painter = painterResource(R.drawable.ic_hex_radar),
+                    contentDescription = title,
+                    modifier = Modifier.size(56.dp).alpha(0.75f),
+                    contentScale = ContentScale.Fit
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = title,
+                color = if (kind == CSploitStateKind.ERROR)
+                    colors.error else colors.onSurface,
+                fontSize = 16.sp, fontWeight = FontWeight.Bold
+            )
+            if (message.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = message,
+                    color = colors.onSurfaceVariant, fontSize = 13.sp
+                )
+            }
+            if (actionText != null && onAction != null) {
+                Spacer(Modifier.height(14.dp))
+                CSploitPrimaryButton(text = actionText, onClick = onAction)
+            }
         }
     }
 }
