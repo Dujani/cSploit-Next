@@ -19,18 +19,13 @@
 package org.csploit.android.plugins.mitm.hijacker
 
 import android.annotation.TargetApi
-import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.util.Patterns
-import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
-import android.view.View
 import android.view.Window
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.CookieSyncManager
 import android.webkit.WebChromeClient
@@ -38,21 +33,48 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.EditText
-import android.widget.ProgressBar
-import android.widget.TextView
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.viewinterop.AndroidView
+import org.csploit.android.ui.compose.CSploitTheme
 import org.csploit.android.R
 import org.csploit.android.core.System
 import org.csploit.android.gui.BrandHeader
 import java.util.Locale
 
+/**
+ * Navegador de la sesión secuestrada, migrado a Compose con
+ * [CSploitTheme]: barra de URL y progreso en Compose. El
+ * [WebView] va en `AndroidView` porque es imprescindible:
+ * no existe equivalente Compose y la inyección de cookies
+ * de la sesión depende de él.
+ */
 open class HijackerWebView : AppCompatActivity() {
 
     private var mSettings: WebSettings? = null
     private var mWebView: WebView? = null
-    private var mProgressBar: ProgressBar? = null
-    private var mURLet: EditText? = null
+    private var urlText by mutableStateOf("")
+    private var progress by mutableIntStateOf(0)
+    private var progressVisible by mutableStateOf(false)
 
     /** Carga manual desde la barra de URL: solo http/https. */
     private fun loadManualUrl(raw: String?) {
@@ -108,16 +130,13 @@ open class HijackerWebView : AppCompatActivity() {
         supportRequestWindowFeature(Window.FEATURE_INDETERMINATE_PROGRESS)
         supportRequestWindowFeature(Window.FEATURE_PROGRESS)
         setTitle(System.getCurrentTarget().toString() + " > MITM > Session Hijacker")
-        setContentView(R.layout.plugin_mitm_hijacker_webview)
-        BrandHeader.installActionBar(this, getTitle())
 
-        mWebView = findViewById<WebView>(R.id.webView)
-        mWebView!!.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY)
-        mProgressBar = findViewById<ProgressBar>(R.id.webprogress)
-        mURLet = findViewById<EditText>(R.id.url)
-        mProgressBar!!.setVisibility(View.GONE)
-        mProgressBar!!.setMax(100)
-        mSettings = mWebView!!.getSettings()
+        // WebView creado en código y alojado en AndroidView
+        // (imprescindible, ver cabecera de la clase).
+        val webView = WebView(this)
+        webView.setScrollBarStyle(android.view.View.SCROLLBARS_INSIDE_OVERLAY)
+        mWebView = webView
+        mSettings = webView.getSettings()
 
         mSettings!!.setJavaScriptEnabled(true)
         mSettings!!.setJavaScriptCanOpenWindowsAutomatically(false)
@@ -129,42 +148,57 @@ open class HijackerWebView : AppCompatActivity() {
         mSettings!!.setUserAgentString(DEFAULT_USER_AGENT)
         mSettings!!.setUseWideViewPort(true)
 
-        mURLet!!.setOnEditorActionListener(object : TextView.OnEditorActionListener {
-            override fun onEditorAction(v: TextView?, actionId: Int, event: KeyEvent?): Boolean {
-                if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_NEXT) {
-                    loadManualUrl(mURLet!!.getText().toString())
-                    val imm = getSystemService(Context.INPUT_METHOD_SERVICE)
-                        as InputMethodManager
-                    imm.hideSoftInputFromWindow(mWebView!!.getWindowToken(), 0)
-                    mWebView!!.requestFocus()
-                    return true
-                }
-                return false
-            }
-        })
-
-        mURLet!!.setOnKeyListener(object : View.OnKeyListener {
-            override fun onKey(v: View?, keyCode: Int, event: KeyEvent?): Boolean {
-                if (event!!.getAction() == KeyEvent.ACTION_DOWN
-                    && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+        setContent {
+            CSploitTheme(dark = isDark) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
                 ) {
-                    loadManualUrl(mURLet!!.getText().toString())
-                    val imm = getSystemService(Context.INPUT_METHOD_SERVICE)
-                        as InputMethodManager
-                    imm.hideSoftInputFromWindow(mWebView!!.getWindowToken(), 0)
-                    mWebView!!.requestFocus()
-                    return true
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (progressVisible)
+                            LinearProgressIndicator(
+                                progress = { progress / 100f },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        val keyboard =
+                            LocalSoftwareKeyboardController.current
+                        OutlinedTextField(
+                            value = urlText,
+                            onValueChange = { urlText = it },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Uri,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    loadManualUrl(urlText)
+                                    keyboard?.hide()
+                                    mWebView!!.requestFocus()
+                                }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color.White)
+                        )
+                        AndroidView(
+                            factory = { webView },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        )
+                    }
                 }
-                return false
             }
-        })
+        }
+        BrandHeader.installActionBar(this, getTitle())
 
         mWebView!!.setWebViewClient(object : WebViewClient() {
             @Deprecated("Deprecated in Java")
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                 if (isHttpUrl(url)) {
                     view!!.loadUrl(url!!)
-                    mURLet!!.setText(url)
+                    urlText = url
                 }
                 return true
             }
@@ -178,7 +212,7 @@ open class HijackerWebView : AppCompatActivity() {
                     request.getUrl().toString() else null
                 if (isHttpUrl(url)) {
                     view!!.loadUrl(url!!)
-                    mURLet!!.setText(url)
+                    urlText = url
                 }
                 return true
             }
@@ -189,22 +223,17 @@ open class HijackerWebView : AppCompatActivity() {
             override fun onProgressChanged(view: WebView?, progress: Int) {
                 // Fiel al Java: el ';' tras el if lo dejaba vacio y el
                 // bloque siguiente se ejecutaba siempre.
-                if ((mWebView != null) && (mURLet != null) && (progress == 0)) {
+                if ((mWebView != null) && (progress == 0)) {
                 }
                 run {
-                    getSupportActionBar()!!.setSubtitle(mWebView!!.getUrl())
-                    mURLet!!.setText(mWebView!!.getUrl())
+                    getSupportActionBar()?.setSubtitle(mWebView!!.getUrl())
+                    urlText = mWebView!!.getUrl() ?: ""
                 }
 
-                if (mProgressBar != null) {
-                    mProgressBar!!.setVisibility(View.VISIBLE)
-                    // Normalize our progress along the progress bar's scale
-
-                    mProgressBar!!.setProgress(progress)
-
-                    if (progress == 100) {
-                        mProgressBar!!.setVisibility(View.GONE)
-                    }
+                progressVisible = true
+                this@HijackerWebView.progress = progress
+                if (progress == 100) {
+                    progressVisible = false
                 }
             }
         })

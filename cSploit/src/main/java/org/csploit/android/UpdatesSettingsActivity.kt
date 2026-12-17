@@ -1,28 +1,62 @@
 package org.csploit.android
 
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuItem
-import android.view.View
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.ActionBar
-import androidx.appcompat.app.AlertDialog
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.csploit.android.core.AppLog
 import org.csploit.android.core.ManagedReceiver
 import org.csploit.android.core.System
 import org.csploit.android.gui.BottomNav
+import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.CfgBottomNav
+import org.csploit.android.ui.compose.CfgBrandTopBar
+import org.csploit.android.ui.compose.CfgCard
+import org.csploit.android.ui.compose.CfgChip
+import org.csploit.android.ui.compose.CfgChipKind
+import org.csploit.android.ui.compose.CfgDialog
+import org.csploit.android.ui.compose.CfgDialogHost
+import org.csploit.android.ui.compose.CfgDialogState
+import org.csploit.android.ui.compose.CfgOutlineButton
+import org.csploit.android.ui.compose.CfgPrimaryButton
+import org.csploit.android.ui.compose.CfgScreen
+import org.csploit.android.ui.compose.CfgWarning
 import org.csploit.android.services.UpdateChecker
 import org.csploit.android.services.UpdateFlow
 import org.csploit.android.services.UpdateService
@@ -51,130 +85,38 @@ import java.util.Date
  * de firma o sin manifiesto firmado lo dice y no promete nada.
  * Los diálogos de aviso/auto-descarga son solo de MainFragment:
  * esta pantalla observa, no duplica el manejo.
+ *
+ * Migrada a Compose puro (setContent): banner, tarjetas de
+ * componentes y barra inferior son composables; el estado real
+ * del comprobador se observa con un tick de refresco.
  */
 class UpdatesSettingsActivity : AppCompatActivity() {
 
-    private var mBannerTitle: TextView? = null
-    private var mBannerSubtitle: TextView? = null
-    private var mReviewButton: TextView? = null
-    private var mComponentsContainer: LinearLayout? = null
+    private val dialogs = CfgDialogState()
+    private var uiTick by mutableIntStateOf(0)
 
-    private val mHolderList: MutableList<Holder> = ArrayList()
-
-    // Estado real recibido del comprobador en esta sesión.
-    private var mCompatibleSummary: String? = null
-    private var mIncompatibleSummary: String? = null
-    private var mStatus: String? = null
-    private var mPendingUpdate: Update? = null
-
-    // Todos los compatibles instalables por id (no solo el
-    // primero): el botón de cada tarjeta instala el suyo.
-    private val mPendingUpdates: MutableMap<String, Update> =
-        HashMap()
-    private var mChecking: Boolean = false
-    private var mInstalling: Boolean = false
-
-    // Componente que Dujani ya pidió actualizar pero cuyo Update
-    // aún no estaba en memoria (pantalla reabierta): al llegar la
-    // comprobación se descarga ese, sin exigir un segundo toque.
-    // Sin este toque previo nunca se descarga nada al abrir.
-    private var mInstallAfterCheckId: String? = null
-
-    // true = pulsó Descargar (instalar si no está), false =
-    // pulsó Actualizar (solo si hay versión más nueva).
-    private var mInstallAfterCheckDownload: Boolean = false
-    private var mInstallingDownload: Boolean = false
-    private var mInstallingId: String? = null
-    private var mInstallPercent: Int = 0
-    private var mInstallPhase: String? = null
-    private var mHasResult: Boolean = false
-    private val mCompatibleIds: MutableSet<String> = HashSet()
-    private val mIncompatibleIds: MutableSet<String> = HashSet()
-    private val mDetailById: MutableMap<String, String> =
-        HashMap()
-    private val mReasonById: MutableMap<String, String> =
-        HashMap()
-    private var mChangelogs: MutableMap<String, String> =
-        HashMap()
-
-    // Versión disponible por id del último manifiesto firmado
-    // verificado (también si ya está instalada/al día).
-    private var mOfferedById: Map<String, String> =
-        HashMap()
-
-    private val mReceiver: UpdateReceiver = UpdateReceiver()
-
-    private class Holder {
-        lateinit var card: View
-        lateinit var info: ComponentRegistry.Info
-        var installed: String? = null
-        lateinit var icon: ImageView
-        lateinit var version: TextView
-        lateinit var chip: View
-        lateinit var chipIcon: ImageView
-        lateinit var chipText: TextView
-        lateinit var downloadButton: TextView
-        lateinit var updateButton: TextView
-        lateinit var changesButton: TextView
-        lateinit var progress: ProgressBar
-        lateinit var reason: TextView
-    }
+    /** Componentes en orden de pantalla y version instalada real. */
+    private var mComponents: List<ComponentRegistry.Info> = emptyList()
+    private var mInstalled: Map<String, String> = emptyMap()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         val themePrefs: SharedPreferences =
             getSharedPreferences("THEME", 0)
-        if (themePrefs.getBoolean("isDark", true))
-            setTheme(R.style.DarkTheme)
-        else
-            setTheme(R.style.AppTheme)
-        setContentView(R.layout.updates_settings)
-        // Barra inferior también en Actualizaciones: el botón
-        // central escanea la red en Dispositivos.
-        BottomNav.setup(
-            this, findViewById(R.id.updatesRoot),
-            BottomNav.SETTINGS, null
-        )
-
-        val actionBar: ActionBar? = supportActionBar
-        if (actionBar != null) {
-            actionBar.setTitle(R.string.ui_updates_settings)
-            actionBar.setSubtitle(R.string.ui_keep_updated)
-            actionBar.setDisplayHomeAsUpEnabled(true)
-            actionBar.setDisplayShowHomeEnabled(true)
-        }
-
-        mBannerTitle = findViewById(R.id.usBannerTitle)
-        mBannerSubtitle = findViewById(R.id.usBannerSubtitle)
-        mReviewButton = findViewById(R.id.usReviewButton)
-        mComponentsContainer = findViewById(
-            R.id.usComponentsContainer
-        )
-        mReviewButton!!.setOnClickListener(
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    AppLog.button("Actualizaciones: Revisar ahora")
-                    startCheck()
-                }
-            }
-        )
-        findViewById<View>(R.id.usHistoryButton).setOnClickListener(
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    AppLog.button(
-                        "Actualizaciones: Ver historial"
-                    )
-                    showHistory()
-                }
-            }
-        )
+        val dark = themePrefs.getBoolean("isDark", true)
+        setTheme(if (dark) R.style.DarkTheme else R.style.AppTheme)
+        super.onCreate(savedInstanceState)
+        supportActionBar?.hide()
 
         AppLog.navigation("Actualizaciones abierta")
         loadPersistedState()
         buildComponentCards()
         applyState()
-        refreshBanner()
-        refreshComponents()
+        setContent {
+            CSploitTheme(dark = dark) {
+                UpdatesScreen()
+                CfgDialogHost(dialogs)
+            }
+        }
         mReceiver.register(this)
         // Comprobar al abrir (solo comprobar, nunca descargar
         // sin pulsar): antes esta pantalla no comprobaba nada y
@@ -196,8 +138,7 @@ class UpdatesSettingsActivity : AppCompatActivity() {
         loadPersistedState()
         applyState()
         refreshInstalledVersions()
-        refreshBanner()
-        refreshComponents()
+        uiTick++
     }
 
     override fun onDestroy() {
@@ -205,27 +146,344 @@ class UpdatesSettingsActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // Engranaje de la imagen: abre los ajustes completos reales.
-        val item: MenuItem = menu.add(
-            Menu.NONE, Menu.FIRST, Menu.NONE,
-            R.string.ui_all_settings
-        )
-        item.setIcon(R.drawable.ic_hex_settings)
-        item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        return true
+    // ---------------------------------------------------------------
+    // Pantalla Compose
+    // ---------------------------------------------------------------
+
+    @Composable
+    private fun UpdatesScreen() {
+        @Suppress("UNUSED_EXPRESSION")
+        uiTick
+        CfgScreen(bottomBar = { CfgBottomNav(this, BottomNav.SETTINGS) }) {
+            // Marca aprobada + engranaje a los ajustes completos
+            // (antes ActionBar con titulo y menu).
+            CfgBrandTopBar(onBack = { finish() }) {
+                Image(
+                    painter = painterResource(R.drawable.ic_hex_settings),
+                    contentDescription = stringResource(
+                        R.string.ui_all_settings
+                    ),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            startActivity(
+                                Intent(
+                                    this@UpdatesSettingsActivity,
+                                    SettingsActivity::class.java
+                                )
+                            )
+                        }
+                        .padding(4.dp),
+                    contentScale = ContentScale.Fit
+                )
+            }
+            Text(
+                stringResource(R.string.ui_updates_settings),
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            Text(
+                stringResource(R.string.ui_keep_updated),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 2.dp, bottom = 16.dp)
+            )
+
+            // Banner de estado real del comprobador.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        )
+                    )
+                    .border(
+                        1.dp, MaterialTheme.colorScheme.outline,
+                        RoundedCornerShape(18.dp)
+                    )
+                    .padding(14.dp)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_hex_download),
+                    contentDescription = null,
+                    modifier = Modifier.size(40.dp).padding(2.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
+                    Text(
+                        bannerTitle(),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        lastCheckText(),
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                CfgOutlineButton(
+                    text = stringResource(R.string.ui_review),
+                    enabled = !mChecking && !mInstalling,
+                    textColor = MaterialTheme.colorScheme.secondary
+                ) {
+                    AppLog.button("Actualizaciones: Revisar ahora")
+                    startCheck()
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 20.dp, bottom = 10.dp)
+            ) {
+                Text(
+                    stringResource(R.string.ui_components),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    stringResource(R.string.ui_view_history),
+                    color = MaterialTheme.colorScheme.secondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .clickable {
+                            AppLog.button(
+                                "Actualizaciones: Ver historial"
+                            )
+                            showHistory()
+                        }
+                        .padding(
+                            start = 8.dp, top = 4.dp,
+                            end = 4.dp, bottom = 4.dp
+                        )
+                )
+            }
+
+            for (info in mComponents) {
+                if (!info.consumable)
+                    continue
+                ComponentCard(info)
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+        }
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == android.R.id.home) {
-            finish()
-            return true
+    private fun bannerTitle(): String {
+        return when {
+            mInstalling -> (mInstallPhase ?: "Descargando") +
+                (if (mInstallingId != null)
+                    " " + mInstallingId else "") +
+                "… " + mInstallPercent + "%"
+            mChecking -> getString(R.string.ui_checking)
+            mCompatibleIds.isNotEmpty() -> getString(
+                R.string.ui_updates_available, mCompatibleIds.size
+            )
+            mIncompatibleIds.isNotEmpty() ->
+                getString(R.string.ui_not_compatible)
+            mStatus != null -> getString(
+                if (UpdateManifest.isPublicKeyConfigured())
+                    R.string.ui_no_manifest
+                else
+                    R.string.ui_no_signing_key
+            )
+            mHasResult -> getString(R.string.ui_up_to_date)
+            // Aún no se ha comprobado: no se afirma que falte el
+            // manifiesto ni que todo esté actualizado.
+            else -> getString(R.string.ui_not_checked_yet)
         }
-        if (item.itemId == Menu.FIRST) {
-            startActivity(Intent(this, SettingsActivity::class.java))
-            return true
+    }
+
+    /** Tarjeta de componente: icono, nombre, version, chip y botones. */
+    @Composable
+    private fun ComponentCard(info: ComponentRegistry.Info) {
+        val compatible = mCompatibleIds.contains(info.id)
+        val incompatible = !compatible &&
+            mIncompatibleIds.contains(info.id)
+        val installingThis = mInstalling && info.id == mInstallingId
+        // Durante la comprobación siguen pulsables: el toque se
+        // encola y se instala al llegar el manifiesto. Solo se
+        // bloquean instalando otro.
+        val installEnabled = !mInstalling || installingThis
+
+        CfgCard {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(componentIcon(info)),
+                        contentDescription = null,
+                        modifier = Modifier.size(40.dp).padding(2.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 12.dp)
+                    ) {
+                        Text(
+                            ComponentNames.displayName(this@UpdatesSettingsActivity, info),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            versionText(info),
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                    if (compatible || incompatible) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (compatible)
+                                        androidx.compose.ui.graphics
+                                            .Color(0xFF0B3316)
+                                    else
+                                        androidx.compose.ui.graphics
+                                            .Color(0xFF3A2A08)
+                                )
+                                .padding(
+                                    horizontal = 9.dp, vertical = 3.dp
+                                )
+                        ) {
+                            Image(
+                                painter = painterResource(
+                                    if (compatible)
+                                        R.drawable.ic_hex_check
+                                    else
+                                        R.drawable.ic_hex_warning
+                                ),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                            Text(
+                                stringResource(
+                                    if (compatible)
+                                        R.string.ui_compatible
+                                    else
+                                        R.string.ui_not_compatible
+                                ),
+                                color = if (compatible)
+                                    MaterialTheme.colorScheme.primary
+                                else CfgWarning,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Los tres botones juntos y SIEMPRE visibles:
+                // Descargar, Actualizar y Ver cambios.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp)
+                ) {
+                    CfgPrimaryButton(
+                        text = if (installingThis && mInstallingDownload)
+                            (mInstallPhase ?: "Descargando") +
+                                "… " + mInstallPercent + "%"
+                        else stringResource(R.string.ui_download),
+                        enabled = installEnabled,
+                        modifier = Modifier.weight(1f)
+                    ) { onInstallClicked(info, true) }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    CfgOutlineButton(
+                        text = if (installingThis && !mInstallingDownload)
+                            (mInstallPhase ?: "Descargando") +
+                                "… " + mInstallPercent + "%"
+                        else stringResource(R.string.ui_update),
+                        enabled = installEnabled,
+                        modifier = Modifier.weight(1f)
+                    ) { onInstallClicked(info, false) }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    CfgOutlineButton(
+                        text = stringResource(R.string.ui_view_changes),
+                        modifier = Modifier.weight(1f)
+                    ) { onChangesClicked(info) }
+                }
+
+                if (installingThis) {
+                    LinearProgressIndicator(
+                        progress = { mInstallPercent / 100f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp)
+                    )
+                }
+
+                var reason: String? = if (incompatible)
+                    mReasonById[info.id] else null
+                if (reason == null && !info.consumable)
+                    reason = stringResource(R.string.ui_not_consumable)
+                if (!reason.isNullOrEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(
+                                R.drawable.ic_hex_warning
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                        Text(
+                            reason,
+                            color = CfgWarning,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
+                    }
+                }
+            }
         }
-        return super.onOptionsItemSelected(item)
+    }
+
+    private fun componentIcon(info: ComponentRegistry.Info): Int {
+        return when (info.kind) {
+            ComponentRegistry.Kind.APK,
+            ComponentRegistry.Kind.CORE -> R.drawable.ic_csploit_logo
+            ComponentRegistry.Kind.DAEMON,
+            ComponentRegistry.Kind.CLIENT -> R.drawable.ic_hex_shield
+            ComponentRegistry.Kind.HANDLER -> R.drawable.ic_hex_puzzle
+            ComponentRegistry.Kind.RUNTIME -> R.drawable.ic_hex_updates
+            ComponentRegistry.Kind.DATA_SOURCE,
+            ComponentRegistry.Kind.LIBRARY -> R.drawable.ic_hex_database
+            ComponentRegistry.Kind.TOOL -> R.drawable.ic_hex_puzzle
+            else -> R.drawable.ic_hex_puzzle
+        }
     }
 
     // ---------------------------------------------------------------
@@ -240,7 +498,7 @@ class UpdatesSettingsActivity : AppCompatActivity() {
             "Comprobación de actualizaciones iniciada"
         )
         mChecking = true
-        refreshBanner()
+        uiTick++
         UpdateChecker(this, true).start()
     }
 
@@ -338,8 +596,7 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                     val info: ComponentRegistry.Info? =
                         ComponentRegistry.get(wanted)
                     applyState()
-                    refreshBanner()
-                    refreshComponents()
+                    uiTick++
                     if (pending != null && info != null) {
                         startInstall(info, pending, download)
                         return
@@ -364,8 +621,7 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                     val info: ComponentRegistry.Info? =
                         ComponentRegistry.get(wanted)
                     applyState()
-                    refreshBanner()
-                    refreshComponents()
+                    uiTick++
                     if (info != null)
                         showNoInstallDialog(info)
                 }
@@ -431,25 +687,9 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                 mInstallPhase = intent.getStringExtra(
                     UpdateService.PHASE
                 )
-                // Solo banner y tarjeta en curso: refrescar
-                // todas las tarjetas en cada porcentaje hacía
-                // parpadear la pantalla.
-                refreshBanner()
-                for (holder in mHolderList) {
-                    if (holder.info.id == mInstallingId) {
-                        (if (mInstallingDownload)
-                            holder.downloadButton
-                        else
-                            holder.updateButton).text =
-                            (mInstallPhase ?: "Descargando") +
-                                    "… " + mInstallPercent +
-                                    "%"
-                        holder.progress.visibility =
-                            View.VISIBLE
-                        holder.progress.progress =
-                            mInstallPercent
-                    }
-                }
+                // Solo banner y tarjeta en curso cambian de texto;
+                // el tick recompone con el porcentaje real.
+                uiTick++
                 return
             } else if (UpdateService.ERROR == action) {
                 val detail: String? = intent.getStringExtra(
@@ -467,50 +707,37 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                 val retry: Update? = if (failed is Update)
                     failed else null
                 if (!isFinishing) {
-                    AlertDialog.Builder(
-                        this@UpdatesSettingsActivity
-                    )
-                        .setTitle("No se pudo actualizar")
-                        .setMessage(
-                            detail ?: getString(
+                    dialogs.show(
+                        CfgDialog.Message(
+                            title = "No se pudo actualizar",
+                            message = detail ?: getString(
                                 R.string.error_occured
-                            )
+                            ),
+                            positiveLabel = if (retry != null)
+                                "Reintentar" else "Aceptar",
+                            onPositive = if (retry != null) {
+                                {
+                                    val id: String? =
+                                        componentIdOf(retry)
+                                    val info: ComponentRegistry.Info? =
+                                        ComponentRegistry.get(id)
+                                    if (info != null)
+                                        startInstall(
+                                            info, retry,
+                                            mInstallingDownload
+                                        )
+                                }
+                            } else null,
+                            negativeLabel = if (retry != null)
+                                "Cancelar" else null
                         )
-                        .setPositiveButton(
-                            if (retry != null) "Reintentar"
-                            else "Aceptar",
-                            if (retry != null)
-                                object :
-                                    DialogInterface.OnClickListener {
-                                    override fun onClick(
-                                        dialog: DialogInterface,
-                                        which: Int
-                                    ) {
-                                        val id: String? =
-                                            componentIdOf(retry)
-                                        val info: ComponentRegistry.Info? =
-                                            ComponentRegistry.get(id)
-                                        if (info != null)
-                                            startInstall(
-                                                info,
-                                                retry,
-                                                mInstallingDownload
-                                            )
-                                    }
-                                } else null
-                        )
-                        .setNegativeButton(
-                            if (retry != null) "Cancelar" else null,
-                            null
-                        )
-                        .show()
+                    )
                 }
             } else {
                 return
             }
             applyState()
-            refreshBanner()
-            refreshComponents()
+            uiTick++
         }
     }
 
@@ -627,44 +854,6 @@ class UpdatesSettingsActivity : AppCompatActivity() {
         return getString(R.string.ui_last_check, `when`)
     }
 
-    private fun refreshBanner() {
-        if (mBannerTitle == null)
-            return
-        mBannerSubtitle!!.text = lastCheckText()
-        if (mInstalling)
-            mBannerTitle!!.text = (mInstallPhase ?: "Descargando") +
-                    (if (mInstallingId != null)
-                        " " + mInstallingId else "") +
-                    "… " + mInstallPercent + "%"
-        else if (mChecking)
-            mBannerTitle!!.setText(R.string.ui_checking)
-        else if (mCompatibleIds.isNotEmpty())
-            mBannerTitle!!.text = getString(
-                R.string.ui_updates_available,
-                mCompatibleIds.size
-            )
-        else if (mIncompatibleIds.isNotEmpty())
-            mBannerTitle!!.setText(R.string.ui_not_compatible)
-        else if (mStatus != null)
-            mBannerTitle!!.setText(
-                if (UpdateManifest
-                        .isPublicKeyConfigured()
-                )
-                    R.string.ui_no_manifest
-                else
-                    R.string.ui_no_signing_key
-            )
-        else if (mHasResult)
-            mBannerTitle!!.setText(R.string.ui_up_to_date)
-        else
-            // Aún no se ha comprobado: no se afirma que falte el
-            // manifiesto ni que todo esté actualizado.
-            mBannerTitle!!.setText(R.string.ui_not_checked_yet)
-        val reviewEnabled = !mChecking && !mInstalling
-        mReviewButton!!.isEnabled = reviewEnabled
-        mReviewButton!!.alpha = if (reviewEnabled) 1f else 0.5f
-    }
-
     private fun showHistory() {
         val message = StringBuilder(lastCheckText())
         val entries: List<Array<String>> =
@@ -699,11 +888,13 @@ class UpdatesSettingsActivity : AppCompatActivity() {
     private fun showDialog(title: String, message: String) {
         if (isFinishing)
             return
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+        dialogs.show(
+            CfgDialog.Message(
+                title = title,
+                message = message,
+                positiveLabel = getString(android.R.string.ok)
+            )
+        )
     }
 
     // ---------------------------------------------------------------
@@ -720,9 +911,8 @@ class UpdatesSettingsActivity : AppCompatActivity() {
     }
 
     private fun buildComponentCards() {
-        val installed: Map<String, String> = readInstalledVersions()
-        val ordered: MutableList<ComponentRegistry.Info> =
-            ArrayList()
+        mInstalled = readInstalledVersions()
+        val ordered: MutableList<ComponentRegistry.Info> = ArrayList()
         val priority: MutableSet<String> = HashSet()
         for (id in PRIORITY_IDS) {
             val info: ComponentRegistry.Info? =
@@ -735,105 +925,12 @@ class UpdatesSettingsActivity : AppCompatActivity() {
         for (info in ComponentRegistry.all())
             if (!priority.contains(info.id))
                 ordered.add(info)
-
-        val inflater: LayoutInflater = LayoutInflater.from(this)
-        for (info in ordered) {
-            val card: View = inflater.inflate(
-                R.layout.component_card_ui,
-                mComponentsContainer, false
-            )
-            val holder = Holder()
-            holder.card = card
-            holder.info = info
-            holder.installed = installed[info.id]
-            holder.icon = card.findViewById(
-                R.id.usComponentIcon
-            )
-            holder.version = card.findViewById(
-                R.id.usComponentVersion
-            )
-            holder.chip = card.findViewById(R.id.usComponentChip)
-            holder.chipIcon = card.findViewById(
-                R.id.usComponentChipIcon
-            )
-            holder.chipText = card.findViewById(
-                R.id.usComponentChipText
-            )
-            holder.downloadButton = card.findViewById(
-                R.id.usComponentDownloadButton
-            )
-            holder.updateButton = card.findViewById(
-                R.id.usComponentUpdateButton
-            )
-            holder.changesButton = card.findViewById(
-                R.id.usComponentChangesButton
-            )
-            holder.reason = card.findViewById(
-                R.id.usComponentReason
-            )
-            holder.progress = card.findViewById(
-                R.id.usComponentProgress
-            )
-            card.findViewById<TextView>(R.id.usComponentName)
-                .text = ComponentNames.displayName(this, info)
-            styleComponentIcon(holder)
-            holder.downloadButton.setOnClickListener(
-                object : View.OnClickListener {
-                    override fun onClick(v: View) {
-                        onInstallClicked(info, true)
-                    }
-                }
-            )
-            holder.updateButton.setOnClickListener(
-                object : View.OnClickListener {
-                    override fun onClick(v: View) {
-                        onInstallClicked(info, false)
-                    }
-                }
-            )
-            holder.changesButton.setOnClickListener(
-                object : View.OnClickListener {
-                    override fun onClick(v: View) {
-                        onChangesClicked(holder)
-                    }
-                }
-            )
-            mHolderList.add(holder)
-            mComponentsContainer!!.addView(card)
-        }
+        mComponents = ordered
     }
 
     private fun refreshInstalledVersions() {
-        val installed: Map<String, String> = readInstalledVersions()
-        for (holder in mHolderList)
-            holder.installed = installed[holder.info.id]
-    }
-
-    private fun styleComponentIcon(holder: Holder) {
-        val icon: Int
-        icon = when (holder.info.kind) {
-            ComponentRegistry.Kind.APK,
-            ComponentRegistry.Kind.CORE ->
-                R.drawable.ic_csploit_logo
-            ComponentRegistry.Kind.DAEMON,
-            ComponentRegistry.Kind.CLIENT ->
-                R.drawable.ic_hex_shield
-            ComponentRegistry.Kind.HANDLER ->
-                R.drawable.ic_hex_puzzle
-            ComponentRegistry.Kind.RUNTIME ->
-                R.drawable.ic_hex_updates
-            ComponentRegistry.Kind.DATA_SOURCE,
-            ComponentRegistry.Kind.LIBRARY ->
-                R.drawable.ic_hex_database
-            ComponentRegistry.Kind.TOOL ->
-                R.drawable.ic_hex_puzzle
-            else ->
-                R.drawable.ic_hex_puzzle
-        }
-        // Contorno hexagonal del propio icono, fondo transparente.
-        holder.icon.setBackgroundResource(0)
-        holder.icon.setImageResource(icon)
-        holder.icon.setColorFilter(null)
+        mInstalled = readInstalledVersions()
+        uiTick++
     }
 
     /**
@@ -847,118 +944,17 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                 && mHasResult && mStatus == null
     }
 
-    private fun refreshComponents() {
-        for (holder in mHolderList) {
-            // Sin tarjetas muertas: todo lo registrado es
-            // consumible y está en el manifiesto firmado; el
-            // guard de no consumible queda por si el registro
-            // creciera con algo aún no aplicable.
-            val hidden = !holder.info.consumable
-            holder.card.visibility = if (hidden)
-                View.GONE else View.VISIBLE
-            if (hidden)
-                continue
-            val compatible =
-                mCompatibleIds.contains(holder.info.id)
-            val incompatible = !compatible
-                    && mIncompatibleIds.contains(holder.info.id)
-
-            if (compatible || incompatible) {
-                holder.chip.visibility = View.VISIBLE
-                holder.chip.setBackgroundResource(
-                    if (compatible)
-                        R.drawable.bg_chip_online_ui
-                    else
-                        R.drawable.bg_chip_amber_ui
-                )
-                holder.chipIcon.setImageResource(
-                    if (compatible)
-                        R.drawable.ic_hex_check
-                    else
-                        R.drawable.ic_hex_warning
-                )
-                val chipColor = ContextCompat.getColor(
-                    this, if (compatible)
-                        R.color.md_primary_dark else R.color.md_warning
-                )
-                holder.chipIcon.setColorFilter(null)
-                holder.chipText.setTextColor(chipColor)
-                holder.chipText.setText(
-                    if (compatible)
-                        R.string.ui_compatible
-                    else
-                        R.string.ui_not_compatible
-                )
-            } else {
-                holder.chip.visibility = View.GONE
-            }
-
-            val installingThis = mInstalling
-                    && holder.info.id == mInstallingId
-            // Los tres botones juntos y SIEMPRE visibles en
-            // cada tarjeta: Descargar, Actualizar y Ver
-            // cambios. Nunca solo «Ver cambios» (antes
-            // Actualizar se ocultaba si el componente no salía
-            // compatible y la tarjeta quedaba muerta).
-            holder.downloadButton.visibility = View.VISIBLE
-            holder.updateButton.visibility = View.VISIBLE
-            holder.changesButton.visibility = View.VISIBLE
-            // Durante la comprobación siguen pulsables: el
-            // toque se encola y se instala al llegar el
-            // manifiesto. Solo se bloquean instalando otro.
-            val installEnabled = !mInstalling
-                    || installingThis
-            holder.downloadButton.isEnabled = installEnabled
-            holder.downloadButton.alpha =
-                if (installEnabled) 1f else 0.5f
-            holder.updateButton.isEnabled = installEnabled
-            holder.updateButton.alpha =
-                if (installEnabled) 1f else 0.5f
-            holder.changesButton.isEnabled = true
-            holder.changesButton.alpha = 1f
-            holder.downloadButton.setText(R.string.ui_download)
-            holder.updateButton.setText(R.string.ui_update)
-            holder.changesButton.setText(R.string.ui_view_changes)
-            if (installingThis) {
-                (if (mInstallingDownload) holder.downloadButton
-                else holder.updateButton).text =
-                    (mInstallPhase ?: "Descargando") +
-                            "… " + mInstallPercent + "%"
-                holder.progress.visibility = View.VISIBLE
-                holder.progress.progress = mInstallPercent
-            } else {
-                holder.progress.visibility = View.GONE
-            }
-
-            var reason: String? = if (incompatible)
-                mReasonById[holder.info.id] else null
-            if (reason == null && !holder.info.consumable)
-                // Explícito en la tarjeta: activarlo no cambiaría
-                // la ejecución todavía.
-                reason = getString(R.string.ui_not_consumable)
-            if (reason != null && reason.isNotEmpty()) {
-                holder.reason.text = reason
-                holder.reason.visibility = View.VISIBLE
-            } else {
-                holder.reason.visibility = View.GONE
-            }
-
-            holder.version.text = versionText(holder)
-        }
-    }
-
-    private fun versionText(holder: Holder): String {
+    private fun versionText(info: ComponentRegistry.Info): String {
         // Estado real desde disco (InstalledVersions) y versión
         // disponible del manifiesto firmado: nunca «Instalada:
         // Desconocido». Sin versión en disco es «No descargado»
         // (con la disponible si el manifiesto la trae); con
         // versión en disco, la real y la disponible.
-        var offered: String? = mOfferedById[holder.info.id]
+        var offered: String? = mOfferedById[info.id]
         if (offered == null)
-            offered = offeredVersion(
-                mDetailById[holder.info.id]
-            )
-        if (holder.installed == null) {
+            offered = offeredVersion(mDetailById[info.id])
+        val installed = mInstalled[info.id]
+        if (installed == null) {
             var text = getString(R.string.ui_not_downloaded)
             if (offered != null)
                 text = text + " · " + getString(
@@ -966,10 +962,7 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                 )
             return text
         }
-        var text = getString(
-            R.string.ui_installed_version,
-            holder.installed
-        )
+        var text = getString(R.string.ui_installed_version, installed)
         if (offered != null)
             text = text + " · " + getString(
                 R.string.ui_available_version, offered
@@ -1058,10 +1051,7 @@ class UpdatesSettingsActivity : AppCompatActivity() {
     }
 
     private fun installedFor(info: ComponentRegistry.Info): String? {
-        for (holder in mHolderList)
-            if (holder.info.id == info.id)
-                return holder.installed
-        return null
+        return mInstalled[info.id]
     }
 
     /**
@@ -1129,39 +1119,35 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                     + " " + pending.version + "…",
             Toast.LENGTH_SHORT
         ).show()
-        refreshBanner()
-        refreshComponents()
+        uiTick++
     }
 
     private fun versionTextFor(info: ComponentRegistry.Info): String {
-        for (holder in mHolderList)
-            if (holder.info.id == info.id)
-                return versionText(holder)
-        return getString(R.string.ui_not_downloaded)
+        return versionText(info)
     }
 
-    private fun onChangesClicked(holder: Holder) {
+    private fun onChangesClicked(info: ComponentRegistry.Info) {
         AppLog.button(
             "Actualizaciones: Cambios de "
-                    + ComponentNames.displayName(this, holder.info)
-                    + " (" + holder.info.id + ")"
+                    + ComponentNames.displayName(this, info)
+                    + " (" + info.id + ")"
         )
-        val message = StringBuilder(versionText(holder))
-        val detail: String? = mDetailById[holder.info.id]
+        val message = StringBuilder(versionText(info))
+        val detail: String? = mDetailById[info.id]
         message.append("\n\n").append(
             detail ?: mStatus
             ?: getString(R.string.ui_no_manifest)
         )
-        val changelog: String? = mChangelogs[holder.info.id]
+        val changelog: String? = mChangelogs[info.id]
         message.append("\n\n").append(
             changelog
                 ?: getString(R.string.ui_no_changelog)
         )
-        if (!holder.info.consumable)
+        if (!info.consumable)
             message.append("\n\n")
                 .append(getString(R.string.ui_not_consumable))
         showDialog(
-            ComponentNames.displayName(this, holder.info),
+            ComponentNames.displayName(this, info),
             message.toString()
         )
     }

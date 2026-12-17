@@ -1,30 +1,22 @@
-/*
- * This file is part of the dSploit.
- *
- * Copyleft of Simone Margaritelli aka evilsocket <evilsocket@gmail.com>
- *
- * dSploit is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * dSploit is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with dSploit.  If not, see <http://www.gnu.org/licenses/>.
- */
 package org.csploit.android.gui.dialogs
 
 import android.content.DialogInterface
-import android.view.View
-import android.widget.AdapterView
-import android.widget.AdapterView.OnItemSelectedListener
-import android.widget.ArrayAdapter
-import android.widget.Spinner
 import androidx.appcompat.app.AlertDialog
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import org.csploit.android.R
 
@@ -37,7 +29,8 @@ class SpinnerDialog(
     listener: SpinnerDialogListener?
 ) : AlertDialog(activity) {
 
-    private var mSelected: Int = 0
+    private var mSelected: Int by mutableIntStateOf(default_index)
+    private var expanded by mutableStateOf(false)
 
     fun interface SpinnerDialogListener {
         fun onItemSelected(index: Int)
@@ -52,32 +45,48 @@ class SpinnerDialog(
     ) : this(title, message, items, 0, activity, listener)
 
     init {
-        val mSpinner = Spinner(activity)
-        mSpinner.adapter = ArrayAdapter<String>(
-            activity, android.R.layout.simple_spinner_item, items
-        )
-
-        mSpinner.onItemSelectedListener = object : OnItemSelectedListener {
-            override fun onItemSelected(
-                adapter: AdapterView<*>?,
-                view: View?,
-                position: Int,
-                id: Long
-            ) {
-                mSelected = position
-            }
-
-            override fun onNothingSelected(arg0: AdapterView<*>?) {
-            }
-        }
-
-        mSpinner.setSelection(default_index)
-
         setTitle(title)
 
         setIcon(R.drawable.ic_hex_tools)
-        setMessage(message)
-        setView(mSpinner)
+        setView(DialogMessages.composeView(activity) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 8.dp)
+            ) {
+                if (!message.isNullOrEmpty())
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { expanded = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (items.isEmpty()) ""
+                            else items[mSelected.coerceIn(items.indices)]
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false }
+                    ) {
+                        for (i in items.indices) {
+                            DropdownMenuItem(
+                                text = { Text(items[i]) },
+                                onClick = {
+                                    mSelected = i
+                                    expanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        })
 
         setButton(
             DialogInterface.BUTTON_POSITIVE, "Ok",

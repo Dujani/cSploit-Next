@@ -8,31 +8,87 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Rect
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
-import android.view.View
-import android.view.ViewTreeObserver
 import android.view.inputmethod.InputMethodManager
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.Spinner
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AlertDialog
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
+import org.csploit.android.gui.dialogs.InputDialog
+import org.csploit.android.ui.compose.CSploitTheme
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import org.csploit.android.core.AppLog
 import org.csploit.android.core.PrivilegeProvider
+import org.csploit.android.core.System
 import org.csploit.android.gui.BottomNav
 import org.csploit.android.gui.TerminalView
 import org.csploit.android.terminal.AdbBridge
@@ -74,6 +130,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * atiende AdbBridge sobre la infraestructura ADB existente
  * (inalambrico emparejado/autorizado y USB), en cualquier modo.
  */
+/**
+ * Pantalla Compose pura con [CSploitTheme]. La consola es
+ * [TerminalView] (EditText con prompt, historial y Ctrl+C)
+ * alojada en `AndroidView` porque es imprescindible: no hay
+ * equivalente Compose con ese comportamiento.
+ */
 class TerminalActivity : AppCompatActivity() {
 
     private lateinit var distroManager: DistroManager
@@ -84,25 +146,30 @@ class TerminalActivity : AppCompatActivity() {
     private val installCancelled: AtomicBoolean =
         AtomicBoolean(false)
 
-    private lateinit var statusView: TextView
-    private lateinit var installedList: LinearLayout
-    private lateinit var toolSpinner: Spinner
-    private lateinit var toolInfo: TextView
-    private lateinit var distroList: LinearLayout
-    private lateinit var installProgress: ProgressBar
-    private lateinit var installStatus: TextView
-    private lateinit var cancelInstallButton: Button
-    private lateinit var modeSpinner: Spinner
-    private lateinit var modeInfo: TextView
-    private lateinit var distroChips: LinearLayout
-    private lateinit var commandInput: EditText
-    private lateinit var sessionPrompt: TextView
-    private lateinit var sessionState: TextView
-    private lateinit var consoleTitle: TextView
-    private var consoleFullscreen: Boolean = false
-    private var showAllDistros: Boolean = false
+    // Estado Compose (antes vistas del layout terminal).
+    private var statusText by mutableStateOf("")
+    private var toolIndex by mutableIntStateOf(0)
+    private var toolExpanded by mutableStateOf(false)
+    private var toolInfoText by mutableStateOf("")
+    private var installProgressValue by mutableIntStateOf(0)
+    private var installProgressVisible by mutableStateOf(false)
+    private var installStatusText by mutableStateOf("")
+    private var installStatusVisible by mutableStateOf(false)
+    private var cancelInstallVisible by mutableStateOf(false)
+    private val modeLabels = mutableStateListOf<String>()
+    private var modeIndex by mutableIntStateOf(0)
+    private var modeExpanded by mutableStateOf(false)
+    private var modeInfoText by mutableStateOf("")
+    private var commandText by mutableStateOf("")
+    private val commandFocus = FocusRequester()
+    private var sessionPromptText by mutableStateOf("csploit@android:~$")
+    private var sessionStateText by mutableStateOf("● Activa")
+    private var consoleTitleText by mutableStateOf("sh • 80×24")
+    private var consoleFullscreen: Boolean by mutableStateOf(false)
+    private var showAllDistros: Boolean by mutableStateOf(false)
+    private var listsTick by mutableIntStateOf(0)
     private lateinit var outputView: TerminalView
-    private lateinit var stopButton: Button
+    private var stopEnabled by mutableStateOf(false)
 
     /** Último modo anotado, para no repetirlo al reconstruir. */
     private var lastModeLogged: String? = null
@@ -140,7 +207,6 @@ class TerminalActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setTheme(R.style.DarkTheme)
-        setContentView(R.layout.terminal)
         // Sin título de ActionBar sobre la marca: la pantalla
         // ya trae su cabecera con cSploit y botón de volver.
         if (supportActionBar != null)
@@ -156,15 +222,14 @@ class TerminalActivity : AppCompatActivity() {
             }
         )
         bindViews()
-        BottomNav.setup(
-            this, findViewById(R.id.terminalRoot),
-            BottomNav.TOOLS, null
-        )
-        setupDesign04()
-        setupKeyboardInsets()
         registerUsbPermissionReceiver()
         setupToolSpinner()
         refreshAll()
+        setContent {
+            CSploitTheme(dark = true) {
+                TerminalScreen()
+            }
+        }
         AppLog.navigation(
             "Terminal abierta · modo " +
                     privilegeLabel()
@@ -231,7 +296,7 @@ class TerminalActivity : AppCompatActivity() {
         pendingTool = tool
         val index = ToolCatalog.all().indexOf(tool)
         if (index >= 0)
-            toolSpinner.setSelection(index)
+            toolIndex = index
         refreshToolInfo()
         refreshDistroList()
         val shownName: String = pendingToolName ?: tool.name
@@ -481,100 +546,32 @@ class TerminalActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    /**
-     * Con el teclado visible (IME) se ocultan el selector de
-     * shell, los botones y la zona de herramientas/
-     * distribuciones: con adjustResize la ventana se encoge y
-     * esas zonas fijas (botones 2x2 + ScrollView de 220dp)
-     * aplastaban la consola hasta no poder ver ni escribir.
-     * Al cerrar el teclado todo vuelve a su sitio. La consola
-     * conserva además minHeight en el layout.
-     */
-    private fun setupKeyboardInsets() {
-        val collapsible = arrayOf<View?>(
-            findViewById(R.id.terminalSessionCard),
-            findViewById(R.id.terminalDistroChipsScroll),
-            findViewById(R.id.terminalDistributionsSection),
-            findViewById(R.id.terminalAdvancedSection)
-        )
-        val root: View? = findViewById(R.id.terminalRoot)
-        if (root == null)
-            return
-        val density: Float = resources
-            .displayMetrics.density
-        // Con adjustResize y decorFitsSystemWindows por defecto
-        // el inset IME no siempre llega a la raíz (comprobado
-        // en el clon: la consola quedaba a 0 con el teclado
-        // abierto): el marco visible manda como respaldo.
-        root.viewTreeObserver.addOnGlobalLayoutListener(
-            object : ViewTreeObserver
-            .OnGlobalLayoutListener {
-                override fun onGlobalLayout() {
-                    val frame = Rect()
-                    root.getWindowVisibleDisplayFrame(frame)
-                    val hidden = root.rootView
-                        .height - frame.bottom
-                    applyKeyboardVisibility(
-                        collapsible,
-                        hidden > 120 * density
-                    )
-                }
-            }
-        )
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            val imeBottom = insets.getInsets(
-                WindowInsetsCompat.Type.ime()
-            ).bottom
-            // Umbral sobre la barra de navegación:
-            // isVisible(ime) no es fiable antes de
-            // API 30, el inset inferior sí.
-            val keyboardVisible =
-                imeBottom > 120 * density
-            applyKeyboardVisibility(
-                collapsible,
-                keyboardVisible
-            )
-            insets
-        }
-    }
-
-    private fun applyKeyboardVisibility(
-        collapsible: Array<View?>,
-        keyboardVisible: Boolean
-    ) {
-        val visibility = if (keyboardVisible)
-            View.GONE else View.VISIBLE
-        for (zone in collapsible)
-            if (zone != null
-                && zone.visibility != visibility
-            )
-                zone.visibility = visibility
-        if (keyboardVisible)
-            outputView.post {
-                outputView.setSelection(
-                    outputView.text!!.length
-                )
-            }
-    }
-
     private fun bindViews() {
-        statusView = findViewById(R.id.terminalStatus)
-        installedList = findViewById(R.id.terminalInstalledList)
-        toolSpinner = findViewById(R.id.terminalToolSpinner)
-        toolInfo = findViewById(R.id.terminalToolInfo)
-        distroList = findViewById(R.id.terminalDistroList)
-        installProgress = findViewById(R.id.terminalInstallProgress)
-        installStatus = findViewById(R.id.terminalInstallStatus)
-        cancelInstallButton = findViewById(R.id.terminalCancelInstall)
-        modeSpinner = findViewById(R.id.terminalModeSpinner)
-        modeInfo = findViewById(R.id.terminalModeInfo)
-        outputView = findViewById(R.id.terminalOutput)
-        stopButton = findViewById(R.id.terminalStop)
-        distroChips = findViewById(R.id.terminalDistroChips)
-        commandInput = findViewById(R.id.terminalCommandInput)
-        sessionPrompt = findViewById(R.id.terminalSessionPrompt)
-        sessionState = findViewById(R.id.terminalSessionState)
-        consoleTitle = findViewById(R.id.terminalConsoleTitle)
+        // TerminalView creada en código para AndroidView.
+        outputView = TerminalView(this)
+        // Mismo aspecto que traía el layout: transparente,
+        // monoespaciada 13sp fosforescente, arriba a la izquierda.
+        outputView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        outputView.typeface = android.graphics.Typeface.MONOSPACE
+        outputView.gravity = android.view.Gravity.TOP or
+            android.view.Gravity.START
+        outputView.hint = getString(R.string.ui_terminal_tap_hint)
+        outputView.imeOptions =
+            android.view.inputmethod.EditorInfo.IME_ACTION_NONE
+        outputView.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+            android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        outputView.minHeight = (160 * resources.displayMetrics.density)
+            .toInt()
+        val pad = (6 * resources.displayMetrics.density).toInt()
+        outputView.setPadding(pad, pad, pad, pad)
+        outputView.scrollBarStyle =
+            android.view.View.SCROLLBARS_INSIDE_INSET
+        val phosphor = androidx.core.content.ContextCompat.getColor(
+            this, R.color.md_primary_dark
+        )
+        outputView.setTextColor(phosphor)
+        outputView.setHintTextColor(phosphor)
+        outputView.textSize = 13f
         outputView.setOnSubmitListener(
             object : TerminalView.OnSubmitListener {
                 override fun onSubmit(line: String): Boolean {
@@ -594,46 +591,34 @@ class TerminalActivity : AppCompatActivity() {
                 }
             }
         )
+    }
 
-        findViewById<View>(R.id.terminalBack).setOnClickListener {
-            AppLog.button("Terminal: atrás")
-            finish()
-        }
-        stopButton.setOnClickListener {
-            AppLog.button("Terminal: Detener")
-            stopCurrentProcess()
-        }
-        findViewById<View>(R.id.terminalClear).setOnClickListener {
-            clearConsole()
-        }
-        findViewById<View>(R.id.terminalRunTool).setOnClickListener {
-            AppLog.button(
-                "Terminal: Ejecutar herramienta " +
-                        selectedTool().name
-            )
-            runSelectedTool()
-        }
-        cancelInstallButton.setOnClickListener {
-            AppLog.button(
-                "Terminal: Cancelar instalación"
-            )
-            installCancelled.set(true)
-            installStatus.setText(
-                R.string.ui_terminal_cancelling
-            )
-        }
-        findViewById<View>(R.id.terminalPkgUpdate).setOnClickListener {
-            AppLog.button(
-                "Terminal: Actualizar índices"
-            )
-            packageManagerAction(true)
-        }
-        findViewById<View>(R.id.terminalPkgInstall).setOnClickListener {
-            AppLog.button(
-                "Terminal: Instalar paquete"
-            )
-            packageManagerAction(false)
-        }
+    private fun onStopClick() {
+        AppLog.button("Terminal: Detener")
+        stopCurrentProcess()
+    }
+
+    private fun onRunToolClick() {
+        AppLog.button(
+            "Terminal: Ejecutar herramienta " + selectedTool().name
+        )
+        runSelectedTool()
+    }
+
+    private fun onCancelInstallClick() {
+        AppLog.button("Terminal: Cancelar instalación")
+        installCancelled.set(true)
+        installStatusText = getString(R.string.ui_terminal_cancelling)
+    }
+
+    private fun onPkgUpdateClick() {
+        AppLog.button("Terminal: Actualizar índices")
+        packageManagerAction(true)
+    }
+
+    private fun onPkgInstallClick() {
+        AppLog.button("Terminal: Instalar paquete")
+        packageManagerAction(false)
     }
 
     // ------------------------------------------------------------------
@@ -641,143 +626,85 @@ class TerminalActivity : AppCompatActivity() {
     // ------------------------------------------------------------------
 
     /** Diseño 04: menú, copiar, pantalla completa y comandos rápidos. */
-    private fun setupDesign04() {
-        findViewById<View>(R.id.terminalMenu).setOnClickListener {
-            val items = arrayOf(
-                "Detener proceso", "Limpiar consola",
-                "Actualizar índices", "Instalar paquete...",
-                "Tipo de shell"
-            )
-            AlertDialog.Builder(this)
-                .setTitle("Terminal")
-                .setItems(items) { _, which ->
-                    if (which == 0)
-                        stopCurrentProcess()
-                    else if (which == 1)
-                        clearConsole()
-                    else if (which == 2)
-                        packageManagerAction(true)
-                    else if (which == 3)
-                        packageManagerAction(false)
-                    else
-                        modeSpinner.performClick()
-                }
-                .setNegativeButton(R.string.cancel, null)
-                .show()
-        }
-        findViewById<View>(R.id.terminalCopy).setOnClickListener {
-            val clipboard =
-                getSystemService(Context.CLIPBOARD_SERVICE)
-                        as ClipboardManager?
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText(
-                    "Terminal cSploit", outputView.text
-                ))
-                Toast.makeText(
-                    this, "Salida copiada",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
-        findViewById<View>(R.id.terminalFullscreen).setOnClickListener {
-            consoleFullscreen = !consoleFullscreen
-            val params =
-                outputView.layoutParams as LinearLayout.LayoutParams
-            params.height = dp(if (consoleFullscreen) 520 else 300)
-            outputView.layoutParams = params
-            val visibility =
-                if (consoleFullscreen) View.GONE else View.VISIBLE
-            findViewById<View>(R.id.terminalSessionCard)
-                .visibility = visibility
-            findViewById<View>(R.id.terminalDistroChipsScroll)
-                .visibility = visibility
-            findViewById<View>(R.id.terminalDistributionsSection)
-                .visibility = visibility
-            findViewById<View>(R.id.terminalAdvancedSection)
-                .visibility = visibility
-        }
-        findViewById<View>(R.id.terminalDistrosVerTodas)
-            .setOnClickListener { v ->
-                showAllDistros = !showAllDistros
-                (v as TextView).text = if (showAllDistros)
-                    "Ver menos ‹" else "Ver todas ›"
-                refreshDistroList()
-            }
-        findViewById<View>(R.id.terminalCommandSend)
-            .setOnClickListener { submitCommandBar() }
-        commandInput.setOnEditorActionListener { _, _, _ ->
-            submitCommandBar()
-            true
-        }
-        findViewById<View>(R.id.terminalKeyboard).setOnClickListener {
-            outputView.requestFocusAndKeyboard()
-            val imm =
-                getSystemService(Context.INPUT_METHOD_SERVICE)
-                        as InputMethodManager?
-            imm?.showSoftInput(
-                outputView,
-                InputMethodManager.SHOW_IMPLICIT
-            )
-        }
-        val quick: LinearLayout = findViewById(R.id.terminalQuickChips)
-        val commands = arrayOf(
-            "nmap", "ping", "whois", "ssh", "curl",
-            "ls -la", "+"
+    private fun onMenuClick() {
+        val items = arrayOf(
+            "Detener proceso", "Limpiar consola",
+            "Actualizar índices", "Instalar paquete...",
+            "Tipo de shell"
         )
-        for (command in commands) {
-            val chip = TextView(this)
-            chip.text = command
-            chip.setTextColor(0xFFD7E8DA.toInt())
-            chip.textSize = 13f
-            chip.gravity = Gravity.CENTER
-            chip.setBackgroundResource(R.drawable.bg_design04_chip)
-            chip.setPadding(dp(14), dp(7), dp(14), dp(7))
-            chip.isClickable = true
-            chip.isFocusable = true
-            val params = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            params.marginEnd = dp(8)
-            chip.layoutParams = params
-            chip.setOnClickListener {
-                AppLog.button("Terminal comando rápido: " + command)
-                if (command == "+") {
+        AlertDialog.Builder(this)
+            .setTitle("Terminal")
+            .setItems(items) { _, which ->
+                if (which == 0)
+                    stopCurrentProcess()
+                else if (which == 1)
+                    clearConsole()
+                else if (which == 2)
+                    packageManagerAction(true)
+                else if (which == 3)
                     packageManagerAction(false)
-                } else if (command == "ls -la") {
-                    runCommand(command)
-                } else {
-                    commandInput.setText(command + " ")
-                    commandInput.setSelection(
-                        commandInput.text.length
-                    )
-                    commandInput.requestFocus()
-                    val imm =
-                        getSystemService(Context.INPUT_METHOD_SERVICE)
-                                as InputMethodManager?
-                    imm?.showSoftInput(
-                        commandInput,
-                        InputMethodManager.SHOW_IMPLICIT
-                    )
-                }
+                else
+                    modeExpanded = true
             }
-            quick.addView(chip)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun onCopyClick() {
+        val clipboard =
+            getSystemService(Context.CLIPBOARD_SERVICE)
+                    as ClipboardManager?
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText(
+                "Terminal cSploit", outputView.text
+            ))
+            Toast.makeText(
+                this, "Salida copiada",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
+    private fun onFullscreenClick() {
+        consoleFullscreen = !consoleFullscreen
+    }
+
+    private fun onQuickCommand(command: String) {
+        AppLog.button("Terminal comando rápido: " + command)
+        if (command == "+") {
+            packageManagerAction(false)
+        } else if (command == "ls -la") {
+            runCommand(command)
+        } else {
+            commandText = command + " "
+            commandFocus.requestFocus()
+        }
+    }
+
+    private fun onKeyboardClick() {
+        outputView.requestFocusAndKeyboard()
+        val imm =
+            getSystemService(Context.INPUT_METHOD_SERVICE)
+                    as InputMethodManager?
+        imm?.showSoftInput(
+            outputView,
+            InputMethodManager.SHOW_IMPLICIT
+        )
+    }
+
     private fun submitCommandBar() {
-        val command = commandInput.text.toString().trim()
+        val command = commandText.trim()
         if (command.isEmpty()) {
             outputView.requestFocusAndKeyboard()
             return
         }
-        commandInput.setText("")
+        commandText = ""
         submitInput(command)
     }
 
     private fun updateSessionCard() {
-        sessionPrompt.text = promptText().trim()
-        sessionState.text = if (commandRunning)
+        sessionPromptText = promptText().trim()
+        sessionStateText = if (commandRunning)
             "● Ejecutando" else "● Activa"
         val shell = if (shellKind == ShellKind.DISTRO
             && selectedDistro != null
@@ -785,48 +712,12 @@ class TerminalActivity : AppCompatActivity() {
             selectedDistro!!.distro!!.family.manager
         else if (shellKind == ShellKind.ROOT) "root"
         else if (shellKind == ShellKind.SHIZUKU) "shizuku" else "sh"
-        consoleTitle.text = shell + " • 80×24"
+        consoleTitleText = shell + " • 80×24"
     }
 
     /** Chips horizontales de las 12 distribuciones. */
     private fun refreshDistroChips() {
-        distroChips.removeAllViews()
-        val tool: ToolCatalog.Tool = selectedTool()
-        for (distro in DistroCatalog.all()) {
-            var installedDistro = false
-            for (entry in installed)
-                if (entry.distro!!.id == distro.id)
-                    installedDistro = true
-            val recommended = distro.id == tool.recommendedDistroId
-            val chip = TextView(this)
-            chip.text = (if (recommended) "★ " else "") +
-                    distro.name.replace(" Linux", "")
-                        .replace(" ARM", "") +
-                    (if (installedDistro) " ✓" else "")
-            chip.gravity = Gravity.CENTER
-            chip.textSize = 13f
-            chip.setTextColor(
-                if (installedDistro || recommended)
-                    0xFF021006.toInt() else 0xFFD7E8DA.toInt()
-            )
-            chip.setBackgroundResource(
-                if (installedDistro || recommended)
-                    R.drawable.bg_button_primary_ui
-                else
-                    R.drawable.bg_design04_chip
-            )
-            chip.setPadding(dp(14), dp(10), dp(14), dp(10))
-            chip.isClickable = true
-            chip.isFocusable = true
-            val params = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            params.marginEnd = dp(8)
-            chip.layoutParams = params
-            chip.setOnClickListener { onDistroChosen(distro) }
-            distroChips.addView(chip)
-        }
+        listsTick++
     }
 
     private fun onDistroChosen(distro: DistroCatalog.Distro) {
@@ -940,87 +831,35 @@ class TerminalActivity : AppCompatActivity() {
                         " distribución(es) instalada(s), " +
                         "cada una aislada en su carpeta."
         )
-        statusView.text = builder.toString()
+        statusText = builder.toString()
     }
 
     private fun refreshInstalledList() {
-        installedList.removeAllViews()
-        if (installed.isEmpty()) {
-            val empty = TextView(this)
-            empty.setText(R.string.ui_terminal_none_installed)
-            installedList.addView(empty)
-            return
-        }
-        for (entry in installed) {
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.VERTICAL
-            row.setPadding(0, dp(8), 0, dp(8))
-            val title = TextView(this)
-            title.text = entry.label() + " · " +
-                    entry.distro!!.family.manager
-            title.textSize = 14f
-            row.addView(title)
-            val detail = TextView(this)
-            val usage = distroManager.diskUsageBytes(entry.rootfsDir)
-            val text = StringBuilder()
-            text.append(entry.rootfsDir!!.path).append("\n≈ ")
-                .append(formatMb(usage)).append(" en disco")
-            if (entry.pendingPackages!!.isNotEmpty())
-                text.append(
-                    "\nPaquetes del tamaño elegido pendientes " +
-                            "de instalar dentro: "
-                )
-                    .append(join(entry.pendingPackages!!))
-            detail.text = text.toString()
-            detail.textSize = 12f
-            row.addView(detail)
-            val buttons = LinearLayout(this)
-            buttons.orientation = LinearLayout.HORIZONTAL
-            val use = Button(this)
-            use.setText(R.string.ui_terminal_use)
-            use.setOnClickListener {
-                AppLog.button(
-                    "Terminal: Usar " +
-                            entry.label()
-                )
-                selectedDistro = entry
-                shellKind = ShellKind.DISTRO
-                userPickedInsideMode = true
-                refreshModeSpinner()
-                appendOutput(
-                    "Distribución elegida: " +
-                            entry.label()
-                )
-            }
-            buttons.addView(use)
-            if (entry.pendingPackages!!.isNotEmpty()) {
-                val pending = Button(this)
-                pending.setText(R.string.ui_terminal_install_pending)
-                pending.setOnClickListener {
-                    AppLog.button(
-                        "Terminal: Instalar " +
-                                "pendientes en " + entry.label()
-                    )
-                    selectedDistro = entry
-                    shellKind = ShellKind.DISTRO
-                    refreshModeSpinner()
-                    installPendingPackages(entry)
-                }
-                buttons.addView(pending)
-            }
-            val delete = Button(this)
-            delete.setText(R.string.ui_terminal_delete)
-            delete.setOnClickListener {
-                AppLog.button(
-                    "Terminal: Eliminar " +
-                            entry.label()
-                )
-                confirmDelete(entry)
-            }
-            buttons.addView(delete)
-            row.addView(buttons)
-            installedList.addView(row)
-        }
+        listsTick++
+    }
+
+    private fun onUseInstalled(entry: DistroManager.Installed) {
+        AppLog.button("Terminal: Usar " + entry.label())
+        selectedDistro = entry
+        shellKind = ShellKind.DISTRO
+        userPickedInsideMode = true
+        refreshModeSpinner()
+        appendOutput("Distribución elegida: " + entry.label())
+    }
+
+    private fun onInstallPending(entry: DistroManager.Installed) {
+        AppLog.button(
+            "Terminal: Instalar pendientes en " + entry.label()
+        )
+        selectedDistro = entry
+        shellKind = ShellKind.DISTRO
+        refreshModeSpinner()
+        installPendingPackages(entry)
+    }
+
+    private fun onDeleteInstalled(entry: DistroManager.Installed) {
+        AppLog.button("Terminal: Eliminar " + entry.label())
+        confirmDelete(entry)
     }
 
     private fun confirmDelete(entry: DistroManager.Installed) {
@@ -1065,31 +904,17 @@ class TerminalActivity : AppCompatActivity() {
     }
 
     private fun setupToolSpinner() {
-        val labels: MutableList<String> = ArrayList()
-        for (tool in ToolCatalog.all())
-            labels.add(tool.name)
-        toolSpinner.adapter = ArrayAdapter<String>(
-            this,
-            android.R.layout.simple_spinner_dropdown_item, labels
-        )
-        toolSpinner.onItemSelectedListener =
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(
-                    parent: AdapterView<*>,
-                    view: View?, position: Int,
-                    id: Long
-                ) {
-                    refreshToolInfo()
-                    refreshDistroList()
-                }
+        toolIndex = 0
+    }
 
-                override fun onNothingSelected(parent: AdapterView<*>) {
-                }
-            }
+    private fun onToolSelected(position: Int) {
+        toolIndex = position
+        refreshToolInfo()
+        refreshDistroList()
     }
 
     private fun selectedTool(): ToolCatalog.Tool {
-        val position = toolSpinner.selectedItemPosition
+        val position = toolIndex
         if (position < 0 || position >= ToolCatalog.all().size)
             return ToolCatalog.all()[0]
         return ToolCatalog.all()[position]
@@ -1156,100 +981,11 @@ class TerminalActivity : AppCompatActivity() {
                                         "instalará solo su paquete.")
                 )
                 .append("\n")
-        toolInfo.text = builder.toString()
+        toolInfoText = builder.toString()
     }
 
     private fun refreshDistroList() {
-        distroList.removeAllViews()
-        val tool: ToolCatalog.Tool = selectedTool()
-        val distros: List<DistroCatalog.Distro> =
-            DistroCatalog.all()
-        val count = if (showAllDistros) distros.size
-        else Math.min(4, distros.size)
-        for (i in 0 until count) {
-            val distro: DistroCatalog.Distro = distros[i]
-            var installedEntry: DistroManager.Installed? = null
-            for (entry in installed)
-                if (entry.distro!!.id == distro.id)
-                    installedEntry = entry
-            val isInstalled = installedEntry != null
-            val recommended = distro.id == tool.recommendedDistroId
-
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.HORIZONTAL
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.setBackgroundResource(R.drawable.bg_design04_card)
-            row.setPadding(dp(12), dp(10), dp(12), dp(10))
-            val rowParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            rowParams.topMargin = dp(8)
-            row.layoutParams = rowParams
-            row.isClickable = true
-            row.isFocusable = true
-            row.setOnClickListener { showDistroDetail(distro) }
-
-            val icon = TextView(this)
-            icon.text = distro.name.substring(0, 1)
-            icon.gravity = Gravity.CENTER
-            icon.setTextColor(0xFF39FF6A.toInt())
-            icon.textSize = 20f
-            icon.typeface = android.graphics.Typeface.DEFAULT_BOLD
-            icon.setBackgroundResource(R.drawable.bg_design04_icon)
-            row.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
-
-            val texts = LinearLayout(this)
-            texts.orientation = LinearLayout.VERTICAL
-            val textParams = LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-            )
-            textParams.marginStart = dp(12)
-            texts.layoutParams = textParams
-            val title = TextView(this)
-            title.text = distro.name +
-                    (if (recommended) "  ★ recomendada" else "")
-            title.setTextColor(0xFFFFFFFF.toInt())
-            title.textSize = 16f
-            title.typeface = android.graphics.Typeface.DEFAULT_BOLD
-            texts.addView(title)
-            val detail = TextView(this)
-            detail.text = distro.family.manager + " · " +
-                    (if (distro.installable)
-                        "≈ " + distro.baseDownloadMb + " MiB base"
-                    else
-                        "no instalable todavía") +
-                    (if (isInstalled)
-                        " · " + installedEntry!!.variant!!.label else "")
-            detail.setTextColor(0xFFB9D8C0.toInt())
-            detail.textSize = 13f
-            texts.addView(detail)
-            row.addView(texts)
-
-            val action = Button(this)
-            action.text = if (isInstalled) "Instalada ✓"
-            else if (distro.installable) "Instalar" else "Ver motivo"
-            action.isAllCaps = false
-            action.textSize = 13f
-            action.setTextColor(
-                if (isInstalled) 0xFF021006.toInt() else 0xFF39FF6A.toInt()
-            )
-            action.setBackgroundResource(
-                if (isInstalled)
-                    R.drawable.bg_button_primary_ui
-                else
-                    R.drawable.bg_button_outline_ui
-            )
-            action.minWidth = 0
-            action.setPadding(dp(14), 0, dp(14), 0)
-            action.setOnClickListener { onDistroChosen(distro) }
-            row.addView(
-                action, LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(42)
-                )
-            )
-            distroList.addView(row)
-        }
+        listsTick++
     }
 
     // ------------------------------------------------------------------
@@ -1423,11 +1159,11 @@ class TerminalActivity : AppCompatActivity() {
         afterInstall: Runnable?
     ) {
         installCancelled.set(false)
-        installProgress.visibility = View.VISIBLE
-        installProgress.progress = 0
-        installStatus.visibility = View.VISIBLE
-        cancelInstallButton.visibility = View.VISIBLE
-        installStatus.text = getString(
+        installProgressVisible = true
+        installProgressValue = 0
+        installStatusVisible = true
+        cancelInstallVisible = true
+        installStatusText = getString(
             R.string.ui_terminal_installing, distro.name
         )
         executor.execute {
@@ -1544,9 +1280,9 @@ class TerminalActivity : AppCompatActivity() {
             } finally {
                 archive.delete()
                 runOnUiThread {
-                    installProgress.visibility = View.GONE
-                    installStatus.visibility = View.GONE
-                    cancelInstallButton.visibility = View.GONE
+                    installProgressVisible = false
+                    installStatusVisible = false
+                    cancelInstallVisible = false
                 }
             }
         }
@@ -1555,9 +1291,9 @@ class TerminalActivity : AppCompatActivity() {
     private fun updateInstallProgress(done: Long, total: Long) {
         runOnUiThread {
             if (total > 0)
-                installProgress.progress =
+                installProgressValue =
                     (done * 100 / total).toInt()
-            installStatus.text = "Descargando… " +
+            installStatusText = "Descargando… " +
                     formatMb(done) +
                     (if (total > 0) " de " + formatMb(total) else "")
         }
@@ -1565,7 +1301,7 @@ class TerminalActivity : AppCompatActivity() {
 
     private fun updateInstallStatus(text: String) {
         runOnUiThread {
-            installStatus.text = text
+            installStatusText = text
         }
     }
 
@@ -1619,10 +1355,8 @@ class TerminalActivity : AppCompatActivity() {
                     entry.label()
                 )
             )
-        modeSpinner.adapter = ArrayAdapter<String>(
-            this,
-            android.R.layout.simple_spinner_dropdown_item, labels
-        )
+        modeLabels.clear()
+        modeLabels.addAll(labels)
         var selection = 0
         if (shellKind == ShellKind.SHIZUKU)
             selection = 1
@@ -1637,51 +1371,43 @@ class TerminalActivity : AppCompatActivity() {
                 )
                     selection = i + 3
         }
-        modeSpinner.setSelection(selection)
-        modeSpinner.onItemSelectedListener =
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(
-                    parent: AdapterView<*>,
-                    view: View?, position: Int,
-                    id: Long
-                ) {
-                    val before: ShellKind = shellKind
-                    val beforeDistro: DistroManager.Installed? =
-                        selectedDistro
-                    if (position == 0) {
-                        shellKind = ShellKind.ANDROID
-                    } else if (position == 1) {
-                        shellKind = ShellKind.SHIZUKU
-                    } else if (position == 2) {
-                        shellKind = ShellKind.ROOT
-                    } else {
-                        shellKind = ShellKind.DISTRO
-                        selectedDistro =
-                            installed[position - 3]
-                        userPickedInsideMode = true
-                    }
-                    refreshModeInfo()
-                    val mode: String = shellLabel()
-                    if (mode != lastModeLogged) {
-                        lastModeLogged = mode
-                        AppLog.button("Terminal: shell " + mode)
-                        if (before != shellKind
-                            || beforeDistro !== selectedDistro
-                        )
-                            appendOutput(
-                                "Shell cambiado a: " +
-                                        mode + ". Los próximos " +
-                                        "comandos se ejecutan ahí."
-                            )
-                    }
-                    if (!commandRunning)
-                        outputView.setPromptText(promptText())
-                }
+        modeIndex = selection
+        onModeSelected(selection)
+    }
 
-                override fun onNothingSelected(parent: AdapterView<*>) {
-                }
-            }
+    private fun onModeSelected(position: Int) {
+        val before: ShellKind = shellKind
+        val beforeDistro: DistroManager.Installed? =
+            selectedDistro
+        if (position == 0) {
+            shellKind = ShellKind.ANDROID
+        } else if (position == 1) {
+            shellKind = ShellKind.SHIZUKU
+        } else if (position == 2) {
+            shellKind = ShellKind.ROOT
+        } else {
+            shellKind = ShellKind.DISTRO
+            selectedDistro =
+                installed[position - 3]
+            userPickedInsideMode = true
+        }
+        modeIndex = position
         refreshModeInfo()
+        val mode: String = shellLabel()
+        if (mode != lastModeLogged) {
+            lastModeLogged = mode
+            AppLog.button("Terminal: shell " + mode)
+            if (before != shellKind
+                || beforeDistro !== selectedDistro
+            )
+                appendOutput(
+                    "Shell cambiado a: " +
+                            mode + ". Los próximos " +
+                            "comandos se ejecutan ahí."
+                )
+        }
+        if (!commandRunning && ::outputView.isInitialized)
+            outputView.setPromptText(promptText())
     }
 
     private fun shellLabel(): String {
@@ -1716,29 +1442,29 @@ class TerminalActivity : AppCompatActivity() {
     private fun refreshModeInfo() {
         updateSessionCard()
         if (shellKind == ShellKind.SHIZUKU) {
-            modeInfo.setText(R.string.ui_terminal_mode_shizuku_info)
+            modeInfoText = getString(R.string.ui_terminal_mode_shizuku_info)
             return
         }
         if (shellKind == ShellKind.ROOT) {
-            modeInfo.setText(R.string.ui_terminal_mode_root_info)
+            modeInfoText = getString(R.string.ui_terminal_mode_root_info)
             return
         }
         val entry = selectedDistro
         if (shellKind != ShellKind.DISTRO
             || entry == null
         ) {
-            modeInfo.setText(R.string.ui_terminal_mode_android_info)
+            modeInfoText = getString(R.string.ui_terminal_mode_android_info)
             return
         }
         val method: String? = entryMethod(entry)
         if (method != null) {
-            modeInfo.text = getString(
+            modeInfoText = getString(
                 R.string.ui_terminal_mode_inside_info,
                 entry.label(), method,
                 entry.distro!!.family.manager
             )
         } else {
-            modeInfo.text = getString(
+            modeInfoText = getString(
                 R.string.ui_terminal_mode_unavailable,
                 entry.label()
             )
@@ -1867,7 +1593,7 @@ class TerminalActivity : AppCompatActivity() {
                     ", " + privilegeLabel() + "]"
         )
         commandRunning = true
-        stopButton.isEnabled = true
+        stopEnabled = true
         updateSessionCard()
         executor.execute {
             try {
@@ -1913,7 +1639,7 @@ class TerminalActivity : AppCompatActivity() {
                 currentProcess = null
                 currentStdin = null
                 runOnUiThread {
-                    stopButton.isEnabled = false
+                    stopEnabled = false
                     outputView.showPrompt(promptText())
                     onDone?.run()
                 }
@@ -2424,39 +2150,31 @@ class TerminalActivity : AppCompatActivity() {
             runCommand("apt update")
             return
         }
-        val input = EditText(this)
-        input.setHint(R.string.ui_terminal_pkg_hint)
-        AlertDialog.Builder(this)
-            .setTitle(
-                getString(
-                    R.string.ui_terminal_pkg_install_in,
-                    shellLabel(),
-                    if (shellKind == ShellKind.DISTRO
-                        && selectedDistro != null
-                    )
-                        selectedDistro!!.distro!!.family.manager
-                    else
-                        "pkg/apt (Termux)"
+        InputDialog(
+            getString(
+                R.string.ui_terminal_pkg_install_in,
+                shellLabel(),
+                if (shellKind == ShellKind.DISTRO
+                    && selectedDistro != null
                 )
-            )
-            .setView(input)
-            .setPositiveButton(
-                R.string.ui_terminal_install,
-                object : DialogInterface.OnClickListener {
-                    override fun onClick(
-                        dialog: DialogInterface,
-                        which: Int
-                    ) {
-                        val text: String = input.text
-                            .toString().trim()
-                        if (text.isEmpty())
-                            return
-                        runCommand("apt install " + text)
-                    }
+                    selectedDistro!!.distro!!.family.manager
+                else
+                    "pkg/apt (Termux)"
+            ),
+            getString(R.string.ui_terminal_pkg_hint),
+            "",
+            true,
+            false,
+            this,
+            object : InputDialog.InputDialogListener {
+                override fun onInputEntered(input: String) {
+                    val text: String = input.trim()
+                    if (text.isEmpty())
+                        return
+                    runCommand("apt install " + text)
                 }
-            )
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+            }
+        ).show()
     }
 
     // ------------------------------------------------------------------
@@ -2509,11 +2227,6 @@ class TerminalActivity : AppCompatActivity() {
         }
     }
 
-    private fun dp(value: Int): Int {
-        return (value * resources.displayMetrics
-            .density).toInt()
-    }
-
     private fun formatMb(bytes: Long): String {
         return String.format(
             Locale.US, "%.1f MiB",
@@ -2529,6 +2242,883 @@ class TerminalActivity : AppCompatActivity() {
             builder.append(value)
         }
         return builder.toString()
+    }
+
+
+    // ------------------------------------------------------------------
+    // Compose puro (diseño 04)
+    // ------------------------------------------------------------------
+
+    @Composable
+    private fun TerminalScreen() {
+        val phosphor = Color(0xFF39FF6A)
+        val pale = Color(0xFFB9D8C0)
+        // Con el teclado visible se ocultan sesión, chips,
+        // distribuciones y avanzado para no aplastar la consola
+        // (mismo criterio que el ajuste por insets anterior).
+        val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+        val keyboardVisible = imeBottom > 120
+        val collapsed = keyboardVisible || consoleFullscreen
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFF020604)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Cabecera
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_hex_back),
+                            contentDescription = "Volver",
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clickable {
+                                    AppLog.button("Terminal: atrás")
+                                    finish()
+                                }
+                                .padding(8.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.ui_terminal_title),
+                                color = Color.White,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.ui_terminal_subtitle
+                                ),
+                                color = pale,
+                                fontSize = 13.sp
+                            )
+                        }
+                        Text(
+                            "⋮",
+                            color = Color.White,
+                            fontSize = 24.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clickable { onMenuClick() }
+                                .padding(top = 6.dp)
+                        )
+                    }
+
+                    if (!collapsed) {
+                        // Sesión local
+                        TermCard {
+                            Row(
+                                verticalAlignment =
+                                    Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(58.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color(0xFF0B3316))
+                                        .padding(11.dp)
+                                ) {
+                                    Image(
+                                        painter = painterResource(
+                                            R.drawable.ic_hex_terminal
+                                        ),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(start = 14.dp)
+                                ) {
+                                    Text(
+                                        "Sesión local",
+                                        color = Color.White,
+                                        fontSize = 19.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        sessionPromptText,
+                                        color = phosphor,
+                                        fontSize = 14.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                                Column(
+                                    horizontalAlignment =
+                                        Alignment.End
+                                ) {
+                                    Text(
+                                        sessionStateText,
+                                        color = phosphor,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(Color(0xFF0B3316))
+                                            .padding(
+                                                horizontal = 11.dp,
+                                                vertical = 4.dp
+                                            )
+                                    )
+                                    Image(
+                                        painter = painterResource(
+                                            R.drawable.ic_hex_radar
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .padding(top = 6.dp)
+                                            .size(28.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Chips de distribuciones
+                        @Suppress("UNUSED_EXPRESSION")
+                        listsTick
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement =
+                                Arrangement.spacedBy(8.dp)
+                        ) {
+                            val tool = selectedTool()
+                            for (distro in DistroCatalog.all()) {
+                                var installedDistro = false
+                                for (entry in installed)
+                                    if (entry.distro!!.id == distro.id)
+                                        installedDistro = true
+                                val recommended =
+                                    distro.id == tool.recommendedDistroId
+                                val highlighted =
+                                    installedDistro || recommended
+                                Text(
+                                    (if (recommended) "★ " else "") +
+                                        distro.name
+                                            .replace(" Linux", "")
+                                            .replace(" ARM", "") +
+                                        (if (installedDistro) " ✓" else ""),
+                                    color = if (highlighted)
+                                        Color(0xFF021006)
+                                    else
+                                        Color(0xFFD7E8DA),
+                                    fontSize = 13.sp,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            if (highlighted) phosphor
+                                            else Color(0xFF0B3316)
+                                        )
+                                        .clickable {
+                                            onDistroChosen(distro)
+                                        }
+                                        .padding(
+                                            horizontal = 14.dp,
+                                            vertical = 10.dp
+                                        )
+                                )
+                            }
+                        }
+                    }
+
+                    // Consola (TerminalView en AndroidView)
+                    TermCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "● ● ●",
+                                color = pale,
+                                fontSize = 12.sp
+                            )
+                            Text(
+                                consoleTitleText,
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                "⧉",
+                                color = pale,
+                                fontSize = 18.sp,
+                                modifier = Modifier
+                                    .clickable { onCopyClick() }
+                                    .padding(6.dp)
+                            )
+                            Text(
+                                "⛶",
+                                color = pale,
+                                fontSize = 18.sp,
+                                modifier = Modifier
+                                    .clickable { onFullscreenClick() }
+                                    .padding(6.dp)
+                            )
+                        }
+                        AndroidView(
+                            factory = { outputView },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(
+                                    if (consoleFullscreen) 520.dp
+                                    else 300.dp
+                                )
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement =
+                                Arrangement.spacedBy(8.dp)
+                        ) {
+                            for (command in arrayOf(
+                                "nmap", "ping", "whois", "ssh", "curl",
+                                "ls -la", "+"
+                            )) {
+                                Text(
+                                    command,
+                                    color = Color(0xFFD7E8DA),
+                                    fontSize = 13.sp,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color(0xFF0B3316))
+                                        .clickable {
+                                            onQuickCommand(command)
+                                        }
+                                        .padding(
+                                            horizontal = 14.dp,
+                                            vertical = 7.dp
+                                        )
+                                )
+                            }
+                        }
+                    }
+
+                    if (!collapsed) {
+                        // Distribuciones
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                stringResource(R.string.ui_terminal_distros),
+                                color = Color.White,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                if (showAllDistros) "Ver menos ‹"
+                                else "Ver todas ›",
+                                color = phosphor,
+                                fontSize = 14.sp,
+                                modifier = Modifier.clickable {
+                                    showAllDistros = !showAllDistros
+                                    refreshDistroList()
+                                }
+                            )
+                        }
+                        @Suppress("UNUSED_EXPRESSION")
+                        listsTick
+                        val tool = selectedTool()
+                        val distros = DistroCatalog.all()
+                        val count = if (showAllDistros) distros.size
+                        else Math.min(4, distros.size)
+                        for (i in 0 until count) {
+                            val distro = distros[i]
+                            var installedEntry:
+                                DistroManager.Installed? = null
+                            for (entry in installed)
+                                if (entry.distro!!.id == distro.id)
+                                    installedEntry = entry
+                            val isInstalled = installedEntry != null
+                            val recommended =
+                                distro.id == tool.recommendedDistroId
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color(0xFF07110A))
+                                    .border(
+                                        1.dp, Color(0xFF1E4D2A),
+                                        RoundedCornerShape(16.dp)
+                                    )
+                                    .clickable {
+                                        showDistroDetail(distro)
+                                    }
+                                    .padding(12.dp),
+                                verticalAlignment =
+                                    Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF0B3316)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        distro.name.substring(0, 1),
+                                        color = phosphor,
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(start = 12.dp)
+                                ) {
+                                    Text(
+                                        distro.name +
+                                            if (recommended)
+                                                "  ★ recomendada" else "",
+                                        color = Color.White,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        distro.family.manager + " · " +
+                                            (if (distro.installable)
+                                                "≈ " +
+                                                    distro.baseDownloadMb +
+                                                    " MiB base"
+                                            else
+                                                "no instalable todavía") +
+                                            (if (isInstalled)
+                                                " · " +
+                                                    installedEntry!!
+                                                        .variant!!.label
+                                            else ""),
+                                        color = pale,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                                if (isInstalled)
+                                    Button(onClick = {
+                                        onDistroChosen(distro)
+                                    }) { Text("Instalada ✓") }
+                                else
+                                    OutlinedButton(onClick = {
+                                        onDistroChosen(distro)
+                                    }) {
+                                        Text(
+                                            if (distro.installable)
+                                                "Instalar" else "Ver motivo"
+                                        )
+                                    }
+                            }
+                        }
+                        if (installProgressVisible)
+                            LinearProgressIndicator(
+                                progress = {
+                                    installProgressValue / 100f
+                                },
+                                color = phosphor,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        if (installStatusVisible)
+                            Text(
+                                installStatusText,
+                                color = pale,
+                                fontSize = 13.sp
+                            )
+                        if (cancelInstallVisible)
+                            OutlinedButton(
+                                onClick = { onCancelInstallClick() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    stringResource(
+                                        R.string.ui_terminal_cancel_install
+                                    )
+                                )
+                            }
+
+                        // Avanzado: shell, estado, botones, herramientas
+                        Text(
+                            stringResource(
+                                R.string.ui_terminal_shell_type
+                            ),
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { modeExpanded = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    if (modeLabels.isEmpty()) ""
+                                    else modeLabels[
+                                        modeIndex.coerceIn(
+                                            modeLabels.indices
+                                        )
+                                    ]
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = modeExpanded,
+                                onDismissRequest = {
+                                    modeExpanded = false
+                                }
+                            ) {
+                                for (i in modeLabels.indices) {
+                                    DropdownMenuItem(
+                                        text = { Text(modeLabels[i]) },
+                                        onClick = {
+                                            modeExpanded = false
+                                            onModeSelected(i)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        Text(modeInfoText, color = pale, fontSize = 13.sp)
+                        Text(statusText, color = pale, fontSize = 13.sp)
+                        Row(
+                            horizontalArrangement =
+                                Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { onStopClick() },
+                                enabled = stopEnabled,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    stringResource(R.string.ui_terminal_stop)
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { clearConsole() },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    stringResource(
+                                        R.string.ui_terminal_clear
+                                    )
+                                )
+                            }
+                        }
+                        Row(
+                            horizontalArrangement =
+                                Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onPkgUpdateClick() },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    stringResource(
+                                        R.string.ui_terminal_pkg_update
+                                    )
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { onPkgInstallClick() },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    stringResource(
+                                        R.string.ui_terminal_pkg_install
+                                    )
+                                )
+                            }
+                        }
+                        Text(
+                            stringResource(
+                                R.string.ui_terminal_tools_distros
+                            ),
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            stringResource(R.string.ui_terminal_installed),
+                            color = pale,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        @Suppress("UNUSED_EXPRESSION")
+                        listsTick
+                        if (installed.isEmpty()) {
+                            Text(
+                                stringResource(
+                                    R.string.ui_terminal_none_installed
+                                ),
+                                color = pale,
+                                fontSize = 13.sp
+                            )
+                        } else {
+                            for (entry in installed) {
+                                TermCard {
+                                    Text(
+                                        entry.label() + " · " +
+                                            entry.distro!!.family.manager,
+                                        color = Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    val usage = distroManager
+                                        .diskUsageBytes(entry.rootfsDir)
+                                    val detail = StringBuilder()
+                                    detail.append(entry.rootfsDir!!.path)
+                                        .append("\n≈ ")
+                                        .append(formatMb(usage))
+                                        .append(" en disco")
+                                    if (entry.pendingPackages!!
+                                            .isNotEmpty()
+                                    )
+                                        detail.append(
+                                            "\nPaquetes del tamaño " +
+                                                "elegido pendientes de " +
+                                                "instalar dentro: "
+                                        ).append(
+                                            join(entry.pendingPackages!!)
+                                        )
+                                    Text(
+                                        detail.toString(),
+                                        color = pale,
+                                        fontSize = 12.sp
+                                    )
+                                    Row(
+                                        horizontalArrangement =
+                                            Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier
+                                            .padding(top = 8.dp)
+                                    ) {
+                                        Button(onClick = {
+                                            onUseInstalled(entry)
+                                        }) {
+                                            Text(
+                                                stringResource(
+                                                    R.string.ui_terminal_use
+                                                )
+                                            )
+                                        }
+                                        if (entry.pendingPackages!!
+                                                .isNotEmpty()
+                                        )
+                                            OutlinedButton(onClick = {
+                                                onInstallPending(entry)
+                                            }) {
+                                                Text(
+                                                    stringResource(
+                                                        R.string
+                                                            .ui_terminal_install_pending
+                                                    )
+                                                )
+                                            }
+                                        OutlinedButton(onClick = {
+                                            onDeleteInstalled(entry)
+                                        }) {
+                                            Text(
+                                                stringResource(
+                                                    R.string
+                                                        .ui_terminal_delete
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            stringResource(R.string.ui_terminal_tools),
+                            color = pale,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { toolExpanded = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(selectedTool().name)
+                            }
+                            DropdownMenu(
+                                expanded = toolExpanded,
+                                onDismissRequest = {
+                                    toolExpanded = false
+                                }
+                            ) {
+                                val tools = ToolCatalog.all()
+                                for (i in tools.indices) {
+                                    DropdownMenuItem(
+                                        text = { Text(tools[i].name) },
+                                        onClick = {
+                                            toolExpanded = false
+                                            onToolSelected(i)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        Text(toolInfoText, color = pale, fontSize = 13.sp)
+                        Button(
+                            onClick = { onRunToolClick() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                stringResource(
+                                    R.string.ui_terminal_run_tool
+                                )
+                            )
+                        }
+                    }
+                }
+
+                // Barra de comando
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = commandText,
+                        onValueChange = { commandText = it },
+                        placeholder = { Text("Escribe un comando...") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = ImeAction.Send
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onSend = { submitCommandBar() }
+                        ),
+                        textStyle = MaterialTheme.typography.bodyLarge
+                            .copy(fontFamily = FontFamily.Monospace),
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(commandFocus)
+                    )
+                    Text(
+                        "➤",
+                        color = phosphor,
+                        fontSize = 22.sp,
+                        modifier = Modifier
+                            .clickable { submitCommandBar() }
+                            .padding(8.dp)
+                    )
+                    Text(
+                        "⌨",
+                        color = pale,
+                        fontSize = 22.sp,
+                        modifier = Modifier
+                            .clickable { onKeyboardClick() }
+                            .padding(8.dp)
+                    )
+                }
+                TerminalBottomNav(phosphor, pale)
+            }
+        }
+    }
+
+    @Composable
+    private fun TermCard(content: @Composable () -> Unit) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF07110A))
+                .border(1.dp, Color(0xFF1E4D2A), RoundedCornerShape(16.dp))
+                .padding(14.dp)
+        ) {
+            content()
+        }
+    }
+
+    /** Barra inferior del diseño, cableada a pantallas reales. */
+    @Composable
+    private fun TerminalBottomNav(phosphor: Color, pale: Color) {
+        var scanning by mutableStateOf(BottomNav.isScanningReal())
+        LaunchedEffect(Unit) {
+            while (true) {
+                scanning = BottomNav.isScanningReal()
+                delay(500)
+            }
+        }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 22.dp)
+                    .clip(
+                        RoundedCornerShape(
+                            topStart = 20.dp, topEnd = 20.dp
+                        )
+                    )
+                    .background(Color(0xFF07110A))
+                    .padding(
+                        start = 8.dp, top = 8.dp,
+                        end = 8.dp, bottom = 10.dp
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TerminalBottomNavItem(
+                    R.drawable.ic_ui_home, R.string.ui_devices,
+                    false, phosphor, pale
+                ) { navigateTerminalBottom(BottomNav.DEVICES) }
+                TerminalBottomNavItem(
+                    R.drawable.ic_ui_globe, R.string.ui_network,
+                    false, phosphor, pale
+                ) { navigateTerminalBottom(BottomNav.NETWORK) }
+                Spacer(modifier = Modifier.weight(1f))
+                TerminalBottomNavItem(
+                    R.drawable.ic_ui_tools, R.string.ui_tools,
+                    true, phosphor, pale
+                ) { }
+                TerminalBottomNavItem(
+                    R.drawable.ic_ui_settings,
+                    R.string.ui_settings_short,
+                    false, phosphor, pale
+                ) { navigateTerminalBottom(BottomNav.SETTINGS) }
+            }
+            val transition = rememberInfiniteTransition(label = "radar")
+            val rotation by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(1600, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "radarRotation"
+            )
+            val pulse by transition.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.07f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(650),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "radarPulse"
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .size(64.dp)
+                    .scale(if (scanning) pulse else 1f)
+                    .clip(CircleShape)
+                    .background(phosphor)
+                    .clickable {
+                        AppLog.button("Barra inferior: escaneo central")
+                        val intent = Intent(
+                            this@TerminalActivity, MainActivity::class.java
+                        )
+                        intent.addFlags(
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                        intent.putExtra(
+                            MainActivity.EXTRA_START_NETWORK_SCAN, true
+                        )
+                        startActivity(intent)
+                    }
+                    .padding(13.dp)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_radar_sweep),
+                    contentDescription = stringResource(R.string.ui_scan),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .rotate(if (scanning) rotation else 0f)
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun androidx.compose.foundation.layout.RowScope.TerminalBottomNavItem(
+        iconRes: Int,
+        labelRes: Int,
+        selected: Boolean,
+        phosphor: Color,
+        pale: Color,
+        onClick: () -> Unit
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    if (selected) Color(0xFF0B3316) else Color.Transparent
+                )
+                .clickable { onClick() }
+                .padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = stringResource(labelRes),
+                modifier = Modifier.size(24.dp)
+            )
+            Text(
+                stringResource(labelRes),
+                color = if (selected) phosphor else pale,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+    }
+
+    private fun navigateTerminalBottom(index: Int) {
+        val names = arrayOf(
+            "Dispositivos", "Red", "Herramientas", "Ajustes"
+        )
+        AppLog.navigation("Barra inferior → " + names[index])
+        when (index) {
+            BottomNav.DEVICES -> {
+                val intent = Intent(this, MainActivity::class.java)
+                intent.addFlags(
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+                startActivity(intent)
+            }
+            BottomNav.NETWORK ->
+                startActivity(
+                    Intent(this, WifiScannerActivity::class.java)
+                )
+            BottomNav.TOOLS ->
+                if (System.getCurrentTarget() != null) {
+                    startActivity(
+                        Intent(this, ActionActivity::class.java)
+                    )
+                } else {
+                    Toast.makeText(
+                        this, R.string.select_target, Toast.LENGTH_SHORT
+                    ).show()
+                    val intent = Intent(this, MainActivity::class.java)
+                    intent.addFlags(
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                    startActivity(intent)
+                }
+            BottomNav.SETTINGS ->
+                startActivity(
+                    Intent(this, SettingsUiActivity::class.java)
+                )
+        }
     }
 
     companion object {

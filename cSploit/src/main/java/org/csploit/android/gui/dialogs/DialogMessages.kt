@@ -1,58 +1,91 @@
 package org.csploit.android.gui.dialogs
 
-import android.content.Context
-import android.util.TypedValue
 import android.view.View
-import android.widget.ScrollView
-import android.widget.TextView
-import kotlin.math.max
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import org.csploit.android.ui.compose.CSploitTheme
 
 /**
- * Mensaje de diálogo desplazable y con altura acotada.
+ * Contenido Compose de los diálogos clásicos.
  *
- * Con `AlertDialog.setMessage` un texto enorme (la
- * lista de componentes compatibles/no compatibles puede pasar
- * de cuarenta líneas con motivos) hacía el diálogo más alto
- * que la pantalla y los botones SI/NO quedaban fuera o sin
- * responder. Aquí el mensaje va en un [ScrollView] que
- * nunca pasa del 60 % del alto de pantalla: título y botones
- * siempre visibles y pulsables, y el texto completo se lee
- * desplazando.
+ * La API pública de cada diálogo (constructor + `show()`, usada
+ * desde cualquier pantalla y también desde hilos con latch) se
+ * conserva: el cascarón sigue siendo el `AlertDialog` de
+ * AppCompat (título, icono y botones), pero todo el contenido
+ * es Compose puro con [CSploitTheme], sin layouts XML. El [ComposeView] recibe los owners de la
+ * actividad anfitriona para que la composición viva y muera
+ * con ella.
  */
 internal object DialogMessages {
 
-    fun scrollable(context: Context, message: CharSequence?): View {
-        val maxHeight = max(
-            1,
-            (context.resources.displayMetrics.heightPixels * 0.6f).toInt()
-        )
-        val scroll = object : ScrollView(context) {
-            override fun onMeasure(
-                widthMeasureSpec: Int,
-                heightMeasureSpec: Int
-            ) {
-                val capped = View.MeasureSpec.makeMeasureSpec(
-                    maxHeight,
-                    View.MeasureSpec.AT_MOST
-                )
-                super.onMeasure(widthMeasureSpec, capped)
+    /** Vista Compose lista para `AlertDialog.setView`. */
+    fun composeView(
+        activity: ComponentActivity,
+        content: @Composable () -> Unit
+    ): View {
+        val dark = activity.getSharedPreferences("THEME", 0)
+            .getBoolean("isDark", true)
+        val view = ComposeView(activity)
+        view.setViewTreeLifecycleOwner(activity)
+        view.setViewTreeSavedStateRegistryOwner(activity)
+        view.setViewTreeViewModelStoreOwner(activity)
+        view.setContent {
+            CSploitTheme(dark = dark) {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    content()
+                }
             }
         }
-        val text = TextView(context)
-        text.text = message
-        // Mismo aspecto que el mensaje estándar de AlertDialog.
-        val appearance = TypedValue()
-        if (context.theme.resolveAttribute(
-                android.R.attr.textAppearanceMedium, appearance, true
-            ) && appearance.resourceId != 0
-        )
-            text.setTextAppearance(context, appearance.resourceId)
-        val padding = Math.round(
-            24f * context.resources.displayMetrics.density
-        )
-        text.setPadding(padding, padding / 2, padding, padding / 2)
-        scroll.addView(text)
-        scroll.isFillViewport = true
-        return scroll
+        return view
+    }
+
+    /**
+     * Mensaje desplazable y con altura acotada (60 % de la
+     * pantalla): con textos enormes el título y los botones
+     * SI/NO u Ok quedan siempre visibles y pulsables, y el
+     * texto completo se lee desplazando.
+     */
+    fun scrollable(
+        activity: ComponentActivity,
+        message: CharSequence?
+    ): View = composeView(activity) {
+        MessageText(message)
+    }
+
+    @Composable
+    fun MessageText(message: CharSequence?) {
+        val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = maxHeight)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+        ) {
+            SelectionContainer {
+                Text(
+                    text = message?.toString() ?: "",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
     }
 }

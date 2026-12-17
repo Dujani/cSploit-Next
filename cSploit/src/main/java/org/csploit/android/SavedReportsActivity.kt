@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -55,10 +54,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import org.csploit.android.core.PrivateFiles
 import org.csploit.android.gui.BottomNav
+import org.csploit.android.ui.compose.CSploitBottomNav
 import org.csploit.android.ui.compose.CSploitBrandHeader
 import org.csploit.android.ui.compose.CSploitTheme
 import java.io.BufferedReader
@@ -198,21 +197,10 @@ private fun formatSize(bytes: Long): String = when {
     else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
 }
 
-/** Barra inferior real del diseño 03, sin reimplementarla. */
+/** Barra inferior del diseño 03 en Compose puro. */
 @Composable
 private fun SavedReportsBottomNav(activity: Activity) {
-    AndroidView(
-        factory = { context ->
-            LayoutInflater.from(context)
-                .inflate(R.layout.bottom_nav_ui, null, false)
-                .also { root ->
-                    BottomNav.setup(
-                        activity, root, BottomNav.SETTINGS, null
-                    )
-                }
-        },
-        modifier = Modifier.fillMaxWidth()
-    )
+    CSploitBottomNav(selected = BottomNav.SETTINGS)
 }
 
 @Composable

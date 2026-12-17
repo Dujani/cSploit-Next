@@ -18,8 +18,6 @@
  */
 package org.csploit.android
 
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -39,8 +37,6 @@ import androidx.core.content.ContextCompat
 import androidx.appcompat.app.ActionBar
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.view.ActionMode
-import android.text.Editable
-import android.text.TextWatcher
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
@@ -52,14 +48,60 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.LinearInterpolator
-import android.widget.AdapterView
-import android.widget.BaseAdapter
-import android.widget.EditText
-import android.widget.ImageView
-import android.widget.ListView
-import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.appcompat.view.menu.MenuBuilder
 
 import org.csploit.android.core.Child
 import org.csploit.android.core.InternalBroadcasts
@@ -74,7 +116,18 @@ import org.csploit.android.core.AppLog
 import org.csploit.android.core.System
 import org.csploit.android.events.Event
 import org.csploit.android.gui.BottomNav
-import org.csploit.android.gui.BrandHeader
+import org.csploit.android.ui.compose.CSploitBottomNav
+import org.csploit.android.ui.compose.CSploitBrandName
+import org.csploit.android.ui.compose.CSploitCard
+import org.csploit.android.ui.compose.CSploitChip
+import org.csploit.android.ui.compose.CSploitCircleButton
+import org.csploit.android.ui.compose.CSploitDeviceIcon
+import org.csploit.android.ui.compose.CSploitDivider
+import org.csploit.android.ui.compose.CSploitOutlineButton
+import org.csploit.android.ui.compose.CSploitSearchBar
+import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.ChipKind
+import org.csploit.android.ui.compose.DeviceIconKind
 import org.csploit.android.gui.dialogs.AboutDialog
 import org.csploit.android.gui.dialogs.ChoiceDialog
 import org.csploit.android.gui.dialogs.ConfirmDialog
@@ -137,29 +190,34 @@ open class MainFragment : Fragment() {
     private var mMsfReceiver = MsfRpcdServiceReceiver()
     private var mConnectivityReceiver = ConnectivityReceiver()
     private var mMenu: Menu? = null
-    private var mEmptyTextView: TextView? = null
+    private var mEmptyText by mutableStateOf("")
     private var mToast: Toast? = null
-    // Pantalla 01 (principal): buscador, filtros y tarjeta de red.
-    private var mRootView: View? = null
-    private var mIsDark = true
-    private var mActiveFilter = FILTER_ALL
+    // Pantalla 01 (principal) en Compose puro: el estado que antes
+    // vivía en las vistas del layout vive ahora en snapshot state y
+    // lo lee DevicesScreen(); la lógica no cambia.
+    private var mIsDark by mutableStateOf(true)
+    private var mActiveFilter by mutableIntStateOf(FILTER_ALL)
     private var mSearchQuery = ""
-    private var mSearchInput: EditText? = null
-    private var mChips: Array<TextView?>? = null
-    private var mNetworkSubnet: TextView? = null
-    private var mNetworkStatus: TextView? = null
-    private var mStatDevices: TextView? = null
-    private var mStatGateway: TextView? = null
-    private var mStatMask: TextView? = null
+    private var mSearchText by mutableStateOf("")
+    private var mChipLabels by mutableStateOf<List<String>>(emptyList())
+    private var mNetworkSubnet by mutableStateOf("")
+    private var mNetworkStatus by mutableStateOf("")
+    private var mNetworkConnected by mutableStateOf(false)
+    private var mStatDevices by mutableStateOf("0")
+    private var mStatGateway by mutableStateOf("")
+    private var mStatMask by mutableStateOf("")
+    private var mVisibleTargets by
+        mutableStateOf<List<Target>>(emptyList())
+    private var mListTick by mutableIntStateOf(0)
+    private var mHeaderMenuExpanded by mutableStateOf(false)
     // Estado de escaneo en curso (botón central / «Escanear»).
-    private var mScanPanel: View? = null
-    private var mScanRadarIcon: ImageView? = null
-    private var mScanTitle: TextView? = null
-    private var mScanSubtitle: TextView? = null
-    private var mScanDevicesFound: TextView? = null
-    private var mScanElapsed: TextView? = null
-    private var mScanProgress: View? = null
-    private var mScanStopButton: TextView? = null
+    private var mScanTitle by mutableStateOf("")
+    private var mScanSubtitle by mutableStateOf("")
+    private var mScanDevicesFound by mutableStateOf("")
+    private var mScanElapsed by mutableStateOf("")
+    private var mScanProgressVisible by mutableStateOf(true)
+    private var mScanStopText by mutableStateOf("")
+    private var mScanRadarRotating by mutableStateOf(false)
     private var mScanFailedState = false
     private var mScanFailureReason: String? = null
     private var mScanStopRequested = false
@@ -170,15 +228,13 @@ open class MainFragment : Fragment() {
     private val mRefreshHandler: Handler =
             Handler(Looper.getMainLooper())
     private var mRefreshTicker: Runnable? = null
-    private var mScanAnimator: ObjectAnimator? = null
     private val mScanHandler: Handler =
             Handler(Looper.getMainLooper())
     private var mScanTicker: Runnable? = null
     private var mScanStartElapsed = 0L
-    private var mScanPanelVisible = false
+    private var mScanPanelVisible by mutableStateOf(false)
     private var mLastBackPressTime: Long = 0
     private var mActionMode: ActionMode? = null
-    private var lv: ListView? = null
     private var isRootMissing = false
     private var mIfaces: Array<String>? = null
     private var mIsCoreInstalled = false
@@ -228,10 +284,21 @@ open class MainFragment : Fragment() {
         })
     }
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         super.onCreate(savedInstanceState)
         setHasOptionsMenu(true)
-        return inflater.inflate(R.layout.target_layout, container, false)
+        // Compose puro: sin layout XML ni búsqueda de vistas; la pantalla
+        // lee el estado del fragmento (datos reales de siempre).
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(
+                ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+            )
+            setContent {
+                CSploitTheme(dark = mIsDark) {
+                    DevicesScreen()
+                }
+            }
+        }
     }
 
     override fun onViewCreated(v: View, savedInstanceState: Bundle?) {
@@ -239,107 +306,36 @@ open class MainFragment : Fragment() {
         val isDark: Boolean = themePrefs.getBoolean("isDark", true)
         if (isDark) {
             requireActivity().setTheme(R.style.DarkTheme)
-            v.setBackgroundColor(ContextCompat.getColor(requireActivity(), R.color.background_window_dark))
         } else {
             requireActivity().setTheme(R.style.AppTheme)
-            v.setBackgroundColor(ContextCompat.getColor(requireActivity(), R.color.background_window))
         }
-        mRootView = v
         mIsDark = isDark
-        lv = v.findViewById<ListView>(R.id.android_list)
+        mEmptyText = getString(R.string.no_connectivity)
+        mNetworkSubnet = getString(R.string.ui_unknown)
+        mStatGateway = getString(R.string.ui_unknown)
+        mStatMask = getString(R.string.ui_unknown)
+        mNetworkStatus = getString(R.string.ui_connected)
+        mScanTitle = getString(R.string.ui_scanning)
+        mScanStopText = getString(R.string.ui_stop_scan)
+        mChipLabels = listOf(
+            getString(R.string.ui_all), getString(R.string.ui_online),
+            getString(R.string.ui_routers), getString(R.string.ui_mobiles),
+            getString(R.string.ui_equipment)
+        )
 
-        // Cabecera en el layout como la imagen 01: ojo de
-        // escaneo hexagonal transparente, c verde + Sploit
-        // degradado y «Red local». La ActionBar se oculta para
-        // no duplicarla; el menú vive en el botón de la derecha
-        // y el ActionMode de selección se superpone igual.
+        // Cabecera en Compose como la imagen 01: ojo de escaneo
+        // hexagonal transparente, c verde + Sploit y «Red local».
+        // La ActionBar se oculta para no duplicarla; el menú vive
+        // en el botón de la derecha y el ActionMode de selección
+        // se superpone igual.
         if (activity is AppCompatActivity) {
             val actionBar: ActionBar? = (activity as AppCompatActivity)
                     .supportActionBar
             actionBar?.hide()
         }
-        val headerAdd: View? = v.findViewById(R.id.headerAddButton)
-        headerAdd?.setOnClickListener(object : View.OnClickListener {
-            override fun onClick(view: View) {
-                showHeaderMenu(view, R.id.add)
-            }
-        })
-        val headerOverflow: View? =
-                v.findViewById(R.id.headerOverflowButton)
-        headerOverflow?.setOnClickListener(
-                object : View.OnClickListener {
-                    override fun onClick(view: View) {
-                        showHeaderMenu(view, 0)
-                    }
-                })
-
-        // «Escanear» junto a Dispositivos (imagen 01): misma
-        // acción real que el botón central.
-        val devicesScan: View? = v.findViewById(R.id.devicesScanButton)
-        devicesScan?.setOnClickListener(
-                object : View.OnClickListener {
-                    override fun onClick(view: View) {
-                        startScanWithState()
-                    }
-                })
 
         mTargetAdapter = TargetAdapter()
-        lv!!.emptyView = v.findViewById(android.R.id.empty)
-        lv!!.adapter = mTargetAdapter
         System.setTargetListObserver(mTargetAdapter)
-
-        lv!!.onItemClickListener = object : AdapterView.OnItemClickListener {
-
-            override fun onItemClick(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-
-                if (mActionMode != null) {
-                    mTargetAdapter!!.toggleSelection(position)
-                    return
-                }
-
-                val target = mTargetAdapter!!.getItem(position) as Target?
-                if (target == null)
-                    return
-                System.setCurrentTarget(target)
-
-                ThreadHelper.getSharedExecutor().execute(object : Runnable {
-                    override fun run() {
-
-                        startActivityForResult(Intent(requireActivity(),
-                                ActionActivity::class.java), WIFI_CONNECTION_REQUEST)
-
-                        requireActivity().overridePendingTransition(R.anim.fadeout, R.anim.fadein)
-                    }
-                })
-
-                Toast.makeText(requireActivity(),
-                        getString(R.string.selected_) + System.getCurrentTarget(),
-                        Toast.LENGTH_SHORT).show()
-
-            }
-        }
-        lv!!.onItemLongClickListener = object : AdapterView.OnItemLongClickListener {
-            override fun onItemLongClick(parent: AdapterView<*>?, view: View?, position: Int, id: Long): Boolean {
-                val t = mTargetAdapter!!.getItem(position) as Target?
-                if (t == null)
-                    return true
-                if (t.getType() == Target.Type.NETWORK) {
-                    if (mActionMode == null)
-                        targetAliasPrompt(t)
-                    return true
-                }
-                if (mActionMode == null) {
-                    mTargetAdapter!!.clearSelection()
-                    mActionMode = (activity as AppCompatActivity).startSupportActionMode(mActionModeCallback)
-                }
-                mTargetAdapter!!.toggleSelection(position)
-                return true
-            }
-        }
-
-        BrandHeader.applyBrand(v.findViewById<TextView>(
-                R.id.txtBrandNameHome))
-        setupHomeUi(v)
 
         mRadarReceiver.register(activity)
         mScanStateReceiver.register(activity)
@@ -353,6 +349,46 @@ open class MainFragment : Fragment() {
         }
         startAllServices()
         try { mTargetAdapter!!.applyFilter() } catch (ignored: Throwable) {}
+    }
+
+    /** Toque en una tarjeta: selección múltiple o abrir Herramientas. */
+    private fun onTargetClick(position: Int) {
+        if (mActionMode != null) {
+            mTargetAdapter!!.toggleSelection(position)
+            return
+        }
+        val target = mTargetAdapter!!.getItem(position) as Target?
+        if (target == null)
+            return
+        System.setCurrentTarget(target)
+        ThreadHelper.getSharedExecutor().execute(object : Runnable {
+            override fun run() {
+                startActivityForResult(Intent(requireActivity(),
+                        ActionActivity::class.java), WIFI_CONNECTION_REQUEST)
+                requireActivity().overridePendingTransition(R.anim.fadeout, R.anim.fadein)
+            }
+        })
+        Toast.makeText(requireActivity(),
+                getString(R.string.selected_) + System.getCurrentTarget(),
+                Toast.LENGTH_SHORT).show()
+    }
+
+    /** Toque largo: alias de la red o selección múltiple. */
+    private fun onTargetLongClick(position: Int): Boolean {
+        val t = mTargetAdapter!!.getItem(position) as Target?
+        if (t == null)
+            return true
+        if (t.getType() == Target.Type.NETWORK) {
+            if (mActionMode == null)
+                targetAliasPrompt(t)
+            return true
+        }
+        if (mActionMode == null) {
+            mTargetAdapter!!.clearSelection()
+            mActionMode = (activity as AppCompatActivity).startSupportActionMode(mActionModeCallback)
+        }
+        mTargetAdapter!!.toggleSelection(position)
+        return true
     }
 
     override fun onResume() {
@@ -418,89 +454,25 @@ open class MainFragment : Fragment() {
 
     // ---- Pantalla 01: buscador, tarjeta de red, chips y cabecera ----
 
-    private fun setupHomeUi(v: View) {
-        mSearchInput = v.findViewById<EditText>(R.id.searchInput)
-        mNetworkSubnet = v.findViewById<TextView>(R.id.networkSubnet)
-        mNetworkStatus = v.findViewById<TextView>(R.id.networkStatus)
-        mStatDevices = v.findViewById<TextView>(R.id.statDevices)
-        mStatGateway = v.findViewById<TextView>(R.id.statGateway)
-        mStatMask = v.findViewById<TextView>(R.id.statMask)
-        mScanPanel = v.findViewById(R.id.scanPanel)
-        mScanRadarIcon = v.findViewById<ImageView>(R.id.scanRadarIcon)
-        mScanTitle = v.findViewById<TextView>(R.id.scanTitle)
-        mScanSubtitle = v.findViewById<TextView>(R.id.scanSubtitle)
-        mScanDevicesFound = v.findViewById<TextView>(
-                R.id.scanDevicesFound)
-        mScanElapsed = v.findViewById<TextView>(R.id.scanElapsed)
-        mScanProgress = v.findViewById(R.id.scanProgress)
-        mScanStopButton = v.findViewById<TextView>(R.id.scanStopButton)
-        val scanStopButton: View? = mScanStopButton
-        scanStopButton?.setOnClickListener(object : View.OnClickListener {
-            override fun onClick(view: View) {
-                stopScanWithState()
-            }
-        })
+    /** Buscador Compose: mismo filtrado real de siempre. */
+    private fun onSearchTextChanged(text: String) {
+        mSearchText = text
+        mSearchQuery = text.trim().lowercase(Locale.ROOT)
+        if (mTargetAdapter != null)
+            mTargetAdapter!!.applyFilter()
+    }
 
-        val chipIds = intArrayOf(R.id.chipAll, R.id.chipOnline,
-                R.id.chipRouters, R.id.chipMobiles, R.id.chipEquipment)
-        mChips = arrayOfNulls<TextView>(chipIds.size)
-        for (i in chipIds.indices) {
-            val filter = i
-            mChips!![i] = v.findViewById<TextView>(chipIds[i])
-            if (mChips!![i] != null) {
-                mChips!![i]!!.setOnClickListener(object : View.OnClickListener {
-                    override fun onClick(view: View) {
-                        setActiveFilter(filter)
-                    }
-                })
-            }
+    /** Botón de filtro del buscador, como antes. */
+    private fun onSearchFilterClick() {
+        if (mSearchQuery.isNotEmpty()
+                || mActiveFilter != FILTER_ALL) {
+            // Limpia la búsqueda y el filtro activos.
+            onSearchTextChanged("")
+            setActiveFilter(FILTER_ALL)
+        } else {
+            // Sin filtro activo: selector de interfaz real.
+            displayNetworkInterfaces(true)
         }
-        refreshChips()
-
-        if (mSearchInput != null) {
-            mSearchInput!!.addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int,
-                                              count: Int, after: Int) {
-                }
-
-                override fun onTextChanged(s: CharSequence?, start: Int,
-                                          before: Int, count: Int) {
-                }
-
-                override fun afterTextChanged(s: Editable?) {
-                    mSearchQuery = if (s == null) ""
-                            else s.toString().trim().lowercase(Locale.ROOT)
-                    if (mTargetAdapter != null)
-                        mTargetAdapter!!.applyFilter()
-                }
-            })
-        }
-
-        val filterButton: View? = v.findViewById(R.id.searchFilter)
-        filterButton?.setOnClickListener(object : View.OnClickListener {
-            override fun onClick(view: View) {
-                if (mSearchQuery.isNotEmpty()
-                        || mActiveFilter != FILTER_ALL) {
-                    // Limpia la búsqueda y el filtro activos.
-                    if (mSearchInput != null)
-                        mSearchInput!!.setText("")
-                    setActiveFilter(FILTER_ALL)
-                } else {
-                    // Sin filtro activo: selector de interfaz real.
-                    displayNetworkInterfaces(true)
-                }
-            }
-        })
-
-        // Sin botón «Escanear» duplicado en la cabecera: el
-        // escaneo de red lo lanza el botón central.
-
-        BottomNav.setup(requireActivity(), v, BottomNav.DEVICES,
-                object : Runnable {
-                    override fun run() {
-                        startScanWithState()
-                    }
-                })
     }
 
     private fun setActiveFilter(filter: Int) {
@@ -511,22 +483,9 @@ open class MainFragment : Fragment() {
     }
 
     private fun refreshChips() {
-        if (mChips == null || activity == null)
-            return
-        for (i in mChips!!.indices) {
-            if (mChips!![i] == null)
-                continue
-            val selected = i == mActiveFilter
-            mChips!![i]!!.setBackgroundResource(if (selected)
-                    R.drawable.bg_chip_selected_ui
-                    else R.drawable.bg_chip_ui)
-            mChips!![i]!!.setTextColor(ContextCompat.getColor(requireActivity(),
-                    if (selected) R.color.md_on_primary_dark
-                            else (if (mIsDark) R.color.md_on_surface_variant_dark
-                            else R.color.md_on_surface_variant_light)))
-            mChips!![i]!!.setTypeface(null,
-                    if (selected) Typeface.BOLD else Typeface.NORMAL)
-        }
+        // En Compose el chip seleccionado se deriva de
+        // mActiveFilter y las etiquetas con conteo las actualiza
+        // refreshHeader(); no hay vistas que repintar.
     }
 
     private fun refreshHeader() {
@@ -542,18 +501,17 @@ open class MainFragment : Fragment() {
     private fun refreshHeader(all: List<Target>) {
         val realDevices = DeviceState.countRealDevices(all)
         updateScanDevicesFound(realDevices)
-        if (activity == null || mStatDevices == null)
+        if (activity == null)
             return
 
-        mStatDevices!!.text = realDevices.toString()
+        mStatDevices = realDevices.toString()
 
-        if (mChips != null) {
+        run {
             val chipLabels = intArrayOf(R.string.ui_all,
                     R.string.ui_online, R.string.ui_routers,
                     R.string.ui_mobiles, R.string.ui_equipment)
-            for (filter in 0 until minOf(mChips!!.size, chipLabels.size)) {
-                if (mChips!![filter] == null)
-                    continue
+            val labels = ArrayList<String>()
+            for (filter in chipLabels.indices) {
                 var count = 0
                 for (target in all) {
                     // Conteo con la busqueda activa (lo que se
@@ -566,9 +524,10 @@ open class MainFragment : Fragment() {
                     if (inFilter && matchesSearch(target))
                         count++
                 }
-                mChips!![filter]!!.text = getString(chipLabels[filter]) +
-                        " " + count
+                labels.add(getString(chipLabels[filter]) +
+                        " " + count)
             }
+            mChipLabels = labels
         }
 
         var subnet = getString(R.string.ui_unknown)
@@ -597,27 +556,17 @@ open class MainFragment : Fragment() {
         } catch (e: Exception) {
             System.errorLogging(e)
         }
-        mNetworkSubnet!!.text = subnet
-        mStatGateway!!.text = gateway
-        mStatMask!!.text = mask
-        mNetworkStatus!!.text = "● " + getString(if (connected)
+        mNetworkSubnet = subnet
+        mStatGateway = gateway
+        mStatMask = mask
+        mNetworkConnected = connected
+        mNetworkStatus = "● " + getString(if (connected)
                 R.string.ui_connected else R.string.ui_disconnected)
-        mNetworkStatus!!.setBackgroundResource(if (connected)
-                R.drawable.bg_chip_online_ui else R.drawable.bg_chip_ui)
-        mNetworkStatus!!.setTextColor(ContextCompat.getColor(requireActivity(),
-                if (connected) R.color.md_primary_dark
-                        else (if (mIsDark) R.color.md_on_surface_variant_dark
-                        else R.color.md_on_surface_variant_light)))
 
         updateEmptyMessage(all)
     }
 
     private fun updateEmptyMessage(all: List<Target>) {
-        if (mEmptyTextView == null && mRootView != null)
-            mEmptyTextView = mRootView!!
-                    .findViewById<TextView>(R.id.emptyTextView)
-        if (mEmptyTextView == null)
-            return
         val filtering = mSearchQuery.isNotEmpty()
                 || mActiveFilter != FILTER_ALL
         var anyVisible = false
@@ -628,12 +577,12 @@ open class MainFragment : Fragment() {
             }
         }
         if (filtering && !anyVisible && all.isNotEmpty()) {
-            mEmptyTextView!!.text = getString(R.string.ui_devices) + ": 0"
+            mEmptyText = getString(R.string.ui_devices) + ": 0"
         } else if (all.isEmpty() && EMPTY_LIST_MESSAGE.isNotEmpty()) {
-            mEmptyTextView!!.text = EMPTY_LIST_MESSAGE.replace(
+            mEmptyText = EMPTY_LIST_MESSAGE.replace(
                     "#STATUS#", getString(R.string.checking))
         } else if (all.isEmpty()) {
-            mEmptyTextView!!.setText(R.string.no_connectivity)
+            mEmptyText = getString(R.string.no_connectivity)
         }
     }
 
@@ -902,43 +851,39 @@ open class MainFragment : Fragment() {
         initSystem()
     }
 
-    /** Menú real de la cabecera (mismo R.menu.main de siempre). */
-    private fun showHeaderMenu(anchor: View, onlyItemId: Int) {
-        val popup =
-                android.widget.PopupMenu(requireActivity(), anchor)
-        popup.menuInflater.inflate(R.menu.main,
-                popup.menu)
-        val menu: Menu = popup.menu
-        // Misma visibilidad/estado que configureMenu().
-        if (menu.findItem(R.id.add) != null)
-            menu.findItem(R.id.add)!!
-                    .isVisible = isAnyNetInterfaceAvailable
-        if (menu.findItem(R.id.scan) != null)
-            menu.findItem(R.id.scan)!!
-                    .isVisible = mHaveAnyWifiInterface
-        if (menu.findItem(R.id.wifi_ifaces) != null)
-            menu.findItem(R.id.wifi_ifaces)!!
-                    .isEnabled = canChangeInterface()
-        if (menu.findItem(R.id.ss_monitor) != null)
-            Services.getNetworkRadar()
-                    .buildMenuItem(menu.findItem(R.id.ss_monitor)!!)
-        if (menu.findItem(R.id.ss_msfrpcd) != null)
-            Services.getMsfRpcdService()
-                    .buildMenuItem(menu.findItem(R.id.ss_msfrpcd)!!)
+    /**
+     * Menú real de la cabecera: mismos ítems, visibilidad y estado
+     * que el R.menu.main de siempre, en un DropdownMenu Compose.
+     * Con onlyItemId (botón +) actúa directo si el ítem es visible.
+     */
+    private fun showHeaderMenu(onlyItemId: Int) {
         if (onlyItemId != 0) {
-            val item: MenuItem? = menu.findItem(onlyItemId)
-            if (item != null && item.isVisible) {
-                onOptionsItemSelected(item)
+            val visible = if (onlyItemId == R.id.add)
+                    isAnyNetInterfaceAvailable else true
+            if (visible) {
+                handleMenuItem(onlyItemId)
                 return
             }
         }
-        popup.setOnMenuItemClickListener(
-                object : android.widget.PopupMenu.OnMenuItemClickListener {
-                    override fun onMenuItemClick(item: MenuItem): Boolean {
-                        return onOptionsItemSelected(item)
-                    }
-                })
-        popup.show()
+        mHeaderMenuExpanded = true
+    }
+
+    /** MenuItem real para los servicios que lo reconstruyen. */
+    private fun menuItemFor(itemId: Int): MenuItem {
+        val existing = mMenu?.findItem(itemId)
+        if (existing != null)
+            return existing
+        return MenuBuilder(requireActivity()).add(0, itemId, 0, "")
+    }
+
+    /** Título/estado reales de monitor y msfrpcd para el menú. */
+    private fun serviceMenuState(itemId: Int): Pair<String, Boolean> {
+        val item = menuItemFor(itemId)
+        if (itemId == R.id.ss_monitor)
+            Services.getNetworkRadar().buildMenuItem(item)
+        else
+            Services.getMsfRpcdService().buildMenuItem(item)
+        return (item.title?.toString() ?: "") to item.isEnabled
     }
 
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
@@ -1386,7 +1331,7 @@ open class MainFragment : Fragment() {
      * startAllServices() no pasa por aquí y no muestra el panel.
      */
     fun startScanWithState() {
-        if (mScanPanel == null || activity == null)
+        if (activity == null)
             return
         val radar: NetworkRadar = Services.getNetworkRadar()
         if (radar.isUserScanActive() || LanSweepScanner.isRunning()) {
@@ -1498,8 +1443,6 @@ open class MainFragment : Fragment() {
 
     private fun showScanPanel() {
         mScanPanelVisible = true
-        if (mScanPanel != null)
-            mScanPanel!!.visibility = View.VISIBLE
         updateScanDevicesFound(
                 DeviceState.countRealDevices(System.getTargets()))
         updateScanElapsed()
@@ -1530,30 +1473,25 @@ open class MainFragment : Fragment() {
             return
         val radar: NetworkRadar = Services.getNetworkRadar()
         if (mScanFailedState) {
-            mScanTitle?.setText(R.string.ui_scan_failed)
-            if (mScanSubtitle != null)
-                mScanSubtitle!!.text = if (mScanFailureReason == null)
-                        getString(R.string.net_discovery_start_failed)
-                        else mScanFailureReason
-            if (mScanProgress != null)
-                mScanProgress!!.visibility = View.GONE
-            mScanStopButton?.setText(R.string.ui_close)
+            mScanTitle = getString(R.string.ui_scan_failed)
+            mScanSubtitle = if (mScanFailureReason == null)
+                    getString(R.string.net_discovery_start_failed)
+                    else mScanFailureReason!!
+            mScanProgressVisible = false
+            mScanStopText = getString(R.string.ui_close)
             pauseScanAnimator()
             setCenterRadarAnimating(false)
             return
         }
         val confirmed = radar.isUserScanConfirmed()
                 || LanSweepScanner.isRunning()
-        if (mScanTitle != null)
-            mScanTitle!!.setText(if (confirmed)
-                    R.string.ui_scanning else R.string.ui_scan_starting)
-        if (mScanSubtitle != null)
-            mScanSubtitle!!.setText(if (radar.isUserScanActive())
-                    R.string.ui_scan_monitor_continuous
-                    else R.string.ui_scan_sweep_subtitle)
-        if (mScanProgress != null)
-            mScanProgress!!.visibility = View.VISIBLE
-        mScanStopButton?.setText(R.string.ui_stop_scan)
+        mScanTitle = getString(if (confirmed)
+                R.string.ui_scanning else R.string.ui_scan_starting)
+        mScanSubtitle = getString(if (radar.isUserScanActive())
+                R.string.ui_scan_monitor_continuous
+                else R.string.ui_scan_sweep_subtitle)
+        mScanProgressVisible = true
+        mScanStopText = getString(R.string.ui_stop_scan)
         // Panel y botón central solo giran con el escaneo
         // real confirmado; «iniciando» no finge escaneo.
         if (confirmed) {
@@ -1629,22 +1567,15 @@ open class MainFragment : Fragment() {
     private fun hideScanPanel() {
         mScanPanelVisible = false
         pauseScanUi()
-        if (mScanRadarIcon != null)
-            mScanRadarIcon!!.rotation = 0f
-        if (mScanPanel != null)
-            mScanPanel!!.visibility = View.GONE
+        mScanRadarRotating = false
     }
 
     /** Detiene animación y cronómetro sin ocultar el panel. */
     /** Barrido del radar central: gira solo escaneando. */
     private fun setCenterRadarAnimating(animate: Boolean) {
-        if (view == null)
-            return
-        // Barrido girando + pulso; al parar/cancelar/fallar se
-        // detiene al instante, sin esperar al vigilante.
-        BottomNav.setCenterAnimation(
-                requireView().findViewById<View>(R.id.navScanCenter),
-                animate)
+        // La barra inferior Compose vigila el escaneo real
+        // confirmado (BottomNav.isScanningReal) cada 500 ms y gira
+        // solo entonces; no hay vista que animar a mano.
     }
 
     private fun pauseScanUi() {
@@ -1657,30 +1588,18 @@ open class MainFragment : Fragment() {
     }
 
     private fun pauseScanAnimator() {
-        if (mScanAnimator != null) {
-            mScanAnimator!!.cancel()
-            mScanAnimator = null
-        }
-        if (mScanRadarIcon != null)
-            mScanRadarIcon!!.rotation = 0f
+        mScanRadarRotating = false
     }
 
     private fun resumeScanAnimator() {
-        if (!mScanPanelVisible || mScanFailedState
-                || mScanAnimator != null || mScanRadarIcon == null)
+        if (!mScanPanelVisible || mScanFailedState)
             return
-        mScanAnimator = ObjectAnimator.ofFloat(mScanRadarIcon!!,
-                "rotation", mScanRadarIcon!!.rotation,
-                mScanRadarIcon!!.rotation + 360f)
-        mScanAnimator!!.duration = 1400L
-        mScanAnimator!!.repeatCount = ValueAnimator.INFINITE
-        mScanAnimator!!.interpolator = LinearInterpolator()
-        mScanAnimator!!.start()
+        mScanRadarRotating = true
     }
 
     /** (Re)arranca el cronómetro del panel y vigila el arranque. */
     private fun resumeScanUi() {
-        if (!mScanPanelVisible || mScanPanel == null)
+        if (!mScanPanelVisible)
             return
         updateScanPanelState()
         if (mScanTicker == null) {
@@ -1722,21 +1641,19 @@ open class MainFragment : Fragment() {
 
     /** Conteo de dispositivos reales, sin inventar ninguno. */
     private fun updateScanDevicesFound(count: Int) {
-        if (!mScanPanelVisible || mScanDevicesFound == null
-                || activity == null)
+        if (!mScanPanelVisible || activity == null)
             return
-        mScanDevicesFound!!.text =
+        mScanDevicesFound =
                 getString(R.string.ui_devices_found, count)
     }
 
     /** Tiempo transcurrido real desde que se lanzó el escaneo. */
     private fun updateScanElapsed() {
-        if (!mScanPanelVisible || mScanElapsed == null
-                || activity == null)
+        if (!mScanPanelVisible || activity == null)
             return
         val seconds = Math.max(0L, (SystemClock.elapsedRealtime()
                 - mScanStartElapsed) / 1000L)
-        mScanElapsed!!.text = getString(R.string.ui_elapsed,
+        mScanElapsed = getString(R.string.ui_elapsed,
                 formatElapsed(seconds))
     }
 
@@ -1845,7 +1762,12 @@ open class MainFragment : Fragment() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
+        return handleMenuItem(item.itemId)
+    }
+
+    /** Acción real de cada ítem del menú, venga de donde venga. */
+    private fun handleMenuItem(itemId: Int): Boolean {
+        when (itemId) {
 
             R.id.add -> {
                 InputDialog(getString(R.string.add_custom_target),
@@ -1984,6 +1906,7 @@ open class MainFragment : Fragment() {
             }
 
             R.id.ss_monitor -> {
+                val item = menuItemFor(R.id.ss_monitor)
                 Thread(object : Runnable {
                     override fun run() {
                         Services.getNetworkRadar().onMenuClick(requireActivity(), item)
@@ -1993,6 +1916,7 @@ open class MainFragment : Fragment() {
             }
 
             R.id.ss_msfrpcd -> {
+                val item = menuItemFor(R.id.ss_msfrpcd)
                 Thread(object : Runnable {
                     override fun run() {
                         Services.getMsfRpcdService().onMenuClick(requireActivity(), item)
@@ -2016,7 +1940,7 @@ open class MainFragment : Fragment() {
             }
 
             else ->
-                return super.onOptionsItemSelected(item)
+                return false
         }
     }
 
@@ -2063,7 +1987,7 @@ open class MainFragment : Fragment() {
         super.onDestroy()
     }
 
-    inner class TargetAdapter : BaseAdapter(), Runnable, Observer {
+    inner class TargetAdapter : Runnable, Observer {
 
         /** Todos los objetivos reales; la selección vive en ellos. */
         private var allTargets: List<Target> = System.getTargets()
@@ -2084,7 +2008,8 @@ open class MainFragment : Fragment() {
                 allTargets = all
                 list = filtered
             }
-            notifyDataSetChanged()
+            mVisibleTargets = filtered
+            mListTick++
             refreshHeader(all)
             // Si el filtro/búsqueda oculta parte de la selección, el
             // título del modo de selección debe reflejarlo al momento.
@@ -2092,166 +2017,17 @@ open class MainFragment : Fragment() {
                 mActionMode!!.invalidate()
         }
 
-        override fun getCount(): Int {
+        fun getCount(): Int {
             synchronized(this) {
                 return list.size
             }
         }
 
-        override fun getItem(position: Int): Any? {
+        fun getItem(position: Int): Any? {
             synchronized(this) {
                 return if (position >= 0 && position < list.size)
                         list[position] else null
             }
-        }
-
-        override fun getItemId(position: Int): Long {
-            return position.toLong()
-        }
-
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            var row: View? = convertView
-            val holder: TargetHolder
-
-            if (row == null) {
-                val inflater: LayoutInflater = LayoutInflater
-                        .from(parent.context)
-                row = inflater.inflate(R.layout.target_list_item,
-                        parent, false)
-                holder = TargetHolder()
-                holder.card = row!!.findViewById<View>(R.id.itemCard)
-                holder.itemImage = row!!.findViewById<ImageView>(R.id.itemIcon)
-                holder.itemTitle = row!!.findViewById<TextView>(R.id.itemTitle)
-                holder.itemAddress = row!!
-                        .findViewById<TextView>(R.id.itemAddress)
-                holder.itemDescription = row!!
-                        .findViewById<TextView>(R.id.itemDescription)
-                holder.itemStatus = row!!
-                        .findViewById<TextView>(R.id.itemStatus)
-                holder.portCount = row!!
-                        .findViewById<TextView>(R.id.portCount)
-                row!!.tag = holder
-            } else
-                holder = row!!.tag as TargetHolder
-
-            val target: Target = synchronized(this) {
-                if (list.isEmpty())
-                    return row!!
-                list[Math.min(position, list.size - 1)]
-            }
-
-            val context: Context = parent.context
-            val kind = classifyTarget(target)
-            val connected = target.isConnected()
-
-            holder.card.setBackgroundResource(if (target.isSelected())
-                    R.drawable.bg_card_gradient_ui
-                    else R.drawable.bg_card_ui)
-
-            // Tarjeta de dispositivo como la imagen 01: glifo
-            // dentro de cuadrado redondeado de color por tipo
-            // (los menús conservan el contorno hexagonal).
-            var iconRes: Int
-            var iconBg: Int
-            when (kind) {
-                KIND_NETWORK -> {
-                    iconRes = R.drawable.ic_ui_wifi
-                    iconBg = R.drawable.bg_device_green_ui
-                }
-                KIND_ROUTER -> {
-                    iconRes = R.drawable.ic_ui_router
-                    iconBg = R.drawable.bg_device_green_ui
-                }
-                KIND_MOBILE -> {
-                    iconRes = R.drawable.ic_ui_phone
-                    iconBg = R.drawable.bg_device_purple_ui
-                }
-                KIND_TV -> {
-                    iconRes = R.drawable.ic_ui_tv
-                    iconBg = R.drawable.bg_device_orange_ui
-                }
-                KIND_REMOTE -> {
-                    iconRes = R.drawable.ic_ui_globe
-                    iconBg = R.drawable.bg_device_purple_ui
-                }
-                KIND_UNKNOWN -> {
-                    // Sin evidencia de tipo: icono neutro, no una
-                    // computadora inventada.
-                    iconRes = R.drawable.ic_ui_tools
-                    iconBg = R.drawable.bg_device_green_ui
-                }
-                KIND_COMPUTER -> {
-                    iconRes = R.drawable.ic_ui_computer
-                    iconBg = R.drawable.bg_device_blue_ui
-                }
-                else -> {
-                    iconRes = R.drawable.ic_ui_computer
-                    iconBg = R.drawable.bg_device_blue_ui
-                }
-            }
-            holder.itemImage.setBackgroundResource(iconBg)
-            holder.itemImage.setImageResource(iconRes)
-            holder.itemImage.colorFilter = null
-            holder.itemImage.alpha = if (connected) 1f else 0.5f
-
-            holder.itemTitle.text = if (target.hasAlias())
-                    target.getAlias()
-                    else if (kind == KIND_NETWORK)
-                    context.getString(R.string.ui_my_local_network)
-                    else target.getDisplayAddress()
-            holder.itemTitle.setTextColor(ContextCompat.getColor(context,
-                    if (connected)
-                            (if (mIsDark) R.color.md_on_surface_dark
-                            else R.color.md_on_surface_light)
-                            else (if (mIsDark) R.color.md_on_surface_variant_dark
-                            else R.color.md_on_surface_variant_light)))
-            holder.itemAddress.text = target.getDisplayAddress()
-            holder.itemAddress.setTextColor(ContextCompat.getColor(context,
-                    if (mIsDark) R.color.md_secondary_dark
-                            else R.color.md_secondary_light))
-            holder.itemDescription.text =
-                    descriptionOf(context, target, kind)
-
-            if (kind == KIND_REMOTE) {
-                // Remoto: su estado en linea no se comprueba, se
-                // marca como remoto sin afirmar que este en linea.
-                holder.itemStatus.text = "● " + context.getString(
-                        R.string.ui_remote)
-                holder.itemStatus.setBackgroundResource(
-                        R.drawable.bg_chip_ui)
-                holder.itemStatus.setTextColor(ContextCompat.getColor(
-                        context, R.color.md_secondary_dark))
-            } else {
-                holder.itemStatus.text = "● " + context.getString(
-                        if (connected) R.string.ui_online
-                                else R.string.ui_offline)
-                holder.itemStatus.setBackgroundResource(if (connected)
-                        R.drawable.bg_chip_online_ui
-                        else R.drawable.bg_chip_ui)
-                holder.itemStatus.setTextColor(ContextCompat.getColor(
-                        context, if (connected) R.color.md_primary_dark
-                                else (if (mIsDark)
-                                R.color.md_on_surface_variant_dark
-                                else R.color.md_on_surface_variant_light)))
-            }
-
-            val openedPorts = target.getOpenPorts().size
-            if (kind == KIND_NETWORK) {
-                holder.portCount.visibility = View.GONE
-            } else if (openedPorts > 0) {
-                holder.portCount.visibility = View.VISIBLE
-                holder.portCount.text = context.getString(
-                        R.string.ui_ports_count, openedPorts)
-            } else if (DeviceState.hasCompletedPortScan(target)) {
-                // Escaneado de verdad y sin puertos: «0 puertos».
-                holder.portCount.visibility = View.VISIBLE
-                holder.portCount.text = context.getString(
-                        R.string.ui_ports_count, 0)
-            } else {
-                holder.portCount.visibility = View.VISIBLE
-                holder.portCount.setText(R.string.ui_not_scanned)
-            }
-            return row!!
         }
 
         fun clearSelection() {
@@ -2259,7 +2035,7 @@ open class MainFragment : Fragment() {
                 for (t in allTargets)
                     t.setSelected(false)
             }
-            notifyDataSetChanged()
+            mListTick++
             if (mActionMode != null)
                 mActionMode!!.finish()
         }
@@ -2271,7 +2047,7 @@ open class MainFragment : Fragment() {
                 val t = list[position]
                 t.setSelected(!t.isSelected())
             }
-            notifyDataSetChanged()
+            mListTick++
             if (mActionMode != null) {
                 // Solo se cierra sin ninguna selección (visible u
                 // oculta); con solo ocultos queda el estado claro.
@@ -2402,15 +2178,8 @@ open class MainFragment : Fragment() {
                         return
                     }
                     refreshHeader()
-                    if (lv == null)
-                        return
-                    val start = lv!!.firstVisiblePosition
-                    val end = lv!!.lastVisiblePosition
-                    if (index >= start && index <= end) {
-                        val view: View? = lv!!.getChildAt(index - start)
-                        if (view != null)
-                            getView(index, view, lv!!)
-                    }
+                    // La fila Compose se recompone con el tick.
+                    mListTick++
                 }
             })
         }
@@ -2419,15 +2188,6 @@ open class MainFragment : Fragment() {
             applyFilter()
         }
 
-        internal inner class TargetHolder {
-            lateinit var card: View
-            lateinit var itemImage: ImageView
-            lateinit var itemTitle: TextView
-            lateinit var itemAddress: TextView
-            lateinit var itemDescription: TextView
-            lateinit var itemStatus: TextView
-            lateinit var portCount: TextView
-        }
     }
 
     private inner class WipeReceiver : ManagedReceiver() {
@@ -2918,13 +2678,11 @@ open class MainFragment : Fragment() {
 
             when (action) {
                 UpdateChecker.UPDATE_CHECKING ->
-                    if (mEmptyTextView != null)
-                        mEmptyTextView!!.text = EMPTY_LIST_MESSAGE.replace(
+                    mEmptyText = EMPTY_LIST_MESSAGE.replace(
                                 "#STATUS#", getString(R.string.checking))
                 UpdateChecker.UPDATE_NOT_AVAILABLE -> {
                     mIsUpdateDownloading = false
-                    if (mEmptyTextView != null)
-                        mEmptyTextView!!.text = EMPTY_LIST_MESSAGE.replace(
+                    mEmptyText = EMPTY_LIST_MESSAGE.replace(
                                 "#STATUS#", getString(R.string.no_updates_available))
 
                     if (!System.isCoreInstalled()
@@ -3045,6 +2803,630 @@ open class MainFragment : Fragment() {
                 })
 
                 mTask = null
+            }
+        }
+    }
+
+    // ---- Pantalla Dispositivos en Compose puro (diseño 03) ----
+
+    @Composable
+    private fun DevicesScreen() {
+        val colors = MaterialTheme.colorScheme
+        // Recompone filas cuando cambia la selección/estado.
+        @Suppress("UNUSED_EXPRESSION") mListTick
+        Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(start = 16.dp, top = 10.dp, end = 16.dp)
+                ) {
+                    DevicesHeader()
+                    Spacer(Modifier.height(14.dp))
+                    CSploitSearchBar(
+                        value = mSearchText,
+                        onValueChange = { onSearchTextChanged(it) },
+                        hint = stringResource(R.string.ui_search_hint),
+                        filterIconRes = R.drawable.ic_ui_filter,
+                        onFilter = { onSearchFilterClick() }
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    NetworkCard()
+                    Spacer(Modifier.height(14.dp))
+                    FilterChipsRow()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 16.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ui_devices),
+                            color = colors.onSurface,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .clickable(role = Role.Button) {
+                                    startScanWithState()
+                                }
+                                .padding(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.ui_scan),
+                                color = colors.primary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Image(
+                                painter = painterResource(
+                                    R.drawable.ic_hex_refresh
+                                ),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                    }
+                    if (mScanPanelVisible) {
+                        ScanPanel()
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    if (mVisibleTargets.isEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(24.dp),
+                            horizontalAlignment =
+                                Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Image(
+                                painter = painterResource(
+                                    R.drawable.ic_hex_radar
+                                ),
+                                contentDescription = stringResource(
+                                    R.string.ui_devices
+                                ),
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .alpha(0.6f),
+                                contentScale = ContentScale.Fit
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = mEmptyText,
+                                color = colors.onSurfaceVariant,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentPadding = PaddingValues(bottom = 12.dp),
+                            verticalArrangement =
+                                Arrangement.spacedBy(10.dp)
+                        ) {
+                            itemsIndexed(
+                                mVisibleTargets,
+                                key = { index, target ->
+                                    index.toString() + ":" +
+                                        target.getDisplayAddress()
+                                }
+                            ) { index, target ->
+                                TargetRow(target, index)
+                            }
+                        }
+                    }
+                }
+                CSploitBottomNav(
+                    selected = BottomNav.DEVICES,
+                    onScanAction = { startScanWithState() }
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun DevicesHeader() {
+        val colors = MaterialTheme.colorScheme
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CSploitCard(
+                modifier = Modifier.size(48.dp),
+                contentPadding = 5.dp
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_csploit_logo),
+                    contentDescription = stringResource(R.string.app_name),
+                    modifier = Modifier.size(38.dp),
+                    contentScale = ContentScale.Fit
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp)
+            ) {
+                CSploitBrandName()
+                Text(
+                    text = stringResource(R.string.ui_local_network),
+                    color = colors.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    maxLines = 1
+                )
+            }
+            CSploitCircleButton(
+                iconRes = R.drawable.ic_hex_frame,
+                contentDescriptionRes = R.string.menu_add,
+                onClick = { showHeaderMenu(R.id.add) }
+            )
+            Box(modifier = Modifier.padding(start = 8.dp)) {
+                CSploitCircleButton(
+                    iconRes = R.drawable.ic_ui_more,
+                    contentDescriptionRes = R.string.ui_all_settings,
+                    onClick = { showHeaderMenu(0) }
+                )
+                HeaderMenu()
+            }
+        }
+    }
+
+    /** Menú de cabecera Compose con los ítems reales de siempre. */
+    @Composable
+    private fun HeaderMenu() {
+        val colors = MaterialTheme.colorScheme
+        DropdownMenu(
+            expanded = mHeaderMenuExpanded,
+            onDismissRequest = { mHeaderMenuExpanded = false },
+            modifier = Modifier.background(colors.surface)
+        ) {
+            @Composable
+            fun item(
+                itemId: Int, title: String, iconRes: Int = 0,
+                enabled: Boolean = true
+            ) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = title,
+                            color = if (enabled) colors.onSurface
+                            else colors.onSurfaceVariant,
+                            fontSize = 14.sp
+                        )
+                    },
+                    leadingIcon = if (iconRes != 0) {
+                        {
+                            Image(
+                                painter = painterResource(iconRes),
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                    } else null,
+                    enabled = enabled,
+                    onClick = {
+                        mHeaderMenuExpanded = false
+                        handleMenuItem(itemId)
+                    }
+                )
+            }
+            if (isAnyNetInterfaceAvailable)
+                item(
+                    R.id.add, stringResource(R.string.menu_add),
+                    R.drawable.ic_hex_add
+                )
+            if (mHaveAnyWifiInterface)
+                item(
+                    R.id.scan, stringResource(R.string.menu_scan),
+                    R.drawable.ic_hex_refresh
+                )
+            item(
+                R.id.wifi_scan,
+                stringResource(R.string.menu_wifi_scan),
+                R.drawable.ic_hex_signal
+            )
+            item(
+                R.id.wifi_ifaces,
+                stringResource(R.string.menu_ifaces),
+                R.drawable.ic_hex_refresh,
+                enabled = mIfaces != null && canChangeInterface()
+            )
+            item(
+                R.id.new_session,
+                stringResource(R.string.menu_new_session)
+            )
+            item(
+                R.id.save_session,
+                stringResource(R.string.menu_save_session)
+            )
+            item(
+                R.id.restore_session,
+                stringResource(R.string.menu_restore_session)
+            )
+            item(
+                R.id.settings,
+                stringResource(R.string.menu_settings)
+            )
+            val monitor = serviceMenuState(R.id.ss_monitor)
+            item(R.id.ss_monitor, monitor.first, enabled = monitor.second)
+            val msf = serviceMenuState(R.id.ss_msfrpcd)
+            item(R.id.ss_msfrpcd, msf.first, enabled = msf.second)
+            item(
+                R.id.submit_issue,
+                stringResource(R.string.menu_submit_issue)
+            )
+            item(R.id.about, stringResource(R.string.menu_about))
+        }
+    }
+
+    @Composable
+    private fun NetworkCard() {
+        val colors = MaterialTheme.colorScheme
+        CSploitCard(
+            modifier = Modifier.fillMaxWidth(),
+            gradient = true
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CSploitDeviceIcon(
+                    iconRes = R.drawable.ic_ui_wifi,
+                    kind = DeviceIconKind.GREEN,
+                    size = 52.dp,
+                    iconPadding = 12.dp,
+                    contentDescriptionRes = R.string.ui_my_local_network
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.ui_my_local_network
+                        ),
+                        color = colors.onSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = mNetworkSubnet,
+                        color = colors.secondary,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                CSploitChip(
+                    text = mNetworkStatus,
+                    kind = if (mNetworkConnected) ChipKind.ONLINE
+                    else ChipKind.NEUTRAL,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            CSploitDivider()
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NetworkStat(
+                    iconRes = R.drawable.ic_hex_devices,
+                    value = mStatDevices,
+                    labelRes = R.string.ui_devices,
+                    valueSize = 16,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(36.dp)
+                        .background(colors.outline)
+                )
+                NetworkStat(
+                    iconRes = R.drawable.ic_hex_router,
+                    value = mStatGateway,
+                    labelRes = R.string.ui_gateway,
+                    valueSize = 12,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 14.dp)
+                )
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(36.dp)
+                        .background(colors.outline)
+                )
+                NetworkStat(
+                    iconRes = R.drawable.ic_hex_network,
+                    value = mStatMask,
+                    labelRes = R.string.ui_mask,
+                    valueSize = 16,
+                    valueColor = colors.secondary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 14.dp)
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun NetworkStat(
+        iconRes: Int,
+        value: String,
+        labelRes: Int,
+        valueSize: Int,
+        modifier: Modifier = Modifier,
+        valueColor: Color = MaterialTheme.colorScheme.onSurface
+    ) {
+        val colors = MaterialTheme.colorScheme
+        Column(modifier = modifier) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = value,
+                    color = valueColor,
+                    fontSize = valueSize.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = stringResource(labelRes),
+                color = colors.onSurfaceVariant,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+    }
+
+    @Composable
+    private fun FilterChipsRow() {
+        val icons = intArrayOf(
+            0, R.drawable.ic_hex_check, R.drawable.ic_hex_router,
+            R.drawable.ic_hex_phone, R.drawable.ic_hex_computer
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            mChipLabels.forEachIndexed { filter, label ->
+                CSploitChip(
+                    text = label,
+                    kind = if (filter == mActiveFilter)
+                        ChipKind.SELECTED else ChipKind.NEUTRAL,
+                    iconRes = if (filter < icons.size) icons[filter]
+                    else 0,
+                    onClick = { setActiveFilter(filter) }
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun ScanPanel() {
+        val colors = MaterialTheme.colorScheme
+        val transition = rememberInfiniteTransition(label = "scanRadar")
+        val rotation by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                tween(1400, easing = LinearEasing)
+            ),
+            label = "scanRadarRotation"
+        )
+        CSploitCard(
+            modifier = Modifier.fillMaxWidth(),
+            gradient = true
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.ic_ui_radar),
+                    contentDescription = stringResource(
+                        R.string.ui_scanning
+                    ),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .padding(2.dp)
+                        .rotate(if (mScanRadarRotating) rotation else 0f),
+                    contentScale = ContentScale.Fit
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
+                    Text(
+                        text = mScanTitle,
+                        color = colors.onSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = mScanDevicesFound,
+                        color = colors.secondary,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                    Text(
+                        text = mScanElapsed,
+                        color = colors.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 1.dp)
+                    )
+                    Text(
+                        text = mScanSubtitle,
+                        color = colors.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                CSploitOutlineButton(
+                    text = mScanStopText,
+                    onClick = { stopScanWithState() },
+                    modifier = Modifier.padding(start = 10.dp)
+                )
+            }
+            if (mScanProgressVisible) {
+                Spacer(Modifier.height(12.dp))
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = colors.primary,
+                    trackColor = colors.secondaryContainer
+                )
+            }
+        }
+    }
+
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    @Composable
+    private fun TargetRow(target: Target, position: Int) {
+        val colors = MaterialTheme.colorScheme
+        val kind = classifyTarget(target)
+        val connected = target.isConnected()
+        val (iconRes, iconKind) = when (kind) {
+            KIND_NETWORK ->
+                R.drawable.ic_ui_wifi to DeviceIconKind.GREEN
+            KIND_ROUTER ->
+                R.drawable.ic_ui_router to DeviceIconKind.GREEN
+            KIND_MOBILE ->
+                R.drawable.ic_ui_phone to DeviceIconKind.PURPLE
+            KIND_TV ->
+                R.drawable.ic_ui_tv to DeviceIconKind.ORANGE
+            KIND_REMOTE ->
+                R.drawable.ic_ui_globe to DeviceIconKind.PURPLE
+            KIND_UNKNOWN ->
+                R.drawable.ic_ui_tools to DeviceIconKind.GREEN
+            else ->
+                R.drawable.ic_ui_computer to DeviceIconKind.BLUE
+        }
+        CSploitCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    role = Role.Button,
+                    onClick = { onTargetClick(position) },
+                    onLongClick = { onTargetLongClick(position) }
+                ),
+            gradient = target.isSelected()
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CSploitDeviceIcon(
+                    iconRes = iconRes,
+                    kind = iconKind,
+                    size = 60.dp,
+                    iconPadding = 14.dp,
+                    alpha = if (connected) 1f else 0.5f
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
+                    Text(
+                        text = if (target.hasAlias())
+                            target.getAlias() ?: ""
+                        else if (kind == KIND_NETWORK)
+                            stringResource(R.string.ui_my_local_network)
+                        else target.getDisplayAddress() ?: "",
+                        color = if (connected) colors.onSurface
+                        else colors.onSurfaceVariant,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = target.getDisplayAddress() ?: "",
+                        color = colors.secondary,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = descriptionOf(
+                            requireContext(), target, kind
+                        ),
+                        color = colors.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (kind == KIND_REMOTE) {
+                            CSploitChip(
+                                text = "● " + stringResource(
+                                    R.string.ui_remote
+                                ),
+                                kind = ChipKind.NEUTRAL
+                            )
+                        } else {
+                            CSploitChip(
+                                text = "● " + stringResource(
+                                    if (connected) R.string.ui_online
+                                    else R.string.ui_offline
+                                ),
+                                kind = if (connected) ChipKind.ONLINE
+                                else ChipKind.NEUTRAL
+                            )
+                        }
+                        Image(
+                            painter = painterResource(
+                                R.drawable.ic_ui_chevron
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    if (kind != KIND_NETWORK) {
+                        val openedPorts = target.getOpenPorts().size
+                        Spacer(Modifier.height(6.dp))
+                        CSploitChip(
+                            text = when {
+                                openedPorts > 0 -> stringResource(
+                                    R.string.ui_ports_count, openedPorts
+                                )
+                                DeviceState.hasCompletedPortScan(target) ->
+                                    stringResource(
+                                        R.string.ui_ports_count, 0
+                                    )
+                                else -> stringResource(
+                                    R.string.ui_not_scanned
+                                )
+                            },
+                            kind = ChipKind.NEUTRAL
+                        )
+                    }
+                }
             }
         }
     }

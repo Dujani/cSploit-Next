@@ -20,25 +20,44 @@ package org.csploit.android.plugins
 
 import android.os.Bundle
 import android.view.Menu
-import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
-import androidx.core.content.ContextCompat
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.csploit.android.R
 import org.csploit.android.core.AppLog
 import org.csploit.android.core.ChildManager
 import org.csploit.android.core.Plugin
 import org.csploit.android.core.PrivilegeProvider
 import org.csploit.android.core.System
-import org.csploit.android.gui.BottomNav
-import org.csploit.android.gui.ConfidenceRingView
-import org.csploit.android.gui.LiveLog
-import org.csploit.android.gui.NetworkSparkView
 import org.csploit.android.helpers.ThreadHelper
 import org.csploit.android.net.DeviceState
 import org.csploit.android.net.KnownServices
@@ -77,34 +96,43 @@ open class Inspector : Plugin(
         Target.Type.ENDPOINT,
         Target.Type.REMOTE
     ),
-    R.layout.plugin_inspector,
+    Plugin.NO_LAYOUT,
     R.drawable.ic_hex_inspector
 ) {
 
-    private var mStartButton: View? = null
-    private var mToggleIcon: ImageView? = null
-    private var mHeaderSubtitle: TextView? = null
-    private var mTargetIp: TextView? = null
-    private var mOnlineChip: TextView? = null
-    private var mConfidenceRing: ConfidenceRingView? = null
-    private var mConfidence: TextView? = null
-    private var mConfidenceLabel: TextView? = null
-    private var mOsSub: TextView? = null
-    private var mVendor: TextView? = null
-    private var mArch: TextView? = null
-    private var mArchSub: TextView? = null
-    private var mMac: TextView? = null
-    private var mMacSub: TextView? = null
-    private var mHostname: TextView? = null
-    private var mHostnameSub: TextView? = null
-    private var mTtl: TextView? = null
-    private var mTtlSub: TextView? = null
-    private var mServiceChips: LinearLayout? = null
-    private var mSeeAll: TextView? = null
-    private var mSpark: NetworkSparkView? = null
-    private var mPing: TextView? = null
-    private var mPortsCount: TextView? = null
-    private var mTtlValue: TextView? = null
+    override fun hasComposeContent(): Boolean = true
+
+    private val mStartEnabled =
+        ComposeTextState().apply { isEnabled = true }
+    private val mToggleIcon =
+        ComposeImageState(R.drawable.ic_hex_radar).apply {
+            setColorFilter(0xFF031507.toInt())
+        }
+    private val mDeviceName = ComposeTextState()
+    private val mHeaderSubtitle = ComposeTextState()
+    private val mTargetIp = ComposeTextState()
+    private val mOnlineChip =
+        ComposeTextState("● Sin confirmar")
+    private val mConfidenceRing = ComposeRingState()
+    private val mConfidence = ComposeTextState("—")
+    private val mConfidenceLabel =
+        ComposeTextState("Confianza —")
+    private val mOsSub = ComposeTextState()
+    private val mVendor = ComposeTextState("No detectado")
+    private val mArch = ComposeTextState("No detectado")
+    private val mArchSub = ComposeTextState()
+    private val mMac = ComposeTextState("No detectado")
+    private val mMacSub = ComposeTextState()
+    private val mHostname = ComposeTextState("No detectado")
+    private val mHostnameSub = ComposeTextState()
+    private val mTtl = ComposeTextState("No detectado")
+    private val mTtlSub = ComposeTextState()
+    private val mServiceChips = mutableStateListOf<String>()
+    private val mSeeAll = ComposeTextState("Ver todos")
+    private val mSpark = ComposeSparkState()
+    private val mPing = ComposeTextState("—")
+    private val mPortsCount = ComposeTextState("0")
+    private val mTtlValue = ComposeTextState("—")
     private var mShowAllServices: Boolean = false
 
     @Volatile
@@ -113,14 +141,15 @@ open class Inspector : Plugin(
     @Volatile
     private var mPingMs: Double = -1.0
 
-    private var mToggleLabel: TextView? = null
-    private var mActivity: ProgressBar? = null
-    private var mStatus: TextView? = null
-    private var mPercent: TextView? = null
-    private var mLog: LiveLog? = null
-    private var mDeviceType: TextView? = null
-    private var mDeviceOS: TextView? = null
-    private var mDeviceServices: TextView? = null
+    private val mToggleLabel =
+        ComposeTextState("REINICIAR FINGERPRINT")
+    private val mActivity = ComposeProgressState()
+    private val mStatus = ComposeTextState()
+    private val mPercent = ComposeTextState()
+    private var mLog: ComposeLiveLog? = null
+    private val mDeviceType = ComposeTextState()
+    private val mDeviceOS = ComposeTextState("No detectado")
+    private val mDeviceServices = ComposeTextState()
 
     @Volatile
     private var mRunning: Boolean = false
@@ -161,8 +190,7 @@ open class Inspector : Plugin(
     private fun setStatus(text: String?) {
         runOnUiThread(object : Runnable {
             override fun run() {
-                if (mStatus != null)
-                    mStatus!!.setText(text)
+                mStatus.setText(text)
             }
         })
     }
@@ -187,25 +215,15 @@ open class Inspector : Plugin(
         mUserCancelled = false
         runOnUiThread(object : Runnable {
             override fun run() {
-                if (mActivity != null) {
-                    mActivity!!.setVisibility(View.VISIBLE)
-                    mActivity!!.setProgress(0)
-                }
-                if (mPercent != null)
-                    mPercent!!.setText("0%")
-                if (mToggleIcon != null) {
-                    mToggleIcon!!.setImageDrawable(
-                        ContextCompat.getDrawable(
-                            this@Inspector,
-                            R.drawable.ic_hex_stop
-                        )
-                    )
-                    mToggleIcon!!.setColorFilter(0xFF031507.toInt())
-                }
-                if (mToggleLabel != null)
-                    mToggleLabel!!.setText("DETENER FINGERPRINT")
-                if (mOnlineChip != null)
-                    mOnlineChip!!.setText("● Analizando")
+                mActivity.visibility = View.VISIBLE
+                                        mActivity.progress = 0
+                                        mPercent.setText("0%")
+                mToggleIcon.setImageResource(
+                    R.drawable.ic_hex_stop
+                )
+                mToggleIcon.setColorFilter(0xFF031507.toInt())
+                mToggleLabel.setText("DETENER FINGERPRINT")
+                mOnlineChip.setText("● Analizando")
             }
         })
     }
@@ -214,21 +232,14 @@ open class Inspector : Plugin(
         mRunning = false
         runOnUiThread(object : Runnable {
             override fun run() {
-                if (mActivity != null)
-                    mActivity!!.setProgress(100)
-                if (mToggleIcon != null) {
-                    mToggleIcon!!.setImageDrawable(
-                        ContextCompat.getDrawable(
-                            this@Inspector,
-                            R.drawable.ic_hex_radar
-                        )
-                    )
-                    mToggleIcon!!.setColorFilter(0xFF031507.toInt())
-                }
-                if (mToggleLabel != null)
-                    mToggleLabel!!.setText("REINICIAR FINGERPRINT")
-                if (finalStatus != null && mStatus != null)
-                    mStatus!!.setText(finalStatus)
+                                        mActivity.progress = 100
+                mToggleIcon.setImageResource(
+                    R.drawable.ic_hex_radar
+                )
+                mToggleIcon.setColorFilter(0xFF031507.toInt())
+                mToggleLabel.setText("REINICIAR FINGERPRINT")
+                if (finalStatus != null)
+        mStatus.setText(finalStatus)
                 refreshFingerprint()
             }
         })
@@ -268,18 +279,17 @@ open class Inspector : Plugin(
      */
     private fun writeServices() {
         val target: Target? = System.getCurrentTarget()
-        if (mDeviceServices == null || mServiceChips == null)
-            return
-        mServiceChips!!.removeAllViews()
+        mServiceChips.clear()
         if (target == null) {
-            mDeviceServices!!.setText(
+            mDeviceServices.setText(
                 "Sin objetivo seleccionado."
             )
+            mDeviceServices.visibility = View.VISIBLE
             return
         }
         val ports = sortedPorts(target)
         if (ports.isEmpty()) {
-            mDeviceServices!!.setText(
+            mDeviceServices.setText(
                 if (mRunning)
                     "Analizando… aún sin servicios confirmados."
                 else
@@ -287,67 +297,22 @@ open class Inspector : Plugin(
                         "REINICIAR FINGERPRINT o ejecuta antes el " +
                         "escaneo de puertos."
             )
-            mDeviceServices!!.setVisibility(View.VISIBLE)
+            mDeviceServices.visibility = View.VISIBLE
+            mSeeAll.setText("")
             return
         }
-        mDeviceServices!!.setVisibility(View.GONE)
+        mDeviceServices.visibility = View.GONE
         val limit = if (mShowAllServices)
             ports.size else Math.min(4, ports.size)
-        if (mSeeAll != null)
-            mSeeAll!!.setText(
-                if (ports.size > 4)
-                    (if (mShowAllServices) "Ver menos"
-                    else "Ver todos") else ""
+        mSeeAll.setText(
+            if (ports.size > 4)
+                (if (mShowAllServices) "Ver menos"
+                else "Ver todos") else ""
+        )
+        for (i in 0 until limit)
+            mServiceChips.add(
+                "⬡ " + serviceLabel(ports.get(i))
             )
-        var row: LinearLayout? = null
-        for (i in 0 until limit) {
-            if (i % 2 == 0) {
-                row = LinearLayout(this)
-                row.setOrientation(LinearLayout.HORIZONTAL)
-                val rowParams =
-                    LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams
-                            .MATCH_PARENT,
-                        LinearLayout.LayoutParams
-                            .WRAP_CONTENT
-                    )
-                rowParams.topMargin = if (i == 0) 0 else 8
-                row.setLayoutParams(rowParams)
-                mServiceChips!!.addView(row)
-            }
-            val chip = TextView(this)
-            chip.setText("⬡ " + serviceLabel(ports.get(i)))
-            chip.setTextColor(0xFFD7E8DA.toInt())
-            chip.setTextSize(12f)
-            chip.setSingleLine(true)
-            chip.setEllipsize(
-                android.text.TextUtils
-                    .TruncateAt.END
-            )
-            chip.setBackgroundResource(
-                R.drawable.bg_design04_chip
-            )
-            chip.setPadding(18, 10, 18, 10)
-            val params =
-                LinearLayout.LayoutParams(
-                    0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    1f
-                )
-            if (i % 2 == 1)
-                params.leftMargin = 16
-            chip.setLayoutParams(params)
-            row!!.addView(chip)
-        }
-        if (limit % 2 == 1 && row != null) {
-            val spacer = View(this)
-            spacer.setLayoutParams(
-                LinearLayout.LayoutParams(
-                    0, 1, 1f
-                )
-            )
-            row.addView(spacer)
-        }
     }
 
     private fun architectureOf(target: Target): String? {
@@ -395,16 +360,14 @@ open class Inspector : Plugin(
         if (target == null)
             return
         val host = target.getCommandLineRepresentation()
-        if (mHeaderSubtitle != null)
-            mHeaderSubtitle!!.setText(
+        mHeaderSubtitle.setText(
                 target.toString() +
                     " • " + host
             )
-        if (mTargetIp != null)
-            mTargetIp!!.setText(host)
+        mTargetIp.setText(host)
         val ports = sortedPorts(target)
-        if (mOnlineChip != null && !mRunning)
-            mOnlineChip!!.setText(
+        if (!mRunning)
+            mOnlineChip.setText(
                 if (!ports.isEmpty() ||
                     mReplyTtl > 0
                 ) "● En línea"
@@ -415,24 +378,19 @@ open class Inspector : Plugin(
         val os: String? = target.getDeviceOS()
         if (os != null && !os.trim().isEmpty()) {
             confidence += if (os.contains("Estimación")) 12 else 25
-            if (mDeviceOS != null)
-                mDeviceOS!!.setText(os)
-            if (mOsSub != null)
-                mOsSub!!.setText(
+            mDeviceOS.setText(os)
+            mOsSub.setText(
                     if (os.contains("Estimación"))
                         "Estimación por TTL" else "Detectado"
                 )
         } else {
-            if (mDeviceOS != null)
-                mDeviceOS!!.setText("No detectado")
-            if (mOsSub != null)
-                mOsSub!!.setText("Sin evidencia todavía")
+            mDeviceOS.setText("No detectado")
+            mOsSub.setText("Sin evidencia todavía")
         }
         val type: String? = target.getDeviceType()
         if (type != null && !type.trim().isEmpty())
             confidence += 15
-        if (mDeviceType != null)
-            mDeviceType!!.setText(
+        mDeviceType.setText(
                 if (type == null ||
                     type.trim().isEmpty()
                 )
@@ -448,27 +406,22 @@ open class Inspector : Plugin(
             confidence += 15
         if (vendor != null && !vendor.isEmpty())
             confidence += 10
-        if (mVendor != null)
-            mVendor!!.setText(
+        mVendor.setText(
                 if (vendor == null || vendor.isEmpty())
                     "No detectado" else vendor
             )
-        if (mMac != null)
-            mMac!!.setText(
+        mMac.setText(
                 if (macText == null || macText.isEmpty())
                     "No detectada" else macText
             )
-        if (mMacSub != null)
-            mMacSub!!.setText(if (vendor == null) "" else vendor)
+        mMacSub.setText(if (vendor == null) "" else vendor)
 
         val arch = architectureOf(target)
-        if (mArch != null)
-            mArch!!.setText(
+        mArch.setText(
                 if (arch == null)
                     "No detectada" else arch
             )
-        if (mArchSub != null)
-            mArchSub!!.setText(
+        mArchSub.setText(
                 if (arch == null)
                     "Sin evidencia en banners/SO"
                 else
@@ -481,15 +434,13 @@ open class Inspector : Plugin(
             hostname != host
         )
             confidence += 10
-        if (mHostname != null)
-            mHostname!!.setText(
+        mHostname.setText(
                 if (hostname == null ||
                     hostname.trim().isEmpty()
                 )
                     "No resuelto" else hostname
             )
-        if (mHostnameSub != null)
-            mHostnameSub!!.setText(
+        mHostnameSub.setText(
                 if (hostname == null ||
                     hostname.trim().isEmpty()
                 )
@@ -499,36 +450,31 @@ open class Inspector : Plugin(
         if (mReplyTtl > 0)
             confidence += 10
         val ttlGuess: String? = PingTraceroute.osGuessFromTtl(mReplyTtl)
-        if (mTtl != null)
-            mTtl!!.setText(
+        mTtl.setText(
                 if (mReplyTtl > 0)
-                    mReplyTtl.toString() + " / " + (if (ttlGuess == null)
+        mReplyTtl.toString() + " / " + (if (ttlGuess == null)
                         "SO desconocido" else ttlGuess)
                 else
                     "No medido"
             )
-        if (mTtlSub != null)
-            mTtlSub!!.setText(
+        mTtlSub.setText(
                 if (mReplyTtl > 0)
                     "Estimación, no certeza"
                 else
                     "Pulsa REINICIAR FINGERPRINT"
             )
-        if (mTtlValue != null)
-            mTtlValue!!.setText(
+        mTtlValue.setText(
                 if (mReplyTtl > 0)
-                    mReplyTtl.toString() else "—"
+        mReplyTtl.toString() else "—"
             )
-        if (mPing != null)
-            mPing!!.setText(
+        mPing.setText(
                 if (mPingMs >= 0)
                     String.format(
                         Locale.ROOT, "%.1f ms",
                         mPingMs
                     ) else "—"
             )
-        if (mPortsCount != null)
-            mPortsCount!!.setText(ports.size.toString())
+        mPortsCount.setText(ports.size.toString())
 
         var servicePoints = 0
         val spark = ArrayList<Float>()
@@ -539,17 +485,14 @@ open class Inspector : Plugin(
         }
         confidence += Math.min(15, servicePoints)
         confidence = Math.min(100, confidence)
-        if (mConfidence != null)
-            mConfidence!!.setText(confidence.toString() + "%")
-        if (mConfidenceRing != null)
-            mConfidenceRing!!.setPercent(confidence)
-        if (mConfidenceLabel != null)
-            mConfidenceLabel!!.setText(
+        mConfidence.setText(confidence.toString() + "%")
+        mConfidenceRing.setPercent(confidence)
+        mConfidenceLabel.setText(
                 "Confianza " + confidence + "%"
             )
-        if (mSpark != null) {
-            mSpark!!.setBars(false)
-            mSpark!!.setValues(spark)
+        run {
+            mSpark.setBars(false)
+            mSpark.setValues(spark)
         }
     }
 
@@ -693,18 +636,12 @@ open class Inspector : Plugin(
                                         val pct = if (total == 0)
                                             0 else done * 100 /
                                             total
-                                        if (mActivity != null)
-                                            mActivity!!.setProgress(
-                                                pct
-                                            )
-                                        if (mPercent != null)
-                                            mPercent!!.setText(
+                                        mActivity.progress = pct
+                                        mPercent.setText(
                                                 pct.toString() + "%"
                                             )
-                                        if (mRunning &&
-                                            mStatus != null
-                                        )
-                                            mStatus!!.setText(
+                                        if (mRunning)
+                                            mStatus.setText(
                                                 "Analizando " +
                                                     host + ": " +
                                                     done + "/" +
@@ -847,8 +784,7 @@ open class Inspector : Plugin(
             AppLog.result(summary)
             runOnUiThread(object : Runnable {
                 override fun run() {
-                    if (mPercent != null)
-                        mPercent!!.setText("100%")
+                                        mPercent.setText("100%")
                 }
             })
         }
@@ -925,116 +861,35 @@ open class Inspector : Plugin(
             setTheme(R.style.AppTheme)
         super.onCreate(savedInstanceState)
 
-        mStartButton = findViewById<View>(R.id.inspectToggleButton)
-        mToggleIcon =
-            findViewById<ImageView>(R.id.inspectToggleIcon)
-        if (mToggleIcon != null)
-            mToggleIcon!!.setColorFilter(0xFF031507.toInt())
-        mToggleLabel =
-            findViewById<TextView>(R.id.inspectToggleLabel)
-        mActivity = findViewById<ProgressBar>(R.id.inspectActivity)
-        mStatus = findViewById<TextView>(R.id.inspectStatus)
-        mPercent = findViewById<TextView>(R.id.inspectPercent)
-        mLog = LiveLog(this)
-        val deviceName =
-            findViewById<TextView>(R.id.deviceName)
-        mDeviceType = findViewById<TextView>(R.id.deviceType)
-        mDeviceOS = findViewById<TextView>(R.id.deviceOS)
-        mDeviceServices =
-            findViewById<TextView>(R.id.deviceServices)
-        mHeaderSubtitle = findViewById<TextView>(
-            R.id.inspectHeaderSubtitle
-        )
-        mTargetIp =
-            findViewById<TextView>(R.id.inspectTargetIp)
-        mOnlineChip =
-            findViewById<TextView>(R.id.inspectOnlineChip)
-        mConfidenceRing = findViewById<ConfidenceRingView>(
-            R.id.inspectConfidenceRing
-        )
-        mConfidence =
-            findViewById<TextView>(R.id.inspectConfidence)
-        mConfidenceLabel = findViewById<TextView>(
-            R.id.inspectConfidenceLabel
-        )
-        mOsSub = findViewById<TextView>(R.id.inspectOsSub)
-        mVendor = findViewById<TextView>(R.id.inspectVendor)
-        mArch = findViewById<TextView>(R.id.inspectArch)
-        mArchSub = findViewById<TextView>(R.id.inspectArchSub)
-        mMac = findViewById<TextView>(R.id.inspectMac)
-        mMacSub = findViewById<TextView>(R.id.inspectMacSub)
-        mHostname =
-            findViewById<TextView>(R.id.inspectHostname)
-        mHostnameSub = findViewById<TextView>(
-            R.id.inspectHostnameSub
-        )
-        mTtl = findViewById<TextView>(R.id.inspectTtl)
-        mTtlSub = findViewById<TextView>(R.id.inspectTtlSub)
-        mServiceChips = findViewById<LinearLayout>(
-            R.id.inspectServiceChips
-        )
-        mSeeAll = findViewById<TextView>(R.id.inspectSeeAll)
-        mSpark = findViewById<NetworkSparkView>(
-            R.id.inspectSpark
-        )
-        mPing = findViewById<TextView>(R.id.inspectPing)
-        mPortsCount =
-            findViewById<TextView>(R.id.inspectPortsCount)
-        mTtlValue =
-            findViewById<TextView>(R.id.inspectTtlValue)
-        val root = findViewById<View>(R.id.inspectRoot)
-        if (root != null)
-            BottomNav.setup(this, root, BottomNav.TOOLS, null)
-        val back = findViewById<View>(R.id.inspectBack)
-        if (back != null)
-            back.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    onBackPressed()
-                }
-            })
-        val menu = findViewById<View>(R.id.inspectMenu)
-        if (menu != null)
-            menu.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    openOptionsMenu()
-                }
-            })
-        if (mSeeAll != null)
-            mSeeAll!!.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    mShowAllServices = !mShowAllServices
-                    writeServices()
-                }
-            })
-
+        mLog = ComposeLiveLog(this)
         val target: Target? = System.getCurrentTarget()
         empty = getText(R.string.unknown).toString()
         if (target == null) {
-            deviceName.setText(empty)
+            mDeviceName.setText(empty)
             setStatus(
                 "No hay objetivo seleccionado: vuelve a " +
                     "Dispositivos y elige uno antes de analizar."
             )
-            mStartButton!!.setEnabled(false)
+            mStartEnabled.isEnabled = false
             writeServices()
             return
         }
         mFocusedScan = target.hasOpenPorts()
-        deviceName.setText(target.toString())
+        mDeviceName.setText(target.toString())
         refreshFingerprint()
         showIdleStatus()
         if (mLog != null)
             mLog!!.log("Listo. Modo: " + modeLabel() + ".")
-
-        mStartButton!!.setOnClickListener(object : View.OnClickListener {
-            override fun onClick(v: View) {
-                if (mRunning)
-                    stopInspect()
-                else
-                    startInspect()
-            }
-        })
         mReceiver = Receiver(target)
+    }
+
+    private fun onToggleInspect() {
+        if (mRunning) stopInspect() else startInspect()
+    }
+
+    private fun onSeeAllClick() {
+        mShowAllServices = !mShowAllServices
+        writeServices()
     }
 
     protected override fun onResume() {
@@ -1065,8 +920,12 @@ open class Inspector : Plugin(
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        val inflater: MenuInflater = getMenuInflater()
-        inflater.inflate(R.menu.inspector, menu)
+        // Menu por codigo (sin XML), mismo id/titulo clasico.
+        menu.add(
+            Menu.NONE, R.id.focused_scan, Menu.NONE,
+            R.string.menu_focusedscan
+        ).setCheckable(true).setChecked(false)
+            .setEnabled(false)
         return super.onCreateOptionsMenu(menu)
     }
 
@@ -1094,6 +953,351 @@ open class Inspector : Plugin(
             }
 
             else -> return super.onOptionsItemSelected(item)
+        }
+    }
+
+
+    /** Pantalla Compose pura (diseno 02/04, sin layout XML). */
+    @Composable
+    override fun ComposeContent() {
+        PluginScreen(this) {
+            PluginHeader(
+                title = "Fingerprint",
+                subtitle = mHeaderSubtitle.displayText(),
+                onBack = { onBackPressed() },
+                rightText = "⋮",
+                rightDescription = "Opciones",
+                onRight = { openOptionsMenu() }
+            )
+            Spacer(Modifier.height(10.dp))
+            PluginCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PluginIconBox(
+                        R.drawable.ic_hex_fingerprint,
+                        iconPadding = 10.dp
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        StateText(
+                            mDeviceName, fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        StateText(
+                            mTargetIp,
+                            color = PluginColors.Phosphor,
+                            fontSize = 15.sp, maxLines = 1
+                        )
+                        Spacer(Modifier.height(7.dp))
+                        StateChip(mOnlineChip)
+                    }
+                    Box(
+                        modifier = Modifier.size(82.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        RingCanvas(
+                            mConfidenceRing,
+                            modifier = Modifier.size(82.dp)
+                        )
+                        StateText(
+                            mConfidence,
+                            color = PluginColors.Phosphor,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        PluginProgress(mActivity)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    StateText(
+                        mPercent,
+                        color = PluginColors.Muted,
+                        fontSize = 12.sp
+                    )
+                }
+                Spacer(Modifier.height(5.dp))
+                StateText(
+                    mConfidenceLabel,
+                    color = PluginColors.Muted,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                StateText(
+                    mStatus,
+                    color = ComposeColor(0xFFD7E8DA),
+                    fontSize = 13.sp
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            PluginCard {
+                InspectRow(
+                    R.drawable.ic_hex_computer,
+                    "Sistema operativo", mDeviceOS, mOsSub,
+                    first = true
+                )
+                InspectRow(
+                    R.drawable.ic_hex_computer,
+                    "Fabricante", mVendor, mDeviceType
+                )
+                InspectRow(
+                    R.drawable.ic_hex_plugin,
+                    "Arquitectura", mArch, mArchSub
+                )
+                InspectRow(
+                    R.drawable.ic_hex_network,
+                    "MAC", mMac, mMacSub
+                )
+                InspectRow(
+                    R.drawable.ic_hex_globe,
+                    "Hostname", mHostname, mHostnameSub
+                )
+                InspectRow(
+                    R.drawable.ic_hex_shield,
+                    "TTL / SO", mTtl, mTtlSub
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            PluginCard {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Servicios detectados",
+                        color = ComposeColor.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (mSeeAll.displayText().isNotEmpty()) {
+                        StateText(
+                            mSeeAll,
+                            color = PluginColors.Phosphor,
+                            fontSize = 13.sp,
+                            modifier = Modifier
+                                .clickable { onSeeAllClick() }
+                                .padding(4.dp)
+                        )
+                    }
+                }
+                if (mDeviceServices.visibility != View.GONE) {
+                    Spacer(Modifier.height(9.dp))
+                    StateText(
+                        mDeviceServices,
+                        color = PluginColors.Muted,
+                        fontSize = 13.sp
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                mServiceChips.chunked(2).forEach { pair ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                    ) {
+                        pair.forEachIndexed { index, chip ->
+                            if (index > 0)
+                                Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .background(
+                                        PluginColors.ChipBg
+                                    )
+                                    .border(
+                                        1.dp,
+                                        PluginColors.Border,
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .padding(
+                                        horizontal = 9.dp,
+                                        vertical = 5.dp
+                                    )
+                            ) {
+                                Text(
+                                    chip,
+                                    color = ComposeColor(
+                                        0xFFD7E8DA
+                                    ),
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow =
+                                        TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        if (pair.size == 1)
+                            Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            PluginCard {
+                Text(
+                    "Huella de red",
+                    color = ComposeColor.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(8.dp))
+                SparkCanvas(
+                    mSpark,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(62.dp)
+                )
+                Spacer(Modifier.height(7.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    InspectStat(
+                        "Ping", mPing, Modifier.weight(1f)
+                    )
+                    InspectStat(
+                        "Puertos", mPortsCount,
+                        Modifier.weight(1f)
+                    )
+                    InspectStat(
+                        "TTL", mTtlValue, Modifier.weight(1f)
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                PluginColors.PhosphorBright,
+                                PluginColors.PhosphorEnd
+                            )
+                        )
+                    )
+                    .clickable(
+                        enabled = mStartEnabled.isEnabled
+                    ) { onToggleInspect() },
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(
+                            mToggleIcon.imageRes
+                                ?: R.drawable.ic_hex_radar
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier.size(26.dp),
+                        colorFilter = ColorFilter.tint(
+                            PluginColors.OnPhosphor
+                        )
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    StateText(
+                        mToggleLabel,
+                        color = PluginColors.OnPhosphor,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            LiveLogPanel(mLog)
+        }
+    }
+
+    @Composable
+    private fun InspectRow(
+        iconRes: Int,
+        label: String,
+        value: ComposeTextState,
+        sub: ComposeTextState,
+        first: Boolean = false
+    ) {
+        if (!first) {
+            Spacer(Modifier.height(10.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(PluginColors.BorderDim)
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(PluginColors.ChipBg)
+                    .border(
+                        1.dp, PluginColors.Border,
+                        RoundedCornerShape(10.dp)
+                    )
+                    .padding(7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                label, color = ComposeColor.White,
+                fontSize = 14.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Column(
+                horizontalAlignment = Alignment.End,
+                modifier = Modifier.weight(1f)
+            ) {
+                StateText(
+                    value, fontSize = 14.sp,
+                    textAlign = TextAlign.End, maxLines = 2
+                )
+                StateText(
+                    sub, color = PluginColors.Muted,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.End, maxLines = 1
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun InspectStat(
+        label: String,
+        value: ComposeTextState,
+        modifier: Modifier = Modifier
+    ) {
+        Column(modifier) {
+            Text(
+                label, color = PluginColors.Muted,
+                fontSize = 12.sp
+            )
+            StateText(
+                value, fontSize = 14.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1
+            )
         }
     }
 
@@ -1181,8 +1385,7 @@ open class Inspector : Plugin(
                         AppLog.result(summary)
                         if (mLog != null)
                             mLog!!.log(summary)
-                        if (mPercent != null)
-                            mPercent!!.setText("100%")
+                                        mPercent.setText("100%")
                         updateView()
                         setStoppedState(summary)
                     } else {

@@ -25,8 +25,6 @@ import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.MacAddress
@@ -45,37 +43,82 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
-import androidx.fragment.app.ListFragment
-import androidx.core.content.ContextCompat
 import androidx.core.view.MenuItemCompat
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import android.text.ClipboardManager
-import android.text.Editable
-import android.text.Html
-import android.text.SpannableString
-import android.text.TextWatcher
-import android.text.style.RelativeSizeSpan
-import android.text.style.StyleSpan
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import android.widget.EditText
-import android.widget.ImageView
-import android.widget.ListView
 import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.fragment.app.Fragment
 
 import org.csploit.android.core.ManagedReceiver
 import org.csploit.android.core.PrivilegeProvider
 import org.csploit.android.core.System
 import org.csploit.android.gui.BottomNav
+import org.csploit.android.ui.compose.CSploitBottomNav
+import org.csploit.android.ui.compose.CSploitBrandHeader
+import org.csploit.android.ui.compose.CSploitCard
+import org.csploit.android.ui.compose.CSploitChip
+import org.csploit.android.ui.compose.CSploitDeviceIcon
+import org.csploit.android.ui.compose.CSploitDivider
+import org.csploit.android.ui.compose.CSploitOutlineButton
+import org.csploit.android.ui.compose.CSploitPrimaryButton
+import org.csploit.android.ui.compose.CSploitSearchBar
+import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.ChipKind
+import org.csploit.android.ui.compose.DeviceIconKind
+import org.csploit.android.ui.compose.Phosphor
 import org.csploit.android.helpers.ThreadHelper
 import org.csploit.android.net.DeviceState
 import org.csploit.android.net.Network
@@ -102,16 +145,16 @@ import android.net.wifi.WifiManager.SCAN_RESULTS_AVAILABLE_ACTION
 import android.net.wifi.WifiManager.SUPPLICANT_STATE_CHANGED_ACTION
 
 @Suppress("DEPRECATION")
-open class WifiScannerFragment : ListFragment() {
+open class WifiScannerFragment : Fragment() {
 
     private var mWifiManager: WifiManager? = null
     private var mWifiMatcher: WirelessMatcher? = null
-    private var mStatusText: TextView? = null
+    private var mStatusText by mutableStateOf("")
     private var mScanReceiver: ScanReceiver? = null
     private var mConnectionReceiver: ConnectionReceiver? = null
     private var mAdapter: ScanAdapter? = null
     private var mConnected: Boolean = false
-    private var mScanning: Boolean = false
+    private var mScanning by mutableStateOf(false)
     private var mMenu: Menu? = null
     private var mCurrentAp: ScanResult? = null
     private var mKeyList: MutableList<String>? = null
@@ -120,11 +163,11 @@ open class WifiScannerFragment : ListFragment() {
     private var mClipboard: ClipboardManager? = null
     private var mPreviousConfig: WifiConfiguration? = null
 
-    // Permiso/escaneo/conexión modernos
-    private var mEmptyState: View? = null
-    private var mEmptyTitle: TextView? = null
-    private var mEmptyMessage: TextView? = null
-    private var mEmptyButton: TextView? = null
+    // Permiso/escaneo/conexión modernos. Pantalla Red en Compose
+    // puro: estado que antes vivía en las vistas del layout.
+    private var mEmptyTitle by mutableStateOf("")
+    private var mEmptyMessage by mutableStateOf("")
+    private var mEmptyButtonText by mutableStateOf<String?>(null)
     private var mEmptyAction: Int = EMPTY_NONE
     private var mBlockedCause: Int = EMPTY_NONE
     private val mHandler: Handler = Handler(Looper.getMainLooper())
@@ -143,39 +186,49 @@ open class WifiScannerFragment : ListFragment() {
     private var mModernConnecting: Boolean = false
 
     // Pantalla RED (diseño de la imagen de referencia)
-    private var mFilterMode: Int = FILTER_ALL
+    private var mFilterMode by mutableIntStateOf(FILTER_ALL)
     private var mSearchQuery: String = ""
+    private var mSearchText by mutableStateOf("")
     private var mCurrentSsid: String? = null
     private var mCurrentBssid: String? = null
-    private var mCurrentSsidText: TextView? = null
-    private var mCurrentWifiDetailText: TextView? = null
-    private var mCurrentConnectedChip: TextView? = null
-    private var mLocalIpValue: TextView? = null
-    private var mSubnetValue: TextView? = null
-    private var mGatewayValue: TextView? = null
-    private var mMaskValue: TextView? = null
-    private var mDevicesCountText: TextView? = null
-    private var mFoundCountText: TextView? = null
-    private var mSignalValue: TextView? = null
-    private var mSecurityValue: TextView? = null
-    private var mBandValue: TextView? = null
-    private var mChannelValue: TextView? = null
-    private var mUpdatedText: TextView? = null
+    private var mCurrentSsidText by mutableStateOf("")
+    private var mCurrentWifiDetailText by mutableStateOf("")
+    private var mCurrentConnected by mutableStateOf(false)
+    private var mLocalIpValue by mutableStateOf("")
+    private var mSubnetValue by mutableStateOf("")
+    private var mGatewayValue by mutableStateOf("")
+    private var mMaskValue by mutableStateOf("")
+    private var mDevicesCountText by mutableStateOf("")
+    private var mDevicesCountValue by mutableIntStateOf(0)
+    private var mFoundCountText by mutableStateOf("0")
+    private var mSignalValue by mutableStateOf("")
+    private var mSecurityValue by mutableStateOf("")
+    private var mBandValue by mutableStateOf("")
+    private var mChannelValue by mutableStateOf("")
+    private var mUpdatedText by mutableStateOf("")
     private var mLastScanAtMs: Long = 0
-    private var mSearchInput: EditText? = null
-    private var mFilterChips: Array<TextView?>? = null
-    private var mIsDark: Boolean = true
+    private var mFilterChipLabels by
+        mutableStateOf<List<String>>(emptyList())
+    private var mVisibleNetworks by
+        mutableStateOf<List<ScanResult>>(emptyList())
+    private var mListTick by mutableIntStateOf(0)
+    private var mIsDark by mutableStateOf(true)
 
     // Panel de estado del descubrimiento de dispositivos (radar).
-    private var mRedScanTitle: TextView? = null
-    private var mRedScanSubtitle: TextView? = null
-    private var mRedScanStopButton: TextView? = null
+    private var mRedScanTitle by mutableStateOf("")
+    private var mRedScanSubtitle by mutableStateOf("")
+    private var mRedScanStopText by mutableStateOf("")
     private var mDiscoveryFailed: Boolean = false
     private val mDiscoveryReceiver: DiscoveryStateReceiver =
         DiscoveryStateReceiver()
     private val mDiscoveryHandler: Handler =
         Handler(Looper.getMainLooper())
     private var mDiscoveryTicker: Runnable? = null
+
+    /** Texto de estado sin las etiquetas HTML de antes. */
+    private fun plainStatus(html: String): String {
+        return html.replace(Regex("<[^>]*>"), "")
+    }
 
     private fun onEnd() {
         if (Build.VERSION.SDK_INT >= 29)
@@ -219,24 +272,20 @@ open class WifiScannerFragment : ListFragment() {
         if (mCurrentAp == null)
             return
         if (mCurrentKey != null) {
-            mStatusText!!.setText(
-                Html.fromHtml(
+            mStatusText = plainStatus(
                     getString(R.string.connected_to) + mCurrentAp!!.SSID +
                         getString(R.string.connected_to2) + mCurrentKey +
                         getString(R.string.connected_to3)
                 )
-            )
             Toast.makeText(
                 requireActivity(), getString(R.string.wifi_key_copied),
                 Toast.LENGTH_SHORT
             ).show()
             mClipboard!!.setText(mCurrentKey)
         } else
-            mStatusText!!.setText(
-                Html.fromHtml(
+            mStatusText = plainStatus(
                     getString(R.string.connected_to) + mCurrentAp!!.SSID + "</b> !"
                 )
-            )
 
         mConnectionReceiver!!.unregister()
         mConnected = true
@@ -244,7 +293,7 @@ open class WifiScannerFragment : ListFragment() {
         onEnd()
         updateCurrentNetworkCard()
         if (mAdapter != null)
-            mAdapter!!.notifyDataSetChanged()
+            mListTick++
     }
 
     open fun onFailedConnection() {
@@ -258,12 +307,10 @@ open class WifiScannerFragment : ListFragment() {
         }
 
         if (mCurrentAp != null)
-            mStatusText!!.setText(
-                Html.fromHtml(
+            mStatusText = plainStatus(
                     getString(R.string.connection_to) + mCurrentAp!!.SSID +
                         getString(R.string.connection_to2)
                 )
-            )
         if (activity != null && mCurrentAp != null)
             ErrorDialog(
                 getString(R.string.wifi_connect_failed_title),
@@ -299,10 +346,20 @@ open class WifiScannerFragment : ListFragment() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
+    ): View {
         super.onCreateView(inflater, container, savedInstanceState)
         setHasOptionsMenu(true)
-        return inflater.inflate(R.layout.wifi_scanner, container, false)
+        // Compose puro: sin layout XML ni búsqueda de vistas.
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(
+                ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+            )
+            setContent {
+                CSploitTheme(dark = mIsDark) {
+                    NetworkScreen()
+                }
+            }
+        }
     }
 
     override fun onViewCreated(v: View, savedInstanceState: Bundle?) {
@@ -312,19 +369,22 @@ open class WifiScannerFragment : ListFragment() {
         mIsDark = isDark
         if (isDark) {
             requireActivity().setTheme(R.style.DarkTheme)
-            v.setBackgroundColor(
-                ContextCompat.getColor(
-                    requireActivity(), R.color.background_window_dark
-                )
-            )
         } else {
             requireActivity().setTheme(R.style.AppTheme)
-            v.setBackgroundColor(
-                ContextCompat.getColor(
-                    requireActivity(), R.color.background_window
-                )
-            )
         }
+        mCurrentWifiDetailText = getString(R.string.ui_current_wifi)
+        mLocalIpValue = getString(R.string.ui_unknown)
+        mSubnetValue = getString(R.string.ui_unknown)
+        mGatewayValue = getString(R.string.ui_unknown)
+        mMaskValue = getString(R.string.ui_unknown)
+        mRedScanTitle = getString(R.string.ui_discovery_off)
+        mRedScanStopText = getString(R.string.ui_stop_scan)
+        mFilterChipLabels = listOf(
+            getString(R.string.ui_filter_all),
+            getString(R.string.ui_filter_open),
+            getString(R.string.ui_filter_secure),
+            getString(R.string.ui_filter_5ghz)
+        )
         mWifiManager = requireActivity().getSystemService(Context.WIFI_SERVICE)
             as WifiManager?
         mClipboard = requireActivity().getSystemService(Context.CLIPBOARD_SERVICE)
@@ -332,43 +392,12 @@ open class WifiScannerFragment : ListFragment() {
         mWifiMatcher = WirelessMatcher(resources.openRawResource(R.raw.alice))
         mScanReceiver = ScanReceiver()
         mConnectionReceiver = ConnectionReceiver()
-        mStatusText = v.findViewById<TextView>(R.id.scanStatusText)
-        mCurrentSsidText = v.findViewById<TextView>(R.id.currentSsidText)
-        mCurrentWifiDetailText =
-            v.findViewById<TextView>(R.id.currentWifiDetailText)
-        mCurrentConnectedChip =
-            v.findViewById<TextView>(R.id.currentConnectedChip)
-        mLocalIpValue = v.findViewById<TextView>(R.id.localIpValue)
-        mSubnetValue = v.findViewById<TextView>(R.id.subnetValue)
-        mGatewayValue = v.findViewById<TextView>(R.id.gatewayValue)
-        mMaskValue = v.findViewById<TextView>(R.id.maskValue)
-        mDevicesCountText = v.findViewById<TextView>(R.id.devicesCountText)
-        mFoundCountText = v.findViewById<TextView>(R.id.foundCountText)
-        mSignalValue = v.findViewById<TextView>(R.id.signalValue)
-        mSecurityValue = v.findViewById<TextView>(R.id.securityValue)
-        mBandValue = v.findViewById<TextView>(R.id.bandValue)
-        mChannelValue = v.findViewById<TextView>(R.id.channelValue)
-        mUpdatedText = v.findViewById<TextView>(R.id.updatedText)
-        mSearchInput = v.findViewById<EditText>(R.id.searchInput)
-        mEmptyState = v.findViewById(R.id.wifiEmptyState)
-        mEmptyTitle = v.findViewById<TextView>(R.id.wifiEmptyTitle)
-        mEmptyMessage = v.findViewById<TextView>(R.id.wifiEmptyMessage)
-        mEmptyButton = v.findViewById<TextView>(R.id.wifiEmptyButton)
-        mFilterChips = arrayOf<TextView?>(
-            v.findViewById<TextView>(R.id.chipAll),
-            v.findViewById<TextView>(R.id.chipOpen),
-            v.findViewById<TextView>(R.id.chipSecure),
-            v.findViewById<TextView>(R.id.chip5Ghz)
-        )
         mAdapter = ScanAdapter()
         mKeyList = ArrayList()
 
-        listView.adapter = mAdapter
-        if (mEmptyState != null)
-            listView.emptyView = mEmptyState
-        setupNetworkUi(v)
-
-        mStatusText!!.setText(getString(R.string.wifi_initializing))
+        updateDiscoveryPanel()
+        updateFilterChips()
+        mStatusText = getString(R.string.wifi_initializing)
         mScanReceiver!!.register(activity)
 
         updateCurrentNetworkCard()
@@ -430,42 +459,36 @@ open class WifiScannerFragment : ListFragment() {
      * reales; Detener solo habilitado si hay algo que detener.
      */
     private fun updateDiscoveryPanel() {
-        if (mRedScanTitle == null || activity == null)
+        if (activity == null)
             return
         val radar: NetworkRadar = Services.getNetworkRadar()
         val running: Boolean = radar.isRunning()
         val found: Int = DeviceState.countRealDevices(System.getTargets())
         if (mDiscoveryFailed && !running) {
-            mRedScanTitle!!.setText(R.string.ui_scan_failed)
-            mRedScanSubtitle!!.setText(
-                R.string.net_discovery_start_failed
-            )
+            mRedScanTitle = getString(R.string.ui_scan_failed)
+            mRedScanSubtitle =
+                getString(R.string.net_discovery_start_failed)
         } else {
-            mRedScanTitle!!.setText(
+            mRedScanTitle = getString(
                 if (running)
                     R.string.ui_discovery_on
                 else
                     R.string.ui_discovery_off
             )
-            mRedScanSubtitle!!.setText(
+            mRedScanSubtitle =
                 getString(
                     R.string.ui_devices_found, found
                 ) + (if (running) " \u00b7 " + getString(
                     R.string.ui_scan_monitor_continuous
                 ) else "")
-            )
         }
-        if (mRedScanStopButton != null) {
-            val canStop: Boolean = running || radar.isUserScanActive()
-            // Siempre accionable: Detener si corre, Escanear si no
-            // (antes quedaba deshabilitado y el apartado parecia muerto).
-            mRedScanStopButton!!.setEnabled(true)
-            mRedScanStopButton!!.setAlpha(1f)
-            mRedScanStopButton!!.setText(
-                if (canStop)
-                    R.string.ui_stop_scan else R.string.ui_scan
-            )
-        }
+        val canStop: Boolean = running || radar.isUserScanActive()
+        // Siempre accionable: Detener si corre, Escanear si no
+        // (antes quedaba deshabilitado y el apartado parecia muerto).
+        mRedScanStopText = getString(
+            if (canStop)
+                R.string.ui_stop_scan else R.string.ui_scan
+        )
     }
 
     /**
@@ -571,149 +594,87 @@ open class WifiScannerFragment : ListFragment() {
         }
     }
 
-    /** Cableado de la pantalla RED: buscador, filtros, botones y navegación. */
-    private fun setupNetworkUi(v: View) {
-        // Botón central: escaneo de red automático en
-        // Dispositivos con su panel; de paso se lanza también el
-        // escaneo WiFi para que Redes cercanas se actualice.
-        // Sin botón grande «Escanear redes» duplicado: el WiFi
-        // queda en refresh y menú.
-        val scanAction = Runnable {
-            startWifiScan(true)
+    /**
+     * Botón central: escaneo de red automático en Dispositivos
+     * con su panel; de paso se lanza también el escaneo WiFi para
+     * que Redes cercanas se actualice.
+     */
+    private fun centerScanAction() {
+        startWifiScan(true)
+        val intent = Intent(
+            requireActivity(),
+            MainActivity::class.java
+        )
+        intent.addFlags(
+            Intent.FLAG_ACTIVITY_CLEAR_TOP
+                or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        )
+        intent.putExtra(
+            MainActivity.EXTRA_START_NETWORK_SCAN, true
+        )
+        startActivity(intent)
+    }
+
+    /** Campana: ajustes de notificaciones reales de la app. */
+    private fun onBellClick() {
+        try {
             val intent = Intent(
-                requireActivity(),
-                MainActivity::class.java
-            )
-            intent.addFlags(
-                Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                Settings
+                    .ACTION_APP_NOTIFICATION_SETTINGS
             )
             intent.putExtra(
-                MainActivity.EXTRA_START_NETWORK_SCAN, true
+                Settings
+                    .EXTRA_APP_PACKAGE,
+                requireActivity().packageName
+            )
+            startActivity(intent)
+        } catch (e: Exception) {
+            val intent = Intent(
+                Settings
+                    .ACTION_APPLICATION_DETAILS_SETTINGS
+            )
+            intent.data = Uri.parse(
+                "package:" + requireActivity()
+                    .packageName
             )
             startActivity(intent)
         }
+    }
 
-        BottomNav.setup(requireActivity(), v, BottomNav.NETWORK, scanAction)
-
-        val scanNetworksButton: View? =
-            v.findViewById(R.id.scanNetworksButton)
-        if (scanNetworksButton != null)
-            scanNetworksButton.setOnClickListener {
-                startWifiScan(true)
-            }
-        val bellButton: View? = v.findViewById(
-            R.id.btnNotificationsHeader
+    /** Botón del panel de descubrimiento: detener o escanear. */
+    private fun onRedScanButtonClick() {
+        val radar: NetworkRadar =
+            Services.getNetworkRadar()
+        if (radar.isRunning()
+            || radar.isUserScanActive()
         )
-        if (bellButton != null)
-            bellButton.setOnClickListener {
-                // Campana de la imagen: ajustes de
-                // notificaciones reales de la app.
-                try {
-                    val intent = Intent(
-                        Settings
-                            .ACTION_APP_NOTIFICATION_SETTINGS
-                    )
-                    intent.putExtra(
-                        Settings
-                            .EXTRA_APP_PACKAGE,
-                        requireActivity().packageName
-                    )
-                    startActivity(intent)
-                } catch (e: Exception) {
-                    val intent = Intent(
-                        Settings
-                            .ACTION_APPLICATION_DETAILS_SETTINGS
-                    )
-                    intent.data = Uri.parse(
-                        "package:" + requireActivity()
-                            .packageName
-                    )
-                    startActivity(intent)
-                }
-            }
-        val refreshButton: View? = v.findViewById(R.id.refreshButton)
-        if (refreshButton != null)
-            refreshButton.setOnClickListener {
-                startWifiScan(true)
-            }
+            stopDiscoveryFromRed()
+        else
+            centerScanAction()
+    }
 
-        mRedScanTitle = v.findViewById<TextView>(R.id.redScanTitle)
-        mRedScanSubtitle = v.findViewById<TextView>(
-            R.id.redScanSubtitle
+    private fun onDevicesRowClick() {
+        val intent = Intent(requireActivity(), MainActivity::class.java)
+        intent.addFlags(
+            Intent.FLAG_ACTIVITY_CLEAR_TOP
+                or Intent.FLAG_ACTIVITY_SINGLE_TOP
         )
-        mRedScanStopButton = v.findViewById<TextView>(
-            R.id.redScanStopButton
-        )
-        if (mRedScanStopButton != null)
-            mRedScanStopButton!!.setOnClickListener {
-                val radar: NetworkRadar =
-                    Services.getNetworkRadar()
-                if (radar.isRunning()
-                    || radar.isUserScanActive()
-                )
-                    stopDiscoveryFromRed()
-                else
-                    scanAction.run()
-            }
-        updateDiscoveryPanel()
+        startActivity(intent)
+    }
 
-        val devicesRow: View? = v.findViewById(R.id.devicesRow)
-        if (devicesRow != null)
-            devicesRow.setOnClickListener {
-                val intent = Intent(requireActivity(), MainActivity::class.java)
-                intent.addFlags(
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
-                        or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                )
-                startActivity(intent)
-            }
+    /** Buscador Compose: mismo filtrado real de siempre. */
+    private fun onSearchTextChanged(text: String) {
+        mSearchText = text
+        mSearchQuery = text.trim().lowercase(Locale.ROOT)
+        refreshFilteredList()
+    }
 
-        if (mSearchInput != null)
-            mSearchInput!!.addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(
-                    s: CharSequence?, start: Int, count: Int, after: Int
-                ) {
-                }
-
-                override fun onTextChanged(
-                    s: CharSequence?, start: Int, before: Int, count: Int
-                ) {
-                }
-
-                override fun afterTextChanged(s: Editable?) {
-                    mSearchQuery = if (s == null) "" else
-                        s.toString().trim().lowercase(Locale.ROOT)
-                    refreshFilteredList()
-                }
-            })
-
-        for (i in 0 until mFilterChips!!.size) {
-            val mode = i
-            if (mFilterChips!![i] != null)
-                mFilterChips!![i]!!.setOnClickListener {
-                    setFilterMode(mode)
-                }
-        }
-
-        val filterButton: View? = v.findViewById(R.id.filterButton)
-        if (filterButton != null)
-            filterButton.setOnClickListener {
-                // Alterna el filtro; al volver a «Todas» limpia también la búsqueda.
-                val next = (mFilterMode + 1) % mFilterChips!!.size
-                if (next == FILTER_ALL && mSearchInput != null
-                    && mSearchInput!!.text.length > 0
-                )
-                    mSearchInput!!.setText("")
-                setFilterMode(next)
-            }
-
-        if (mEmptyButton != null)
-            mEmptyButton!!.setOnClickListener {
-                onEmptyAction()
-            }
-
-        updateFilterChips()
+    private fun onFilterButtonClick() {
+        // Alterna el filtro; al volver a «Todas» limpia también la búsqueda.
+        val next = (mFilterMode + 1) % 4
+        if (next == FILTER_ALL && mSearchText.isNotEmpty())
+            onSearchTextChanged("")
+        setFilterMode(next)
     }
 
     private fun setFilterMode(mode: Int) {
@@ -722,62 +683,26 @@ open class WifiScannerFragment : ListFragment() {
         refreshFilteredList()
     }
 
-    private fun onSurfaceColor(): Int {
-        return ContextCompat.getColor(
-            requireActivity(),
-            if (mIsDark) R.color.md_on_surface_dark
-            else R.color.md_on_surface_light
-        )
-    }
-
-    private fun secondaryColor(): Int {
-        return ContextCompat.getColor(
-            requireActivity(),
-            if (mIsDark) R.color.md_secondary_dark
-            else R.color.md_secondary_light
-        )
-    }
-
     private fun updateFilterChips() {
-        if (mFilterChips == null || activity == null)
+        if (activity == null)
             return
         val chipLabels = intArrayOf(
             R.string.ui_filter_all,
             R.string.ui_filter_open, R.string.ui_filter_secure,
             R.string.ui_filter_5ghz
         )
-        for (i in 0 until mFilterChips!!.size) {
-            val chip: TextView? = mFilterChips!![i]
-            if (chip == null)
-                continue
-            // Conteo real de cada filtro con la búsqueda activa:
-            // lo que se vería al tocar ese chip.
-            if (i < chipLabels.size)
-                chip.setText(
-                    getString(chipLabels[i]) + " "
-                        + (if (mAdapter == null) 0
-                    else mAdapter!!.countForFilter(i))
-                )
-            if (i == mFilterMode) {
-                chip.setBackgroundResource(R.drawable.bg_chip_selected_ui)
-                chip.setTextColor(
-                    ContextCompat.getColor(
-                        requireActivity(), R.color.md_on_primary_dark
-                    )
-                )
-                chip.setTypeface(null, Typeface.BOLD)
-            } else {
-                chip.setBackgroundResource(R.drawable.bg_chip_ui)
-                chip.setTextColor(onSurfaceColor())
-                chip.setTypeface(null, Typeface.NORMAL)
-            }
+        // Conteo real de cada filtro con la búsqueda activa:
+        // lo que se vería al tocar ese chip.
+        mFilterChipLabels = chipLabels.mapIndexed { i, label ->
+            getString(label) + " " +
+                (if (mAdapter == null) 0
+                else mAdapter!!.countForFilter(i))
         }
     }
 
     private fun refreshFilteredList() {
         if (mAdapter != null) {
             mAdapter!!.applyFilter()
-            mAdapter!!.notifyDataSetChanged()
         }
         updateFoundCount()
         refreshEmptyState()
@@ -785,30 +710,25 @@ open class WifiScannerFragment : ListFragment() {
     }
 
     private fun updateFoundCount() {
-        if (mFoundCountText != null)
-            mFoundCountText!!.setText(
-                (if (mAdapter == null) 0 else mAdapter!!.getCount())
-                    .toString()
+        mFoundCountText =
+            (if (mAdapter == null) 0 else mAdapter!!.getCount())
+                .toString()
+        if (mLastScanAtMs <= 0) {
+            mUpdatedText = ""
+        } else {
+            val seconds: Long = Math.max(
+                0L,
+                (java.lang.System.currentTimeMillis()
+                    - mLastScanAtMs) / 1000L
             )
-        if (mUpdatedText != null) {
-            if (mLastScanAtMs <= 0) {
-                mUpdatedText!!.setText("")
-            } else {
-                val seconds: Long = Math.max(
-                    0L,
-                    (java.lang.System.currentTimeMillis()
-                        - mLastScanAtMs) / 1000L
-                )
-                mUpdatedText!!.setText(
-                    if (seconds < 5)
-                        "Actualizado ahora"
-                    else if (seconds < 60)
-                        "Actualizado hace " + seconds + " s"
-                    else
-                        "Actualizado hace "
-                            + (seconds / 60) + " min"
-                )
-            }
+            mUpdatedText =
+                if (seconds < 5)
+                    "Actualizado ahora"
+                else if (seconds < 60)
+                    "Actualizado hace " + seconds + " s"
+                else
+                    "Actualizado hace " +
+                        (seconds / 60).toString() + " min"
         }
     }
 
@@ -853,7 +773,7 @@ open class WifiScannerFragment : ListFragment() {
     }
 
     private fun refreshEmptyState() {
-        if (activity == null || mEmptyState == null)
+        if (activity == null)
             return
         val blocker: Int = currentBlocker()
         val title: String
@@ -906,14 +826,9 @@ open class WifiScannerFragment : ListFragment() {
             message = getString(R.string.wifi_empty_no_results)
             button = getString(R.string.wifi_scan_retry)
         }
-        mEmptyTitle!!.setText(title)
-        mEmptyMessage!!.setText(message)
-        if (button == null) {
-            mEmptyButton!!.setVisibility(View.GONE)
-        } else {
-            mEmptyButton!!.setVisibility(View.VISIBLE)
-            mEmptyButton!!.setText(button)
-        }
+        mEmptyTitle = title
+        mEmptyMessage = message
+        mEmptyButtonText = button
     }
 
     private fun onEmptyAction() {
@@ -939,8 +854,7 @@ open class WifiScannerFragment : ListFragment() {
                     Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
                 )
             EMPTY_CLEAR_FILTER -> {
-                if (mSearchInput != null)
-                    mSearchInput!!.setText("")
+                onSearchTextChanged("")
                 setFilterMode(FILTER_ALL)
             }
             EMPTY_RETRY ->
@@ -999,8 +913,7 @@ open class WifiScannerFragment : ListFragment() {
         if (granted) {
             startWifiScan()
         } else {
-            if (mStatusText != null)
-                mStatusText!!.setText(getString(R.string.wifi_perm_denied))
+            mStatusText = (getString(R.string.wifi_perm_denied))
             Toast.makeText(
                 requireActivity(), R.string.wifi_perm_denied,
                 Toast.LENGTH_LONG
@@ -1063,7 +976,7 @@ open class WifiScannerFragment : ListFragment() {
         mAdapter!!.reset()
         for (result in results)
             mAdapter!!.addResult(result)
-        mAdapter!!.notifyDataSetChanged()
+        mListTick++
         updateCurrentNetworkCard()
         updateFoundCount()
         updateFilterChips()
@@ -1075,8 +988,7 @@ open class WifiScannerFragment : ListFragment() {
     private fun onScanSucceeded() {
         mScanAttempt = 0
         finishScanUi()
-        if (mStatusText != null)
-            mStatusText!!.setText(getString(R.string.wifi_scan_finished))
+        mStatusText = (getString(R.string.wifi_scan_finished))
         refreshEmptyState()
     }
 
@@ -1099,8 +1011,7 @@ open class WifiScannerFragment : ListFragment() {
         showCachedScanResults()
         if (mScanAttempt >= MAX_SCAN_RETRIES) {
             finishScanUi()
-            if (mStatusText != null)
-                mStatusText!!.setText(
+            mStatusText = (
                     getString(
                         if (mAdapter != null && mAdapter!!.hasResults())
                             R.string.wifi_scan_finished
@@ -1116,8 +1027,7 @@ open class WifiScannerFragment : ListFragment() {
         mScanning = true
         mScanRetryPending = true
         setScanningUi(true)
-        if (mStatusText != null)
-            mStatusText!!.setText(getString(R.string.wifi_scanning))
+        mStatusText = (getString(R.string.wifi_scanning))
         refreshEmptyState()
         mScanRetry = object : Runnable {
             override fun run() {
@@ -1194,8 +1104,7 @@ open class WifiScannerFragment : ListFragment() {
         mScanAttemptStartedElapsed = SystemClock.elapsedRealtime()
         setScanningUi(true)
         refreshEmptyState()
-        if (mStatusText != null)
-            mStatusText!!.setText(getString(R.string.wifi_scanning))
+        mStatusText = (getString(R.string.wifi_scanning))
         if (PrivilegeProvider.isRootActive()
             || PrivilegeProvider.isShizukuActive()
         ) {
@@ -1231,8 +1140,7 @@ open class WifiScannerFragment : ListFragment() {
         mScanGeneration++
         mScanAttempt = 0
         finishScanUi()
-        if (mStatusText != null)
-            mStatusText!!.setText(getString(R.string.wifi_scan_stopped))
+        mStatusText = (getString(R.string.wifi_scan_stopped))
         refreshEmptyState()
     }
 
@@ -1272,11 +1180,11 @@ open class WifiScannerFragment : ListFragment() {
             if (blocker == EMPTY_WIFI_SETTINGS
                 && Build.VERSION.SDK_INT < 29
             ) {
-                mStatusText!!.setText(
+                mStatusText = (
                     getString(R.string.wifi_activating_iface)
                 )
                 if (mWifiManager!!.setWifiEnabled(true)) {
-                    mStatusText!!.setText(
+                    mStatusText = (
                         getString(R.string.wifi_activated)
                     )
                     mBlockedCause = EMPTY_NONE
@@ -1285,8 +1193,7 @@ open class WifiScannerFragment : ListFragment() {
                     return
                 }
             } else {
-                if (mStatusText != null)
-                    mStatusText!!.setText(
+                mStatusText = (
                         if (blocker == EMPTY_PERMISSION)
                             getString(R.string.wifi_perm_title)
                         else if (blocker == EMPTY_WIFI_SETTINGS)
@@ -1326,7 +1233,7 @@ open class WifiScannerFragment : ListFragment() {
 
     /** Tarjeta de red actual con datos reales; sin inventar valores. */
     private fun updateCurrentNetworkCard() {
-        if (activity == null || mCurrentSsidText == null)
+        if (activity == null)
             return
 
         var ssid: String? = null
@@ -1383,7 +1290,7 @@ open class WifiScannerFragment : ListFragment() {
         mCurrentBssid = if (connected) bssid else null
 
         if (connected) {
-            mCurrentSsidText!!.setText(ssid)
+            mCurrentSsidText = ssid ?: ""
             val band: String? = bandLabel(frequency)
             var detail: String = getString(R.string.ui_current_wifi)
             if (band != null)
@@ -1394,17 +1301,13 @@ open class WifiScannerFragment : ListFragment() {
                 && !"02:00:00:00:00:00".equals(bssid)
             )
                 detail += " \u00b7 " + bssid
-            mCurrentWifiDetailText!!.setText(detail)
-            mCurrentConnectedChip!!.setText(
-                "\u25cf " + getString(R.string.ui_connected)
-            )
-            mCurrentConnectedChip!!.setVisibility(View.VISIBLE)
+            mCurrentWifiDetailText = detail
+            mCurrentConnected = true
         } else {
-            mCurrentSsidText!!.setText(getString(R.string.ui_offline))
-            mCurrentWifiDetailText!!.setText(
+            mCurrentSsidText = getString(R.string.ui_offline)
+            mCurrentWifiDetailText =
                 getString(R.string.ui_disconnected)
-            )
-            mCurrentConnectedChip!!.setVisibility(View.GONE)
+            mCurrentConnected = false
         }
 
         var localIp: String? = null
@@ -1443,43 +1346,33 @@ open class WifiScannerFragment : ListFragment() {
                 System.errorLogging(e)
             }
         }
-        mLocalIpValue!!.setText(valueOrUnknown(localIp))
-        mSubnetValue!!.setText(valueOrUnknown(subnet))
-        mGatewayValue!!.setText(valueOrUnknown(gateway))
-        mMaskValue!!.setText(valueOrUnknown(mask))
+        mLocalIpValue = valueOrUnknown(localIp)
+        mSubnetValue = valueOrUnknown(subnet)
+        mGatewayValue = valueOrUnknown(gateway)
+        mMaskValue = valueOrUnknown(mask)
 
         // Señal / Seguridad / Banda-Canal de la imagen Red,
         // con datos reales o «Desconocido», nunca inventados.
-        if (mSignalValue != null)
-            mSignalValue!!.setText(
-                if (connected && rssi != 0
-                    && rssi != -127
-                ) rssi.toString() + " dBm"
-                else getString(R.string.ui_unknown)
-            )
-        if (mBandValue != null) {
-            val band: String? = bandLabel(frequency)
-            mBandValue!!.setText(
-                if (connected && band != null) band
-                else getString(R.string.ui_unknown)
-            )
-        }
-        if (mChannelValue != null) {
-            val channel: Int = channelOf(frequency)
-            mChannelValue!!.setText(
-                if (connected && channel > 0)
-                    "Canal " + channel else "Canal —"
-            )
-        }
-        if (mSecurityValue != null)
-            mSecurityValue!!.setText(
-                if (connected)
-                    currentSecurityLabel(bssid)
-                else getString(R.string.ui_unknown)
-            )
+        mSignalValue =
+            if (connected && rssi != 0
+                && rssi != -127
+            ) rssi.toString() + " dBm"
+            else getString(R.string.ui_unknown)
+        val band: String? = bandLabel(frequency)
+        mBandValue =
+            if (connected && band != null) band
+            else getString(R.string.ui_unknown)
+        val channel: Int = channelOf(frequency)
+        mChannelValue =
+            if (connected && channel > 0)
+                "Canal " + channel else "Canal —"
+        mSecurityValue =
+            if (connected)
+                currentSecurityLabel(bssid)
+            else getString(R.string.ui_unknown)
         // Detalle bajo el SSID: subred real como en la imagen.
         if (connected && subnet != null && !subnet.trim().isEmpty())
-            mCurrentWifiDetailText!!.setText(subnet.trim())
+            mCurrentWifiDetailText = subnet.trim()
 
         var devices = 0
         try {
@@ -1491,22 +1384,9 @@ open class WifiScannerFragment : ListFragment() {
         } catch (e: Exception) {
             System.errorLogging(e)
         }
-        val devicesText: String =
+        mDevicesCountValue = devices
+        mDevicesCountText =
             getString(R.string.ui_devices_on_network, devices)
-        val spanned = SpannableString(devicesText)
-        val numberStart: Int =
-            devicesText.indexOf(devices.toString())
-        if (numberStart >= 0) {
-            val numberEnd: Int =
-                numberStart + devices.toString().length
-            spanned.setSpan(
-                StyleSpan(Typeface.BOLD), numberStart, numberEnd, 0
-            )
-            spanned.setSpan(
-                RelativeSizeSpan(1.3f), numberStart, numberEnd, 0
-            )
-        }
-        mDevicesCountText!!.setText(spanned)
     }
 
     /** Seguridad real de la red actual según su BSSID en el escaneo. */
@@ -1556,8 +1436,7 @@ open class WifiScannerFragment : ListFragment() {
             getString(R.string.wifi_unsupported_title),
             getString(messageRes, ap.SSID), requireActivity()
         ).show()
-        if (mStatusText != null)
-            mStatusText!!.setText(getString(messageRes, ap.SSID))
+        mStatusText = (getString(messageRes, ap.SSID))
     }
 
     /**
@@ -1607,8 +1486,7 @@ open class WifiScannerFragment : ListFragment() {
             getString(R.string.wifi_legacy_failed, ap.SSID),
             requireActivity()
         ).show()
-        if (mStatusText != null)
-            mStatusText!!.setText(
+        mStatusText = (
                 getString(R.string.wifi_legacy_failed, ap.SSID)
             )
         onEnd()
@@ -1659,20 +1537,16 @@ open class WifiScannerFragment : ListFragment() {
             mNetworkCallback = null
         }
         mModernConnecting = true
-        if (mStatusText != null)
-            mStatusText!!.setText(
-                Html.fromHtml(
+        mStatusText = plainStatus(
                     getString(R.string.wifi_connecting_to)
                         + " <b>" + ap.SSID + "</b> ..."
                 )
-            )
         mNetworkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: android.net.Network) {
                 mHandler.post {
                     mModernConnecting = false
                     mConnected = true
-                    if (mStatusText != null)
-                        mStatusText!!.setText(
+                    mStatusText = (
                             getString(
                                 R.string.wifi_connected_modern, ap.SSID
                             )
@@ -1686,7 +1560,7 @@ open class WifiScannerFragment : ListFragment() {
                     ).show()
                     updateCurrentNetworkCard()
                     if (mAdapter != null)
-                        mAdapter!!.notifyDataSetChanged()
+                        mListTick++
                 }
             }
 
@@ -1696,8 +1570,7 @@ open class WifiScannerFragment : ListFragment() {
                     mNetworkCallback = null
                     if (activity == null)
                         return@post
-                    if (mStatusText != null)
-                        mStatusText!!.setText(
+                    mStatusText = (
                             getString(
                                 R.string.wifi_connect_unavailable, ap.SSID
                             )
@@ -1718,8 +1591,7 @@ open class WifiScannerFragment : ListFragment() {
                     if (mModernConnecting)
                         return@post
                     mConnected = false
-                    if (mStatusText != null)
-                        mStatusText!!.setText(
+                    mStatusText = (
                             getString(
                                 R.string.wifi_connect_lost, ap.SSID
                             )
@@ -1755,21 +1627,17 @@ open class WifiScannerFragment : ListFragment() {
 
         requireActivity().runOnUiThread {
             if (key != null)
-                mStatusText!!.setText(
-                    Html.fromHtml(
+                mStatusText = plainStatus(
                         getString(R.string.wifi_attempting_to)
                             + " <b>" + ap.SSID + "</b> "
                             + getString(R.string.wifi_with_key)
                             + " <b>" + key + "</b> ..."
                     )
-                )
             else
-                mStatusText!!.setText(
-                    Html.fromHtml(
+                mStatusText = plainStatus(
                         getString(R.string.wifi_connecting_to)
                             + " <b>" + ap.SSID + "</b> ..."
                     )
-                )
         }
 
         var config: WifiConfiguration? = WifiConfiguration()
@@ -1915,11 +1783,8 @@ open class WifiScannerFragment : ListFragment() {
         }.start()
     }
 
-    override fun onListItemClick(
-        l: ListView, v: View, position: Int, id: Long
-    ) {
-        super.onListItemClick(l, v, position, id)
-
+    /** Toque en una red cercana: misma lógica de conexión real. */
+    private fun onNetworkClick(position: Int) {
         val result: ScanResult? = mAdapter!!.getItem(position)
         if (result == null)
             return
@@ -2040,11 +1905,7 @@ open class WifiScannerFragment : ListFragment() {
         )
     }
 
-    open inner class ScanAdapter :
-        ArrayAdapter<ScanResult>(
-            this@WifiScannerFragment.requireActivity(),
-            R.layout.wifi_scanner_list_item
-        ) {
+    open inner class ScanAdapter {
         private var mResults: ArrayList<ScanResult>
         private var mFiltered: ArrayList<ScanResult>
 
@@ -2092,7 +1953,8 @@ open class WifiScannerFragment : ListFragment() {
         open fun reset() {
             mResults.clear()
             mFiltered.clear()
-            notifyDataSetChanged()
+            mVisibleNetworks = emptyList()
+            mListTick++
         }
 
         /** Lista visible = resultados reales filtrados por búsqueda y chip. */
@@ -2102,6 +1964,8 @@ open class WifiScannerFragment : ListFragment() {
                 if (matchesFilter(result))
                     mFiltered.add(result)
             }
+            mVisibleNetworks = ArrayList(mFiltered)
+            mListTick++
         }
 
         /** Resultados que mostraría un chip con la búsqueda activa. */
@@ -2146,21 +2010,21 @@ open class WifiScannerFragment : ListFragment() {
             return true
         }
 
-        override fun getCount(): Int {
+        fun getCount(): Int {
             return mFiltered.size
         }
 
-        override fun getItem(position: Int): ScanResult? {
+        fun getItem(position: Int): ScanResult? {
             if (position < 0 || position >= mFiltered.size)
                 return null
             return mFiltered[position]
         }
 
-        private fun isSecure(result: ScanResult): Boolean {
+        internal fun isSecure(result: ScanResult): Boolean {
             return WifiScannerFragment.needsPassword(result)
         }
 
-        private fun securityLabel(result: ScanResult): String {
+        internal fun securityLabel(result: ScanResult): String {
             val capabilities: String =
                 if (result.capabilities == null) ""
                 else result.capabilities
@@ -2185,7 +2049,7 @@ open class WifiScannerFragment : ListFragment() {
             return getString(R.string.ui_chip_open)
         }
 
-        private fun isCurrentNetwork(result: ScanResult): Boolean {
+        internal fun isCurrentNetwork(result: ScanResult): Boolean {
             if (mCurrentBssid != null && result.BSSID != null)
                 return mCurrentBssid!!.equals(
                     result.BSSID, ignoreCase = true
@@ -2193,7 +2057,7 @@ open class WifiScannerFragment : ListFragment() {
             return mCurrentSsid != null && mCurrentSsid.equals(result.SSID)
         }
 
-        private fun signalBars(result: ScanResult): Int {
+        internal fun signalBars(result: ScanResult): Int {
             if (result.level >= -55)
                 return 4
             if (result.level >= -66)
@@ -2203,178 +2067,6 @@ open class WifiScannerFragment : ListFragment() {
             return 1
         }
 
-        private fun paintBar(bar: View, on: Boolean) {
-            val drawable = GradientDrawable()
-            drawable.setShape(GradientDrawable.RECTANGLE)
-            drawable.setCornerRadius(
-                2f * resources.displayMetrics.density
-            )
-            drawable.setColor(
-                ContextCompat.getColor(
-                    requireActivity(),
-                    if (on) R.color.md_primary_dark
-                    else R.color.md_outline_dark
-                )
-            )
-            bar.setBackground(drawable)
-        }
-
-        override fun getView(
-            position: Int, convertView: View?, parent: ViewGroup
-        ): View {
-            var row: View? = convertView
-            var holder: ResultHolder? = null
-
-            if (row == null) {
-                val inflater: LayoutInflater = requireActivity()
-                    .getSystemService(Context.LAYOUT_INFLATER_SERVICE)
-                    as LayoutInflater
-                row = inflater.inflate(
-                    R.layout.wifi_scanner_list_item, parent, false
-                )
-
-                holder = ResultHolder()
-
-                holder!!.iconContainer =
-                    row.findViewById<ImageView>(R.id.wifiIconContainer)
-                holder!!.supported =
-                    row.findViewById<ImageView>(R.id.supported)
-                holder!!.lockIcon =
-                    row.findViewById<ImageView>(R.id.lockIcon)
-                holder!!.ssid = row.findViewById<TextView>(R.id.ssid)
-                holder!!.detail =
-                    row.findViewById<TextView>(R.id.wifiDetail)
-                holder!!.bssid =
-                    row.findViewById<TextView>(R.id.wifiBssid)
-                holder!!.statusChip =
-                    row.findViewById<TextView>(R.id.statusChip)
-                holder!!.bars = arrayOf<View?>(
-                    row.findViewById<View>(R.id.signalBar1),
-                    row.findViewById<View>(R.id.signalBar2),
-                    row.findViewById<View>(R.id.signalBar3),
-                    row.findViewById<View>(R.id.signalBar4)
-                )
-
-                row.tag = holder
-
-            } else {
-                holder = row.tag as ResultHolder
-            }
-
-            val result: ScanResult = mFiltered[position]
-            val secure: Boolean = isSecure(result)
-            val current: Boolean = isCurrentNetwork(result)
-            // Cuadrado redondeado de color según estado, como la imagen.
-            holder!!.iconContainer!!.setBackgroundResource(
-                if (current)
-                    R.drawable.bg_device_green_ui
-                else if (secure) R.drawable.bg_device_blue_ui
-                else R.drawable.bg_device_orange_ui
-            )
-            holder!!.iconContainer!!.setImageResource(
-                R.drawable.ic_ui_wifi
-            )
-
-            holder!!.ssid!!.setText(
-                if (result.SSID == null || result.SSID.isEmpty())
-                    getString(R.string.ui_unknown) else result.SSID
-            )
-
-            val band: String? =
-                WifiScannerFragment.bandLabel(result.frequency)
-            var detail: String = if (band == null) "" else band
-            val channel: Int =
-                WifiScannerFragment.channelOf(result.frequency)
-            if (channel > 0)
-                detail += (if (detail.isEmpty()) "" else " \u00b7 ") +
-                    getString(R.string.wifi_channel, channel)
-            detail += (if (detail.isEmpty()) "" else " \u00b7 ") +
-                result.level + " dBm"
-            detail += " \u00b7 " + securityLabel(result)
-            holder!!.detail!!.setText(detail)
-            if (holder!!.bssid != null)
-                holder!!.bssid!!.setText(
-                    if (result.BSSID == null) "" else result.BSSID
-                )
-            holder!!.lockIcon!!.setVisibility(
-                if (secure) View.VISIBLE else View.GONE
-            )
-
-            val bars: Int = signalBars(result)
-            for (i in 0 until holder!!.bars!!.size)
-                paintBar(holder!!.bars!![i]!!, i < bars)
-
-            if (current) {
-                holder!!.statusChip!!.setBackgroundResource(
-                    R.drawable.bg_chip_online_ui
-                )
-                holder!!.statusChip!!.setTextColor(
-                    ContextCompat.getColor(
-                        requireActivity(), R.color.md_primary_dark
-                    )
-                )
-                holder!!.statusChip!!.setText(
-                    "\u25cf " + getString(R.string.ui_chip_connected_f)
-                )
-            } else if (secure) {
-                holder!!.statusChip!!.setBackgroundResource(
-                    R.drawable.bg_chip_ui
-                )
-                holder!!.statusChip!!.setTextColor(secondaryColor())
-                holder!!.statusChip!!.setText(
-                    getString(R.string.ui_chip_secure)
-                )
-            } else {
-                holder!!.statusChip!!.setBackgroundResource(
-                    R.drawable.bg_chip_amber_ui
-                )
-                holder!!.statusChip!!.setTextColor(
-                    ContextCompat.getColor(
-                        requireActivity(), R.color.md_warning
-                    )
-                )
-                holder!!.statusChip!!.setText(
-                    getString(R.string.ui_chip_open)
-                )
-            }
-
-            if (mWifiMatcher!!.getKeygen(result) != null || !secure)
-                holder!!.supported!!.setImageResource(
-                    R.drawable.ic_hex_check
-                )
-            else
-                holder!!.supported!!.setImageResource(
-                    R.drawable.ic_hex_warning
-                )
-
-            return row!!
-        }
-
-        internal inner class ResultHolder {
-            @JvmField
-            var iconContainer: ImageView? = null
-
-            @JvmField
-            var supported: ImageView? = null
-
-            @JvmField
-            var lockIcon: ImageView? = null
-
-            @JvmField
-            var ssid: TextView? = null
-
-            @JvmField
-            var detail: TextView? = null
-
-            @JvmField
-            var bssid: TextView? = null
-
-            @JvmField
-            var statusChip: TextView? = null
-
-            @JvmField
-            var bars: Array<View?>? = null
-        }
     }
 
     private inner class ScanReceiver : ManagedReceiver() {
@@ -2441,6 +2133,632 @@ open class WifiScannerFragment : ListFragment() {
                 } else if (state == SupplicantState.DISCONNECTED) {
                     onFailedConnection()
                 }
+            }
+        }
+    }
+
+    // ---- Pantalla Red en Compose puro (diseño 03) ----
+
+    @Composable
+    private fun NetworkScreen() {
+        val colors = MaterialTheme.colorScheme
+        @Suppress("UNUSED_EXPRESSION") mListTick
+        Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(start = 16.dp, top = 10.dp, end = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CSploitBrandHeader()
+                        Spacer(Modifier.weight(1f))
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.surface)
+                                .clickable(role = Role.Button) {
+                                    onBellClick()
+                                }
+                                .padding(8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(
+                                    R.drawable.ic_ui_bell
+                                ),
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    CSploitSearchBar(
+                        value = mSearchText,
+                        onValueChange = { onSearchTextChanged(it) },
+                        hint = stringResource(
+                            R.string.ui_search_wifi_hint
+                        ),
+                        searchIconRes = R.drawable.ic_hex_search,
+                        filterIconRes = R.drawable.ic_hex_filter,
+                        filterContentDescriptionRes =
+                            R.string.ui_filter_all,
+                        onFilter = { onFilterButtonClick() }
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    CurrentNetworkCard()
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement =
+                            Arrangement.spacedBy(8.dp)
+                    ) {
+                        mFilterChipLabels.forEachIndexed { mode, label ->
+                            CSploitChip(
+                                text = label,
+                                kind = if (mode == mFilterMode)
+                                    ChipKind.SELECTED
+                                else ChipKind.NEUTRAL,
+                                onClick = { setFilterMode(mode) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.ui_nearby_networks
+                            ),
+                            color = colors.onSurface,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        CSploitChip(
+                            text = mFoundCountText,
+                            kind = ChipKind.ONLINE
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = mUpdatedText,
+                            color = colors.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                        Image(
+                            painter = painterResource(
+                                R.drawable.ic_hex_refresh
+                            ),
+                            contentDescription = stringResource(
+                                R.string.ui_scan_networks
+                            ),
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clickable(role = Role.Button) {
+                                    startWifiScan(true)
+                                }
+                                .padding(8.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    if (mVisibleNetworks.isEmpty()) {
+                        CSploitCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentPadding = 20.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment =
+                                    Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = mEmptyTitle,
+                                    color = colors.onSurface,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = mEmptyMessage,
+                                    color = colors.onSurfaceVariant,
+                                    fontSize = 13.sp
+                                )
+                                if (mEmptyButtonText != null) {
+                                    Spacer(Modifier.height(14.dp))
+                                    CSploitPrimaryButton(
+                                        text = mEmptyButtonText!!,
+                                        onClick = { onEmptyAction() }
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentPadding =
+                                PaddingValues(bottom = 10.dp),
+                            verticalArrangement =
+                                Arrangement.spacedBy(10.dp)
+                        ) {
+                            itemsIndexed(
+                                mVisibleNetworks,
+                                key = { index, result ->
+                                    index.toString() + ":" +
+                                        (result.BSSID ?: "")
+                                }
+                            ) { index, result ->
+                                NetworkRow(result, index)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    DiscoveryPanel()
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = mStatusText,
+                        color = colors.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    CSploitPrimaryButton(
+                        text = stringResource(
+                            R.string.ui_scan_networks
+                        ),
+                        iconRes = R.drawable.ic_hex_radar,
+                        onClick = { startWifiScan(true) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                    )
+                }
+                CSploitBottomNav(
+                    selected = BottomNav.NETWORK,
+                    onScanAction = { centerScanAction() }
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun CurrentNetworkCard() {
+        val colors = MaterialTheme.colorScheme
+        CSploitCard(modifier = Modifier.fillMaxWidth(), gradient = true) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CSploitDeviceIcon(
+                    iconRes = R.drawable.ic_ui_wifi,
+                    kind = DeviceIconKind.GREEN,
+                    size = 40.dp,
+                    iconPadding = 9.dp
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.ui_my_local_network
+                        ),
+                        color = colors.onSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = mCurrentSsidText,
+                        color = colors.onSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = mCurrentWifiDetailText,
+                        color = colors.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (mCurrentConnected) {
+                    CSploitChip(
+                        text = "● " + stringResource(
+                            R.string.ui_connected
+                        ),
+                        kind = ChipKind.ONLINE
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            CSploitDivider()
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NetworkValue(
+                    value = mSignalValue, label = "Señal",
+                    modifier = Modifier.weight(1f)
+                )
+                VerticalDivider()
+                NetworkValue(
+                    value = mSecurityValue, label = "Seguridad",
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                )
+                VerticalDivider()
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
+                    Text(
+                        text = mBandValue,
+                        color = colors.onSurface,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = mChannelValue,
+                        color = colors.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            CSploitDivider()
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NetworkValue(
+                    value = mLocalIpValue,
+                    label = stringResource(R.string.ui_local_ip),
+                    labelFirst = true,
+                    modifier = Modifier.weight(1f)
+                )
+                VerticalDivider(height = 32)
+                NetworkValue(
+                    value = mSubnetValue,
+                    label = stringResource(R.string.ui_subnet),
+                    labelFirst = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 10.dp)
+                )
+                VerticalDivider(height = 32)
+                NetworkValue(
+                    value = mGatewayValue,
+                    label = stringResource(R.string.ui_gateway),
+                    labelFirst = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 10.dp)
+                )
+                VerticalDivider(height = 32)
+                NetworkValue(
+                    value = mMaskValue,
+                    label = stringResource(R.string.ui_mask),
+                    labelFirst = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 10.dp)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            CSploitDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) {
+                        onDevicesRowClick()
+                    }
+                    .padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_hex_phone),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Spacer(Modifier.width(10.dp))
+                val countText = mDevicesCountValue.toString()
+                val numberStart = mDevicesCountText.indexOf(countText)
+                Text(
+                    text = buildAnnotatedString {
+                        if (numberStart >= 0) {
+                            append(
+                                mDevicesCountText.substring(
+                                    0, numberStart
+                                )
+                            )
+                            withStyle(
+                                SpanStyle(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 19.sp
+                                )
+                            ) { append(countText) }
+                            append(
+                                mDevicesCountText.substring(
+                                    numberStart + countText.length
+                                )
+                            )
+                        } else {
+                            append(mDevicesCountText)
+                        }
+                    },
+                    color = colors.onSurface,
+                    fontSize = 15.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Image(
+                    painter = painterResource(
+                        R.drawable.ic_hex_chevron
+                    ),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.ui_view_detail),
+                    color = colors.primary,
+                    fontSize = 13.sp
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun VerticalDivider(height: Int = 36) {
+        Box(
+            Modifier
+                .width(1.dp)
+                .height(height.dp)
+                .background(MaterialTheme.colorScheme.outline)
+        )
+    }
+
+    @Composable
+    private fun NetworkValue(
+        value: String,
+        label: String,
+        modifier: Modifier = Modifier,
+        labelFirst: Boolean = false
+    ) {
+        val colors = MaterialTheme.colorScheme
+        Column(modifier = modifier) {
+            if (labelFirst) {
+                Text(
+                    text = label,
+                    color = colors.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    maxLines = 1
+                )
+                Text(
+                    text = value,
+                    color = colors.onSurface,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                Text(
+                    text = value,
+                    color = colors.onSurface,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = label,
+                    color = colors.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun DiscoveryPanel() {
+        val colors = MaterialTheme.colorScheme
+        CSploitCard(modifier = Modifier.fillMaxWidth(), gradient = true) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.ic_hex_radar),
+                    contentDescription = null,
+                    modifier = Modifier.size(40.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
+                    Text(
+                        text = mRedScanTitle,
+                        color = colors.onSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = mRedScanSubtitle,
+                        color = colors.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                CSploitOutlineButton(
+                    text = mRedScanStopText,
+                    onClick = { onRedScanButtonClick() },
+                    modifier = Modifier.padding(start = 10.dp)
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun NetworkRow(result: ScanResult, position: Int) {
+        val colors = MaterialTheme.colorScheme
+        val adapter = mAdapter
+        val secure = adapter?.isSecure(result) ?: false
+        val current = adapter?.isCurrentNetwork(result) ?: false
+        CSploitCard(
+            modifier = Modifier.fillMaxWidth(),
+            gradient = current,
+            onClick = { onNetworkClick(position) }
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CSploitDeviceIcon(
+                    iconRes = R.drawable.ic_ui_wifi,
+                    kind = when {
+                        current -> DeviceIconKind.GREEN
+                        secure -> DeviceIconKind.BLUE
+                        else -> DeviceIconKind.ORANGE
+                    },
+                    size = 40.dp,
+                    iconPadding = 9.dp
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
+                    Text(
+                        text = if (result.SSID == null ||
+                            result.SSID.isEmpty()
+                        )
+                            stringResource(R.string.ui_unknown)
+                        else result.SSID,
+                        color = colors.onSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val band = bandLabel(result.frequency)
+                        var detail: String = if (band == null) "" else band
+                        val channel = channelOf(result.frequency)
+                        if (channel > 0)
+                            detail += (if (detail.isEmpty()) ""
+                            else " · ") +
+                                stringResource(
+                                    R.string.wifi_channel, channel
+                                )
+                        detail += (if (detail.isEmpty()) ""
+                        else " · ") + result.level + " dBm"
+                        detail += " · " +
+                            (adapter?.securityLabel(result) ?: "")
+                        Text(
+                            text = detail,
+                            color = colors.onSurfaceVariant,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (secure) {
+                            Spacer(Modifier.width(6.dp))
+                            Image(
+                                painter = painterResource(
+                                    R.drawable.ic_hex_lock
+                                ),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Image(
+                            painter = painterResource(
+                                if (mWifiMatcher?.getKeygen(result) != null ||
+                                    !secure
+                                )
+                                    R.drawable.ic_hex_check
+                                else
+                                    R.drawable.ic_hex_warning
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                    Text(
+                        text = result.BSSID ?: "",
+                        color = colors.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                // Barras de señal reales según el nivel.
+                val bars = adapter?.signalBars(result) ?: 1
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    val heights = intArrayOf(6, 10, 14, 18)
+                    for (i in heights.indices) {
+                        Box(
+                            Modifier
+                                .width(4.dp)
+                                .height(heights[i].dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(
+                                    if (i < bars) Phosphor
+                                    else colors.outline
+                                )
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                CSploitChip(
+                    text = when {
+                        current -> "● " + stringResource(
+                            R.string.ui_chip_connected_f
+                        )
+                        secure -> stringResource(
+                            R.string.ui_chip_secure
+                        )
+                        else -> stringResource(R.string.ui_chip_open)
+                    },
+                    kind = when {
+                        current -> ChipKind.ONLINE
+                        secure -> ChipKind.NEUTRAL
+                        else -> ChipKind.AMBER
+                    }
+                )
+                Image(
+                    painter = painterResource(R.drawable.ic_hex_chevron),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    contentScale = ContentScale.Fit
+                )
             }
         }
     }

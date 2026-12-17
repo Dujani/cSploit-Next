@@ -19,295 +19,133 @@
 package org.csploit.android
 
 import android.content.ActivityNotFoundException
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.SharedPreferences
-import android.content.res.ColorStateList
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.view.View
-import android.widget.Button
-import android.widget.CompoundButton
-import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
-import com.google.android.material.materialswitch.MaterialSwitch
 import org.csploit.android.core.ActivityLog
 import org.csploit.android.core.AppLog
 import org.csploit.android.core.PrivilegeProvider
 import org.csploit.android.core.System
 import org.csploit.android.gui.BottomNav
-import org.csploit.android.gui.BrandHeader
-import org.csploit.android.gui.dialogs.AboutDialog
 import org.csploit.android.helpers.ThreadHelper
+import org.csploit.android.ui.compose.CSploitBrandHeader
+import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.CfgBottomNav
+import org.csploit.android.ui.compose.CfgCard
+import org.csploit.android.ui.compose.CfgChip
+import org.csploit.android.ui.compose.CfgChipKind
+import org.csploit.android.ui.compose.CfgDialog
+import org.csploit.android.ui.compose.CfgDialogHost
+import org.csploit.android.ui.compose.CfgDialogState
+import org.csploit.android.ui.compose.CfgDivider
+import org.csploit.android.ui.compose.CfgNavRow
+import org.csploit.android.ui.compose.CfgPhosphor
+import org.csploit.android.ui.compose.CfgPrimaryButton
+import org.csploit.android.ui.compose.CfgScreen
+import org.csploit.android.ui.compose.CfgSwitchRow
 import org.csploit.android.services.Services
 import java.io.File
+import java.text.DateFormat
 import java.util.Locale
 
 /**
- * Pantalla AJUSTES del diseno aprobado (imagen de referencia, pantalla 2).
- * Cada fila esta cableada a la preferencia o funcion real correspondiente;
- * no hay valores de ejemplo: tema, notificaciones, escaneo automatico,
- * guardado de resultados, modo seguro, actualizaciones, idioma y version
- * se leen y escriben de verdad.
+ * Pantalla AJUSTES del diseno aprobado (imagen de referencia,
+ * pantalla 2), migrada a Compose puro (setContent). Cada fila esta
+ * cableada a la preferencia o funcion real correspondiente; no hay
+ * valores de ejemplo: tema, notificaciones, escaneo automatico,
+ * guardado de resultados, modo seguro, Shizuku/Root,
+ * actualizaciones, idioma y version se leen y escriben de verdad.
  */
 class SettingsUiActivity : AppCompatActivity() {
 
-    private var mSwitchNotifications: MaterialSwitch? = null
-    private var mTxtLanguageValue: TextView? = null
-    private var mTxtSavedReportsValue: TextView? = null
-    private var mChipShizukuState: TextView? = null
-    private var mChipRootState: TextView? = null
-    private var mChipPrivilegeLevel: TextView? = null
-    private var mBtnShizukuAction: Button? = null
-    private var mBtnRootAction: Button? = null
-    private var mBtnShizukuDiagnostic: View? = null
+    private val dialogs = CfgDialogState()
+    private var refreshTick by mutableIntStateOf(0)
     private var mIsDark: Boolean = true
     private var mPrevRootState: PrivilegeProvider.RootState? = null
     private var mPrevShizukuState: PrivilegeProvider.ShizukuState? = null
+    private var diagnosticRunning by mutableIntStateOf(0)
 
     private val mPrivilegeListener: PrivilegeProvider.Listener =
         object : PrivilegeProvider.Listener {
             override fun onPrivilegeChanged() {
-                runOnUiThread(object : Runnable {
-                    override fun run() {
-                        refreshPrivilegeUi()
-                    }
-                })
+                runOnUiThread {
+                    onPrivilegeStateChanged()
+                    refreshTick++
+                }
             }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         val themePrefs: SharedPreferences = getSharedPreferences("THEME", 0)
         val isDark: Boolean = themePrefs.getBoolean("isDark", true)
         mIsDark = isDark
-        if (isDark)
-            setTheme(R.style.DarkTheme)
-        else
-            setTheme(R.style.AppTheme)
-        setContentView(R.layout.settings_ui)
-        // Nombre de marca: c fosforescente, Sploit blanco,
-        // punto de la i fosforescente.
-        BrandHeader.applyBrand(
-            findViewById<TextView>(
-                R.id.txtBrandName
-            )
-        )
-        if (supportActionBar != null)
-            supportActionBar!!.hide()
+        setTheme(if (isDark) R.style.DarkTheme else R.style.AppTheme)
+        super.onCreate(savedInstanceState)
+        supportActionBar?.hide()
 
-        BottomNav.setup(
-            this, findViewById(R.id.settingsRoot),
-            BottomNav.SETTINGS, null
-        )
+        PrivilegeProvider.init(this)
+        PrivilegeProvider.addListener(mPrivilegeListener)
+        PrivilegeProvider.refresh()
+        onPrivilegeStateChanged()
 
-        val settings: SharedPreferences = System.getSettings()
-
-        // Tema oscuro: misma preferencia que el resto de la app
-        // (THEME/isDark), sincronizada con PREF_DARK_THEME de la pantalla
-        // clasica. Al cambiar se recrea la actividad con el tema nuevo.
-        val switchDarkTheme: MaterialSwitch =
-            findViewById(R.id.switchDarkTheme)
-        styleSwitch(switchDarkTheme, isDark)
-        switchDarkTheme.isChecked = isDark
-        switchDarkTheme.setOnCheckedChangeListener(
-            object : CompoundButton.OnCheckedChangeListener {
-                override fun onCheckedChanged(
-                    buttonView: CompoundButton,
-                    isChecked: Boolean
-                ) {
-                    themePrefs.edit().putBoolean("isDark", isChecked).apply()
-                    settings.edit()
-                        .putBoolean("PREF_DARK_THEME", isChecked)
-                        .apply()
-                    recreate()
-                }
+        setContent {
+            CSploitTheme(dark = isDark) {
+                SettingsScreen(isDark)
+                CfgDialogHost(dialogs)
             }
-        )
-        bindRowToggle(R.id.rowDarkTheme, switchDarkTheme)
-        val txtThemeValue: TextView = findViewById(R.id.txtThemeValue)
-        txtThemeValue.setText(
-            if (isDark)
-                R.string.ui_theme_dark_value
-            else
-                R.string.ui_theme_light_value
-        )
-
-        // Notificaciones: el interruptor solo refleja el estado real del
-        // sistema; tocar la fila (o la campana de la cabecera) abre los
-        // ajustes de notificaciones de Android para esta app.
-        mSwitchNotifications = findViewById(R.id.switchNotifications)
-        styleSwitch(mSwitchNotifications!!, isDark)
-        val openNotifications: View.OnClickListener =
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    openNotificationSettings()
-                }
-            }
-        findViewById<View>(R.id.rowNotifications)
-            .setOnClickListener(openNotifications)
-        findViewById<View>(R.id.btnNotificationsHeader)
-            .setOnClickListener(openNotifications)
-
-        // Escaneo automatico de puertos al encontrar un objetivo.
-        // Como la pantalla clasica, avisa a NetworkRadar en el
-        // momento (efecto inmediato, sin reiniciar el core); al
-        // activarlo se escanean tambien los objetivos ya conocidos.
-        bindPreferenceSwitch(
-            R.id.rowAutoScan, R.id.switchAutoScan,
-            settings, "PREF_AUTO_PORTSCAN", true, isDark,
-            object : PreferenceChangeListener {
-                override fun onPreferenceChanged(isChecked: Boolean) {
-                    Services.getNetworkRadar().onAutoScanChanged()
-                    if (isChecked)
-                        System.scanThemAll()
-                }
-            }
-        )
-
-        // Guardar resultados: con la preferencia activa, el informe
-        // exportado se guarda en el almacenamiento interno. El valor por
-        // defecto (apagado) es el mismo que lee el consumidor en
-        // ActionFragment, para que el interruptor refleje el comportamiento
-        // real antes de tocarlo.
-        bindPreferenceSwitch(
-            R.id.rowSaveResults, R.id.switchSaveResults,
-            settings, "PREF_SAVE_RESULTS", false, isDark, null,
-            R.id.txtSaveResultsState
-        )
-
-        // Informes guardados al exportar desde Herramientas con
-        // Guardar resultados activo: visor con lista/abrir/
-        // compartir/borrar.
-        mTxtSavedReportsValue = findViewById(R.id.txtSavedReportsValue)
-        findViewById<View>(R.id.rowSavedReports).setOnClickListener(
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    AppLog.navigation(
-                        "Ajustes → Informes guardados"
-                    )
-                    startActivity(
-                        Intent(
-                            this@SettingsUiActivity,
-                            SavedReportsActivity::class.java
-                        )
-                    )
-                }
-            }
-        )
-
-        // Registro persistente completo: ver/compartir/exportar/
-        // borrar (arranque, botones, comandos, resultados, errores).
-        findViewById<View>(R.id.rowAppLog).setOnClickListener(
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    AppLog.navigation("Ajustes → Registro")
-                    startActivity(
-                        Intent(
-                            this@SettingsUiActivity,
-                            LogActivity::class.java
-                        )
-                    )
-                }
-            }
-        )
-
-        // Modo seguro: pide confirmacion antes de ejecutar un modulo.
-        bindPreferenceSwitch(
-            R.id.rowSafeMode, R.id.switchSafeMode,
-            settings, "PREF_SAFE_MODE", false, isDark, null,
-            R.id.txtSafeModeState
-        )
-
-        // Debajo de Modo seguro: Shizuku y Root con boton de
-        // activacion y chip de estado real (PrivilegeProvider).
-        setupPrivilegeRows()
-
-        // GENERAL: actualizaciones compatibles.
-        findViewById<View>(R.id.rowUpdates).setOnClickListener(
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    AppLog.navigation(
-                        "Ajustes → Actualizaciones"
-                    )
-                    startActivity(
-                        Intent(
-                            this@SettingsUiActivity,
-                            UpdatesSettingsActivity::class.java
-                        )
-                    )
-                }
-            }
-        )
-
-        // GENERAL: idioma de la app. Selector real con los locales
-        // existentes: se persiste y se aplica con
-        // AppCompatDelegate.setApplicationLocales (todas las
-        // actividades son AppCompatActivity).
-        mTxtLanguageValue = findViewById(R.id.txtLanguageValue)
-        findViewById<View>(R.id.rowLanguage).setOnClickListener(
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    showLanguageSelector(settings)
-                }
-            }
-        )
-
-        // GENERAL: acerca de, con la version real instalada.
-        var version: String? = System.getAppVersionName()
-        if (version == null)
-            version = ""
-        val txtAboutVersion: TextView = findViewById(R.id.txtAboutVersion)
-        txtAboutVersion.text = getString(R.string.ui_version_real, version)
-        findViewById<View>(R.id.rowAbout).setOnClickListener(
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    AboutDialog(this@SettingsUiActivity).show()
-                }
-            }
-        )
-
-        // Tarjeta de marca: chip con la version real.
-        val txtVersionChip: TextView = findViewById(R.id.txtVersionChip)
-        if (version.isEmpty()) {
-            txtVersionChip.visibility = View.GONE
-        } else {
-            txtVersionChip.text = "v" + version
         }
-
-        // Resto de preferencias reales en la pantalla clasica.
-        findViewById<View>(R.id.rowAllSettings).setOnClickListener(
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    startActivity(
-                        Intent(
-                            this@SettingsUiActivity,
-                            SettingsActivity::class.java
-                        )
-                    )
-                }
-            }
-        )
-
-        refreshRealState()
     }
 
     override fun onResume() {
         super.onResume()
-        // El usuario puede haber cambiado notificaciones o idioma en los
-        // ajustes del sistema: se vuelve a leer el estado real.
-        refreshRealState()
+        // El usuario puede haber cambiado notificaciones o idioma en
+        // los ajustes del sistema: se vuelve a leer el estado real.
         // Shizuku pudo arrancarse/concederse fuera de la app.
         PrivilegeProvider.refresh()
-        refreshPrivilegeUi()
+        onPrivilegeStateChanged()
+        refreshTick++
     }
 
     override fun onDestroy() {
@@ -316,273 +154,526 @@ class SettingsUiActivity : AppCompatActivity() {
     }
 
     // ------------------------------------------------------------------
+    // Pantalla
+    // ------------------------------------------------------------------
+
+    @Composable
+    private fun SettingsScreen(isDark: Boolean) {
+        @Suppress("UNUSED_EXPRESSION")
+        refreshTick
+        val settings: SharedPreferences = System.getSettings()
+        val themePrefs = getSharedPreferences("THEME", 0)
+        var version: String? = System.getAppVersionName()
+        if (version == null)
+            version = ""
+
+        CfgScreen(bottomBar = { CfgBottomNav(this, BottomNav.SETTINGS) }) {
+            CSploitBrandHeader()
+
+            // Cabecera: campana, titulo grande y subtitulo,
+            // engranaje tenue de fondo.
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Image(
+                    painter = painterResource(R.drawable.ic_hex_settings),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(y = 30.dp)
+                        .size(88.dp)
+                        .alpha(0.10f),
+                    contentScale = ContentScale.Fit
+                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(
+                            1.dp, MaterialTheme.colorScheme.outline,
+                            RoundedCornerShape(18.dp)
+                        )
+                        .clickable { openNotificationSettings() }
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_ui_bell),
+                        contentDescription = stringResource(
+                            R.string.ui_notifications
+                        ),
+                        modifier = Modifier.size(22.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .padding(top = 14.dp, end = 64.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.ui_settings_short),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        stringResource(R.string.ui_settings_subtitle),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+            CfgCard {
+                // Tema oscuro: misma preferencia que el resto de la
+                // app (THEME/isDark), sincronizada con
+                // PREF_DARK_THEME de la pantalla clasica. Al cambiar
+                // se recrea la actividad con el tema nuevo.
+                CfgSwitchRow(
+                    iconRes = R.drawable.ic_ui_moon,
+                    title = stringResource(R.string.ui_theme),
+                    description = stringResource(
+                        if (isDark) R.string.ui_theme_dark_value
+                        else R.string.ui_theme_light_value
+                    ),
+                    checked = isDark
+                ) { isChecked ->
+                    themePrefs.edit().putBoolean("isDark", isChecked)
+                        .apply()
+                    settings.edit()
+                        .putBoolean("PREF_DARK_THEME", isChecked)
+                        .apply()
+                    recreate()
+                }
+                CfgDivider()
+                // Notificaciones: el interruptor solo refleja el
+                // estado real del sistema; tocar la fila (o la
+                // campana) abre los ajustes de Android.
+                CfgSwitchRow(
+                    iconRes = R.drawable.ic_ui_bell,
+                    title = stringResource(R.string.ui_notifications),
+                    description = stringResource(
+                        R.string.ui_notifications_desc
+                    ),
+                    checked = NotificationManagerCompat.from(this)
+                        .areNotificationsEnabled()
+                ) { openNotificationSettings() }
+                CfgDivider()
+                // Escaneo automatico: avisa a NetworkRadar en el
+                // momento; al activarlo escanea los ya conocidos.
+                PreferenceSwitchRow(
+                    R.drawable.ic_ui_refresh,
+                    R.string.ui_auto_scan,
+                    R.string.ui_auto_scan_desc,
+                    settings, "PREF_AUTO_PORTSCAN", true
+                ) { isChecked ->
+                    Services.getNetworkRadar().onAutoScanChanged()
+                    if (isChecked)
+                        System.scanThemAll()
+                }
+                CfgDivider()
+                PreferenceSwitchRow(
+                    R.drawable.ic_ui_save,
+                    R.string.ui_save_results,
+                    R.string.ui_save_results_desc,
+                    settings, "PREF_SAVE_RESULTS", false,
+                    showState = true
+                )
+                CfgDivider()
+                PreferenceSwitchRow(
+                    R.drawable.ic_ui_shield,
+                    R.string.ui_safe_mode,
+                    R.string.ui_safe_mode_desc,
+                    settings, "PREF_SAFE_MODE", false,
+                    showState = true
+                )
+                CfgDivider()
+                // Debajo de Modo seguro: Shizuku y Root con boton
+                // de activacion y chip de estado real.
+                PrivilegeRow(shizuku = true)
+                CfgDivider()
+                PrivilegeRow(shizuku = false)
+                CfgDivider()
+                // Nivel de privilegio en uso.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.ui_privilege_level),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 16.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    val level = PrivilegeProvider.getLevel()
+                    CfgChip(
+                        text = stringResource(
+                            when (level) {
+                                PrivilegeProvider.Level.ROOT ->
+                                    R.string.ui_level_root
+                                PrivilegeProvider.Level.SHIZUKU ->
+                                    R.string.ui_level_shizuku
+                                else -> R.string.ui_level_normal
+                            }
+                        ),
+                        kind = if (level != PrivilegeProvider.Level.NORMAL)
+                            CfgChipKind.Online else CfgChipKind.Neutral
+                    )
+                }
+            }
+
+            Text(
+                stringResource(R.string.ui_general),
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 22.dp, bottom = 10.dp)
+            )
+            CfgCard {
+                CfgNavRow(
+                    R.drawable.ic_ui_refresh,
+                    stringResource(R.string.ui_updates),
+                    stringResource(R.string.ui_updates_desc)
+                ) {
+                    AppLog.navigation("Ajustes → Actualizaciones")
+                    startActivity(
+                        Intent(
+                            this@SettingsUiActivity,
+                            UpdatesSettingsActivity::class.java
+                        )
+                    )
+                }
+                CfgDivider()
+                CfgNavRow(
+                    R.drawable.ic_ui_globe,
+                    stringResource(R.string.ui_language),
+                    languageValue(settings)
+                ) { showLanguageSelector(settings) }
+                CfgDivider()
+                val count = countSavedReports()
+                CfgNavRow(
+                    R.drawable.ic_ui_save,
+                    stringResource(R.string.ui_saved_reports),
+                    if (count > 0)
+                        stringResource(R.string.ui_saved_reports_count, count)
+                    else
+                        stringResource(R.string.ui_saved_reports_desc)
+                ) {
+                    AppLog.navigation("Ajustes → Informes guardados")
+                    startActivity(
+                        Intent(
+                            this@SettingsUiActivity,
+                            SavedReportsActivity::class.java
+                        )
+                    )
+                }
+                CfgDivider()
+                CfgNavRow(
+                    R.drawable.ic_ui_terminal,
+                    stringResource(R.string.ui_app_log),
+                    stringResource(R.string.ui_app_log_desc)
+                ) {
+                    AppLog.navigation("Ajustes → Registro")
+                    startActivity(
+                        Intent(
+                            this@SettingsUiActivity,
+                            LogActivity::class.java
+                        )
+                    )
+                }
+                CfgDivider()
+                CfgNavRow(
+                    R.drawable.ic_ui_info,
+                    stringResource(R.string.ui_about_csploit),
+                    stringResource(R.string.ui_version_real, version)
+                ) { showAbout(version) }
+            }
+
+            // Tarjeta de marca con la version real.
+            Spacer(modifier = Modifier.height(14.dp))
+            CfgCard {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp)
+                ) {
+                    Image(
+                        painter = painterResource(
+                            R.drawable.ic_csploit_logo
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 14.dp)
+                    ) {
+                        // c fosforescente, Sploit en color de
+                        // superficie, punto de la i fosforescente.
+                        val appName = stringResource(R.string.app_name)
+                        Text(
+                            buildAnnotatedString {
+                                if (appName.startsWith("c")) {
+                                    withStyle(
+                                        SpanStyle(color = CfgPhosphor)
+                                    ) { append("c") }
+                                    append(appName.substring(1))
+                                } else {
+                                    append(appName)
+                                }
+                            },
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            stringResource(R.string.ui_audit_tool),
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                    if (version.isNotEmpty()) {
+                        CfgChip(
+                            text = "v" + version,
+                            kind = CfgChipKind.Online,
+                            modifier = Modifier.padding(start = 10.dp)
+                        )
+                    }
+                }
+            }
+
+            // Resto de preferencias reales en la pantalla clasica.
+            Spacer(modifier = Modifier.height(14.dp))
+            CfgCard {
+                CfgNavRow(
+                    R.drawable.ic_hex_settings,
+                    stringResource(R.string.ui_all_settings),
+                    ""
+                ) {
+                    startActivity(
+                        Intent(
+                            this@SettingsUiActivity,
+                            SettingsActivity::class.java
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun PreferenceSwitchRow(
+        iconRes: Int,
+        titleRes: Int,
+        descRes: Int,
+        settings: SharedPreferences,
+        key: String,
+        defValue: Boolean,
+        showState: Boolean = false,
+        onChanged: ((Boolean) -> Unit)? = null
+    ) {
+        val checked = settings.getBoolean(key, defValue)
+        CfgSwitchRow(
+            iconRes = iconRes,
+            title = stringResource(titleRes),
+            description = stringResource(descRes),
+            checked = checked,
+            stateLabel = if (showState)
+                stringResource(
+                    if (checked) R.string.ui_state_enabled
+                    else R.string.ui_state_disabled
+                ) else null
+        ) { isChecked ->
+            settings.edit().putBoolean(key, isChecked).apply()
+            refreshTick++
+            onChanged?.invoke(isChecked)
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Shizuku y Root (debajo de Modo seguro)
     // ------------------------------------------------------------------
 
-    private fun setupPrivilegeRows() {
-        PrivilegeProvider.init(this)
-        mChipShizukuState = findViewById(R.id.chipShizukuState)
-        mChipRootState = findViewById(R.id.chipRootState)
-        mChipPrivilegeLevel = findViewById(R.id.chipPrivilegeLevel)
-        mBtnShizukuAction = findViewById(R.id.btnShizukuAction)
-        mBtnRootAction = findViewById(R.id.btnRootAction)
-        mBtnShizukuDiagnostic = findViewById(R.id.btnShizukuDiagnostic)
-
-        mBtnShizukuAction!!.setOnClickListener(
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    onShizukuAction()
+    @Composable
+    private fun PrivilegeRow(shizuku: Boolean) {
+        val root = PrivilegeProvider.getRootState()
+        val shizukuState = PrivilegeProvider.getShizukuState()
+        val active: Boolean
+        val warn: Boolean
+        val chipText: String
+        val buttonText: String
+        val buttonEnabled: Boolean
+        if (shizuku) {
+            active = shizukuState == PrivilegeProvider.ShizukuState.ACTIVE
+            warn = shizukuState == PrivilegeProvider.ShizukuState.DENIED ||
+                shizukuState ==
+                PrivilegeProvider.ShizukuState.NOT_INSTALLED ||
+                shizukuState ==
+                PrivilegeProvider.ShizukuState.UNAVAILABLE_PRE_V11
+            chipText = when (shizukuState) {
+                PrivilegeProvider.ShizukuState.ACTIVE -> {
+                    val uid = PrivilegeProvider.getShizukuUid()
+                    if (uid >= 0)
+                        getString(R.string.ui_shizuku_uid, uid)
+                    else
+                        getString(R.string.ui_state_active)
                 }
+                PrivilegeProvider.ShizukuState.CHECKING ->
+                    getString(R.string.ui_state_checking)
+                PrivilegeProvider.ShizukuState.DENIED ->
+                    getString(R.string.ui_state_denied)
+                PrivilegeProvider.ShizukuState.NO_PERMISSION ->
+                    getString(R.string.ui_state_no_permission)
+                PrivilegeProvider.ShizukuState.NOT_RUNNING ->
+                    getString(R.string.ui_state_not_running)
+                PrivilegeProvider.ShizukuState.NOT_INSTALLED ->
+                    getString(R.string.ui_state_not_installed)
+                PrivilegeProvider.ShizukuState.DISABLED ->
+                    getString(R.string.ui_state_disabled)
+                PrivilegeProvider.ShizukuState.UNAVAILABLE_PRE_V11 ->
+                    getString(R.string.ui_state_pre_v11)
+                else -> getString(R.string.ui_state_not_checked)
             }
-        )
-        mBtnRootAction!!.setOnClickListener(
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    onRootAction()
+            buttonText = getString(
+                when {
+                    active -> R.string.ui_deactivate
+                    shizukuState ==
+                        PrivilegeProvider.ShizukuState.NOT_RUNNING ->
+                        R.string.ui_open_shizuku
+                    else -> R.string.ui_activate
                 }
-            }
-        )
-        mBtnShizukuDiagnostic!!.setOnClickListener(
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    runShizukuDiagnostic()
-                }
-            }
-        )
-
-        PrivilegeProvider.addListener(mPrivilegeListener)
-        PrivilegeProvider.refresh()
-        refreshPrivilegeUi()
-    }
-
-    private fun onShizukuAction() {
-        if (PrivilegeProvider.isShizukuActive()) {
-            PrivilegeProvider.deactivateShizuku()
-            refreshPrivilegeUi()
-            return
-        }
-        val state: PrivilegeProvider.ShizukuState =
-            PrivilegeProvider.getShizukuState()
-        if (state == PrivilegeProvider.ShizukuState.NOT_INSTALLED) {
-            showPrivilegeMessage(
-                R.string.ui_shizuku,
-                R.string.ui_shizuku_not_installed_msg
             )
-            return
-        }
-        if (state == PrivilegeProvider.ShizukuState.NOT_RUNNING) {
-            // Abrir la app de Shizuku para que lo arranque; si ya no
-            // esta instalada, error claro en vez de fingir.
-            if (!PrivilegeProvider.openShizukuApp(this))
-                showPrivilegeMessage(
-                    R.string.ui_shizuku,
-                    R.string.ui_shizuku_not_installed_msg
-                )
-            return
-        }
-        if (state == PrivilegeProvider.ShizukuState.DENIED) {
-            showPrivilegeMessage(
-                R.string.ui_shizuku,
-                R.string.ui_shizuku_denied_msg
+            buttonEnabled =
+                shizukuState != PrivilegeProvider.ShizukuState.CHECKING
+        } else {
+            active = root == PrivilegeProvider.RootState.ACTIVE
+            warn = root == PrivilegeProvider.RootState.DENIED ||
+                root == PrivilegeProvider.RootState.UNAVAILABLE
+            chipText = getString(
+                when (root) {
+                    PrivilegeProvider.RootState.ACTIVE ->
+                        R.string.ui_state_active
+                    PrivilegeProvider.RootState.CHECKING ->
+                        R.string.ui_state_checking
+                    PrivilegeProvider.RootState.DENIED ->
+                        R.string.ui_state_denied
+                    PrivilegeProvider.RootState.UNAVAILABLE ->
+                        R.string.ui_state_unavailable
+                    PrivilegeProvider.RootState.DISABLED ->
+                        R.string.ui_state_disabled
+                    else -> R.string.ui_state_not_checked
+                }
             )
-            return
+            buttonText = getString(
+                if (active) R.string.ui_deactivate
+                else R.string.ui_activate
+            )
+            buttonEnabled = root != PrivilegeProvider.RootState.CHECKING
         }
-        // Sin permiso: pedirlo con el listener de Shizuku; el
-        // resultado real llega por PrivilegeProvider.
-        if (!PrivilegeProvider.activateShizuku())
-            refreshPrivilegeUi()
-    }
 
-    private fun onRootAction() {
-        if (PrivilegeProvider.isRootActive()) {
-            AlertDialog.Builder(this)
-                .setTitle(R.string.ui_root)
-                .setMessage(R.string.ui_root_deactivate_confirm)
-                .setPositiveButton(
-                    R.string.ui_deactivate,
-                    object : DialogInterface.OnClickListener {
-                        override fun onClick(
-                            dialog: DialogInterface,
-                            which: Int
-                        ) {
-                            PrivilegeProvider.deactivateRoot()
-                        }
-                    }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Image(
+                painter = painterResource(
+                    if (shizuku) R.drawable.ic_hex_shizuku
+                    else R.drawable.ic_hex_root
+                ),
+                contentDescription = null,
+                modifier = Modifier.size(40.dp).padding(2.dp),
+                contentScale = ContentScale.Fit
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 14.dp)
+            ) {
+                Text(
+                    stringResource(
+                        if (shizuku) R.string.ui_shizuku
+                        else R.string.ui_root
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 16.sp
                 )
-                .setNegativeButton(R.string.cancel, null)
-                .show()
-            return
-        }
-        // Solicita su y arranca/comprueba el daemon existente.
-        PrivilegeProvider.activateRoot()
-        refreshPrivilegeUi()
-    }
-
-    private fun showPrivilegeMessage(titleId: Int, messageId: Int) {
-        AlertDialog.Builder(this)
-            .setTitle(titleId)
-            .setMessage(messageId)
-            .setPositiveButton(R.string.ui_close, null)
-            .show()
-    }
-
-    /** Diagnostico real via UserService de Shizuku (lista blanca). */
-    private fun runShizukuDiagnostic() {
-        mBtnShizukuDiagnostic!!.isEnabled = false
-        ThreadHelper.getSharedExecutor().execute(object : Runnable {
-            override fun run() {
-                val report = StringBuilder()
-                appendDiagnostic(
-                    report, "id",
-                    PrivilegeProvider.execShell(arrayOf("id"))
+                Text(
+                    stringResource(
+                        if (shizuku) R.string.ui_shizuku_desc
+                        else R.string.ui_root_desc
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 2.dp)
                 )
-                appendDiagnostic(
-                    report, "ip route",
-                    PrivilegeProvider.execShell(
-                        arrayOf("ip", "route")
+                CfgChip(
+                    text = chipText,
+                    kind = when {
+                        active -> CfgChipKind.Online
+                        warn -> CfgChipKind.Amber
+                        else -> CfgChipKind.Neutral
+                    },
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+                if (shizuku && active) {
+                    Text(
+                        stringResource(R.string.ui_shizuku_diagnostic),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 13.sp,
+                        modifier = Modifier
+                            .padding(top = 6.dp)
+                            .alpha(if (diagnosticRunning > 0) 0.5f else 1f)
+                            .clickable(enabled = diagnosticRunning == 0) {
+                                runShizukuDiagnostic()
+                            }
                     )
-                )
-                appendDiagnostic(
-                    report, "ip neigh",
-                    PrivilegeProvider.execShell(
-                        arrayOf("ip", "neigh")
-                    )
-                )
-                val text = report.toString().trim()
-                runOnUiThread(object : Runnable {
-                    override fun run() {
-                        if (isFinishing || isDestroyed)
-                            return
-                        mBtnShizukuDiagnostic!!.isEnabled = true
-                        AlertDialog.Builder(this@SettingsUiActivity)
-                            .setTitle(
-                                R.string
-                                    .ui_shizuku_diagnostic_title
-                            )
-                            .setMessage(
-                                if (text.isEmpty())
-                                    getString(
-                                        R.string
-                                            .ui_shizuku_diagnostic_failed
-                                    )
-                                else
-                                    text
-                            )
-                            .setPositiveButton(R.string.ui_close, null)
-                            .show()
-                    }
-                })
+                }
             }
-        })
+            Spacer(modifier = Modifier.width(10.dp))
+            CfgPrimaryButton(
+                text = buttonText,
+                enabled = buttonEnabled
+            ) {
+                if (shizuku) onShizukuAction() else onRootAction()
+            }
+        }
     }
 
-    /** Chips y botones segun el estado real comprobado. */
-    private fun refreshPrivilegeUi() {
-        if (mChipRootState == null)
-            return
-
-        val root: PrivilegeProvider.RootState =
-            PrivilegeProvider.getRootState()
-        val rootText: Int
-        val rootActive = root == PrivilegeProvider.RootState.ACTIVE
-        val rootWarn = root == PrivilegeProvider.RootState.DENIED
-                || root == PrivilegeProvider.RootState.UNAVAILABLE
-        rootText = when (root) {
-            PrivilegeProvider.RootState.ACTIVE ->
-                R.string.ui_state_active
-            PrivilegeProvider.RootState.CHECKING ->
-                R.string.ui_state_checking
-            PrivilegeProvider.RootState.DENIED ->
-                R.string.ui_state_denied
-            PrivilegeProvider.RootState.UNAVAILABLE ->
-                R.string.ui_state_unavailable
-            PrivilegeProvider.RootState.DISABLED ->
-                R.string.ui_state_disabled
-            else ->
-                R.string.ui_state_not_checked
-        }
-        styleChip(mChipRootState!!, getString(rootText), rootActive, rootWarn)
-        mBtnRootAction!!.setText(
-            if (rootActive)
-                R.string.ui_deactivate else R.string.ui_activate
-        )
-        mBtnRootAction!!.isEnabled =
-            root != PrivilegeProvider.RootState.CHECKING
-
-        val shizuku: PrivilegeProvider.ShizukuState =
-            PrivilegeProvider.getShizukuState()
-        val shizukuActive =
-            shizuku == PrivilegeProvider.ShizukuState.ACTIVE
-        val shizukuWarn =
-            shizuku == PrivilegeProvider.ShizukuState.DENIED
-                    || shizuku == PrivilegeProvider.ShizukuState
-                .NOT_INSTALLED
-                    || shizuku == PrivilegeProvider.ShizukuState
-                .UNAVAILABLE_PRE_V11
-        val shizukuText: String
-        shizukuText = when (shizuku) {
-            PrivilegeProvider.ShizukuState.ACTIVE -> {
-                val uid = PrivilegeProvider.getShizukuUid()
-                if (uid >= 0)
-                    getString(R.string.ui_shizuku_uid, uid)
-                else
-                    getString(R.string.ui_state_active)
-            }
-            PrivilegeProvider.ShizukuState.CHECKING ->
-                getString(R.string.ui_state_checking)
-            PrivilegeProvider.ShizukuState.DENIED ->
-                getString(R.string.ui_state_denied)
-            PrivilegeProvider.ShizukuState.NO_PERMISSION ->
-                getString(R.string.ui_state_no_permission)
-            PrivilegeProvider.ShizukuState.NOT_RUNNING ->
-                getString(R.string.ui_state_not_running)
-            PrivilegeProvider.ShizukuState.NOT_INSTALLED ->
-                getString(R.string.ui_state_not_installed)
-            PrivilegeProvider.ShizukuState.DISABLED ->
-                getString(R.string.ui_state_disabled)
-            PrivilegeProvider.ShizukuState.UNAVAILABLE_PRE_V11 ->
-                getString(R.string.ui_state_pre_v11)
-            else ->
-                getString(R.string.ui_state_not_checked)
-        }
-        styleChip(
-            mChipShizukuState!!, shizukuText, shizukuActive,
-            shizukuWarn
-        )
-        mBtnShizukuAction!!.setText(
-            if (shizukuActive)
-                R.string.ui_deactivate
-            else if (shizuku == PrivilegeProvider.ShizukuState.NOT_RUNNING)
-                R.string.ui_open_shizuku
-            else
-                R.string.ui_activate
-        )
-        mBtnShizukuAction!!.isEnabled =
-            shizuku != PrivilegeProvider.ShizukuState.CHECKING
-        mBtnShizukuDiagnostic!!.visibility = if (shizukuActive)
-            View.VISIBLE else View.GONE
-
-        // Aviso claro una sola vez al terminar una activacion fallida.
+    /**
+     * Aviso claro una sola vez al terminar una activacion fallida
+     * y registro de la activacion conseguida (antes en
+     * refreshPrivilegeUi).
+     */
+    private fun onPrivilegeStateChanged() {
+        val root = PrivilegeProvider.getRootState()
+        val shizuku = PrivilegeProvider.getShizukuState()
         if (mPrevRootState == PrivilegeProvider.RootState.CHECKING
             && root == PrivilegeProvider.RootState.DENIED
         )
             showPrivilegeMessage(
-                R.string.ui_root,
-                R.string.ui_root_denied_msg
+                R.string.ui_root, R.string.ui_root_denied_msg
             )
         else if (mPrevRootState == PrivilegeProvider.RootState.CHECKING
             && root == PrivilegeProvider.RootState.UNAVAILABLE
         )
             showPrivilegeMessage(
-                R.string.ui_root,
-                R.string.ui_root_unavailable_msg
+                R.string.ui_root, R.string.ui_root_unavailable_msg
             )
         if (mPrevShizukuState == PrivilegeProvider.ShizukuState.CHECKING
             && shizuku == PrivilegeProvider.ShizukuState.DENIED
         )
             showPrivilegeMessage(
-                R.string.ui_shizuku,
-                R.string.ui_shizuku_denied_msg
+                R.string.ui_shizuku, R.string.ui_shizuku_denied_msg
             )
         if (mPrevRootState == PrivilegeProvider.RootState.CHECKING
             && root == PrivilegeProvider.RootState.ACTIVE
@@ -594,91 +685,135 @@ class SettingsUiActivity : AppCompatActivity() {
             ActivityLog.record(ActivityLog.Type.SHIZUKU, null, 0)
         mPrevRootState = root
         mPrevShizukuState = shizuku
+    }
 
-        val level: PrivilegeProvider.Level = PrivilegeProvider.getLevel()
-        val levelText = if (level == PrivilegeProvider.Level.ROOT)
-            R.string.ui_level_root
-        else if (level == PrivilegeProvider.Level.SHIZUKU)
-            R.string.ui_level_shizuku
-        else
-            R.string.ui_level_normal
-        styleChip(
-            mChipPrivilegeLevel!!, getString(levelText),
-            level != PrivilegeProvider.Level.NORMAL, false
+    private fun onShizukuAction() {
+        if (PrivilegeProvider.isShizukuActive()) {
+            PrivilegeProvider.deactivateShizuku()
+            onPrivilegeStateChanged()
+            refreshTick++
+            return
+        }
+        when (PrivilegeProvider.getShizukuState()) {
+            PrivilegeProvider.ShizukuState.NOT_INSTALLED ->
+                showPrivilegeMessage(
+                    R.string.ui_shizuku,
+                    R.string.ui_shizuku_not_installed_msg
+                )
+            PrivilegeProvider.ShizukuState.NOT_RUNNING -> {
+                // Abrir la app de Shizuku para que lo arranque; si
+                // ya no esta instalada, error claro en vez de fingir.
+                if (!PrivilegeProvider.openShizukuApp(this))
+                    showPrivilegeMessage(
+                        R.string.ui_shizuku,
+                        R.string.ui_shizuku_not_installed_msg
+                    )
+            }
+            PrivilegeProvider.ShizukuState.DENIED ->
+                showPrivilegeMessage(
+                    R.string.ui_shizuku, R.string.ui_shizuku_denied_msg
+                )
+            else -> {
+                // Sin permiso: pedirlo; el resultado real llega
+                // por PrivilegeProvider.
+                PrivilegeProvider.activateShizuku()
+                onPrivilegeStateChanged()
+                refreshTick++
+            }
+        }
+    }
+
+    private fun onRootAction() {
+        if (PrivilegeProvider.isRootActive()) {
+            dialogs.show(
+                CfgDialog.Message(
+                    title = getString(R.string.ui_root),
+                    message = getString(
+                        R.string.ui_root_deactivate_confirm
+                    ),
+                    positiveLabel = getString(R.string.ui_deactivate),
+                    onPositive = { PrivilegeProvider.deactivateRoot() },
+                    negativeLabel = getString(R.string.cancel)
+                )
+            )
+            return
+        }
+        // Solicita su y arranca/comprueba el daemon existente.
+        PrivilegeProvider.activateRoot()
+        onPrivilegeStateChanged()
+        refreshTick++
+    }
+
+    private fun showPrivilegeMessage(titleId: Int, messageId: Int) {
+        dialogs.show(
+            CfgDialog.Message(
+                title = getString(titleId),
+                message = getString(messageId),
+                positiveLabel = getString(R.string.ui_close)
+            )
         )
     }
 
-    private fun styleChip(
-        chip: TextView, text: String, active: Boolean,
-        warn: Boolean
-    ) {
-        chip.text = text
-        if (active) {
-            chip.setBackgroundResource(R.drawable.bg_chip_online_ui)
-            chip.setTextColor(
-                ContextCompat.getColor(
-                    this, if (mIsDark)
-                        R.color.md_on_primary_container_dark
-                    else
-                        R.color.md_on_primary_container_light
-                )
+    /** Diagnostico real via UserService de Shizuku (lista blanca). */
+    private fun runShizukuDiagnostic() {
+        diagnosticRunning++
+        ThreadHelper.getSharedExecutor().execute {
+            val report = StringBuilder()
+            appendDiagnostic(
+                report, "id",
+                PrivilegeProvider.execShell(arrayOf("id"))
             )
-        } else if (warn) {
-            chip.setBackgroundResource(R.drawable.bg_chip_amber_ui)
-            chip.setTextColor(
-                ContextCompat.getColor(
-                    this, if (mIsDark)
-                        R.color.md_warning else R.color.md_warning_light
-                )
+            appendDiagnostic(
+                report, "ip route",
+                PrivilegeProvider.execShell(arrayOf("ip", "route"))
             )
-        } else {
-            chip.setBackgroundResource(R.drawable.bg_chip_ui)
-            chip.setTextColor(
-                ContextCompat.getColor(
-                    this, if (mIsDark)
-                        R.color.md_on_surface_variant_dark
-                    else
-                        R.color.md_on_surface_variant_light
-                )
+            appendDiagnostic(
+                report, "ip neigh",
+                PrivilegeProvider.execShell(arrayOf("ip", "neigh"))
             )
+            val text = report.toString().trim()
+            runOnUiThread {
+                if (isFinishing || isDestroyed)
+                    return@runOnUiThread
+                diagnosticRunning--
+                dialogs.show(
+                    CfgDialog.Message(
+                        title = getString(
+                            R.string.ui_shizuku_diagnostic_title
+                        ),
+                        message = if (text.isEmpty())
+                            getString(
+                                R.string.ui_shizuku_diagnostic_failed
+                            )
+                        else text,
+                        positiveLabel = getString(R.string.ui_close)
+                    )
+                )
+            }
         }
     }
 
-    private fun refreshRealState() {
-        if (mSwitchNotifications != null) {
-            mSwitchNotifications!!.isChecked = NotificationManagerCompat
-                .from(this).areNotificationsEnabled()
+    // ------------------------------------------------------------------
+    // Idioma, informes, acerca de, notificaciones
+    // ------------------------------------------------------------------
+
+    private fun languageValue(settings: SharedPreferences): String {
+        var tag: String?
+        try {
+            tag = settings.getString(PREF_APP_LOCALE, "")
+        } catch (e: Exception) {
+            tag = ""
         }
-        if (mTxtLanguageValue != null) {
-            var tag: String?
-            try {
-                tag = System.getSettings()
-                    .getString(PREF_APP_LOCALE, "")
-            } catch (e: Exception) {
-                tag = ""
-            }
-            if (tag == null || tag.isEmpty()) {
-                val system: String? =
-                    Locale.getDefault().getDisplayLanguage()
-                mTxtLanguageValue!!.text = getString(
-                    R.string.ui_language_system
-                ) + (if (system == null || system.isEmpty())
+        return if (tag.isNullOrEmpty()) {
+            val system: String? = Locale.getDefault().getDisplayLanguage()
+            getString(R.string.ui_language_system) +
+                (if (system.isNullOrEmpty())
                     "" else " · " + capitalize(system))
-            } else {
-                mTxtLanguageValue!!.text = capitalize(
-                    Locale.forLanguageTag(tag)
-                        .getDisplayLanguage(
-                            Locale.forLanguageTag(tag)
-                        )
-                )
-            }
-        }
-        if (mTxtSavedReportsValue != null) {
-            val count = countSavedReports()
-            mTxtSavedReportsValue!!.text = if (count > 0)
-                getString(R.string.ui_saved_reports_count, count)
-            else
-                getString(R.string.ui_saved_reports_desc)
+        } else {
+            capitalize(
+                Locale.forLanguageTag(tag)
+                    .getDisplayLanguage(Locale.forLanguageTag(tag))
+            )
         }
     }
 
@@ -695,55 +830,37 @@ class SettingsUiActivity : AppCompatActivity() {
 
     /**
      * Selector de idioma de la app con los locales existentes.
-     * Persiste la elección y la aplica al momento; AppCompat
+     * Persiste la eleccion y la aplica al momento; AppCompat
      * recrea las actividades con el idioma nuevo.
      */
-    private fun showLanguageSelector(
-        settings: SharedPreferences
-    ) {
+    private fun showLanguageSelector(settings: SharedPreferences) {
         var current: String? = settings.getString(PREF_APP_LOCALE, "")
         if (current == null)
             current = ""
-        val names = Array<CharSequence>(LANGUAGE_TAGS.size) { "" }
+        val names = ArrayList<String>()
         var selected = 0
         for (i in LANGUAGE_TAGS.indices) {
             val tag = LANGUAGE_TAGS[i]
             if (tag.isEmpty()) {
-                names[i] = getString(R.string.ui_language_system)
+                names.add(getString(R.string.ui_language_system))
             } else {
                 val locale = Locale.forLanguageTag(tag)
-                names[i] = capitalize(
-                    locale.getDisplayLanguage(locale)
-                )
+                names.add(capitalize(locale.getDisplayLanguage(locale)))
             }
             if (tag == current)
                 selected = i
         }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.ui_language)
-            .setSingleChoiceItems(
-                names, selected,
-                object : DialogInterface.OnClickListener {
-                    override fun onClick(
-                        dialog: DialogInterface,
-                        which: Int
-                    ) {
-                        dialog.dismiss()
-                        applyLanguage(
-                            settings,
-                            LANGUAGE_TAGS[which]
-                        )
-                    }
-                }
-            )
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        dialogs.show(
+            CfgDialog.SingleChoice(
+                title = getString(R.string.ui_language),
+                items = names,
+                selected = selected,
+                cancelLabel = getString(R.string.cancel)
+            ) { which -> applyLanguage(settings, LANGUAGE_TAGS[which]) }
+        )
     }
 
-    private fun applyLanguage(
-        settings: SharedPreferences,
-        tag: String
-    ) {
+    private fun applyLanguage(settings: SharedPreferences, tag: String) {
         settings.edit().putString(PREF_APP_LOCALE, tag).apply()
         AppCompatDelegate.setApplicationLocales(
             if (tag.isEmpty())
@@ -751,133 +868,20 @@ class SettingsUiActivity : AppCompatActivity() {
             else
                 LocaleListCompat.forLanguageTags(tag)
         )
-        refreshRealState()
+        refreshTick++
     }
 
-    private interface PreferenceChangeListener {
-        fun onPreferenceChanged(isChecked: Boolean)
-    }
-
-    /** Interruptor ligado a una preferencia real de System.getSettings(). */
-    private fun bindPreferenceSwitch(
-        rowId: Int, switchId: Int,
-        settings: SharedPreferences,
-        key: String, defValue: Boolean,
-        isDark: Boolean
-    ) {
-        bindPreferenceSwitch(
-            rowId, switchId, settings, key, defValue,
-            isDark, null
-        )
-    }
-
-    private fun bindPreferenceSwitch(
-        rowId: Int, switchId: Int,
-        settings: SharedPreferences,
-        key: String, defValue: Boolean,
-        isDark: Boolean,
-        listener: PreferenceChangeListener?
-    ) {
-        bindPreferenceSwitch(
-            rowId, switchId, settings, key,
-            defValue, isDark, listener, 0
-        )
-    }
-
-    private fun bindPreferenceSwitch(
-        rowId: Int, switchId: Int,
-        settings: SharedPreferences,
-        key: String, defValue: Boolean,
-        isDark: Boolean,
-        listener: PreferenceChangeListener?,
-        stateViewId: Int
-    ) {
-        val materialSwitch: MaterialSwitch = findViewById(switchId)
-        styleSwitch(materialSwitch, isDark)
-        materialSwitch.visibility = View.VISIBLE
-        val stateView: TextView? = if (stateViewId != 0)
-            findViewById(stateViewId) else null
-        val initial = settings.getBoolean(key, defValue)
-        materialSwitch.isChecked = initial
-        updateSwitchStateLabel(stateView, initial)
-        materialSwitch.setOnCheckedChangeListener(
-            object : CompoundButton.OnCheckedChangeListener {
-                override fun onCheckedChanged(
-                    buttonView: CompoundButton,
-                    isChecked: Boolean
-                ) {
-                    settings.edit().putBoolean(key, isChecked).apply()
-                    updateSwitchStateLabel(stateView, isChecked)
-                    listener?.onPreferenceChanged(isChecked)
-                }
-            }
-        )
-        bindRowToggle(rowId, materialSwitch)
-    }
-
-    /** Estado claro junto al interruptor: Activado/Desactivado. */
-    private fun updateSwitchStateLabel(
-        stateView: TextView?,
-        enabled: Boolean
-    ) {
-        if (stateView == null)
-            return
-        stateView.visibility = View.VISIBLE
-        stateView.setText(
-            if (enabled)
-                R.string.ui_state_enabled
-            else
-                R.string.ui_state_disabled
-        )
-        stateView.setTextColor(
-            ContextCompat.getColor(
-                this, if (enabled)
-                    R.color.md_primary_dark
-                else
-                    R.color.md_on_surface_variant_dark
+    /** Acerca de con version y build reales (antes AboutDialog XML). */
+    private fun showAbout(version: String) {
+        val df = DateFormat.getDateTimeInstance()
+        dialogs.show(
+            CfgDialog.Message(
+                title = getString(R.string.about_csploit_v_) + version,
+                message = "Built by " + BuildConfig.BUILD_NAME +
+                    " on " + df.format(BuildConfig.BUILD_TIME),
+                positiveLabel = "Ok"
             )
         )
-    }
-
-    /** Tocar cualquier parte de la fila alterna su interruptor. */
-    private fun bindRowToggle(rowId: Int, materialSwitch: MaterialSwitch) {
-        findViewById<View>(rowId).setOnClickListener(
-            object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    materialSwitch.isChecked = !materialSwitch.isChecked
-                }
-            }
-        )
-    }
-
-    /** Interruptor verde de la imagen: pista verde y pulgar blanco. */
-    private fun styleSwitch(materialSwitch: MaterialSwitch, isDark: Boolean) {
-        val states = arrayOf(
-            intArrayOf(android.R.attr.state_checked),
-            intArrayOf()
-        )
-        // Pulgar siempre visible: oscuro sobre la pista verde
-        // encendida y blanco sobre la pista gris oscura apagada
-        // (blanco sobre verde claro / gris claro se perdia, y en
-        // Guardar resultados y Modo seguro no se veia el pulgar).
-        val trackUnchecked = if (isDark) 0xFF3D545C.toInt()
-        else ContextCompat.getColor(
-            this,
-            R.color.md_on_surface_variant_light
-        )
-        materialSwitch.trackTintList = ColorStateList(
-            states, intArrayOf(
-                ContextCompat.getColor(this, R.color.md_primary_dark),
-                trackUnchecked
-            )
-        )
-        materialSwitch.thumbTintList = ColorStateList(
-            states, intArrayOf(
-                ContextCompat.getColor(this, R.color.md_on_primary_dark),
-                Color.WHITE
-            )
-        )
-        materialSwitch.visibility = View.VISIBLE
     }
 
     private fun openNotificationSettings() {
@@ -899,11 +903,11 @@ class SettingsUiActivity : AppCompatActivity() {
     }
 
     companion object {
-        /** Idioma elegido para la app (tag BCP-47; vacío = sistema). */
+        /** Idioma elegido para la app (tag BCP-47; vacio = sistema). */
         const val PREF_APP_LOCALE: String = "PREF_APP_LOCALE"
 
         /**
-         * Locales con traducción en la app (values-* existentes).
+         * Locales con traduccion en la app (values-* existentes).
          * El primero es «predeterminado del sistema» (sin tag).
          */
         private val LANGUAGE_TAGS: Array<String> = arrayOf(
@@ -927,7 +931,7 @@ class SettingsUiActivity : AppCompatActivity() {
             if (text == null || text.isEmpty())
                 return text ?: ""
             return text.substring(0, 1).uppercase(Locale.getDefault()) +
-                    text.substring(1)
+                text.substring(1)
         }
     }
 }

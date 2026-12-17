@@ -18,31 +18,55 @@
  */
 package org.csploit.android.plugins.mitm.hijacker
 
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
 import android.os.AsyncTask
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
-import android.view.View
-import android.view.View.OnClickListener
-import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.AdapterView.OnItemClickListener
-import android.widget.AdapterView.OnItemLongClickListener
-import android.widget.ArrayAdapter
-import android.widget.ImageView
-import android.widget.ListView
-import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
-import android.widget.ToggleButton
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.csploit.android.ui.compose.CSploitTheme
 import org.csploit.android.R
 import org.csploit.android.core.ChildManager
 import org.csploit.android.core.Logger
@@ -69,24 +93,29 @@ import java.util.ArrayList
 import java.util.HashMap
 import java.util.Locale
 
+/**
+ * Session hijacker, migrado a Compose puro con
+ * [CSploitTheme]: Start/Stop con indicador, aviso inicial y
+ * tarjetas de sesión (favicon/foto, usuario o dirección y
+ * dominio); toque para secuestrar, toque largo para guardar.
+ */
 open class Hijacker : AppCompatActivity() {
 
-    private var mHijackToggleButton: ToggleButton? = null
-    private var mHijackProgress: ProgressBar? = null
+    private var progressVisible by mutableStateOf(false)
+    private var toggleChecked by mutableStateOf(false)
+    private var toggleTextRes by mutableIntStateOf(R.string.toggle_button)
     private var mAdapter: SessionListAdapter? = null
     private var mRunning: Boolean = false
     private var mRequestListener: RequestListener? = null
     private var mSpoof: SpoofSession? = null
 
-    open inner class SessionListAdapter(layoutId: Int) :
-        ArrayAdapter<Session>(this@Hijacker, layoutId) {
+    open inner class SessionListAdapter {
+        private val mSessions = mutableStateMapOf<String, Session>()
+        val sessionOrder = mutableStateListOf<String>()
+        var tick by mutableIntStateOf(0)
 
-        private var mLayoutId: Int = 0
-        private var mSessions: HashMap<String, Session>? = null
-
-        init {
-            mLayoutId = layoutId
-            mSessions = HashMap<String, Session>()
+        fun notifyDataSetChanged() {
+            tick++
         }
 
         open inner class FacebookUserTask : AsyncTask<Session, Void, Boolean>() {
@@ -228,139 +257,37 @@ open class Hijacker : AppCompatActivity() {
             }
         }
 
-        open inner class SessionHolder {
-            @JvmField
-            var favicon: ImageView? = null
-
-            @JvmField
-            var address: TextView? = null
-
-            @JvmField
-            var domain: TextView? = null
-        }
-
         open fun getSession(
             address: String?,
             domain: String?,
             https: Boolean
         ): Session? {
-            return mSessions!!.get(address + ":" + domain + ":" + https)
+            return mSessions[address + ":" + domain + ":" + https]
         }
 
         @Synchronized
         open fun addSession(session: Session) {
-            mSessions!!.put(
-                session.mAddress + ":" + session.mDomain + ":"
-                    + session.mHTTPS, session
-            )
+            val key = session.mAddress + ":" + session.mDomain + ":" +
+                session.mHTTPS
+            if (!mSessions.containsKey(key))
+                sessionOrder.add(key)
+            mSessions[key] = session
+            tick++
         }
 
         @Synchronized
         open fun getByPosition(position: Int): Session? {
-            return mSessions!!.get(mSessions!!.keys.toTypedArray()[position])
+            return mSessions[sessionOrder[position]]
         }
 
-        override fun getCount(): Int {
-            return mSessions!!.size
+        open fun getCount(): Int {
+            return mSessions.size
         }
 
-        open fun addLogo(mainImage: Bitmap, logoImage: Bitmap): Bitmap {
-            val finalImage: Bitmap
-            val width: Int
-            val height: Int
-
-            width = mainImage.getWidth()
-            height = mainImage.getHeight()
-
-            finalImage = Bitmap.createBitmap(
-                width, height,
-                mainImage.getConfig()
-            )
-
-            val canvas = Canvas(finalImage)
-
-            canvas.drawBitmap(mainImage, 0f, 0f, null)
-            canvas.drawBitmap(
-                logoImage,
-                (canvas.getWidth() - logoImage.getWidth()).toFloat(),
-                (canvas.getHeight() - logoImage.getHeight()).toFloat(), null
-            )
-
-            return finalImage
+        open fun sessionsInOrder(): List<Session> {
+            return sessionOrder.mapNotNull { mSessions[it] }
         }
 
-        override fun getView(
-            position: Int,
-            convertView: View?,
-            parent: ViewGroup
-        ): View {
-            var row = convertView
-            val holder: SessionHolder
-            val session = getByPosition(position)!!
-
-            if (row == null) {
-                val inflater = this@Hijacker
-                    .getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
-                row = inflater.inflate(mLayoutId, parent, false)
-
-                holder = SessionHolder()
-
-                holder.favicon = if (row != null) row
-                    .findViewById<ImageView>(R.id.sessionIcon) else null
-                holder.address = if (row != null) row
-                    .findViewById<TextView>(R.id.sessionTitle) else null
-                holder.domain = if (row != null) row
-                    .findViewById<TextView>(R.id.sessionDescription) else null
-
-                if (row != null)
-                    row.setTag(holder)
-            } else
-                holder = row.getTag() as SessionHolder
-
-            if (!session.mInited) {
-                session.mInited = true
-
-                if (session.mDomain!!.contains("facebook.")
-                    && session.mCookies!!.get("c_user") != null
-                )
-                    FacebookUserTask().execute(session)
-                else if (session.mDomain!!.contains("xda-developers.")
-                    && session.mCookies!!.get("bbuserid") != null
-                )
-                    XdaUserTask().execute(session)
-            }
-
-            var picture: Bitmap?
-
-            if (session.mPicture != null)
-                picture = session.mPicture
-            else
-                picture = BitmapFactory.decodeResource(
-                    getResources(),
-                    getFaviconFromDomain(session.mDomain!!)
-                )
-
-            if (session.mHTTPS)
-                picture = addLogo(
-                    picture!!, BitmapFactory.decodeResource(
-                        getResources(), R.drawable.https_session
-                    )
-                )
-
-            if (holder.favicon != null)
-                holder.favicon!!.setImageBitmap(picture)
-
-            if (session.mUserName != null) {
-                if (holder.address != null)
-                    holder.address!!.setText(session.mUserName)
-            } else if (holder.address != null)
-                holder.address!!.setText(session.mAddress)
-
-            if (holder.domain != null)
-                holder.domain!!.setText(session.mDomain)
-
-            return row!!
-        }
     }
 
     internal inner class RequestListener : OnRequestListener {
@@ -427,109 +354,223 @@ open class Hijacker : AppCompatActivity() {
             System.getCurrentTarget().toString() + " > MITM > "
                 + getString(R.string.session_sniffer)
         )
-        setContentView(R.layout.plugin_mitm_hijacker)
-        BrandHeader.installActionBar(this, getTitle())
-
-        mHijackToggleButton = findViewById<ToggleButton>(R.id.hijackToggleButton)
-        mHijackProgress = findViewById<ProgressBar>(R.id.hijackActivity)
-        val mListView = findViewById<ListView>(R.id.listView)
-        mAdapter = SessionListAdapter(
-            R.layout.plugin_mitm_hijacker_list_item
-        )
+        mAdapter = SessionListAdapter()
         mSpoof = SpoofSession()
 
-        mListView.setAdapter(mAdapter)
-        mListView.setOnItemClickListener(object : OnItemClickListener {
-            override fun onItemClick(
-                parent: AdapterView<*>?, view: View?,
-                position: Int, id: Long
-            ) {
-                val session = mAdapter!!.getByPosition(position)
-                if (session != null) {
-                    ConfirmDialog(
-                        getString(R.string.hijack_session),
-                        if (mRunning) getString(R.string.start_hijacking)
-                        else getString(R.string.start_hijacking2),
-                        this@Hijacker, object : ConfirmDialogListener {
-                            override fun onConfirm() {
-                                if (mRunning)
+        setContent {
+            CSploitTheme(dark = isDark) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Button(onClick = {
+                                toggleChecked = !toggleChecked
+                                if (mRunning) {
                                     setStoppedState()
-
-                                System.setCustomData(session)
-
-                                startActivity(
-                                    Intent(
-                                        this@Hijacker,
-                                        HijackerWebView::class.java
-                                    )
+                                } else {
+                                    setStartedState()
+                                }
+                            }) {
+                                Text(
+                                    if (toggleChecked)
+                                        "STOP"
+                                    else
+                                        stringResource(toggleTextRes)
+                                            .uppercase()
                                 )
                             }
-
-                            override fun onCancel() {
+                            Spacer(modifier = Modifier.weight(1f))
+                            if (progressVisible)
+                                CircularProgressIndicator()
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                        Text(
+                            stringResource(R.string.start_hijack),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(8.dp)
+                        )
+                        val adapter = mAdapter!!
+                        @Suppress("UNUSED_EXPRESSION")
+                        adapter.tick
+                        LazyColumn(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp)
+                        ) {
+                            items(adapter.sessionsInOrder()) { session ->
+                                SessionRow(session)
                             }
                         }
-                    ).show()
+                    }
                 }
             }
-        })
-
-        mListView.setOnItemLongClickListener(object : OnItemLongClickListener {
-            override fun onItemLongClick(
-                parent: AdapterView<*>?, view: View?,
-                position: Int, id: Long
-            ): Boolean {
-                val session = mAdapter!!.getByPosition(position)
-                if (session != null) {
-                    InputDialog(
-                        getString(R.string.save_session),
-                        getString(R.string.set_session_filename), session
-                            .getFileName(), true, false, this@Hijacker,
-                        object : InputDialogListener {
-                            override fun onInputEntered(name: String) {
-                                if (!name.isEmpty()) {
-                                    try {
-                                        val filename = session
-                                            .save(name)
-
-                                        Toast.makeText(
-                                            this@Hijacker,
-                                            getString(R.string.session_saved_to)
-                                                + filename + " .",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    } catch (e: IOException) {
-                                        ErrorDialog(
-                                            getString(R.string.error),
-                                            e.toString(), this@Hijacker
-                                        )
-                                            .show()
-                                    }
-                                } else
-                                    ErrorDialog(
-                                        getString(R.string.error),
-                                        getString(R.string.invalid_session),
-                                        this@Hijacker
-                                    ).show()
-                            }
-                        }
-                    ).show()
-                }
-
-                return true
-            }
-        })
-
-        mHijackToggleButton!!.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                if (mRunning) {
-                    setStoppedState()
-                } else {
-                    setStartedState()
-                }
-            }
-        })
+        }
+        BrandHeader.installActionBar(this, getTitle())
 
         mRequestListener = RequestListener()
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @androidx.compose.runtime.Composable
+    private fun SessionRow(session: Session) {
+        LaunchedEffect(session) {
+            if (!session.mInited) {
+                session.mInited = true
+                if (session.mDomain!!.contains("facebook.")
+                    && session.mCookies!!.get("c_user") != null
+                )
+                    mAdapter!!.FacebookUserTask().execute(session)
+                else if (session.mDomain!!.contains("xda-developers.")
+                    && session.mCookies!!.get("bbuserid") != null
+                )
+                    mAdapter!!.XdaUserTask().execute(session)
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .combinedClickable(
+                    onClick = { onSessionClick(session) },
+                    onLongClick = { onSessionLongClick(session) }
+                )
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(6.dp)
+            ) {
+                val picture = session.mPicture
+                if (picture != null)
+                    Image(
+                        bitmap = picture.asImageBitmap(),
+                        contentDescription =
+                            stringResource(R.string.app_name),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                else
+                    Image(
+                        painter = painterResource(
+                            getFaviconFromDomain(session.mDomain!!)
+                        ),
+                        contentDescription =
+                            stringResource(R.string.app_name),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                if (session.mHTTPS)
+                    Image(
+                        painter = painterResource(
+                            R.drawable.https_session
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .align(Alignment.BottomEnd)
+                    )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 16.dp)
+            ) {
+                Text(
+                    session.mUserName ?: session.mAddress ?: "",
+                    fontSize = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    session.mDomain ?: "",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+
+    private fun onSessionClick(session: Session) {
+        ConfirmDialog(
+            getString(R.string.hijack_session),
+            if (mRunning) getString(R.string.start_hijacking)
+            else getString(R.string.start_hijacking2),
+            this@Hijacker, object : ConfirmDialogListener {
+                override fun onConfirm() {
+                    if (mRunning)
+                        setStoppedState()
+
+                    System.setCustomData(session)
+
+                    startActivity(
+                        Intent(
+                            this@Hijacker,
+                            HijackerWebView::class.java
+                        )
+                    )
+                }
+
+                override fun onCancel() {
+                }
+            }
+        ).show()
+    }
+
+    private fun onSessionLongClick(session: Session) {
+        InputDialog(
+            getString(R.string.save_session),
+            getString(R.string.set_session_filename), session
+                .getFileName(), true, false, this@Hijacker,
+            object : InputDialogListener {
+                override fun onInputEntered(name: String) {
+                    if (!name.isEmpty()) {
+                        try {
+                            val filename = session
+                                .save(name)
+
+                            Toast.makeText(
+                                this@Hijacker,
+                                getString(R.string.session_saved_to)
+                                    + filename + " .",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } catch (e: IOException) {
+                            ErrorDialog(
+                                getString(R.string.error),
+                                e.toString(), this@Hijacker
+                            )
+                                .show()
+                        }
+                    } else
+                        ErrorDialog(
+                            getString(R.string.error),
+                            getString(R.string.invalid_session),
+                            this@Hijacker
+                        ).show()
+                }
+            }
+        ).show()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -548,8 +589,8 @@ open class Hijacker : AppCompatActivity() {
                 override fun onSessionReady() {
                     this@Hijacker.runOnUiThread(object : Runnable {
                         override fun run() {
-                            mHijackToggleButton!!.setText(R.string.stop)
-                            mHijackProgress!!.setVisibility(View.VISIBLE)
+                            toggleTextRes = R.string.stop
+                            progressVisible = true
                             mRunning = true
                         }
                     })
@@ -590,10 +631,10 @@ open class Hijacker : AppCompatActivity() {
         if (System.getProxy() != null)
             System.getProxy()!!.setOnRequestListener(null)
 
-        mHijackProgress!!.setVisibility(View.INVISIBLE)
+        progressVisible = false
 
         mRunning = false
-        mHijackToggleButton!!.setChecked(false)
+        toggleChecked = false
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {

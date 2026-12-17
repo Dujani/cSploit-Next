@@ -21,28 +21,47 @@ package org.csploit.android.plugins
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
-import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.Menu
-import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
-import android.widget.ImageButton
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
-import androidx.core.content.ContextCompat
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.csploit.android.R
 import org.csploit.android.core.AppLog
 import org.csploit.android.core.ChildManager
 import org.csploit.android.core.Plugin
 import org.csploit.android.core.PrivilegeProvider
 import org.csploit.android.core.System
-import org.csploit.android.gui.BottomNav
-import org.csploit.android.gui.LiveLog
-import org.csploit.android.gui.TraceLatencyView
-import org.csploit.android.gui.TraceRouteMapView
 import org.csploit.android.net.PingTraceroute
 import org.csploit.android.net.Target
 import org.csploit.android.tools.NMap
@@ -72,39 +91,57 @@ open class Traceroute : Plugin(
         Target.Type.ENDPOINT,
         Target.Type.REMOTE
     ),
-    R.layout.plugin_traceroute,
+    Plugin.NO_LAYOUT,
     R.drawable.ic_hex_traceroute
 ) {
+
+    override fun hasComposeContent(): Boolean = true
 
     /** Fila Salto | Dirección | Tiempo. */
     internal class HopRow(
         @JvmField val hop: Int,
         @JvmField var address: String?,
-        @JvmField var detail: String?,
+        detail: String?,
         @JvmField val time: String?,
         @JvmField val rttMs: Float
-    )
+    ) {
+        var detail: String? by mutableStateOf(detail)
+    }
 
-    private var mTraceImageButton: ImageButton? = null
-    private var mToggleLabel: TextView? = null
-    private var mTraceProgress: ProgressBar? = null
-    private var mStatus: TextView? = null
-    private var mPercent: TextView? = null
-    private var mEmpty: TextView? = null
-    private var mLog: LiveLog? = null
+    private val mTraceImageButton =
+        ComposeImageState(R.drawable.ic_hex_traceroute)
+    private val mToggleLabel =
+        ComposeTextState("INICIAR TRAZA")
+    private val mTraceProgress = ComposeProgressState().apply {
+        visibility = View.INVISIBLE
+        max = PingTraceroute.MAX_HOPS
+    }
+    private val mStatus = ComposeTextState()
+    private val mPercent = ComposeTextState()
+    private val mEmpty = ComposeTextState()
+    private var mLog: ComposeLiveLog? = null
+    private val mHeaderSubtitle =
+        ComposeTextState("Local → destino")
+    private val mTargetName = ComposeTextState("Destino")
+    private val mTargetAddress = ComposeTextState("—")
+    private val mTargetDetail =
+        ComposeTextState("Destino · ICMP")
+    private val mStatState = ComposeTextState("● Listo")
+    private val mStatHops = ComposeTextState("0")
+    private val mStatTime = ComposeTextState("—")
+    private val mStatProtocol = ComposeTextState("ICMP")
+    private val mStatTtl = ComposeTextState("30")
 
-    @Volatile
-    private var mRunning: Boolean = false
+    private var mRunning: Boolean by mutableStateOf(false)
 
     @Volatile
     private var mUserCancelled: Boolean = false
 
-    private val mHops: ArrayList<HopRow> = ArrayList()
-    private var mRows: LinearLayout? = null
-    private var mMap: TraceRouteMapView? = null
-    private var mLatency: TraceLatencyView? = null
-    private var mLatencyAverage: TextView? = null
-    private var mExpanded: Boolean = false
+    private val mHops = mutableStateListOf<HopRow>()
+    private val mMap = ComposeTraceMapState()
+    private val mLatency = ComposeLatencyState()
+    private val mLatencyAverage = ComposeTextState("Ø —")
+    private var mExpanded: Boolean by mutableStateOf(false)
     private var mStartedAt: Long = 0L
     private var mTraceReceiver: Receiver? = null
 
@@ -139,32 +176,25 @@ open class Traceroute : Plugin(
     }
 
     private fun setStatState(text: String?) {
-        val state = findViewById<TextView>(
-            R.id.traceStatState
-        )
-        if (state != null)
-            state.setText(text)
+        mStatState.setText(text)
     }
 
     private fun setStatus(text: String?) {
         runOnUiThread(object : Runnable {
             override fun run() {
-                if (mStatus != null)
-                    mStatus!!.setText(text)
+                mStatus.setText(text)
                 refreshEmpty()
             }
         })
     }
 
     private fun refreshEmpty() {
-        if (mEmpty == null)
-            return
         if (!mHops.isEmpty()) {
-            mEmpty!!.setVisibility(View.GONE)
+            mEmpty.visibility = View.GONE
             return
         }
-        mEmpty!!.setVisibility(View.VISIBLE)
-        mEmpty!!.setText(
+        mEmpty.visibility = View.VISIBLE
+        mEmpty.setText(
             if (mRunning)
                 "Trazando… aún no ha respondido ningún salto."
             else
@@ -197,21 +227,13 @@ open class Traceroute : Plugin(
                 mStartedAt = android.os.SystemClock.elapsedRealtime()
                 rebuildRows()
                 refreshDesignStats()
-                if (mTraceProgress != null) {
-                    mTraceProgress!!.setVisibility(View.VISIBLE)
-                    mTraceProgress!!.setProgress(0)
-                }
-                if (mPercent != null)
-                    mPercent!!.setText("0/" + PingTraceroute.MAX_HOPS)
-                if (mTraceImageButton != null)
-                    mTraceImageButton!!.setImageDrawable(
-                        ContextCompat.getDrawable(
-                            this@Traceroute,
-                            R.drawable.ic_hex_stop
-                        )
-                    )
-                if (mToggleLabel != null)
-                    mToggleLabel!!.setText("DETENER")
+                mTraceProgress.visibility = View.VISIBLE
+                mTraceProgress.progress = 0
+                mPercent.setText("0/" + PingTraceroute.MAX_HOPS)
+                mTraceImageButton.setImageResource(
+                    R.drawable.ic_hex_stop
+                )
+                mToggleLabel.setText("DETENER")
                 setStatState("● Trazando")
                 refreshEmpty()
             }
@@ -222,21 +244,15 @@ open class Traceroute : Plugin(
         mRunning = false
         runOnUiThread(object : Runnable {
             override fun run() {
-                if (mTraceProgress != null)
-                    mTraceProgress!!.setVisibility(View.INVISIBLE)
-                if (mTraceImageButton != null)
-                    mTraceImageButton!!.setImageDrawable(
-                        ContextCompat.getDrawable(
-                            this@Traceroute,
-                            R.drawable.ic_hex_play
-                        )
-                    )
-                if (mToggleLabel != null)
-                    mToggleLabel!!.setText("INICIAR TRAZA")
+                mTraceProgress.visibility = View.INVISIBLE
+                mTraceImageButton.setImageResource(
+                    R.drawable.ic_hex_play
+                )
+                mToggleLabel.setText("INICIAR TRAZA")
                 setStatState(if (mHops.isEmpty()) "● Listo" else "● Resuelto")
                 refreshDesignStats()
-                if (finalStatus != null && mStatus != null)
-                    mStatus!!.setText(finalStatus)
+                if (finalStatus != null)
+                    mStatus.setText(finalStatus)
                 refreshEmpty()
             }
         })
@@ -296,10 +312,8 @@ open class Traceroute : Plugin(
                 mHops.add(row)
                 rebuildRows()
                 refreshDesignStats()
-                if (mTraceProgress != null)
-                    mTraceProgress!!.setProgress(hop)
-                if (mPercent != null)
-                    mPercent!!.setText(
+                mTraceProgress.progress = hop
+                mPercent.setText(
                         hop.toString() + "/"
                             + PingTraceroute.MAX_HOPS
                     )
@@ -331,83 +345,40 @@ open class Traceroute : Plugin(
         })
     }
 
-    /** Filas diseño: 4 visibles y «N saltos más» expandible. */
+    /**
+     * Las filas las deriva Compose de mHops/mExpanded/
+     * mRunning (4 visibles y «N saltos más» expandible);
+     * esta llamada conserva el punto de refresco clasico.
+     */
     private fun rebuildRows() {
-        if (mRows == null)
-            return
-        mRows!!.removeAllViews()
-        val visible = if (mExpanded || mRunning) mHops.size
-            else Math.min(4, mHops.size)
-        val inflater = LayoutInflater.from(this)
-        for (i in 0 until visible) {
-            val item = mHops.get(i)
-            val row = inflater.inflate(R.layout.item_hop_row, mRows, false)
-            row.findViewById<TextView>(R.id.hopNumber)
-                .setText(item.hop.toString())
-            row.findViewById<TextView>(R.id.hopAddress)
-                .setText(item.address)
-            row.findViewById<TextView>(R.id.hopDetail)
-                .setText(item.detail)
-            row.findViewById<TextView>(R.id.hopTime)
-                .setText(item.time)
-            mRows!!.addView(row)
-        }
-        if (!mExpanded && !mRunning && mHops.size > 4) {
-            val more = TextView(this)
-            val hidden = mHops.size - 4
-            more.setText(
-                "5–" + mHops.size + "   •••   "
-                    + hidden + " salto(s) más   ⌄"
-            )
-            more.setTextColor(0xFFB9D8C0.toInt())
-            more.setTextSize(14f)
-            more.setGravity(Gravity.CENTER_VERTICAL)
-            more.setPadding(12, 14, 12, 14)
-            more.setClickable(true)
-            more.setFocusable(true)
-            more.setOnClickListener {
-                mExpanded = true
-                rebuildRows()
-            }
-            mRows!!.addView(more)
-        }
     }
 
     private fun refreshDesignStats() {
-        val hops = findViewById<TextView>(R.id.traceStatHops)
-        if (hops != null)
-            hops.setText(mHops.size.toString())
-        val ttl = findViewById<TextView>(R.id.traceStatTtl)
-        if (ttl != null)
-            ttl.setText(
-                if (mHops.isEmpty())
-                    PingTraceroute.MAX_HOPS.toString()
-                else
-                    mHops.get(mHops.size - 1).hop.toString()
-            )
-        val protocol = findViewById<TextView>(
-            R.id.traceStatProtocol
+        mStatHops.setText(mHops.size.toString())
+        mStatTtl.setText(
+            if (mHops.isEmpty())
+                PingTraceroute.MAX_HOPS.toString()
+            else
+                mHops.get(mHops.size - 1).hop.toString()
         )
-        if (protocol != null)
-            protocol.setText(if (daemonNmapAvailable()) "nmap" else "ICMP")
-        val total = findViewById<TextView>(R.id.traceStatTime)
-        if (total != null) {
-            if (mStartedAt == 0L || mHops.isEmpty()) {
-                total.setText("—")
-            } else {
-                val elapsed = android.os.SystemClock.elapsedRealtime() -
+        mStatProtocol.setText(
+            if (daemonNmapAvailable()) "nmap" else "ICMP"
+        )
+        if (mStartedAt == 0L || mHops.isEmpty()) {
+            mStatTime.setText("—")
+        } else {
+            val elapsed =
+                android.os.SystemClock.elapsedRealtime() -
                     mStartedAt
-                total.setText(
-                    if (elapsed < 1000L) elapsed.toString() + " ms"
-                    else String.format(
-                        Locale.ROOT, "%.1f s",
-                        elapsed / 1000f
-                    )
+            mStatTime.setText(
+                if (elapsed < 1000L) elapsed.toString() + " ms"
+                else String.format(
+                    Locale.ROOT, "%.1f s",
+                    elapsed / 1000f
                 )
-            }
+            )
         }
-        if (mMap != null)
-            mMap!!.setHopCount(mHops.size)
+        mMap.setHopCount(mHops.size)
         val values = ArrayList<Float>()
         var sum = 0f
         var counted = 0
@@ -418,16 +389,14 @@ open class Traceroute : Plugin(
                 counted++
             }
         }
-        if (mLatency != null)
-            mLatency!!.setValues(values)
-        if (mLatencyAverage != null)
-            mLatencyAverage!!.setText(
-                if (counted == 0) "Ø —"
-                else String.format(
-                    Locale.ROOT, "Ø %.1f ms",
-                    sum / counted
-                )
+        mLatency.setValues(values)
+        mLatencyAverage.setText(
+            if (counted == 0) "Ø —"
+            else String.format(
+                Locale.ROOT, "Ø %.1f ms",
+                sum / counted
             )
+        )
         updateTargetHeader()
     }
 
@@ -444,30 +413,16 @@ open class Traceroute : Plugin(
                     ?.getHostAddress()
         } catch (ignored: Exception) {
         }
-        val subtitle = findViewById<TextView>(
-            R.id.traceHeaderSubtitle
+        mHeaderSubtitle.setText(local + " → " + host)
+        mTargetName.setText(
+            if (target == null) "Sin destino"
+            else target.toString()
         )
-        if (subtitle != null)
-            subtitle.setText(local + " → " + host)
-        val name = findViewById<TextView>(R.id.traceTargetName)
-        if (name != null)
-            name.setText(
-                if (target == null) "Sin destino"
-                else target.toString()
-            )
-        val address = findViewById<TextView>(
-            R.id.traceTargetAddress
+        mTargetAddress.setText(host)
+        mTargetDetail.setText(
+            "Destino · " + host + " · " +
+                (if (daemonNmapAvailable()) "nmap" else "ICMP")
         )
-        if (address != null)
-            address.setText(host)
-        val detail = findViewById<TextView>(
-            R.id.traceTargetDetail
-        )
-        if (detail != null)
-            detail.setText(
-                "Destino · " + host + " · "
-                    + (if (daemonNmapAvailable()) "nmap" else "ICMP")
-            )
     }
 
     private fun exportResults() {
@@ -711,61 +666,17 @@ open class Traceroute : Plugin(
             setTheme(R.style.AppTheme)
         super.onCreate(savedInstanceState)
 
-        mTraceImageButton =
-            findViewById<ImageButton>(R.id.traceToggleButton)
-        mToggleLabel = findViewById<TextView>(R.id.traceToggleLabel)
-        mTraceProgress =
-            findViewById<ProgressBar>(R.id.traceActivity)
-        mStatus = findViewById<TextView>(R.id.traceStatus)
-        mPercent = findViewById<TextView>(R.id.tracePercent)
-        mEmpty = findViewById<TextView>(R.id.traceEmpty)
-        mRows = findViewById<LinearLayout>(R.id.traceRows)
-        mMap = findViewById<TraceRouteMapView>(R.id.traceMap)
-        mLatency = findViewById<TraceLatencyView>(R.id.traceLatency)
-        mLatencyAverage = findViewById<TextView>(
-            R.id.traceLatencyAverage
-        )
-        mLog = LiveLog(this)
-        BottomNav.setup(
-            this, findViewById<View>(R.id.traceRoot),
-            BottomNav.TOOLS, null
-        )
-        findViewById<View>(R.id.traceBack).setOnClickListener { onBackPressed() }
-        findViewById<View>(R.id.traceMenu).setOnClickListener { showTraceMenu() }
-        findViewById<View>(R.id.traceExport).setOnClickListener {
-            exportResults()
-        }
-
+        mLog = ComposeLiveLog(this)
         refreshDesignStats()
-        val toggleContainer = findViewById<View>(
-            R.id.traceToggleContainer
-        )
-        if (toggleContainer != null)
-            toggleContainer.setOnClickListener(
-                object : View.OnClickListener {
-                    override fun onClick(v: View) {
-                        if (mRunning)
-                            stopTrace()
-                        else
-                            startTrace()
-                    }
-                }
-            )
-
-        mTraceImageButton!!.setOnClickListener(object : View.OnClickListener {
-            override fun onClick(v: View) {
-                if (mRunning)
-                    stopTrace()
-                else
-                    startTrace()
-            }
-        })
-
         rebuildRows()
         showIdleStatus()
         refreshEmpty()
         if (mLog != null)
             mLog!!.log("Listo. Modo: " + modeLabel() + ".")
+    }
+
+    private fun onToggleTrace() {
+        if (mRunning) stopTrace() else startTrace()
     }
 
     protected override fun onResume() {
@@ -775,8 +686,11 @@ open class Traceroute : Plugin(
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        val inflater: MenuInflater = getMenuInflater()
-        inflater.inflate(R.menu.traceroute, menu)
+        // Menu por codigo (sin XML), mismo id/titulo clasico.
+        menu.add(
+            Menu.NONE, R.id.resolve_names, Menu.NONE,
+            R.string.menu_resolve_names
+        ).setCheckable(true).setChecked(resolveNames)
         return super.onCreateOptionsMenu(menu)
     }
 
@@ -822,6 +736,308 @@ open class Traceroute : Plugin(
             stopTrace()
         super.onBackPressed()
         overridePendingTransition(R.anim.fadeout, R.anim.fadein)
+    }
+
+
+    /** Pantalla Compose pura (diseno 04, sin layout XML). */
+    @Composable
+    override fun ComposeContent() {
+        PluginScreen(this) {
+            PluginHeader(
+                title = "Trazar ruta",
+                subtitle = mHeaderSubtitle.displayText(),
+                onBack = { onBackPressed() },
+                rightText = "⋮",
+                rightDescription = "Opciones de traza",
+                onRight = { showTraceMenu() }
+            )
+            Spacer(Modifier.height(10.dp))
+            PluginCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PluginIconBox(R.drawable.ic_hex_globe)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        StateText(
+                            mTargetName, fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        StateText(
+                            mTargetAddress,
+                            color = ComposeColor(0xFFD7E8DA),
+                            fontSize = 15.sp, maxLines = 1
+                        )
+                        StateText(
+                            mTargetDetail,
+                            color = PluginColors.Muted,
+                            fontSize = 13.sp, maxLines = 1
+                        )
+                        Spacer(Modifier.height(7.dp))
+                        StateChip(mStatState)
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(PluginColors.CardMid)
+                    .border(
+                        1.dp, PluginColors.Border,
+                        RoundedCornerShape(16.dp)
+                    )
+            ) {
+                TraceMapCanvas(
+                    mMap,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth()) {
+                TraceStat(
+                    "Saltos", mStatHops, Modifier.weight(1f)
+                )
+                TraceStat(
+                    "Tiempo total", mStatTime,
+                    Modifier.weight(1f)
+                )
+                TraceStat(
+                    "Protocolo", mStatProtocol,
+                    Modifier.weight(1f)
+                )
+                TraceStat(
+                    "TTL", mStatTtl, Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        androidx.compose.ui.graphics.Brush
+                            .horizontalGradient(
+                                listOf(
+                                    PluginColors.PhosphorBright,
+                                    PluginColors.PhosphorEnd
+                                )
+                            )
+                    )
+                    .clickable { onToggleTrace() },
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(
+                            mTraceImageButton.imageRes
+                                ?: R.drawable.ic_hex_traceroute
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .padding(6.dp),
+                        colorFilter = ColorFilter.tint(
+                            PluginColors.OnPhosphor
+                        )
+                    )
+                    StateText(
+                        mToggleLabel,
+                        color = PluginColors.OnPhosphor,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Spacer(Modifier.height(9.dp))
+            OutlineButton(
+                text = "Exportar",
+                onClick = { exportResults() },
+                modifier = Modifier.fillMaxWidth(),
+                height = 50.dp
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.weight(1f)) {
+                    PluginProgress(mTraceProgress)
+                }
+                Spacer(Modifier.width(8.dp))
+                StateText(
+                    mPercent,
+                    color = PluginColors.Phosphor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            PluginCard {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        "SALTO",
+                        color = PluginColors.Phosphor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.width(58.dp)
+                    )
+                    Text(
+                        "IP / HOST",
+                        color = PluginColors.Phosphor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        "TIEMPO",
+                        color = PluginColors.Phosphor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.width(86.dp)
+                    )
+                }
+                if (mHops.isEmpty()) {
+                    Spacer(Modifier.height(14.dp))
+                    StateText(
+                        mEmpty,
+                        color = PluginColors.Muted,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                val visible = if (mExpanded || mRunning)
+                    mHops.size else minOf(4, mHops.size)
+                for (i in 0 until visible) {
+                    val item = mHops[i]
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 5.dp),
+                        verticalAlignment =
+                            Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(PluginColors.IconBg)
+                                .border(
+                                    1.dp, PluginColors.Phosphor,
+                                    RoundedCornerShape(12.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                item.hop.toString(),
+                                color = ComposeColor(0xFFD9FFE2),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                item.address ?: "",
+                                color = ComposeColor.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                            Text(
+                                item.detail ?: "",
+                                color = PluginColors.Muted,
+                                fontSize = 13.sp,
+                                maxLines = 1
+                            )
+                        }
+                        Text(
+                            item.time ?: "",
+                            color = ComposeColor.White,
+                            fontSize = 14.sp,
+                            fontFamily = FontFamily.Monospace,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(86.dp)
+                        )
+                    }
+                }
+                if (!mExpanded && !mRunning && mHops.size > 4) {
+                    val hidden = mHops.size - 4
+                    Text(
+                        "5–" + mHops.size + "   •••   " +
+                            hidden + " salto(s) más   ⌄",
+                        color = PluginColors.Muted,
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                mExpanded = true
+                                rebuildRows()
+                            }
+                            .padding(
+                                horizontal = 12.dp,
+                                vertical = 14.dp
+                            )
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                LatencyCanvas(
+                    mLatency,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(78.dp)
+                )
+                Spacer(Modifier.height(5.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        "Latencia por salto (ms)",
+                        color = PluginColors.Muted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StateText(
+                        mLatencyAverage,
+                        color = PluginColors.Muted,
+                        fontSize = 12.sp
+                    )
+                }
+                Spacer(Modifier.height(9.dp))
+                StateText(
+                    mStatus,
+                    color = ComposeColor(0xFFD7E8DA),
+                    fontSize = 13.sp
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            LiveLogPanel(mLog)
+        }
+    }
+
+    @Composable
+    private fun TraceStat(
+        label: String,
+        value: ComposeTextState,
+        modifier: Modifier = Modifier
+    ) {
+        Column(modifier) {
+            Text(
+                label, color = PluginColors.Muted,
+                fontSize = 13.sp
+            )
+            StateText(
+                value, fontSize = 18.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1
+            )
+        }
     }
 
     /** Receptor del traceroute nmap del daemon (modo root). */

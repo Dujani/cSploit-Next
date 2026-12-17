@@ -20,13 +20,32 @@ package org.csploit.android.plugins.mitm
 
 import android.os.Bundle
 import android.view.MenuItem
-import android.view.View
-import android.widget.Button
-import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
-import android.widget.ToggleButton
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import org.csploit.android.ui.compose.CSploitTheme
 import org.csploit.android.R
 import org.csploit.android.core.ChildManager
 import org.csploit.android.core.Logger
@@ -43,12 +62,16 @@ import java.io.FileWriter
 import java.io.IOException
 import java.nio.charset.Charset
 
+/**
+ * DNS spoofing (ettercap), migrado a Compose puro con
+ * [CSploitTheme]: botón Start/Stop con indicador de actividad,
+ * lista DNS editable (etter.dns real) y botón Save.
+ */
 open class DNSSpoofing : AppCompatActivity() {
 
-    private var mSniffToggleButton: ToggleButton? = null
-    private var mSniffProgress: ProgressBar? = null
-    private var mTextDnsList: TextView? = null
-    private var mCmdSave: Button? = null
+    private var dnsText by mutableStateOf("")
+    private var progressVisible by mutableStateOf(false)
+    private var toggleChecked by mutableStateOf(false)
     private var mRunning: Boolean = false
     private var mFileWriter: FileWriter? = null
     private var mBufferedWriter: BufferedWriter? = null
@@ -65,33 +88,70 @@ open class DNSSpoofing : AppCompatActivity() {
             setTheme(R.style.AppTheme)
 
         setTitle(System.getCurrentTarget().toString() + " > MITM > DNS spoofing")
-        setContentView(R.layout.plugin_mitm_dns_spoofing)
-        BrandHeader.installActionBar(this, getTitle())
-
-        mTextDnsList = findViewById<TextView>(R.id.textViewDNSList)
-        mCmdSave = findViewById<Button>(R.id.cmd_save)
-        mSniffToggleButton = findViewById<ToggleButton>(R.id.sniffToggleButton)
-        mSniffProgress = findViewById<ProgressBar>(R.id.sniffActivity)
-        mTextDnsList!!.setHorizontallyScrolling(true)
 
         mSpoofSession = SpoofSession(false, false, null, null)
 
         readDNSlist()
 
-        mSniffToggleButton!!.setOnClickListener(object : View.OnClickListener {
-            override fun onClick(v: View?) {
-                if (mRunning) {
-                    setStoppedState()
-                } else {
-                    setStartedState()
+        setContent {
+            CSploitTheme(dark = isDark) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Button(onClick = {
+                                toggleChecked = !toggleChecked
+                                if (mRunning) {
+                                    setStoppedState()
+                                } else {
+                                    setStartedState()
+                                }
+                            }) {
+                                Text(
+                                    if (toggleChecked) "STOP" else "START"
+                                )
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                            if (progressVisible)
+                                CircularProgressIndicator()
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                        OutlinedTextField(
+                            value = dnsText,
+                            onValueChange = { dnsText = it },
+                            textStyle = MaterialTheme.typography
+                                .bodyMedium.copy(
+                                    fontFamily = FontFamily.Monospace
+                                ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                        )
+                        Button(
+                            onClick = { saveDNSlist() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                        ) {
+                            Text("Save")
+                        }
+                    }
                 }
             }
-        })
-        mCmdSave!!.setOnClickListener(object : View.OnClickListener {
-            override fun onClick(v: View?) {
-                saveDNSlist()
-            }
-        })
+        }
+        BrandHeader.installActionBar(this, getTitle())
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
@@ -116,9 +176,9 @@ open class DNSSpoofing : AppCompatActivity() {
             System.errorLogging(e)
         }
 
-        mSniffProgress!!.setVisibility(View.INVISIBLE)
+        progressVisible = false
         mRunning = false
-        mSniffToggleButton!!.setChecked(false)
+        toggleChecked = false
     }
 
     open fun readDNSlist() {
@@ -135,7 +195,7 @@ open class DNSSpoofing : AppCompatActivity() {
                 _line = inputReader.readLine()
                 if (_line == null)
                     break
-                mTextDnsList!!.append(_line + "\n")
+                dnsText += _line + "\n"
             }
 
             inputReader.close()
@@ -157,8 +217,7 @@ open class DNSSpoofing : AppCompatActivity() {
             )
             val fos = FileOutputStream(f)
             fos.write(
-                mTextDnsList!!.getText().toString()
-                    .toByteArray(Charset.defaultCharset())
+                dnsText.toByteArray(Charset.defaultCharset())
             )
             fos.close()
 
@@ -230,11 +289,11 @@ open class DNSSpoofing : AppCompatActivity() {
                 }
             })
 
-            mSniffProgress!!.setVisibility(View.VISIBLE)
+            progressVisible = true
             mRunning = true
         } catch (e: ChildManager.ChildNotStartedException) {
             System.errorLogging(e)
-            mSniffToggleButton!!.setChecked(false)
+            toggleChecked = false
             Toast.makeText(
                 this@DNSSpoofing,
                 getString(R.string.child_not_started),

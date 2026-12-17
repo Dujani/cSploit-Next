@@ -23,18 +23,46 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.Menu
-import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
-import android.widget.EditText
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
-import androidx.core.content.ContextCompat
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.csploit.android.R
 import org.csploit.android.core.ActivityLog
 import org.csploit.android.core.AppLog
@@ -43,10 +71,6 @@ import org.csploit.android.core.Logger
 import org.csploit.android.core.Plugin
 import org.csploit.android.core.PrivilegeProvider
 import org.csploit.android.core.System
-import org.csploit.android.gui.BottomNav
-import org.csploit.android.gui.LiveLog
-import org.csploit.android.gui.NetworkSparkView
-import org.csploit.android.gui.RadarView
 import org.csploit.android.gui.dialogs.ConfirmDialog
 import org.csploit.android.gui.dialogs.ErrorDialog
 import org.csploit.android.gui.dialogs.InputDialog
@@ -91,52 +115,78 @@ import java.util.Locale
 open class PortScanner : Plugin(
     R.string.port_scanner, R.string.port_scanner_desc,
     arrayOf(Target.Type.ENDPOINT, Target.Type.REMOTE),
-    R.layout.plugin_portscanner, R.drawable.ic_hex_port_scanner
+    Plugin.NO_LAYOUT, R.drawable.ic_hex_port_scanner
 ) {
 
-    private var mTextDoc: TextView? = null
-    private var mTextParameters: EditText? = null
-    private var mStatus: TextView? = null
-    private var mPercent: TextView? = null
-    private var mToggleLabel: TextView? = null
-    private var mLog: LiveLog? = null
-    private var mEmpty: TextView? = null
-    private var mScanImageButton: View? = null
-    private var mPauseButton: View? = null
-    private var mTargetName: TextView? = null
-    private var mTargetIp: TextView? = null
-    private var mMode: TextView? = null
-    private var mRange: TextView? = null
-    private var mTime: TextView? = null
-    private var mThreads: TextView? = null
-    private var mSummary: TextView? = null
-    private var mLastResult: TextView? = null
+    override fun hasComposeContent(): Boolean = true
+
+    private val mTextDoc = ComposeTextState(
+        "Parámetros personalizados de nmap (solo con " +
+            "root/daemon). Sin root se aplica solo la lista " +
+            "-p si la escribes. Doc: " +
+            "https://nmap.org/book/man.html"
+    ).apply { visibility = View.GONE }
+    private val mTextParameters = ComposeEditState().apply {
+        visibility = View.GONE
+        hint = "-sS -P0 --privileged --send-ip --system-dns"
+    }
+    private val mStatus = ComposeTextState()
+    private val mPercent = ComposeTextState()
+    private val mToggleLabel =
+        ComposeTextState("INICIAR ESCANEO")
+    private var mLog: ComposeLiveLog? = null
+    private val mEmpty = ComposeTextState()
+    private val mScanEnabled =
+        ComposeTextState().apply { isEnabled = true }
+    private val mPauseButton =
+        ComposeImageState(R.drawable.ic_hex_stop).apply {
+            visibility = View.INVISIBLE
+        }
+    private val mTargetName = ComposeTextState()
+    private val mTargetIp = ComposeTextState()
+    private val mMode = ComposeTextState()
+    private val mRange = ComposeTextState()
+    private val mTime = ComposeTextState()
+    private val mThreads = ComposeTextState()
+    private val mSummary = ComposeTextState()
+    private val mLastResult = ComposeTextState()
     private var mScanStartedAt: Long = 0
-    private var mScanProgress: ProgressBar? = null
-    @Volatile
-    private var mRunning: Boolean = false
-    private val mPortList: ArrayList<PortRow> = ArrayList()
-    private var mRows: LinearLayout? = null
-    private var mRadar: RadarView? = null
-    private var mSummaryBars: NetworkSparkView? = null
-    private var mHeaderSubtitle: TextView? = null
-    private var mOnlineChip: TextView? = null
-    private var mDiscoverMode: Boolean = false
-    private var mServiceFilter: String = "Todos"
-    private var mDiscoverServicesCount: TextView? = null
-    private var mDiscoverDevicesCount: TextView? = null
-    private var mDiscoverPortsCount: TextView? = null
-    private var mDiscoverSpark: NetworkSparkView? = null
+    private val mScanProgress = ComposeProgressState()
+    private var mRunning: Boolean by mutableStateOf(false)
+    private val mPortList = mutableStateListOf<PortRow>()
+    private val mServiceRows =
+        mutableStateListOf<ServiceRow>()
+    private val mRadar = ComposeRadarState()
+    private val mSummaryBars = ComposeSparkState()
+    private val mHeaderSubtitle = ComposeTextState()
+    private val mOnlineChip =
+        ComposeTextState("● Sin confirmar")
+    private var mDiscoverMode: Boolean by
+        mutableStateOf(false)
+    private var mServiceFilter: String by
+        mutableStateOf("Todos")
+    private var mFiltersVisible: Boolean by
+        mutableStateOf(true)
+    private val mDiscoverServicesCount =
+        ComposeTextState("☰ 0")
+    private val mDiscoverDevicesCount =
+        ComposeTextState("▦ 0")
+    private val mDiscoverPortsCount =
+        ComposeTextState("◎ 0")
+    private val mDiscoverSpark = ComposeSparkState()
     private var mLastMilestone: Int = 0
 
     /** Fila Puerto | Servicio | Estado | Detalle (diseño 03). */
     internal class PortRow(
         @JvmField val port: Int,
         @JvmField val protocol: String,
-        @JvmField var service: String,
-        @JvmField var banner: String?,
-        @JvmField var state: String
+        service: String,
+        banner: String?,
+        state: String
     ) {
+        var service: String by mutableStateOf(service)
+        var banner: String? by mutableStateOf(banner)
+        var state: String by mutableStateOf(state)
         constructor(
             port: Int, protocol: String, service: String,
             banner: String?
@@ -202,12 +252,12 @@ open class PortScanner : Plugin(
                 )
             }
         }
-        if (mShowCustomParameters && mTextParameters != null) {
+        if (mShowCustomParameters) {
             // Sin daemon solo se aplica la lista -p de los parámetros
             // personalizados; el resto de banderas de nmap se ignora
             // y se avisa en el estado al arrancar.
             val fromParams = portsFromCustomParameters(
-                mTextParameters!!.getText().toString()
+                mTextParameters.text.toString()
             )
             if (fromParams != null)
                 return fromParams
@@ -218,23 +268,20 @@ open class PortScanner : Plugin(
     private fun setStatus(text: String?) {
         runOnUiThread(object : Runnable {
             override fun run() {
-                if (mStatus != null)
-                    mStatus!!.setText(text)
+                mStatus.setText(text)
                 refreshEmptyText()
             }
         })
     }
 
     private fun refreshEmptyText() {
-        if (mEmpty == null)
-            return
         if (!mPortList.isEmpty()) {
-            mEmpty!!.setVisibility(View.GONE)
+            mEmpty.visibility = View.GONE
             return
         }
-        mEmpty!!.setVisibility(View.VISIBLE)
+        mEmpty.visibility = View.VISIBLE
         if (mDiscoverMode) {
-            mEmpty!!.setText(
+            mEmpty.setText(
                 if (mRunning)
                     "Descubriendo servicios… aún no se ha confirmado " +
                         "ninguno activo."
@@ -249,7 +296,7 @@ open class PortScanner : Plugin(
             )
             return
         }
-        mEmpty!!.setText(
+        mEmpty.setText(
             if (mRunning)
                 "Escaneando… aún no se ha confirmado ningún puerto " +
                     "abierto."
@@ -294,65 +341,54 @@ open class PortScanner : Plugin(
                         else network.getNetworkRepresentation()
                     val connected = network != null &&
                         network.getLocalAddress() != null
-                    if (mTargetName != null)
-                        mTargetName!!.setText(
+                                            mTargetName.setText(
                             if (ssid == null || ssid.isEmpty())
                                 "Mi red local" else ssid
                         )
-                    if (mTargetIp != null)
-                        mTargetIp!!.setText(
+                                            mTargetIp.setText(
                             if (cidr == null || cidr.isEmpty())
                                 host else cidr
                         )
-                    if (mHeaderSubtitle != null)
-                        mHeaderSubtitle!!.setText(
+                                            mHeaderSubtitle.setText(
                             "Mi red local" +
                                 (if (cidr == null || cidr.isEmpty())
                                     "" else " • " + cidr)
                         )
-                    if (mOnlineChip != null)
-                        mOnlineChip!!.setText(
+                                            mOnlineChip.setText(
                             if (connected)
                                 "Conectado" else "Sin conexión"
                         )
-                    if (mMode != null)
-                        mMode!!.setText(
+                                            mMode.setText(
                             "Objetivo del descubrimiento: " + name +
                                 " (" + host + ") · " + modeLabel() +
                                 ". La lista reúne los servicios activos ya " +
                                 "conocidos en la red local."
                         )
                 } else {
-                    if (mTargetName != null)
-                        mTargetName!!.setText(name)
-                    if (mTargetIp != null)
-                        mTargetIp!!.setText(host)
-                    if (mHeaderSubtitle != null)
-                        mHeaderSubtitle!!.setText(name + " • " + host)
+                                            mTargetName.setText(name)
+                                            mTargetIp.setText(host)
+                                            mHeaderSubtitle.setText(name + " • " + host)
                     if (mOnlineChip != null) {
                         var open = 0
                         for (row in mPortList)
                             if ("ABIERTO".equals(row.state)) open++
-                        mOnlineChip!!.setText(
+                        mOnlineChip.setText(
                             if (mRunning) "● Escaneando"
                             else if (open > 0) "● En línea"
                             else "● Sin confirmar"
                         )
                     }
-                    if (mMode != null)
-                        mMode!!.setText("Modo: " + modeLabel())
-                    if (mRadar != null) {
+                                            mMode.setText("Modo: " + modeLabel())
+                    run {
                         var open = 0
                         for (row in mPortList)
                             if ("ABIERTO".equals(row.state)) open++
-                        mRadar!!.setBlips(open)
-                        mRadar!!.setRunning(mRunning)
+                        mRadar.setBlips(open)
+                        mRadar.setRunning(mRunning)
                     }
                 }
-                if (mRange != null)
-                    mRange!!.setText(rangeLabel())
-                if (mThreads != null)
-                    mThreads!!.setText(
+                mRange.setText(rangeLabel())
+                mThreads.setText(
                         CONNECT_PARALLELISM.toString()
                     )
                 if (mTime != null && !mRunning) {
@@ -365,7 +401,7 @@ open class PortScanner : Plugin(
                                 CONNECT_TIMEOUT_MS / 1000.0
                         ).toLong() + 1
                     )
-                    mTime!!.setText("~" + estimateSec + " s")
+        mTime.setText("~" + estimateSec + " s")
                 }
                 refreshSummary()
                 refreshLastResult()
@@ -382,17 +418,13 @@ open class PortScanner : Plugin(
                 devices.add(row.address)
                 ports.add(row.port)
             }
-            if (mDiscoverServicesCount != null)
-                mDiscoverServicesCount!!.setText("☰ " + all.size)
-            if (mDiscoverDevicesCount != null)
-                mDiscoverDevicesCount!!.setText(
+                            mDiscoverServicesCount.setText("☰ " + all.size)
+                            mDiscoverDevicesCount.setText(
                     "▦ " + devices.size
                 )
-            if (mDiscoverPortsCount != null)
-                mDiscoverPortsCount!!.setText("◎ " + ports.size)
-            if (mSummary != null)
-                mSummary!!.setText(all.size.toString() + " servicios activos")
-            if (mDiscoverSpark != null) {
+                            mDiscoverPortsCount.setText("◎ " + ports.size)
+                            mSummary.setText(all.size.toString() + " servicios activos")
+            run {
                 val categories =
                     arrayOf("HTTP", "SSH", "FTP", "SMB", "DNS")
                 val values = ArrayList<Float>()
@@ -402,13 +434,11 @@ open class PortScanner : Plugin(
                         if (matchesFilter(row, category)) count++
                     values.add(count.toFloat())
                 }
-                mDiscoverSpark!!.setBars(false)
-                mDiscoverSpark!!.setValues(values)
+                mDiscoverSpark.setBars(false)
+                mDiscoverSpark.setValues(values)
             }
             return
         }
-        if (mSummary == null)
-            return
         var open = 0
         var closed = 0
         var filtered = 0
@@ -425,18 +455,18 @@ open class PortScanner : Plugin(
                 bars.add(2f)
             }
         }
-        mSummary!!.setText(
+        mSummary.setText(
             "● " + open + " abiertos    ● " + closed +
                 " cerrados\n● " + filtered + " filtrados"
         )
         if (mSummaryBars != null) {
-            mSummaryBars!!.setBars(true)
-            mSummaryBars!!.setValues(bars)
+            mSummaryBars.setBars(true)
+            mSummaryBars.setValues(bars)
         }
     }
 
     private fun refreshLastResult() {
-        if (mLastResult == null || mPreferences == null)
+        if (mPreferences == null)
             return
         val whenAt = mPreferences!!.getLong(
             "PortScanner.Prefs.LastScanAt", 0
@@ -445,7 +475,7 @@ open class PortScanner : Plugin(
             "PortScanner.Prefs.LastScanDetail", null
         )
         if (whenAt <= 0 || detail == null) {
-            mLastResult!!.setText(
+            mLastResult.setText(
                 "Sin escaneos completados todavía " +
                     "en esta pantalla."
             )
@@ -458,7 +488,7 @@ open class PortScanner : Plugin(
         val ago = if (minutes < 1) "ahora mismo"
             else if (minutes < 60) "hace " + minutes + " min"
             else "hace " + (minutes / 60) + " h"
-        mLastResult!!.setText(
+        mLastResult.setText(
             "Escaneo completado " + ago + " · " + detail
         )
     }
@@ -471,12 +501,10 @@ open class PortScanner : Plugin(
         )
         runOnUiThread(object : Runnable {
             override fun run() {
-                if (mPercent != null)
-                    mPercent!!.setText(
+                mPercent.setText(
                         "Puertos: 0 / " + plannedPortCount()
                     )
-                if (mScanProgress != null)
-                    mScanProgress!!.setProgress(0)
+                mScanProgress.progress = 0
             }
         })
     }
@@ -489,19 +517,16 @@ open class PortScanner : Plugin(
         mRunning = false
         runOnUiThread(object : Runnable {
             override fun run() {
-                if (mPauseButton != null)
-                    mPauseButton!!.setVisibility(View.INVISIBLE)
-                if (mToggleLabel != null)
-                    mToggleLabel!!.setText(
+                mPauseButton.visibility = View.INVISIBLE
+                mToggleLabel.setText(
                         if (mPresetPortsApplied)
                             "DESCUBRIR SERVICIOS" else "INICIAR ESCANEO"
                     )
-                if (mRadar != null)
-                    mRadar!!.setRunning(false)
+                mRadar.setRunning(false)
                 refreshHeader()
                 renderRows()
-                if (finalStatus != null && mStatus != null)
-                    mStatus!!.setText(finalStatus)
+                if (finalStatus != null)
+        mStatus.setText(finalStatus)
                 refreshEmptyText()
             }
         })
@@ -512,23 +537,18 @@ open class PortScanner : Plugin(
         mUserCancelled = false
         runOnUiThread(object : Runnable {
             override fun run() {
-                if (mScanProgress != null)
-                    mScanProgress!!.setProgress(0)
-                if (mPauseButton != null)
-                    mPauseButton!!.setVisibility(View.VISIBLE)
-                if (mPercent != null)
-                    mPercent!!.setText(
+                mScanProgress.progress = 0
+                mPauseButton.visibility = View.VISIBLE
+                mPercent.setText(
                         "Puertos: 0 / " + plannedPortCount()
                     )
-                if (mToggleLabel != null)
-                    mToggleLabel!!.setText(
+                mToggleLabel.setText(
                         if (mDiscoverMode)
                             "DETENER DESCUBRIMIENTO" else "DETENER ESCANEO"
                     )
-                if (mRadar != null)
-                    mRadar!!.setRunning(true)
-                if (mOnlineChip != null && !mDiscoverMode)
-                    mOnlineChip!!.setText("● Escaneando")
+                mRadar.setRunning(true)
+                if (!mDiscoverMode)
+        mOnlineChip.setText("● Escaneando")
                 refreshEmptyText()
             }
         })
@@ -575,7 +595,7 @@ open class PortScanner : Plugin(
                     mProcess = System.getTools().nmap.customScan(
                         target,
                         mScanReceiver,
-                        mTextParameters!!.getText().toString()
+                        mTextParameters.text.toString()
                     )
                 } else {
                     mProcess = System.getTools().nmap.synScan(
@@ -605,10 +625,9 @@ open class PortScanner : Plugin(
         val ports = portsToScan()
         val host: String? = target.getCommandLineRepresentation()
         val customIgnored = mShowCustomParameters &&
-            mTextParameters != null &&
-            !mTextParameters!!.getText().toString().trim().isEmpty() &&
+            mTextParameters.text.trim().isNotEmpty() &&
             portsFromCustomParameters(
-                mTextParameters!!.getText().toString()
+                mTextParameters.text.toString()
             ) == null
         val scanner = TcpConnectScanner()
         mConnectScanner = scanner
@@ -655,25 +674,22 @@ open class PortScanner : Plugin(
                             ) {
                                 runOnUiThread(object : Runnable {
                                     override fun run() {
-                                        if (mScanProgress != null &&
-                                            total > 0
-                                        )
-                                            mScanProgress!!.setProgress(
+                                        if (total > 0)
+                                            mScanProgress.progress =
                                                 done * 100 / total
-                                            )
-                                        if (mPercent != null && total > 0)
-                                            mPercent!!.setText(
+                                        if (total > 0)
+                                            mPercent.setText(
                                                 "Puertos: " + done +
                                                     " / " + total
                                             )
-                                        if (mTime != null) {
+                                        run {
                                             val elapsed = Math.max(
                                                 0L,
                                                 (java.lang.System
                                                     .currentTimeMillis() -
                                                     mScanStartedAt) / 1000
                                             )
-                                            mTime!!.setText(
+                                            mTime.setText(
                                                 elapsed.toString() + " s"
                                             )
                                         }
@@ -693,10 +709,8 @@ open class PortScanner : Plugin(
                                                         " abierto(s)."
                                                 )
                                         }
-                                        if (mStatus != null && mRunning &&
-                                            total > 0
-                                        )
-                                            mStatus!!.setText(
+                                        if (mRunning && total > 0)
+                                            mStatus.setText(
                                                 "Escaneando… " +
                                                     (done * 100 / total) + "%"
                                             )
@@ -788,13 +802,12 @@ open class PortScanner : Plugin(
                 result.openPorts.size + " abierto(s)"
         runOnUiThread(object : Runnable {
             override fun run() {
-                if (mPercent != null)
-                    mPercent!!.setText(
+                mPercent.setText(
                         "Puertos: " + result.probed +
                             " / " + result.total
                     )
-                if (mScanProgress != null && !result.cancelled)
-                    mScanProgress!!.setProgress(100)
+                if (!result.cancelled)
+        mScanProgress.progress = 100
             }
         })
         setStoppedState(finalStatus)
@@ -1033,8 +1046,7 @@ open class PortScanner : Plugin(
                 .append(if (row.banner == null) "—" else row.banner)
                 .append('\n')
         }
-        if (mSummary != null)
-            sb.append("\nResumen: ").append(mSummary!!.getText())
+        sb.append("\nResumen: ").append(mSummary.text)
         val share = Intent(Intent.ACTION_SEND)
         share.setType("text/plain")
         share.putExtra(
@@ -1256,186 +1268,103 @@ open class PortScanner : Plugin(
 
     /** Pinta la tabla 01 o la lista 04 según el modo. */
     private fun renderRows() {
-        if (mRows == null)
-            return
-        mRows!!.removeAllViews()
-        val inflater = LayoutInflater.from(this)
         if (mDiscoverMode) {
+            mServiceRows.clear()
             var shown = 0
             for (row in collectServices()) {
                 if (!matchesFilter(row, mServiceFilter))
                     continue
                 shown++
-                val view = inflater.inflate(
-                    R.layout.item_service_row,
-                    mRows, false
-                )
-                view.findViewById<ImageView>(R.id.serviceIcon)
-                    .setImageResource(
-                        serviceIcon(row.port, row.service)
-                    )
-                view.findViewById<TextView>(R.id.serviceName)
-                    .setText(row.service)
-                view.findViewById<TextView>(R.id.serviceAddress)
-                    .setText(
-                        row.address + ":" + row.port +
-                            (if (row.banner == null) ""
-                            else " · " + KnownServices
-                                .versionDetail(row.banner))
-                    )
-                view.findViewById<TextView>(R.id.serviceDevice)
-                    .setText(row.device)
-                view.setOnClickListener(object : View.OnClickListener {
-                    override fun onClick(v: View) {
-                        if (mRunning) {
-                            Toast.makeText(
-                                this@PortScanner,
-                                "Espera a que termine el descubrimiento " +
-                                    "para cambiar de objetivo.",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            return
-                        }
-                        System.setCurrentTarget(row.target)
-                        val msg = "Objetivo seleccionado: " + row.device +
-                            " (" + row.address + ") · " + row.service +
-                            ":" + row.port
-                        if (mLog != null)
-                            mLog!!.log(msg)
-                        Toast.makeText(
-                            this@PortScanner, msg,
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        refreshHeader()
-                    }
-                })
-                mRows!!.addView(view)
+                mServiceRows.add(row)
             }
-            if (mEmpty != null)
-                mEmpty!!.setVisibility(
-                    if (shown == 0)
-                        View.VISIBLE else View.GONE
-                )
+            mEmpty.visibility = if (shown == 0)
+                View.VISIBLE else View.GONE
             refreshEmptyText()
-            if (shown > 0 && mEmpty != null)
-                mEmpty!!.setVisibility(View.GONE)
+            if (shown > 0)
+                mEmpty.visibility = View.GONE
             refreshSummary()
             return
         }
-        for (item in mPortList) {
-            val row = inflater.inflate(
-                R.layout.item_port_row,
-                mRows, false
-            )
-            val number =
-                row.findViewById<TextView>(R.id.portNumber)
-            val state =
-                row.findViewById<TextView>(R.id.portState)
-            val service =
-                row.findViewById<TextView>(R.id.portService)
-            val detail =
-                row.findViewById<TextView>(R.id.portDetail)
-            row.findViewById<ImageView>(R.id.portIcon)
-                .setImageResource(
-                    serviceIcon(item.port, item.service)
-                )
-            number.setText(item.port.toString())
-            service.setText(item.service)
-            state.setText(item.state)
-            if ("ABIERTO".equals(item.state)) {
-                state.setBackgroundResource(R.drawable.bg_chip_open_ui)
-                state.setTextColor(
-                    ContextCompat.getColor(
-                        this, R.color.md_primary_dark
-                    )
-                )
-            } else if ("FILTRADO".equals(item.state)) {
-                state.setBackgroundResource(
-                    R.drawable.bg_chip_filtered_ui
-                )
-                state.setTextColor(
-                    ContextCompat.getColor(
-                        this, R.color.md_warning
-                    )
-                )
-            } else {
-                state.setBackgroundResource(
-                    R.drawable.bg_chip_closed_ui
-                )
-                state.setTextColor(
-                    ContextCompat.getColor(
-                        this, R.color.gray_text
-                    )
-                )
-            }
-            // Detalle imagen 01: versión real del banner; el banner
-            // completo queda en el registro y en la exportación.
-            detail.setText(
-                if (item.banner == null) "—"
-                else KnownServices.versionDetail(item.banner)
-            )
-            row.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    val msg = item.port.toString() + "/" + item.protocol +
-                        " · " + item.service + " · " + item.state +
-                        (if (item.banner == null) ""
-                        else "\n" + item.banner)
-                    ErrorDialog(
-                        "Puerto " + item.port, msg,
-                        this@PortScanner
-                    ).show()
-                }
-            })
-            row.setOnLongClickListener(object : View.OnLongClickListener {
-                override fun onLongClick(v: View): Boolean {
-                    val target: Target? = System.getCurrentTarget()
-                    if (target == null)
-                        return true
-                    val host: String? =
-                        target.getCommandLineRepresentation()
-                    val formatKey = if (urlFormats.containsKey(item.port))
-                        item.port else 0
-                    val url = String.format(
-                        urlFormats.get(formatKey)!!, host, item.port
-                    )
-                    ConfirmDialog(
-                        "Abrir", "¿Abrir " + url + "?",
-                        this@PortScanner,
-                        object : ConfirmDialog.ConfirmDialogListener {
-                            override fun onConfirm() {
-                                try {
-                                    startActivity(
-                                        Intent(
-                                            Intent.ACTION_VIEW,
-                                            Uri.parse(url)
-                                        )
-                                    )
-                                } catch (e: ActivityNotFoundException) {
-                                    AppLog.error(
-                                        "Sin aplicación para " +
-                                            "abrir " + url, e
-                                    )
-                                    ErrorDialog(
-                                        getString(R.string.error),
-                                        getString(
-                                            R.string
-                                                .no_activities_for_url
-                                        ),
-                                        this@PortScanner
-                                    ).show()
-                                }
-                            }
-
-                            override fun onCancel() {
-                            }
-                        }
-                    ).show()
-                    return true
-                }
-            })
-            mRows!!.addView(row)
-        }
         refreshEmptyText()
+    }
+
+    private fun onServiceRowClick(row: ServiceRow) {
+        if (mRunning) {
+            Toast.makeText(
+                this@PortScanner,
+                "Espera a que termine el descubrimiento " +
+                    "para cambiar de objetivo.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        System.setCurrentTarget(row.target)
+        val msg = "Objetivo seleccionado: " + row.device +
+            " (" + row.address + ") · " + row.service +
+            ":" + row.port
+        if (mLog != null)
+            mLog!!.log(msg)
+        Toast.makeText(
+            this@PortScanner, msg,
+            Toast.LENGTH_SHORT
+        ).show()
+        refreshHeader()
+    }
+
+    private fun onPortRowClick(item: PortRow) {
+        val msg = item.port.toString() + "/" + item.protocol +
+            " · " + item.service + " · " + item.state +
+            (if (item.banner == null) ""
+            else "\n" + item.banner)
+        ErrorDialog(
+            "Puerto " + item.port, msg,
+            this@PortScanner
+        ).show()
+    }
+
+    private fun onPortRowLongClick(item: PortRow) {
+        val target: Target? = System.getCurrentTarget()
+        if (target == null)
+            return
+        val host: String? =
+            target.getCommandLineRepresentation()
+        val formatKey = if (urlFormats.containsKey(item.port))
+            item.port else 0
+        val url = String.format(
+            urlFormats.get(formatKey)!!, host, item.port
+        )
+        ConfirmDialog(
+            "Abrir", "¿Abrir " + url + "?",
+            this@PortScanner,
+            object : ConfirmDialog.ConfirmDialogListener {
+                override fun onConfirm() {
+                    try {
+                        startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse(url)
+                            )
+                        )
+                    } catch (e: ActivityNotFoundException) {
+                        AppLog.error(
+                            "Sin aplicación para " +
+                                "abrir " + url, e
+                        )
+                        ErrorDialog(
+                            getString(R.string.error),
+                            getString(
+                                R.string
+                                    .no_activities_for_url
+                            ),
+                            this@PortScanner
+                        ).show()
+                    }
+                }
+
+                override fun onCancel() {
+                }
+            }
+        ).show()
     }
 
     // ----------------------------------------------------------------
@@ -1443,9 +1372,9 @@ open class PortScanner : Plugin(
     // ----------------------------------------------------------------
 
     private fun displayParametersField() {
-        mTextDoc!!.setVisibility(View.VISIBLE)
-        mTextParameters!!.setVisibility(View.VISIBLE)
-        mTextParameters!!.setText(
+        mTextDoc.visibility = View.VISIBLE
+        mTextParameters.visibility = View.VISIBLE
+        mTextParameters.setText(
             mPreferences!!.getString(CUSTOM_PARAMETERS_TEXT, "")
         )
         mShowCustomParameters = true
@@ -1455,12 +1384,12 @@ open class PortScanner : Plugin(
     private fun hideParametersField() {
         mShowCustomParameters = false
         saveCustomParameters()
-        mTextDoc!!.setVisibility(View.GONE)
-        mTextParameters!!.setVisibility(View.GONE)
+        mTextDoc.visibility = View.GONE
+        mTextParameters.visibility = View.GONE
     }
 
     private fun saveCustomParameters() {
-        if (mPreferences == null || mTextParameters == null)
+        if (mPreferences == null)
             return
         val edit = mPreferences!!.edit()
         // Con preset («Descubrir servicios») el campo se oculta solo en
@@ -1473,44 +1402,30 @@ open class PortScanner : Plugin(
         )
         edit.putString(
             CUSTOM_PARAMETERS_TEXT,
-            mTextParameters!!.getText().toString()
+            mTextParameters.text.toString()
         )
         edit.apply()
     }
 
     /** Chips de filtro de Descubrir servicios (imagen 04). */
-    private fun setupDiscoverChips() {
-        val ids = intArrayOf(
-            R.id.chipAll, R.id.chipHttp, R.id.chipSsh,
-            R.id.chipFtp, R.id.chipSmb, R.id.chipDns
-        )
-        val labels =
-            arrayOf("Todos", "HTTP", "SSH", "FTP", "SMB", "DNS")
-        for (i in ids.indices) {
-            val chip: TextView? = findViewById(ids[i])
-            val label = labels[i]
-            if (chip == null)
-                continue
-            val selected = label.equals(mServiceFilter)
-            chip.setBackgroundResource(
-                if (selected)
-                    R.drawable.bg_chip_filter_selected_ui
-                else
-                    R.drawable.bg_chip_filter_ui
+    private fun onFilterChip(label: String) {
+        mServiceFilter = label
+        if (mLog != null)
+            mLog!!.log("Filtro de servicios: " + label)
+        renderRows()
+    }
+
+    private fun onFiltersButton() {
+        mFiltersVisible = !mFiltersVisible
+        if (mLog != null)
+            mLog!!.log(
+                "Filtros de servicios: Todos, HTTP, SSH, " +
+                    "FTP, SMB y DNS."
             )
-            chip.setTextColor(
-                if (selected) 0xFF031507.toInt() else 0xFFFFFFFF.toInt()
-            )
-            chip.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    mServiceFilter = label
-                    if (mLog != null)
-                        mLog!!.log("Filtro de servicios: " + label)
-                    setupDiscoverChips()
-                    renderRows()
-                }
-            })
-        }
+    }
+
+    private fun onToggleScan() {
+        if (mRunning) stopScan() else startScan()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1519,128 +1434,29 @@ open class PortScanner : Plugin(
             setTheme(R.style.DarkTheme)
         else
             setTheme(R.style.AppTheme)
-        super.onCreate(savedInstanceState)
 
-        // «Descubrir servicios» abre directamente con su diseño 04:
-        // el preset válido cambia el layout antes de enlazar vistas;
-        // onResume lo reaplica y arranca el descubrimiento real.
+        // «Descubrir servicios» abre directamente con su
+        // diseno 04: el preset valido cambia el modo antes
+        // de componer; onResume lo reaplica y arranca el
+        // descubrimiento real.
         val preset: String? = if (getIntent() == null) null
             else getIntent().getStringExtra(EXTRA_PRESET_PORTS)
         if (preset != null) {
             try {
                 TcpConnectScanner.parsePorts(preset)
                 mDiscoverMode = true
-                setContentView(R.layout.plugin_discover_services)
             } catch (e: IllegalArgumentException) {
                 AppLog.error(
                     "Preset de puertos inválido: " + e.message
                 )
             }
         }
+        super.onCreate(savedInstanceState)
 
         mPreferences = System.getSettings()
-        mTextDoc = findViewById(R.id.scanDoc)
-        mTextParameters = findViewById(R.id.scanParameters)
-        mStatus = findViewById(R.id.scanStatus)
-        mPercent = findViewById(R.id.scanPercent)
-        mToggleLabel = findViewById(R.id.scanToggleLabel)
-        mLog = LiveLog(this)
-        mEmpty = findViewById(R.id.scanEmpty)
-        mScanImageButton = findViewById(R.id.scanToggleButton)
-        mPauseButton = findViewById(R.id.scanPauseButton)
-        mTargetName = findViewById(R.id.scanTargetName)
-        mTargetIp = findViewById(R.id.scanTargetIp)
-        mMode = findViewById(R.id.scanMode)
-        mRange = findViewById(R.id.scanRange)
-        mTime = findViewById(R.id.scanTime)
-        mThreads = findViewById(R.id.scanThreads)
-        mSummary = findViewById(R.id.scanSummary)
-        mLastResult = findViewById(R.id.scanLastResult)
-        mScanProgress = findViewById(R.id.scanActivity)
-        mRows = findViewById(R.id.scanRows)
-        mRadar = findViewById(R.id.scanRadar)
-        mSummaryBars =
-            findViewById(R.id.scanSummaryBars)
-        mHeaderSubtitle =
-            findViewById(R.id.scanHeaderSubtitle)
-        mOnlineChip = findViewById(R.id.scanOnlineChip)
-        mDiscoverServicesCount = findViewById(
-            R.id.discoverServicesCount
-        )
-        mDiscoverDevicesCount = findViewById(
-            R.id.discoverDevicesCount
-        )
-        mDiscoverPortsCount = findViewById(
-            R.id.discoverPortsCount
-        )
-        mDiscoverSpark =
-            findViewById(R.id.discoverSpark)
-        val root: View? = findViewById(
-            if (mDiscoverMode)
-                R.id.discoverRoot else R.id.scanRoot
-        )
-        if (root != null)
-            BottomNav.setup(this, root, BottomNav.TOOLS, null)
-        val back: View? = findViewById(R.id.scanBack)
-        if (back != null)
-            back.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    onBackPressed()
-                }
-            })
-        val menu: View? = findViewById(R.id.scanMenu)
-        if (menu != null)
-            menu.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    openOptionsMenu()
-                }
-            })
-        val refresh: View? = findViewById(R.id.scanRefresh)
-        if (refresh != null)
-            refresh.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    if (mRunning)
-                        stopScan()
-                    else
-                        startScan()
-                }
-            })
-        val filters: View? = findViewById(R.id.discoverFiltersButton)
-        if (filters != null)
-            filters.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    val chips: View? =
-                        findViewById(R.id.discoverChipsScroll)
-                    if (chips != null)
-                        chips.setVisibility(
-                            if (chips.getVisibility() ==
-                                View.VISIBLE
-                            )
-                                View.GONE else View.VISIBLE
-                        )
-                    if (mLog != null)
-                        mLog!!.log(
-                            "Filtros de servicios: Todos, HTTP, SSH, " +
-                                "FTP, SMB y DNS."
-                        )
-                }
-            })
+        mLog = ComposeLiveLog(this)
         if (mDiscoverMode)
-            setupDiscoverChips()
-        val exportButton: View? = findViewById(R.id.scanExportButton)
-        if (exportButton != null)
-            exportButton.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    exportResults()
-                }
-            })
-        if (mPauseButton != null)
-            mPauseButton!!.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    if (mRunning)
-                        stopScan()
-                }
-            })
+            mToggleLabel.setText("DESCUBRIR SERVICIOS")
 
         mShowCustomParameters = !mDiscoverMode &&
             mPreferences!!.getBoolean(CUSTOM_PARAMETERS, false)
@@ -1648,15 +1464,6 @@ open class PortScanner : Plugin(
             displayParametersField()
         else
             hideParametersField()
-
-        mScanImageButton!!.setOnClickListener(object : View.OnClickListener {
-            override fun onClick(v: View) {
-                if (mRunning)
-                    stopScan()
-                else
-                    startScan()
-            }
-        })
 
         createPortList()
         renderRows()
@@ -1667,7 +1474,7 @@ open class PortScanner : Plugin(
                 "No hay objetivo seleccionado: vuelve a " +
                     "Dispositivos y elige uno antes de escanear."
             )
-            mScanImageButton!!.setEnabled(false)
+            mScanEnabled.isEnabled = false
             refreshHeader()
             refreshEmptyText()
             return
@@ -1704,10 +1511,8 @@ open class PortScanner : Plugin(
         mPresetPortsApplied = true
         mDiscoverMode = true
         mShowCustomParameters = false
-        if (mTextDoc != null)
-            mTextDoc!!.setVisibility(View.GONE)
-        if (mTextParameters != null)
-            mTextParameters!!.setVisibility(View.GONE)
+        mTextDoc.visibility = View.GONE
+        mTextParameters.visibility = View.GONE
         if (mMenu != null &&
             mMenu!!.findItem(R.id.scanner_custom_parameters) != null
         )
@@ -1746,8 +1551,15 @@ open class PortScanner : Plugin(
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        val inflater: MenuInflater = getMenuInflater()
-        inflater.inflate(R.menu.port_scanner, menu)
+        // Menu por codigo (sin XML), mismos ids/titulos.
+        menu.add(
+            Menu.NONE, R.id.scanner_custom_parameters,
+            Menu.NONE, R.string.scanner_custom_parameters
+        ).setCheckable(true)
+        menu.add(
+            Menu.NONE, R.id.select_ports, Menu.NONE,
+            R.string.scanner_select_ports
+        )
         mMenu = menu
         mMenu!!.findItem(R.id.scanner_custom_parameters)
             .setChecked(
@@ -1842,6 +1654,646 @@ open class PortScanner : Plugin(
         overridePendingTransition(R.anim.fadeout, R.anim.fadein)
     }
 
+
+    /** Pantalla Compose pura (escaneo/descubrir, sin XML). */
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    override fun ComposeContent() {
+        PluginScreen(this) {
+            if (mDiscoverMode) DiscoverContent()
+            else ScanContent()
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    private fun ScanContent() {
+        PluginHeader(
+            title = "Escaneo de puertos",
+            subtitle = mHeaderSubtitle.displayText(),
+            onBack = { onBackPressed() },
+            rightText = "⋮",
+            rightDescription = "Opciones de escaneo",
+            onRight = { openOptionsMenu() }
+        )
+        Spacer(Modifier.height(10.dp))
+        PluginCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PluginIconBox(R.drawable.ic_hex_computer)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    StateText(
+                        mTargetName, fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    StateText(
+                        mTargetIp,
+                        color = PluginColors.Phosphor,
+                        fontSize = 15.sp, maxLines = 1
+                    )
+                    Spacer(Modifier.height(7.dp))
+                    StateChip(mOnlineChip)
+                }
+                RadarCanvas(
+                    mRadar,
+                    modifier = Modifier.size(86.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        StateText(
+            mMode, color = PluginColors.Muted,
+            fontSize = 12.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth()) {
+            ScanStat("▤  Rango", mRange, Modifier.weight(1f))
+            ScanStat("◷  Tiempo", mTime, Modifier.weight(1f))
+            ScanStat("◎  Hilos", mThreads, Modifier.weight(1f))
+        }
+        if (mTextDoc.visibility != View.GONE) {
+            Spacer(Modifier.height(10.dp))
+            StateText(
+                mTextDoc, color = PluginColors.Muted,
+                fontSize = 12.sp
+            )
+        }
+        if (mTextParameters.visibility != View.GONE) {
+            Spacer(Modifier.height(6.dp))
+            PluginTextField(
+                state = mTextParameters,
+                hint = mTextParameters.hint,
+                fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1.4f)
+                    .height(54.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                PluginColors.PhosphorBright,
+                                PluginColors.PhosphorEnd
+                            )
+                        )
+                    )
+                    .clickable(
+                        enabled = mScanEnabled.isEnabled
+                    ) { onToggleScan() },
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(
+                            R.drawable.ic_hex_radar
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        colorFilter = ColorFilter.tint(
+                            PluginColors.OnPhosphor
+                        )
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    StateText(
+                        mToggleLabel,
+                        color = PluginColors.OnPhosphor,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            OutlineButton(
+                text = "⤓  Exportar",
+                onClick = { exportResults() },
+                modifier = Modifier.weight(1f),
+                height = 54.dp
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        StatusCard()
+        Spacer(Modifier.height(12.dp))
+        PluginCard(contentPadding = 12.dp) {
+            Row(Modifier.fillMaxWidth()) {
+                Text(
+                    "PUERTO",
+                    color = PluginColors.Phosphor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(52.dp)
+                )
+                Text(
+                    "SERVICIO",
+                    color = PluginColors.Phosphor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1.2f)
+                )
+                Text(
+                    "ESTADO",
+                    color = PluginColors.Phosphor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.width(82.dp)
+                )
+                Text(
+                    "DETALLE",
+                    color = PluginColors.Phosphor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (mPortList.isEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                StateText(
+                    mEmpty, color = PluginColors.Muted,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            mPortList.forEach { item ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .combinedClickable(
+                            onClick = { onPortRowClick(item) },
+                            onLongClick = {
+                                onPortRowLongClick(item)
+                            }
+                        )
+                        .padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        item.port.toString(),
+                        color = ComposeColor.White,
+                        fontSize = 14.sp,
+                        modifier = Modifier.width(52.dp)
+                    )
+                    Row(
+                        Modifier.weight(1.2f),
+                        verticalAlignment =
+                            Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(PluginColors.ChipBg)
+                                .border(
+                                    1.dp, PluginColors.Border,
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .padding(6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(
+                                    serviceIcon(
+                                        item.port, item.service
+                                    )
+                                ),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            item.service,
+                            color = ComposeColor.White,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(82.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(PluginColors.ChipBg)
+                            .border(
+                                1.dp,
+                                when (item.state) {
+                                    "ABIERTO" ->
+                                        PluginColors.Phosphor
+                                    "FILTRADO" ->
+                                        PluginColors.Amber
+                                    else -> PluginColors.BorderDim
+                                },
+                                RoundedCornerShape(10.dp)
+                            )
+                            .padding(vertical = 3.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            item.state,
+                            color = when (item.state) {
+                                "ABIERTO" ->
+                                    PluginColors.Phosphor
+                                "FILTRADO" -> PluginColors.Amber
+                                else -> PluginColors.Muted
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        if (item.banner == null) "—"
+                        else KnownServices
+                            .versionDetail(item.banner) ?: "—",
+                        color = ComposeColor(0xFFD7E8DA),
+                        fontSize = 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 8.dp)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        PluginCard(contentPadding = 13.dp) {
+            Text(
+                "Resumen", color = ComposeColor.White,
+                fontSize = 15.sp, fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    StateText(
+                        mSummary,
+                        color = ComposeColor(0xFFD7E8DA),
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    StateText(
+                        mLastResult,
+                        color = PluginColors.Muted,
+                        fontSize = 12.sp
+                    )
+                }
+                SparkCanvas(
+                    mSummaryBars,
+                    modifier = Modifier.size(
+                        width = 104.dp, height = 52.dp
+                    )
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        LiveLogPanel(mLog)
+    }
+
+    @Composable
+    private fun DiscoverContent() {
+        PluginHeader(
+            title = "Descubrir servicios",
+            subtitle = mHeaderSubtitle.displayText(),
+            onBack = { onBackPressed() },
+            rightText = "⟳",
+            rightDescription = "Actualizar descubrimiento",
+            onRight = { onToggleScan() }
+        )
+        Spacer(Modifier.height(10.dp))
+        PluginCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PluginIconBox(R.drawable.ic_hex_wifi)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    StateText(
+                        mTargetName, fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    StateText(
+                        mTargetIp,
+                        color = PluginColors.Phosphor,
+                        fontSize = 15.sp, maxLines = 1
+                    )
+                }
+                StateChip(mOnlineChip)
+            }
+            Spacer(Modifier.height(13.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(PluginColors.BorderDim)
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth()) {
+                DiscoverStat(
+                    mDiscoverServicesCount, "Servicios",
+                    Modifier.weight(1f)
+                )
+                DiscoverStat(
+                    mDiscoverDevicesCount, "Dispositivos",
+                    Modifier.weight(1f)
+                )
+                DiscoverStat(
+                    mDiscoverPortsCount, "Puertos",
+                    Modifier.weight(1f)
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        StateText(
+            mMode, color = PluginColors.Muted,
+            fontSize = 12.sp
+        )
+        Spacer(Modifier.height(12.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            PluginColors.PhosphorBright,
+                            PluginColors.PhosphorEnd
+                        )
+                    )
+                )
+                .clickable(
+                    enabled = mScanEnabled.isEnabled
+                ) { onToggleScan() },
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(
+                        R.drawable.ic_hex_radar
+                    ),
+                    contentDescription = null,
+                    modifier = Modifier.size(26.dp),
+                    colorFilter = ColorFilter.tint(
+                        PluginColors.OnPhosphor
+                    )
+                )
+                Spacer(Modifier.width(7.dp))
+                StateText(
+                    mToggleLabel,
+                    color = PluginColors.OnPhosphor,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlineButton(
+            text = "⧩  Filtros",
+            onClick = { onFiltersButton() },
+            modifier = Modifier.fillMaxWidth(),
+            height = 50.dp
+        )
+        if (mFiltersVisible) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                listOf(
+                    "Todos", "HTTP", "SSH", "FTP", "SMB", "DNS"
+                ).forEach { label ->
+                    SelectChip(
+                        text = label,
+                        selected = label == mServiceFilter,
+                        onClick = { onFilterChip(label) },
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .width(84.dp),
+                        height = 38.dp
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        PluginCard(contentPadding = 11.dp) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StateText(
+                    mStatus, fontSize = 13.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                StateText(
+                    mPercent, color = PluginColors.Muted,
+                    fontSize = 12.sp
+                )
+                PauseButton()
+            }
+            Spacer(Modifier.height(8.dp))
+            PluginProgress(mScanProgress)
+            if (mServiceRows.isEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                StateText(
+                    mEmpty, color = PluginColors.Muted,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            mServiceRows.forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(PluginColors.CardTop)
+                        .border(
+                            1.dp, PluginColors.BorderDim,
+                            RoundedCornerShape(14.dp)
+                        )
+                        .clickable { onServiceRowClick(row) }
+                        .padding(11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PluginIconBox(
+                        serviceIcon(row.port, row.service),
+                        size = 46.dp, iconPadding = 9.dp
+                    )
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            row.service,
+                            color = ComposeColor.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            row.address + ":" + row.port +
+                                (if (row.banner == null) ""
+                                else " · " + KnownServices
+                                    .versionDetail(row.banner)),
+                            color = ComposeColor(0xFFD7E8DA),
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            row.device,
+                            color = PluginColors.Muted,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(PluginColors.ChipBg)
+                            .border(
+                                1.dp, PluginColors.Phosphor,
+                                RoundedCornerShape(10.dp)
+                            )
+                            .padding(
+                                horizontal = 9.dp, vertical = 3.dp
+                            )
+                    ) {
+                        Text(
+                            "Activo",
+                            color = PluginColors.Phosphor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        "›", color = PluginColors.Muted,
+                        fontSize = 22.sp,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        PluginCard(contentPadding = 13.dp) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StateText(
+                    mSummary, fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                SparkCanvas(
+                    mDiscoverSpark,
+                    modifier = Modifier.size(
+                        width = 110.dp, height = 38.dp
+                    )
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        LiveLogPanel(mLog)
+    }
+
+    @Composable
+    private fun StatusCard() {
+        PluginCard(contentPadding = 12.dp) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StateText(
+                    mStatus, fontSize = 14.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                StateText(
+                    mPercent, color = PluginColors.Muted,
+                    fontSize = 13.sp
+                )
+                PauseButton()
+            }
+            Spacer(Modifier.height(9.dp))
+            PluginProgress(mScanProgress)
+        }
+    }
+
+    @Composable
+    private fun PauseButton() {
+        if (mPauseButton.visibility == View.VISIBLE) {
+            Image(
+                painter = painterResource(
+                    mPauseButton.imageRes
+                        ?: R.drawable.ic_hex_stop
+                ),
+                contentDescription = "Detener escaneo",
+                modifier = Modifier
+                    .size(36.dp)
+                    .clickable {
+                        if (mRunning) stopScan()
+                    }
+                    .padding(7.dp)
+            )
+        } else {
+            Spacer(Modifier.size(36.dp))
+        }
+    }
+
+    @Composable
+    private fun ScanStat(
+        label: String,
+        value: ComposeTextState,
+        modifier: Modifier = Modifier
+    ) {
+        Column(modifier) {
+            Text(
+                label, color = PluginColors.Muted,
+                fontSize = 13.sp
+            )
+            StateText(
+                value, fontSize = 16.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1
+            )
+        }
+    }
+
+    @Composable
+    private fun DiscoverStat(
+        value: ComposeTextState,
+        label: String,
+        modifier: Modifier = Modifier
+    ) {
+        Column(modifier) {
+            StateText(
+                value, fontSize = 18.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1
+            )
+            Text(
+                label, color = PluginColors.Muted,
+                fontSize = 12.sp
+            )
+        }
+    }
+
     /** Receptor del nmap SYN del daemon (modo root). */
     private inner class Receiver(
         private val target: Target
@@ -1883,14 +2335,12 @@ open class PortScanner : Plugin(
                         AppLog.result(summary)
                         if (mLog != null)
                             mLog!!.log(summary)
-                        if (mPercent != null)
-                            mPercent!!.setText(
+                                                    mPercent.setText(
                                 "Puertos: " +
                                     plannedPortCount() + " / " +
                                     plannedPortCount()
                             )
-                        if (mScanProgress != null)
-                            mScanProgress!!.setProgress(100)
+                                                    mScanProgress.progress = 100
                         if (mPreferences != null)
                             mPreferences!!.edit()
                                 .putLong(

@@ -47,3 +47,18 @@ como Java restante, sin fingir el 100 %.
   inflados desde Kotlin (diseños elegidos intactos); pasar cada
   layout a composables puros queda como trabajo posterior sin
   Java restante.
+
+## Compose puro (2026-12-17, continuación)
+
+- Todas las pantallas a composables: Dispositivos, Red, Herramientas,
+  Ajustes, Actualizaciones, Terminal, IA, ADB/USB, detalle de
+  herramienta, plugins (escáner, descubrir, fingerprint,
+  vulnerabilidades, trazar ruta, RouterPwn, sesiones, LoginCracker,
+  PacketForger, MitM y subpantallas), consola, selector de carpeta,
+  editor de archivo y diálogos.
+- Cero referencias `R.layout` en código y retirados los 51 layouts
+  XML de `res/layout`.
+- AndroidView solo donde no hay equivalente Compose: TerminalView
+  (EditText con prompt/historial), WebView del hijacker y el
+  contenedor de fragmentos de las actividades principales.
+- Menús de ActionBar/ActionMode siguen en XML de menú.

@@ -1,29 +1,25 @@
-/*
- * This file is part of the dSploit.
- *
- * Copyleft of Simone Margaritelli aka evilsocket <evilsocket@gmail.com>
- *
- * dSploit is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * dSploit is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with dSploit.  If not, see <http://www.gnu.org/licenses/>.
- */
 package org.csploit.android.gui.dialogs
 
 import android.content.DialogInterface
-import android.view.LayoutInflater
-import android.view.View
-import android.widget.EditText
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import org.csploit.android.R
 
 class RedirectionDialog(
@@ -36,28 +32,71 @@ class RedirectionDialog(
         fun onInputEntered(address: String, port: String)
     }
 
-    init {
-        val view: View = LayoutInflater.from(activity)
-            .inflate(R.layout.plugin_mitm_redirect_dialog, null)
+    private var addressText by mutableStateOf("")
+    private var portText by mutableStateOf("80")
 
+    init {
         setTitle(title)
 
         setIcon(R.drawable.ic_hex_mitm_redirect)
-        setView(view)
+        setView(DialogMessages.composeView(activity) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    stringResource(R.string.enter_redirection_details),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.address).uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        stringResource(R.string.port).uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(4f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = addressText,
+                        onValueChange = { addressText = it },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = portText,
+                        onValueChange = { portText = it },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number
+                        ),
+                        modifier = Modifier.weight(4f)
+                    )
+                }
+            }
+        })
 
         setButton(
             DialogInterface.BUTTON_POSITIVE, "Ok",
             object : DialogInterface.OnClickListener {
                 override fun onClick(dialog: DialogInterface, id: Int) {
-                    assert(view != null)
-                    val address =
-                        (view.findViewById(R.id.redirAddress) as EditText)
-                            .text.toString() + "".trim()
-                    val port =
-                        (view.findViewById(R.id.redirPort) as EditText)
-                            .text.toString() + "".trim()
-
-                    listener!!.onInputEntered(address, port)
+                    listener!!.onInputEntered(addressText, portText)
                 }
             }
         )

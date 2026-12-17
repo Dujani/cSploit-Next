@@ -1,30 +1,23 @@
-/*
- * This file is part of the dSploit.
- *
- * Copyleft of Simone Margaritelli aka evilsocket <evilsocket@gmail.com>
- *
- * dSploit is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * dSploit is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with dSploit.  If not, see <http://www.gnu.org/licenses/>.
- */
 package org.csploit.android.gui.dialogs
 
 import android.content.DialogInterface
-import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.CheckedTextView
-import android.widget.ListView
 import androidx.appcompat.app.AlertDialog
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import org.csploit.android.R
 
@@ -35,6 +28,7 @@ class MultipleChoiceDialog : AlertDialog {
     }
 
     private var checkList: BooleanArray? = null
+    private var checkTick by mutableIntStateOf(0)
 
     /** create a list choice dialog from android resource ids
      * @param items String ids
@@ -84,35 +78,48 @@ class MultipleChoiceDialog : AlertDialog {
         activity: FragmentActivity,
         listener: MultipleChoiceDialogListener?
     ) {
-        val mList = ListView(activity)
-
-        mList.adapter = ArrayAdapter<String>(
-            activity,
-            android.R.layout.simple_list_item_multiple_choice,
-            items
-        )
-
         checkList = BooleanArray(items.size)
-
-        mList.setOnItemClickListener(object :
-            AdapterView.OnItemClickListener {
-            override fun onItemClick(
-                parent: AdapterView<*>?,
-                view: View?,
-                position: Int,
-                id: Long
-            ) {
-                val checkedTextView = view as CheckedTextView
-
-                checkList!![position] = !checkedTextView.isChecked
-                checkedTextView.isChecked = checkList!![position]
-            }
-        })
 
         setTitle(title)
 
         setIcon(R.drawable.ic_hex_check)
-        setView(mList)
+        setView(DialogMessages.composeView(activity) {
+            // Leer el tick hace que la lista se redibuje al marcar.
+            @Suppress("UNUSED_EXPRESSION")
+            checkTick
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+            ) {
+                itemsIndexed(items) { position, item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                checkList!![position] =
+                                    !checkList!![position]
+                                checkTick++
+                            }
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = checkList!![position],
+                            onCheckedChange = { checked ->
+                                checkList!![position] = checked
+                                checkTick++
+                            }
+                        )
+                        Text(
+                            item,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
+            }
+        })
 
         setButton(
             DialogInterface.BUTTON_NEGATIVE,

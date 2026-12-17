@@ -1,27 +1,21 @@
-/*
- * This file is part of the dSploit.
- *
- * Copyleft of Simone Margaritelli aka evilsocket <evilsocket@gmail.com>
- *
- * dSploit is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * dSploit is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with dSploit.  If not, see <http://www.gnu.org/licenses/>.
- */
 package org.csploit.android.gui.dialogs
 
 import android.content.DialogInterface
-import android.text.InputType
-import android.widget.EditText
 import androidx.appcompat.app.AlertDialog
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import org.csploit.android.R
 
@@ -35,7 +29,7 @@ class InputDialog(
     inputDialogListener: InputDialogListener?
 ) : AlertDialog(activity) {
 
-    private lateinit var mEditText: EditText
+    private var inputText by mutableStateOf(text ?: "")
 
     fun interface InputDialogListener {
         fun onInputEntered(input: String)
@@ -49,24 +43,36 @@ class InputDialog(
     ) : this(title, message, null, true, false, activity, inputDialogListener)
 
     init {
-        mEditText = EditText(activity)
-
-        if (text != null)
-            mEditText.setText(text)
-
-        mEditText.isEnabled = editable
-        mEditText.maxHeight = 250
-
-        if (password)
-            mEditText.inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_VARIATION_PASSWORD
-
         setTitle(title)
 
         setIcon(R.drawable.ic_hex_edit)
-        setMessage(message)
 
-        setView(mEditText, 40, 0, 40, 0)
+        setView(DialogMessages.composeView(activity) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 8.dp)
+            ) {
+                if (!message.isNullOrEmpty())
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    enabled = editable,
+                    visualTransformation = if (password)
+                        PasswordVisualTransformation()
+                    else
+                        VisualTransformation.None,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 200.dp)
+                )
+            }
+        })
 
         val listener = inputDialogListener
         setButton(
@@ -74,9 +80,7 @@ class InputDialog(
             object : DialogInterface.OnClickListener {
                 override fun onClick(dialog: DialogInterface, id: Int) {
                     if (listener != null)
-                        listener.onInputEntered(
-                            mEditText.text.toString() + ""
-                        )
+                        listener.onInputEntered(inputText + "")
                 }
             }
         )

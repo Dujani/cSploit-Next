@@ -21,12 +21,15 @@ package org.csploit.android.core
 import android.content.Context
 import android.os.Bundle
 import android.view.MenuItem
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.Composable
 import java.util.Arrays
 import org.csploit.android.R
 import org.csploit.android.gui.BrandHeader
 import org.csploit.android.net.Target
 import org.csploit.android.net.metasploit.RPCClient
+import org.csploit.android.ui.compose.CSploitTheme
 
 abstract class Plugin(
     nameStringId: Int,
@@ -86,7 +89,21 @@ abstract class Plugin(
     }
 
     open fun hasLayoutToShow(): Boolean {
-        return mLayoutId != -1
+        return mLayoutId != -1 || hasComposeContent()
+    }
+
+    /**
+     * Plugins migrados a Compose puro: devuelven true, pasan
+     * NO_LAYOUT como layoutId y dibujan en [ComposeContent].
+     * Los no migrados conservan su layout XML tal cual.
+     */
+    open fun hasComposeContent(): Boolean {
+        return false
+    }
+
+    /** Contenido Compose del plugin migrado (sin layout XML). */
+    @Composable
+    open fun ComposeContent() {
     }
 
     override fun onResume() {
@@ -108,7 +125,17 @@ abstract class Plugin(
         else
             setTheme(R.style.AppTheme)
         setTitle(System.getCurrentTarget().toString() + " > " + getString(mNameStringId))
-        setContentView(mLayoutId)
+        if (hasComposeContent()) {
+            val dark = getSharedPreferences("THEME", 0)
+                .getBoolean("isDark", true)
+            setContent {
+                CSploitTheme(dark = dark) {
+                    ComposeContent()
+                }
+            }
+        } else {
+            setContentView(mLayoutId)
+        }
         // Icono + nombre cSploit completos junto al titulo.
         BrandHeader.installActionBar(this, title)
     }

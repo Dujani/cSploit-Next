@@ -22,23 +22,45 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.graphics.Typeface
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Bundle
-import android.view.Gravity
-import android.view.View
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import org.csploit.android.R
 import org.csploit.android.core.AppLog
 import org.csploit.android.core.Plugin
 import org.csploit.android.core.System
-import org.csploit.android.gui.BottomNav
-import org.csploit.android.gui.LiveLog
 import org.csploit.android.gui.dialogs.ErrorDialog
 import org.csploit.android.net.Target
 import java.io.IOException
@@ -61,9 +83,11 @@ open class RouterPwn : Plugin(
     R.string.router_pwn,
     R.string.router_pwn_desc,
     arrayOf(Target.Type.ENDPOINT),
-    R.layout.plugin_router_pwn,
+    Plugin.NO_LAYOUT,
     R.drawable.ic_hex_router_pwn
 ) {
+
+    override fun hasComposeContent(): Boolean = true
 
     /** Una comprobación TCP real sobre el router. */
     private class Check(
@@ -76,7 +100,41 @@ open class RouterPwn : Plugin(
     )
 
     private var mTarget: Target? = null
-    private var mLog: LiveLog? = null
+    private var mLog: ComposeLiveLog? = null
+
+    private val mHeaderSubtitle =
+        ComposeTextState("Red local")
+    private val mRouterName = ComposeTextState("Router")
+    private val mRouterVendor =
+        ComposeTextState("Fabricante desconocido")
+    private val mRouterAddress = ComposeTextState("—")
+    private val mRouterStateChip =
+        ComposeTextState("● Comprobando")
+    private val mRouterWifi = ComposeTextState("—")
+    private val mRouterDevices = ComposeTextState("—")
+    private val mRouterSignal = ComposeTextState("—")
+    private val mRouterSignalLabel =
+        ComposeTextState("sin datos Wi-Fi")
+    private val mRouterInfoTable = ComposeTextState()
+    private val mRouterCheckLabel =
+        ComposeTextState("Comprobaciones")
+    private val mRouterScanTitle =
+        ComposeTextState("Sin comprobar todavía")
+    private val mRouterScanDetail = ComposeTextState(
+        "Puertos de administración y servicios inseguros, " +
+            "por TCP real."
+    )
+    private val mRouterScanPercent = ComposeTextState("0%")
+    private val mRouterProgress = ComposeProgressState()
+    private val mRouterProgressLabel =
+        ComposeTextState("0 / 8 comprobaciones")
+    private val mRouterScore = ComposeTextState("—")
+    private val mRouterResultSummary = ComposeTextState(
+        "Ejecuta las comprobaciones para ver hallazgos reales."
+    )
+    private val mRouterResultCounts = ComposeTextState()
+    private val mFindingRows = mutableStateListOf<Check>()
+    private var mFindingsSearched by mutableStateOf(false)
 
     @Volatile
     private var mRunning: Boolean = false
@@ -84,10 +142,10 @@ open class RouterPwn : Plugin(
     @Volatile
     private var mCancel: Boolean = false
 
-    private val mCheckDetails: MutableList<TextView> =
-        ArrayList<TextView>()
-    private val mCheckBadges: MutableList<TextView> =
-        ArrayList<TextView>()
+    private val mCheckDetails: MutableList<ComposeTextState> =
+        ArrayList<ComposeTextState>()
+    private val mCheckBadges: MutableList<ComposeTextState> =
+        ArrayList<ComposeTextState>()
     private val mOpen: BooleanArray = BooleanArray(CHECKS.size)
     private val mDone: BooleanArray = BooleanArray(CHECKS.size)
 
@@ -97,50 +155,20 @@ open class RouterPwn : Plugin(
 
     public override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        BottomNav.setup(
-            this, findViewById<View>(R.id.routerRoot),
-            BottomNav.TOOLS, null
-        )
-        mLog = LiveLog(this)
+        mLog = ComposeLiveLog(this)
         mTarget = System.getCurrentTarget()
         buildCheckRows()
         populate()
-        findViewById<View>(R.id.routerBack)
-            .setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    onBackPressed()
-                }
-            })
-        findViewById<View>(R.id.routerCheckButton)
-            .setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    if (mRunning) {
-                        mCancel = true
-                        if (mLog != null)
-                            mLog!!.log("Deteniendo comprobaciones…")
-                    } else {
-                        runChecks()
-                    }
-                }
-            })
-        findViewById<View>(R.id.routerPanelButton)
-            .setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    openRouterPanel()
-                }
-            })
-        findViewById<View>(R.id.routerWebButton)
-            .setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    onActionClick(this@RouterPwn)
-                }
-            })
-        findViewById<View>(R.id.routerExportButton)
-            .setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    exportReport()
-                }
-            })
+    }
+
+    private fun onCheckButton() {
+        if (mRunning) {
+            mCancel = true
+            if (mLog != null)
+                mLog!!.log("Deteniendo comprobaciones…")
+        } else {
+            runChecks()
+        }
     }
 
     private fun host(): String {
@@ -151,12 +179,12 @@ open class RouterPwn : Plugin(
     /** Héroe, tarjetas e Información con datos reales. */
     private fun populate() {
         if (mTarget == null) {
-            setText(R.id.routerName, "Sin objetivo")
+            setText(mRouterName, "Sin objetivo")
             setText(
-                R.id.routerVendor,
+                mRouterVendor,
                 "Elige el router en Dispositivos"
             )
-            setText(R.id.routerStateChip, "○ Sin objetivo")
+            setText(mRouterStateChip, "○ Sin objetivo")
             return
         }
         val endpoint = mTarget!!.getEndpoint()
@@ -165,23 +193,21 @@ open class RouterPwn : Plugin(
         val vendor: String? = if (endpoint == null) null
             else System.getMacVendor(endpoint.getHardware())
         setText(
-            R.id.routerHeaderSubtitle,
+            mHeaderSubtitle,
             "Router principal · " + host()
         )
         setText(
-            R.id.routerName, if (mTarget!!.hasAlias())
+            mRouterName, if (mTarget!!.hasAlias())
                 mTarget!!.getAlias() else "Router principal"
         )
         setText(
-            R.id.routerVendor, if (vendor == null
+            mRouterVendor, if (vendor == null
                 || vendor.trim().isEmpty()
             )
                 "Fabricante desconocido" else vendor.trim()
         )
-        setText(R.id.routerAddress, host())
-        val chip = findViewById<TextView>(
-            R.id.routerStateChip
-        )
+        setText(mRouterAddress, host())
+        val chip = mRouterStateChip
         chip.setText(
             if (mTarget!!.isConnected())
                 "● En línea" else "○ Sin conexión detectada"
@@ -208,16 +234,16 @@ open class RouterPwn : Plugin(
             AppLog.error("Leyendo Wi-Fi del panel Router", e)
         }
         setText(
-            R.id.routerWifi, if (ssid == null || ssid.isEmpty())
+            mRouterWifi, if (ssid == null || ssid.isEmpty())
                 "Sin datos Wi-Fi" else ssid
         )
         if (rssi == Integer.MIN_VALUE) {
-            setText(R.id.routerSignal, "—")
-            setText(R.id.routerSignalLabel, "sin datos Wi-Fi")
+            setText(mRouterSignal, "—")
+            setText(mRouterSignalLabel, "sin datos Wi-Fi")
         } else {
-            setText(R.id.routerSignal, rssi.toString() + " dBm")
+            setText(mRouterSignal, rssi.toString() + " dBm")
             setText(
-                R.id.routerSignalLabel, if (rssi >= -50)
+                mRouterSignalLabel, if (rssi >= -50)
                     "Excelente" else if (rssi >= -65) "Buena"
                 else if (rssi >= -75) "Regular" else "Débil"
             )
@@ -231,7 +257,7 @@ open class RouterPwn : Plugin(
         } catch (e: Exception) {
             AppLog.error("Contando dispositivos detectados", e)
         }
-        setText(R.id.routerDevices, devices.toString())
+        setText(mRouterDevices, devices.toString())
 
         val os: String? = mTarget!!.getDeviceOS()
         val knownPorts = mTarget!!.getOpenPorts().size
@@ -275,7 +301,7 @@ open class RouterPwn : Plugin(
                     " (sin búsqueda previa)" else ""
             )
         table.append("\nFirmware/WPS  No medible sin credenciales")
-        setText(R.id.routerInfoTable, table.toString())
+        setText(mRouterInfoTable, table.toString())
         if (mLog != null)
             mLog!!.log(
                 "Panel Router: " + host()
@@ -284,66 +310,28 @@ open class RouterPwn : Plugin(
             )
     }
 
-    private fun setText(id: Int, text: String?) {
-        val view = findViewById<TextView>(id)
-        if (view != null)
-            view.setText(text)
+    private fun setText(
+        state: ComposeTextState, text: String?
+    ) {
+        state.setText(text)
     }
 
     /** Filas de comprobación (Pendiente hasta medir). */
     private fun buildCheckRows() {
-        val container = findViewById<LinearLayout>(
-            R.id.routerChecks
-        )
-        container.removeAllViews()
         mCheckDetails.clear()
         mCheckBadges.clear()
         for (check in CHECKS) {
-            val row = LinearLayout(this)
-            row.setOrientation(LinearLayout.HORIZONTAL)
-            row.setGravity(Gravity.CENTER_VERTICAL)
-            row.setPadding(0, dp(8), 0, dp(8))
-
-            val texts = LinearLayout(this)
-            texts.setOrientation(LinearLayout.VERTICAL)
-            texts.setLayoutParams(
-                LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            mCheckDetails.add(
+                ComposeTextState(
+                    check.port.toString() + "/tcp · Pendiente"
                 )
             )
-            val title = TextView(this)
-            title.setText(check.title)
-            title.setTextColor(0xFFFFFFFF.toInt())
-            title.setTextSize(14f)
-            title.setTypeface(null, Typeface.BOLD)
-            val detail = TextView(this)
-            detail.setText(check.port.toString() + "/tcp · Pendiente")
-            detail.setTextColor(0xFFB9D8C0.toInt())
-            detail.setTextSize(12f)
-            texts.addView(title)
-            texts.addView(detail)
-
-            val badge = TextView(this)
-            badge.setText("PENDIENTE")
-            badge.setTextColor(0xFFB9D8C0.toInt())
-            badge.setTextSize(11f)
-            badge.setTypeface(null, Typeface.BOLD)
-            badge.setBackgroundResource(R.drawable.bg_design04_chip)
-            badge.setPadding(dp(9), dp(3), dp(9), dp(3))
-
-            row.addView(texts)
-            row.addView(badge)
-            container.addView(row)
-            mCheckDetails.add(detail)
-            mCheckBadges.add(badge)
+            mCheckBadges.add(
+                ComposeTextState("PENDIENTE").apply {
+                    setTextColor(0xFFB9D8C0.toInt())
+                }
+            )
         }
-    }
-
-    private fun dp(value: Int): Int {
-        return Math.round(
-            value * getResources()
-                .getDisplayMetrics().density
-        )
     }
 
     /** Comprobaciones TCP reales, secuenciales y cancelables. */
@@ -367,10 +355,10 @@ open class RouterPwn : Plugin(
             mCheckBadges.get(i).setText("PENDIENTE")
             mCheckBadges.get(i).setTextColor(0xFFB9D8C0.toInt())
         }
-        setText(R.id.routerCheckLabel, "DETENER ESCANEO")
-        setText(R.id.routerScanTitle, "Escaneo en curso…")
+        setText(mRouterCheckLabel, "DETENER ESCANEO")
+        setText(mRouterScanTitle, "Escaneo en curso…")
         setText(
-            R.id.routerScanDetail,
+            mRouterScanDetail,
             "Analizando puertos de " + host()
         )
         AppLog.button("Panel Router: comprobaciones " + host())
@@ -403,17 +391,17 @@ open class RouterPwn : Plugin(
                     override fun run() {
                         mRunning = false
                         setText(
-                            R.id.routerCheckLabel,
+                            mRouterCheckLabel,
                             "Comprobaciones"
                         )
                         setText(
-                            R.id.routerScanTitle, if (mCancel)
+                            mRouterScanTitle, if (mCancel)
                                 "Escaneo detenido"
                             else
                                 "Comprobaciones terminadas"
                         )
                         setText(
-                            R.id.routerScanDetail, if (mCancel)
+                            mRouterScanDetail, if (mCancel)
                                 "Resultado parcial con lo medido."
                             else
                                 "Resultado con lo medido por TCP."
@@ -467,13 +455,10 @@ open class RouterPwn : Plugin(
     private fun showProgress() {
         val done = doneCount()
         val percent = Math.round(100f * done / CHECKS.size)
-        val bar = findViewById<ProgressBar>(
-            R.id.routerProgress
-        )
-        bar.setProgress(percent)
-        setText(R.id.routerScanPercent, percent.toString() + "%")
+        mRouterProgress.progress = percent
+        setText(mRouterScanPercent, percent.toString() + "%")
         setText(
-            R.id.routerProgressLabel,
+            mRouterProgressLabel,
             done.toString() + " / " + CHECKS.size + " comprobaciones"
         )
     }
@@ -490,10 +475,7 @@ open class RouterPwn : Plugin(
         var findings = 0
         var critical = 0
         var review = 0
-        val container = findViewById<LinearLayout>(
-            R.id.routerFindings
-        )
-        container.removeAllViews()
+        mFindingRows.clear()
         for (i in CHECKS.indices) {
             if (!mDone[i] || !mOpen[i]
                 || CHECKS[i].port == 443
@@ -506,32 +488,20 @@ open class RouterPwn : Plugin(
                 critical++
             else
                 review++
-            container.addView(findingCard(CHECKS[i]))
+            mFindingRows.add(CHECKS[i])
         }
-        if (findings == 0) {
-            val empty = TextView(this)
-            empty.setText(
-                "Sin hallazgos en las comprobaciones "
-                    + "hechas. Firmware, WPS y contraseña no se "
-                    + "midieron: revísalos en el panel del router."
-            )
-            empty.setTextColor(0xFFB9D8C0.toInt())
-            empty.setTextSize(13f)
-            empty.setBackgroundResource(R.drawable.bg_design04_card)
-            empty.setPadding(dp(12), dp(12), dp(12), dp(12))
-            container.addView(empty)
-        }
+        mFindingsSearched = true
         val score = Math.round(100f * (done - findings) / done)
-        setText(R.id.routerScore, score.toString())
+        setText(mRouterScore, score.toString())
         setText(
-            R.id.routerResultSummary, if (findings == 0)
+            mRouterResultSummary, if (findings == 0)
                 "No se detectaron hallazgos en lo comprobado."
             else
                 "Se detectaron " + findings + " hallazgos en "
                     + done + " comprobaciones."
         )
         setText(
-            R.id.routerResultCounts,
+            mRouterResultCounts,
             "● Seguros " + (done - findings)
                 + "   ● Revisar " + review
                 + "   ● Críticos/altos " + critical
@@ -542,56 +512,6 @@ open class RouterPwn : Plugin(
         AppLog.result(result)
         if (mLog != null)
             mLog!!.log(result)
-    }
-
-    private fun findingCard(check: Check): View {
-        val card = LinearLayout(this)
-        card.setOrientation(LinearLayout.VERTICAL)
-        card.setBackgroundResource(R.drawable.bg_design04_card)
-        card.setPadding(dp(12), dp(10), dp(12), dp(10))
-        val params =
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        params.topMargin = dp(8)
-        card.setLayoutParams(params)
-
-        val header = LinearLayout(this)
-        header.setOrientation(LinearLayout.HORIZONTAL)
-        header.setGravity(Gravity.CENTER_VERTICAL)
-        val title = TextView(this)
-        title.setText(check.title + " · " + check.port + "/tcp")
-        title.setTextColor(0xFFFFFFFF.toInt())
-        title.setTextSize(14f)
-        title.setTypeface(null, Typeface.BOLD)
-        title.setLayoutParams(
-            LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-            )
-        )
-        val badge = TextView(this)
-        badge.setText(check.openBadge)
-        badge.setTextColor(check.openColor)
-        badge.setTextSize(11f)
-        badge.setTypeface(null, Typeface.BOLD)
-        badge.setBackgroundResource(R.drawable.bg_design04_chip)
-        badge.setPadding(dp(9), dp(3), dp(9), dp(3))
-        header.addView(title)
-        header.addView(badge)
-
-        val detail = TextView(this)
-        detail.setText(
-            check.openDetail + "\n"
-                + check.recommendation
-        )
-        detail.setTextColor(0xFFB9D8C0.toInt())
-        detail.setTextSize(12f)
-        detail.setPadding(0, dp(5), 0, 0)
-
-        card.addView(header)
-        card.addView(detail)
-        return card
     }
 
     /** Panel real del router: HTTPS si se midió, si no HTTP. */
@@ -629,11 +549,7 @@ open class RouterPwn : Plugin(
         val report = StringBuilder()
         report.append("Panel Router · ").append(host())
             .append('\n')
-        val info = findViewById<TextView>(
-            R.id.routerInfoTable
-        )
-        if (info != null)
-            report.append(info.getText()).append("\n\n")
+        report.append(mRouterInfoTable.text).append("\n\n")
         report.append("Comprobaciones TCP:\n")
         for (i in CHECKS.indices) {
             report.append("- ").append(CHECKS[i].title)
@@ -645,12 +561,8 @@ open class RouterPwn : Plugin(
                 )
                 .append('\n')
         }
-        val summary = findViewById<TextView>(
-            R.id.routerResultSummary
-        )
-        if (summary != null)
-            report.append('\n').append(summary.getText())
-                .append('\n')
+        report.append('\n').append(mRouterResultSummary.text)
+            .append('\n')
         val send = Intent(Intent.ACTION_SEND)
         send.setType("text/plain")
         send.putExtra(
@@ -728,6 +640,389 @@ open class RouterPwn : Plugin(
                     context, R.string.no_activities_for_url,
                     Toast.LENGTH_LONG
                 ).show()
+        }
+    }
+
+
+    /** Pantalla Compose pura (diseno 04, sin layout XML). */
+    @Composable
+    override fun ComposeContent() {
+        PluginScreen(this) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "←", color = ComposeColor.White,
+                    fontSize = 24.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clickable { onBackPressed() }
+                        .padding(top = 6.dp)
+                )
+                Column(
+                    Modifier.weight(1f),
+                    horizontalAlignment =
+                        Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "Panel Router",
+                        color = ComposeColor.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    StateText(
+                        mHeaderSubtitle,
+                        color = PluginColors.Muted,
+                        fontSize = 13.sp, maxLines = 1
+                    )
+                }
+                Image(
+                    painter = painterResource(
+                        R.drawable.ic_hex_shield
+                    ),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .padding(4.dp)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            PluginCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        StateText(
+                            mRouterName, fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        StateText(
+                            mRouterVendor,
+                            color = PluginColors.Muted,
+                            fontSize = 13.sp, maxLines = 1
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        StateText(
+                            mRouterAddress,
+                            color = PluginColors.Phosphor,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        StateChip(mRouterStateChip)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    PluginIconBox(
+                        R.drawable.ic_hex_router_pwn,
+                        size = 96.dp, iconPadding = 16.dp
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth()) {
+                RouterStatCard(
+                    "Red Wi-Fi", mRouterWifi, null,
+                    Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                RouterStatCard(
+                    "Dispositivos", mRouterDevices,
+                    "detectados", Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                RouterStatCard(
+                    "Señal", mRouterSignal,
+                    null, Modifier.weight(1f),
+                    subState = mRouterSignalLabel
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Información", color = ComposeColor.White,
+                fontSize = 17.sp, fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(9.dp))
+            PluginCard {
+                StateText(
+                    mRouterInfoTable,
+                    color = ComposeColor(0xFFD7E8DA),
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Comprobaciones de seguridad",
+                color = ComposeColor.White,
+                fontSize = 17.sp, fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(9.dp))
+            PluginCard(contentPadding = 12.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(
+                            R.drawable.ic_hex_shield
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .padding(5.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        StateText(
+                            mRouterScanTitle, fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        StateText(
+                            mRouterScanDetail,
+                            color = PluginColors.Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+                    StateText(
+                        mRouterScanPercent,
+                        color = PluginColors.Phosphor,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Spacer(Modifier.height(9.dp))
+            PluginProgress(mRouterProgress)
+            Spacer(Modifier.height(5.dp))
+            StateText(
+                mRouterProgressLabel,
+                color = PluginColors.Muted, fontSize = 12.sp
+            )
+            Spacer(Modifier.height(9.dp))
+            PluginCard(contentPadding = 12.dp) {
+                CHECKS.forEachIndexed { index, check ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        verticalAlignment =
+                            Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                check.title,
+                                color = ComposeColor.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (index < mCheckDetails.size) {
+                                StateText(
+                                    mCheckDetails[index],
+                                    color = PluginColors.Muted,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                        if (index < mCheckBadges.size) {
+                            StateChip(
+                                mCheckBadges[index],
+                                color = PluginColors.Muted
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Resultado de seguridad",
+                color = ComposeColor.White,
+                fontSize = 17.sp, fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(9.dp))
+            PluginCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(
+                        horizontalAlignment =
+                            Alignment.CenterHorizontally
+                    ) {
+                        StateText(
+                            mRouterScore, fontSize = 34.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "/ 100 sin hallazgos",
+                            color = ComposeColor(0xFF7FA98A),
+                            fontSize = 11.sp
+                        )
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Nivel de seguridad",
+                            color = ComposeColor.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        StateText(
+                            mRouterResultSummary,
+                            color = PluginColors.Muted,
+                            fontSize = 12.sp
+                        )
+                        Spacer(Modifier.height(7.dp))
+                        StateText(
+                            mRouterResultCounts,
+                            color = ComposeColor(0xFFD7E8DA),
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "Hallazgos y recomendaciones",
+                color = ComposeColor.White,
+                fontSize = 15.sp, fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(8.dp))
+            if (mFindingRows.isEmpty()) {
+                PluginCard(contentPadding = 12.dp) {
+                    Text(
+                        if (mFindingsSearched)
+                            "Sin hallazgos en las " +
+                                "comprobaciones hechas. " +
+                                "Firmware, WPS y contraseña " +
+                                "no se midieron: revísalos " +
+                                "en el panel del router."
+                        else
+                            "Todavía sin resultados: no se " +
+                                "afirma ningún hallazgo sin " +
+                                "medirlo.",
+                        color = PluginColors.Muted,
+                        fontSize = 13.sp
+                    )
+                }
+            } else {
+                mFindingRows.forEach { check ->
+                    PluginCard(
+                        modifier = Modifier.padding(bottom = 8.dp),
+                        contentPadding = 12.dp
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment =
+                                Alignment.CenterVertically
+                        ) {
+                            Text(
+                                check.title + " · " +
+                                    check.port + "/tcp",
+                                color = ComposeColor.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .background(
+                                        PluginColors.ChipBg
+                                    )
+                                    .border(
+                                        1.dp,
+                                        PluginColors.Border,
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .padding(
+                                        horizontal = 9.dp,
+                                        vertical = 3.dp
+                                    )
+                            ) {
+                                Text(
+                                    check.openBadge,
+                                    color = ComposeColor(
+                                        check.openColor
+                                    ),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            check.openDetail + "\n" +
+                                check.recommendation,
+                            color = PluginColors.Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            LiveLogPanel(mLog)
+            Spacer(Modifier.height(14.dp))
+            PrimaryButton(
+                text = mRouterCheckLabel.displayText(),
+                onClick = { onCheckButton() },
+                modifier = Modifier.fillMaxWidth(),
+                height = 54.dp
+            )
+            Spacer(Modifier.height(9.dp))
+            Row(Modifier.fillMaxWidth()) {
+                OutlineButton(
+                    text = "Configurar",
+                    onClick = { openRouterPanel() },
+                    modifier = Modifier.weight(1f),
+                    height = 50.dp
+                )
+                Spacer(Modifier.width(9.dp))
+                OutlineButton(
+                    text = "RouterPwn web",
+                    onClick = { onActionClick(this@RouterPwn) },
+                    modifier = Modifier.weight(1f),
+                    height = 50.dp
+                )
+            }
+            Spacer(Modifier.height(9.dp))
+            OutlineButton(
+                text = "Exportar informe",
+                onClick = { exportReport() },
+                modifier = Modifier.fillMaxWidth(),
+                height = 50.dp
+            )
+        }
+    }
+
+    @Composable
+    private fun RouterStatCard(
+        label: String,
+        value: ComposeTextState,
+        sub: String?,
+        modifier: Modifier = Modifier,
+        subState: ComposeTextState? = null
+    ) {
+        PluginCard(modifier = modifier, contentPadding = 11.dp) {
+            Text(
+                label, color = PluginColors.Muted,
+                fontSize = 12.sp
+            )
+            Spacer(Modifier.height(4.dp))
+            StateText(
+                value, fontSize = 14.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1
+            )
+            if (subState != null) {
+                StateText(
+                    subState,
+                    color = ComposeColor(0xFF7FA98A),
+                    fontSize = 11.sp, maxLines = 1
+                )
+            } else if (sub != null) {
+                Text(
+                    sub, color = ComposeColor(0xFF7FA98A),
+                    fontSize = 11.sp
+                )
+            }
         }
     }
 

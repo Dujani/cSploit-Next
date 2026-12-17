@@ -6,22 +6,52 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
-import android.graphics.Color
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
-import android.view.View
-import android.widget.Button
-import android.widget.EditText
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.github.muntashirakon.adb.AdbStream
@@ -33,6 +63,23 @@ import org.csploit.android.core.Plugin
 import org.csploit.android.core.PrivateFiles
 import org.csploit.android.core.System
 import org.csploit.android.gui.BottomNav
+import org.csploit.android.ui.compose.CSploitBrandHeader
+import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.CfgBottomNav
+import org.csploit.android.ui.compose.CfgDesignBg
+import org.csploit.android.ui.compose.CfgDesignBorder
+import org.csploit.android.ui.compose.CfgDesignCard
+import org.csploit.android.ui.compose.CfgDesignChip
+import org.csploit.android.ui.compose.CfgDesignField
+import org.csploit.android.ui.compose.CfgDesignIcon
+import org.csploit.android.ui.compose.CfgDesignMuted
+import org.csploit.android.ui.compose.CfgDesignOutlineButton
+import org.csploit.android.ui.compose.CfgDialog
+import org.csploit.android.ui.compose.CfgDialogHost
+import org.csploit.android.ui.compose.CfgDialogState
+import org.csploit.android.ui.compose.CfgInfoRow
+import org.csploit.android.ui.compose.CfgPhosphor
+import org.csploit.android.ui.compose.CfgPhosphorButton
 import org.csploit.android.net.Target
 import org.csploit.android.plugins.PortScanner
 import org.csploit.android.usb.UsbInspector
@@ -72,6 +119,9 @@ import java.util.regex.Pattern
  * aparato conectado (o el escáner existente si el host es el
  * objetivo actual). Los errores se muestran distinguiendo timeout,
  * rechazo, código incorrecto y clave no autorizada.
+ *
+ * Migrada a Compose puro (setContent, diseno 04): todo el estado
+ * visible es estado Compose; la logica ADB/USB no cambia.
  */
 class AdbToolsActivity : AppCompatActivity() {
 
@@ -84,138 +134,82 @@ class AdbToolsActivity : AppCompatActivity() {
     private var mTetherGateway: String? = null
     private var mUsbPermissionReceiver: BroadcastReceiver? = null
 
-    private lateinit var mStatus: TextView
-    private lateinit var mProgress: View
-    private lateinit var mDeviceInfo: TextView
-    private lateinit var mShellOutput: TextView
-    private lateinit var mScanOutput: TextView
-    private lateinit var mAdvancedOutput: TextView
-    private var mAdvancedRow: LinearLayout? = null
+    private val dialogs = CfgDialogState()
+    private val hostFocus = FocusRequester()
+
+    // Estado visible Compose (antes vistas del layout).
+    private var statusText by mutableStateOf("")
+    private var progressVisible by mutableStateOf(false)
+    private var deviceInfoText by mutableStateOf("")
+    private var shellOutputText by mutableStateOf("")
+    private var scanOutputText by mutableStateOf("")
+    private var advancedOutputText by mutableStateOf("")
+    private var stateChipText by mutableStateOf("")
+    private var stateChipOnline by mutableStateOf(false)
+    private var heroDetailText by mutableStateOf("")
+    private var stat1Value by mutableStateOf("—")
+    private var stat2Value by mutableStateOf("—")
+    private var stat3Value by mutableStateOf("")
+    private var connDetailText by mutableStateOf("")
+    private var connStateText by mutableStateOf("")
+    private var netValueText by mutableStateOf("—")
+    private var portValueText by mutableStateOf("—")
+    private var usbDevicesText by mutableStateOf("")
+    private var usbIdentifyText by mutableStateOf("")
+    private var usbPermStateText by mutableStateOf("")
+    private var usbPermChipText by mutableStateOf("—")
+    private var usbAdbStateText by mutableStateOf("")
+    private var usbAdbChipText by mutableStateOf("—")
+    private var tetherInfoText by mutableStateOf("")
+    private var activityLogText by mutableStateOf("")
+    private var scanExistingVisible by mutableStateOf(false)
+
+    private var hostField by mutableStateOf("")
+    private var pairPortField by mutableStateOf("")
+    private var connectPortField by mutableStateOf("")
+    private var pairCodeField by mutableStateOf("")
+    private var shellField by mutableStateOf("")
+
+    /** Fila tarjeta diseno 04 (antes View construida a mano). */
+    private data class InfoRowData(
+        val title: String, val detail: String,
+        val chip: String, val highlighted: Boolean
+    )
+
+    private val authorizedRows = mutableStateListOf<InfoRowData>()
+    private val usbCapabilityRows = mutableStateListOf<InfoRowData>()
+    private val advancedButtons =
+        mutableStateListOf<Pair<String, SimpleAction>>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         val themePrefs: SharedPreferences =
             getSharedPreferences("THEME", 0)
-        setTheme(
-            if (themePrefs.getBoolean("isDark", true))
-                R.style.DarkTheme else R.style.AppTheme
-        )
-        setContentView(R.layout.adb_tools)
-        if (supportActionBar != null)
-            supportActionBar!!.hide()
-        BottomNav.setup(
-            this, findViewById(R.id.adbRoot),
-            BottomNav.TOOLS, null
-        )
+        val dark = themePrefs.getBoolean("isDark", true)
+        setTheme(if (dark) R.style.DarkTheme else R.style.AppTheme)
+        super.onCreate(savedInstanceState)
+        supportActionBar?.hide()
 
         val mode: String? = intent.getStringExtra(EXTRA_MODE)
         mUsbMode = MODE_USB == mode
         mUsbClient = AdbUsbClient(this)
-
-        mStatus = findViewById(R.id.adbStatus)
-        mProgress = findViewById(R.id.adbProgress)
-        mDeviceInfo = findViewById(R.id.adbDeviceInfo)
-        mShellOutput = findViewById(R.id.adbShellOutput)
-        mScanOutput = findViewById(R.id.adbScanOutput)
-
-        val title: TextView = findViewById(R.id.adbTitle)
-        val subtitle: TextView = findViewById(R.id.adbSubtitle)
-        val headerIcon: ImageView = findViewById(R.id.adbHeaderIcon)
-        title.setText(
-            if (mUsbMode) R.string.ui_module_usb
-            else R.string.ui_module_wireless_debug
-        )
-        subtitle.setText(
-            if (mUsbMode) R.string.ui_adb_usb_subtitle
-            else R.string.ui_adb_wireless_subtitle
-        )
-        headerIcon.setImageResource(
-            if (mUsbMode) R.drawable.ic_hex_usb
-            else R.drawable.ic_hex_wireless_debug
-        )
-        headerIcon.setColorFilter(null)
-        val heroTitle: TextView = findViewById(R.id.adbHeroTitle)
-        if (mUsbMode)
-            heroTitle.text = "Dispositivo USB"
-        else
-            heroTitle.setText(R.string.ui_module_wireless_debug)
-        findViewById<TextView>(R.id.adbStat1Label).text =
-            if (mUsbMode) "Tipo" else "Autorizados"
-        findViewById<TextView>(R.id.adbStat2Label).text =
-            if (mUsbMode) "Interfaces" else "Última conexión"
-        findViewById<TextView>(R.id.adbStat3Label).text =
-            if (mUsbMode) "Permiso USB" else "ADB seguro"
-        findViewById<View>(R.id.adbWirelessCard).visibility =
-            if (mUsbMode) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.adbUsbCard).visibility =
-            if (mUsbMode) View.VISIBLE else View.GONE
+        statusText = getString(R.string.ui_adb_disconnected)
+        stateChipText = getString(R.string.ui_adb_disconnected)
+        deviceInfoText = getString(R.string.ui_adb_no_info)
+        usbDevicesText = getString(R.string.ui_adb_usb_none)
+        tetherInfoText = getString(R.string.ui_adb_tether_none)
 
         // Si venimos de un objetivo, su IP es el host de partida real.
         val target: Target? = System.getCurrentTarget()
         if (target != null && target.getAddress() != null) {
-            val host: EditText = findViewById(R.id.adbHost)
-            host.setText(target.getAddress()!!.hostAddress)
+            hostField = target.getAddress()!!.hostAddress ?: ""
         }
 
-        findViewById<View>(R.id.adbBack).setOnClickListener { finish() }
-        findViewById<View>(R.id.adbPairButton)
-            .setOnClickListener { pairWireless() }
-        findViewById<View>(R.id.adbConnectButton)
-            .setOnClickListener { connectWireless() }
-        findViewById<View>(R.id.adbDisconnectButton)
-            .setOnClickListener { disconnectAll() }
-        findViewById<View>(R.id.adbMenu).setOnClickListener { showMenu() }
-        findViewById<View>(R.id.adbUsbDisconnectButton)
-            .setOnClickListener { disconnectAll() }
-        findViewById<View>(R.id.adbAuthorizedRefresh)
-            .setOnClickListener {
-                refreshStatus()
-                if (isConnected())
-                    loadDeviceInfo()
+        setContent {
+            CSploitTheme(dark = dark) {
+                AdbScreen()
+                CfgDialogHost(dialogs)
             }
-        findViewById<View>(R.id.adbUsbCapsRefresh)
-            .setOnClickListener {
-                refreshUsbDevices()
-                refreshTether()
-            }
-        findViewById<View>(R.id.adbAddAction).setOnClickListener {
-            val host: EditText = findViewById(R.id.adbHost)
-            host.requestFocus()
-            host.setSelection(host.text.length)
         }
-        findViewById<View>(R.id.adbSyncAction).setOnClickListener {
-            refreshStatus()
-            if (isConnected())
-                loadDeviceInfo()
-            else
-                toast(R.string.ui_adb_disconnected)
-        }
-        findViewById<View>(R.id.adbCleanAction)
-            .setOnClickListener { forgetPairing() }
-        findViewById<View>(R.id.adbUsbRefreshButton)
-            .setOnClickListener { refreshUsbDevices() }
-        findViewById<View>(R.id.adbUsbPermissionButton)
-            .setOnClickListener { requestUsbPermission() }
-        findViewById<View>(R.id.adbUsbConnectButton)
-            .setOnClickListener { connectUsb() }
-        findViewById<View>(R.id.adbTetherScanButton)
-            .setOnClickListener {
-                if (mTetherGateway != null)
-                    scanHost(mTetherGateway!!)
-                else
-                    toast(R.string.ui_adb_tether_none)
-            }
-        findViewById<View>(R.id.adbShellRunButton)
-            .setOnClickListener { runShell() }
-        findViewById<View>(R.id.adbScanButton)
-            .setOnClickListener {
-                if (mConnectedHost != null)
-                    scanHost(mConnectedHost!!)
-                else
-                    toast(R.string.ui_adb_no_info)
-            }
-        findViewById<View>(R.id.adbScanExistingButton)
-            .setOnClickListener { openExistingScanner() }
 
         if (mUsbMode) {
             registerUsbPermissionReceiver()
@@ -224,6 +218,762 @@ class AdbToolsActivity : AppCompatActivity() {
         }
         setupAdvanced()
         refreshStatus()
+    }
+
+    // ------------------------------------------------------------------
+    // Pantalla Compose (diseno 04)
+    // ------------------------------------------------------------------
+
+    @Composable
+    private fun AdbScreen() {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(CfgDesignBg)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 14.dp, top = 12.dp, end = 14.dp)
+            ) {
+                CSploitBrandHeader()
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Cabecera: volver, titulo/subtitulo, menu.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "←",
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { finish() }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 8.dp)
+                    ) {
+                        Text(
+                            stringResource(
+                                if (mUsbMode) R.string.ui_module_usb
+                                else R.string.ui_module_wireless_debug
+                            ),
+                            color = Color.White,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            stringResource(
+                                if (mUsbMode)
+                                    R.string.ui_adb_usb_subtitle
+                                else
+                                    R.string.ui_adb_wireless_subtitle
+                            ),
+                            color = CfgDesignMuted,
+                            fontSize = 13.sp
+                        )
+                    }
+                    Text(
+                        "⋮",
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showMenu() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                // Heroe con chip de estado real.
+                CfgDesignCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CfgDesignIcon(
+                            if (mUsbMode) R.drawable.ic_hex_usb
+                            else R.drawable.ic_hex_wireless_debug,
+                            size = 56
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp)
+                        ) {
+                            Text(
+                                if (mUsbMode) "Dispositivo USB"
+                                else stringResource(
+                                    R.string.ui_module_wireless_debug
+                                ),
+                                color = Color.White,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(
+                                verticalAlignment =
+                                    Alignment.CenterVertically,
+                                modifier = Modifier.padding(top = 6.dp)
+                            ) {
+                                CfgDesignChip(
+                                    stateChipText, stateChipOnline
+                                )
+                                if (progressVisible) {
+                                    CircularProgressIndicator(
+                                        color = CfgPhosphor,
+                                        modifier = Modifier
+                                            .padding(start = 10.dp)
+                                            .size(18.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                statusText,
+                                color = CfgDesignMuted,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                            if (heroDetailText.isNotEmpty()) {
+                                Text(
+                                    heroDetailText,
+                                    color = CfgDesignMuted,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
+                        }
+                        Image(
+                            painter = painterResource(
+                                R.drawable.ic_hex_radar
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier.size(40.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    AdbStat(
+                        R.drawable.ic_hex_shield, stat1Value,
+                        if (mUsbMode) "Tipo" else "Autorizados",
+                        Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    AdbStat(
+                        R.drawable.ic_hex_refresh, stat2Value,
+                        if (mUsbMode) "Interfaces"
+                        else "Última conexión",
+                        Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    AdbStat(
+                        R.drawable.ic_hex_lock, stat3Value,
+                        if (mUsbMode) "Permiso USB" else "ADB seguro",
+                        Modifier.weight(1f)
+                    )
+                }
+
+                if (!mUsbMode) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    // Emparejamiento Wi-Fi.
+                    CfgDesignCard {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "Emparejamiento",
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            CfgDesignChip("Wi-Fi", highlighted = true)
+                        }
+                        Text(
+                            stringResource(R.string.ui_adb_wireless_help),
+                            color = CfgDesignMuted,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                        CfgDesignField(
+                            value = hostField,
+                            onValueChange = { hostField = it },
+                            hint = stringResource(R.string.ui_adb_host),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp)
+                                .focusRequester(hostFocus)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                        ) {
+                            CfgDesignField(
+                                value = pairPortField,
+                                onValueChange = { pairPortField = it },
+                                hint = stringResource(
+                                    R.string.ui_adb_pair_port
+                                ),
+                                keyboardType = KeyboardType.Number,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            CfgDesignField(
+                                value = connectPortField,
+                                onValueChange = {
+                                    connectPortField = it
+                                },
+                                hint = stringResource(
+                                    R.string.ui_adb_connect_port
+                                ),
+                                keyboardType = KeyboardType.Number,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.ui_adb_pair_code),
+                            color = CfgDesignMuted,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 10.dp)
+                        )
+                        CfgDesignField(
+                            value = pairCodeField,
+                            onValueChange = { pairCodeField = it },
+                            hint = "------",
+                            keyboardType = KeyboardType.NumberPassword,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                        )
+                        CfgPhosphorButton(
+                            text = "Emparejar con código",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp)
+                        ) { pairWireless() }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    // Conexion ADB.
+                    CfgDesignCard {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "Conexión ADB",
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                connDetailText,
+                                color = CfgDesignMuted,
+                                fontSize = 13.sp
+                            )
+                        }
+                        Text(
+                            connStateText,
+                            color = CfgDesignMuted,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp)
+                        ) {
+                            AdbMiniChip(
+                                "Red", netValueText, Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            AdbMiniChip(
+                                "Puerto ADB", portValueText,
+                                Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            AdbMiniChip(
+                                "Cifrado", "TLS", Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp)
+                        ) {
+                            CfgPhosphorButton(
+                                text = "CONECTAR DISPOSITIVO",
+                                modifier = Modifier.weight(1f)
+                            ) { connectWireless() }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            CfgDesignOutlineButton(
+                                text = stringResource(
+                                    R.string.ui_adb_disconnect
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) { disconnectAll() }
+                        }
+                    }
+
+                    AdbSectionHeader("Dispositivos autorizados", "Escanear ⟳") {
+                        refreshStatus()
+                        if (isConnected())
+                            loadDeviceInfo()
+                    }
+                    for (row in authorizedRows) {
+                        CfgInfoRow(
+                            R.drawable.ic_hex_phone, row.title,
+                            row.detail, row.chip, row.highlighted
+                        )
+                    }
+
+                    AdbSectionHeader("Acciones", null, null)
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        CfgDesignOutlineButton(
+                            "+ Añadir", Modifier.weight(1f)
+                        ) { hostFocus.requestFocus() }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        CfgDesignOutlineButton(
+                            "⟳ Sincronizar", Modifier.weight(1f)
+                        ) {
+                            refreshStatus()
+                            if (isConnected())
+                                loadDeviceInfo()
+                            else
+                                toast(R.string.ui_adb_disconnected)
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        CfgDesignOutlineButton(
+                            "Limpiar", Modifier.weight(1f)
+                        ) { forgetPairing() }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CfgDesignCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CfgDesignIcon(R.drawable.ic_hex_shield)
+                            Column(
+                                modifier = Modifier.padding(start = 12.dp)
+                            ) {
+                                Text(
+                                    "Acceso concedido",
+                                    color = Color.White,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "Solo los aparatos que emparejes y " +
+                                        "autorices pueden conectarse " +
+                                        "por ADB inalámbrico.",
+                                    color = CfgDesignMuted,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    AdbSectionHeader(
+                        "Modo de conexión · Capacidades", "Ver todas ⟳"
+                    ) {
+                        refreshUsbDevices()
+                        refreshTether()
+                    }
+                    Text(
+                        stringResource(R.string.ui_adb_usb_help),
+                        color = CfgDesignMuted,
+                        fontSize = 13.sp
+                    )
+                    for (row in usbCapabilityRows) {
+                        CfgInfoRow(
+                            R.drawable.ic_hex_usb, row.title,
+                            row.detail, row.chip, row.highlighted
+                        )
+                    }
+
+                    AdbSectionHeader("Permisos", null, null)
+                    CfgDesignCard {
+                        AdbPermRow(
+                            R.drawable.ic_hex_key, "Acceso USB",
+                            usbPermStateText, usbPermChipText
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        AdbPermRow(
+                            R.drawable.ic_hex_lock, "Depuración ADB",
+                            usbAdbStateText, usbAdbChipText
+                        )
+                    }
+                    CfgPhosphorButton(
+                        text = "CONECTAR DISPOSITIVO",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp)
+                    ) { connectUsb() }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                    ) {
+                        CfgDesignOutlineButton(
+                            "⟳ Buscar de nuevo", Modifier.weight(1f)
+                        ) { refreshUsbDevices() }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        CfgDesignOutlineButton(
+                            stringResource(R.string.ui_adb_usb_request),
+                            Modifier.weight(1f)
+                        ) { requestUsbPermission() }
+                    }
+                    CfgDesignOutlineButton(
+                        text = "Desconectar",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                    ) { disconnectAll() }
+
+                    AdbSectionHeader("Identificación", null, null)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(CfgDesignBg)
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.ui_adb_usb_devices),
+                            color = CfgPhosphor,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        SelectionContainer {
+                            Text(
+                                usbDevicesText,
+                                color = CfgDesignMuted,
+                                fontSize = 13.sp,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
+                        if (usbIdentifyText.isNotEmpty()) {
+                            SelectionContainer {
+                                Text(
+                                    usbIdentifyText,
+                                    color = CfgDesignMuted,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CfgDesignCard {
+                        Text(
+                            stringResource(R.string.ui_adb_tether),
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            tetherInfoText,
+                            color = CfgDesignMuted,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                        CfgDesignOutlineButton(
+                            text = stringResource(
+                                R.string.ui_adb_tether_scan
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp)
+                        ) {
+                            if (mTetherGateway != null)
+                                scanHost(mTetherGateway!!)
+                            else
+                                toast(R.string.ui_adb_tether_none)
+                        }
+                    }
+                }
+
+                AdbSectionHeader(
+                    stringResource(R.string.ui_adb_device_info),
+                    null, null
+                )
+                CfgDesignCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CfgDesignIcon(R.drawable.ic_hex_phone)
+                        SelectionContainer {
+                            Text(
+                                deviceInfoText,
+                                color = CfgDesignMuted,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(start = 12.dp)
+                            )
+                        }
+                    }
+                }
+
+                AdbSectionHeader("Terminal ADB", null, null)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(CfgDesignBg)
+                        .padding(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(
+                                R.drawable.ic_hex_terminal
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                        Text(
+                            stringResource(R.string.ui_adb_shell),
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp)
+                    ) {
+                        CfgDesignField(
+                            value = shellField,
+                            onValueChange = { shellField = it },
+                            hint = stringResource(
+                                R.string.ui_adb_shell_hint
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        CfgPhosphorButton(
+                            text = stringResource(R.string.ui_adb_run)
+                        ) { runShell() }
+                    }
+                    if (shellOutputText.isNotEmpty()) {
+                        SelectionContainer {
+                            Text(
+                                shellOutputText,
+                                color = CfgPhosphor,
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.padding(top = 10.dp)
+                            )
+                        }
+                    }
+                }
+
+                AdbSectionHeader("Acciones", null, null)
+                Text(
+                    "ADB completo / USB universal · Solo aparatos que " +
+                        "emparejes y autorices. USB identifica " +
+                        "cualquier aparato y activa solo lo que exponga.",
+                    color = CfgDesignMuted,
+                    fontSize = 13.sp
+                )
+                // Cuadricula de dos columnas, como la imagen.
+                val buttons = advancedButtons.toList()
+                var index = 0
+                while (index < buttons.size) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                    ) {
+                        val first = buttons[index]
+                        CfgDesignOutlineButton(
+                            text = first.first,
+                            modifier = Modifier.weight(1f)
+                        ) { first.second.run() }
+                        Spacer(modifier = Modifier.width(9.dp))
+                        if (index + 1 < buttons.size) {
+                            val second = buttons[index + 1]
+                            CfgDesignOutlineButton(
+                                text = second.first,
+                                modifier = Modifier.weight(1f)
+                            ) { second.second.run() }
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                    index += 2
+                }
+                if (advancedOutputText.isNotEmpty()) {
+                    SelectionContainer {
+                        Text(
+                            advancedOutputText,
+                            color = CfgPhosphor,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(CfgDesignBg)
+                                .padding(12.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                CfgDesignCard {
+                    CfgDesignOutlineButton(
+                        text = stringResource(R.string.ui_adb_scan_ports),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (mConnectedHost != null)
+                            scanHost(mConnectedHost!!)
+                        else
+                            toast(R.string.ui_adb_no_info)
+                    }
+                    if (scanExistingVisible) {
+                        CfgDesignOutlineButton(
+                            text = stringResource(
+                                R.string.ui_adb_scan_existing
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                        ) { openExistingScanner() }
+                    }
+                    if (scanOutputText.isNotEmpty()) {
+                        SelectionContainer {
+                            Text(
+                                scanOutputText,
+                                color = CfgDesignMuted,
+                                fontSize = 13.sp,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.padding(top = 10.dp)
+                            )
+                        }
+                    }
+                }
+
+                AdbSectionHeader("Registro de actividad", null, null)
+                CfgDesignCard {
+                    Text(
+                        activityLogText,
+                        color = CfgDesignMuted,
+                        fontSize = 13.sp
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+            CfgBottomNav(this, BottomNav.TOOLS)
+        }
+    }
+
+    @Composable
+    private fun AdbStat(
+        iconRes: Int, value: String, label: String,
+        modifier: Modifier
+    ) {
+        Box(modifier = modifier) {
+            CfgDesignCard {
+                Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Text(
+                    value,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+                Text(label, color = CfgDesignMuted, fontSize = 12.sp)
+            }
+        }
+    }
+
+    @Composable
+    private fun AdbMiniChip(
+        label: String, value: String, modifier: Modifier
+    ) {
+        Column(
+            modifier = modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFF04150A))
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Text(label, color = CfgDesignMuted, fontSize = 11.sp)
+            Text(
+                value,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+
+    @Composable
+    private fun AdbPermRow(
+        iconRes: Int, title: String, state: String, chip: String
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CfgDesignIcon(iconRes)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp)
+            ) {
+                Text(
+                    title,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(state, color = CfgDesignMuted, fontSize = 13.sp)
+            }
+            CfgDesignChip(chip)
+        }
+    }
+
+    @Composable
+    private fun AdbSectionHeader(
+        title: String, action: String?, onAction: (() -> Unit)?
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 18.dp, bottom = 10.dp)
+        ) {
+            Text(
+                title,
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            if (action != null && onAction != null) {
+                Text(
+                    action,
+                    color = CfgPhosphor,
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .clickable { onAction() }
+                        .padding(4.dp)
+                )
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -244,14 +994,12 @@ class AdbToolsActivity : AppCompatActivity() {
     // ------------------------------------------------------------------
 
     private fun hostInput(): String {
-        val host: EditText = findViewById(R.id.adbHost)
-        return host.text.toString().trim()
+        return hostField.trim()
     }
 
-    private fun portInput(id: Int): Int {
-        val field: EditText = findViewById(id)
+    private fun portInput(value: String): Int {
         return try {
-            val port = Integer.parseInt(field.text.toString().trim())
+            val port = Integer.parseInt(value.trim())
             if (port in 1..65535) port else -1
         } catch (e: NumberFormatException) {
             -1
@@ -265,9 +1013,8 @@ class AdbToolsActivity : AppCompatActivity() {
 
     private fun pairWireless() {
         val host: String = hostInput()
-        val pairPort: Int = portInput(R.id.adbPairPort)
-        val codeField: EditText = findViewById(R.id.adbPairCode)
-        val code: String = codeField.text.toString().trim()
+        val pairPort: Int = portInput(pairPortField)
+        val code: String = pairCodeField.trim()
         if (!validHost(host)) {
             toast(R.string.ui_adb_error_invalid_host)
             return
@@ -290,7 +1037,7 @@ class AdbToolsActivity : AppCompatActivity() {
 
     private fun connectWireless() {
         val host: String = hostInput()
-        val port: Int = portInput(R.id.adbConnectPort)
+        val port: Int = portInput(connectPortField)
         if (!validHost(host)) {
             toast(R.string.ui_adb_error_invalid_host)
             return
@@ -343,10 +1090,9 @@ class AdbToolsActivity : AppCompatActivity() {
     private fun refreshUsbDevices() {
         val devices: MutableList<UsbDevice> =
             AdbUsbClient.findAdbDevices(this)
-        val text: TextView = findViewById(R.id.adbUsbDevices)
         if (devices.isEmpty()) {
             mUsbDevice = null
-            text.setText(R.string.ui_adb_usb_none)
+            usbDevicesText = getString(R.string.ui_adb_usb_none)
             refreshUsbPanels(null)
             return
         }
@@ -375,7 +1121,7 @@ class AdbToolsActivity : AppCompatActivity() {
                         )
                     )
         }
-        text.text = builder.toString()
+        usbDevicesText = builder.toString()
         refreshUsbPanels(mUsbDevice)
     }
 
@@ -384,27 +1130,22 @@ class AdbToolsActivity : AppCompatActivity() {
      * USB con datos reales del aparato (o su ausencia declarada).
      */
     private fun refreshUsbPanels(device: UsbDevice?) {
-        val heroDetail: TextView = findViewById(R.id.adbHeroDetail)
-        val identify: TextView = findViewById(R.id.adbUsbIdentify)
-        val caps: LinearLayout = findViewById(R.id.adbUsbCapabilities)
-        caps.removeAllViews()
+        usbCapabilityRows.clear()
         if (device == null) {
-            heroDetail.setText(R.string.ui_adb_usb_none)
-            identify.text = ""
-            setText(R.id.adbStat1Value, "—")
-            setText(R.id.adbStat2Value, "0")
-            setText(R.id.adbStat3Value, "—")
-            setText(
-                R.id.adbUsbPermState,
+            heroDetailText = getString(R.string.ui_adb_usb_none)
+            usbIdentifyText = ""
+            stat1Value = ( "—")
+            stat2Value = ( "0")
+            stat3Value = ( "—")
+            usbPermStateText = (
                 "Sin aparato USB conectado"
             )
-            setText(R.id.adbUsbPermChip, "—")
-            setText(
-                R.id.adbUsbAdbState,
+            usbPermChipText = ( "—")
+            usbAdbStateText = (
                 "Sin aparato USB conectado"
             )
-            setText(R.id.adbUsbAdbChip, "—")
-            caps.addView(
+            usbAdbChipText = ( "—")
+            usbCapabilityRows.add(
                 infoRow(
                     "Sin aparatos USB",
                     "Conecta uno por OTG y pulsa «Buscar de nuevo».",
@@ -422,7 +1163,7 @@ class AdbToolsActivity : AppCompatActivity() {
             device.productName else null
         val maker: String? = if (Build.VERSION.SDK_INT >= 21)
             device.manufacturerName else null
-        heroDetail.text = (name ?: device.deviceName) +
+        heroDetailText = (name ?: device.deviceName) +
                 (if (maker != null) " · " + maker else "") +
                 " · " + String.format(
             Locale.US, "%04x:%04x",
@@ -430,41 +1171,34 @@ class AdbToolsActivity : AppCompatActivity() {
         ) +
                 (if (Build.VERSION.SDK_INT >= 23)
                     " · USB " + device.version else "")
-        setText(
-            R.id.adbStat1Value,
+        stat1Value = (
             UsbInspector.className(device.deviceClass)
         )
-        setText(
-            R.id.adbStat2Value,
+        stat2Value = (
             device.interfaceCount.toString()
         )
-        setText(
-            R.id.adbStat3Value,
+        stat3Value = (
             if (permission) "Concedido" else "Sin permiso"
         )
-        setText(
-            R.id.adbUsbPermState, if (permission)
+        usbPermStateText = ( if (permission)
                 "Permitido para cSploit"
             else
                 "Requiere autorización"
         )
-        setText(
-            R.id.adbUsbPermChip,
+        usbPermChipText = (
             if (permission) "● Concedido" else "○ Pendiente"
         )
-        setText(
-            R.id.adbUsbAdbState, if (adb)
+        usbAdbStateText = ( if (adb)
                 (if (isConnected()) "Conectado y autorizado"
                 else "Interfaz ADB presente; falta conectar")
             else
                 "Sin interfaz ADB en este aparato"
         )
-        setText(
-            R.id.adbUsbAdbChip,
+        usbAdbChipText = (
             if (adb) "● Disponible" else "○ No expuesto"
         )
         for (capability in UsbInspector.capabilities(device)) {
-            caps.addView(
+            usbCapabilityRows.add(
                 infoRow(
                     capability.label, capability.evidence,
                     if (capability.available) "Disponible"
@@ -473,85 +1207,15 @@ class AdbToolsActivity : AppCompatActivity() {
                 )
             )
         }
-        identify.text = UsbInspector.describe(device)
-    }
-
-    private fun setText(id: Int, value: String) {
-        findViewById<TextView>(id).text = value
+        usbIdentifyText = UsbInspector.describe(device)
     }
 
     /** Fila tarjeta de la imagen: icono, título, detalle y chip. */
     private fun infoRow(
         title: String, detail: String, chip: String,
         highlighted: Boolean
-    ): View {
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
-        row.gravity = Gravity.CENTER_VERTICAL
-        row.setBackgroundResource(
-            if (highlighted)
-                R.drawable.bg_design04_icon
-            else
-                R.drawable.bg_design04_card
-        )
-        val pad = dp(13)
-        row.setPadding(pad, pad, pad, pad)
-        val rowParams =
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        rowParams.topMargin = dp(8)
-        row.layoutParams = rowParams
-        val icon = ImageView(this)
-        icon.setImageResource(
-            if (mUsbMode) R.drawable.ic_hex_usb
-            else R.drawable.ic_hex_phone
-        )
-        icon.setBackgroundResource(R.drawable.bg_design04_icon)
-        icon.setPadding(dp(9), dp(9), dp(9), dp(9))
-        row.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
-        val texts = LinearLayout(this)
-        texts.orientation = LinearLayout.VERTICAL
-        val textsParams =
-            LinearLayout.LayoutParams(
-                0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-            )
-        textsParams.marginStart = dp(12)
-        texts.layoutParams = textsParams
-        val titleView = TextView(this)
-        titleView.text = title
-        titleView.setTextColor(Color.WHITE)
-        titleView.textSize = 15f
-        titleView.setTypeface(null, android.graphics.Typeface.BOLD)
-        texts.addView(titleView)
-        val detailView = TextView(this)
-        detailView.text = detail
-        detailView.setTextColor(Color.parseColor("#B9D8C0"))
-        detailView.textSize = 13f
-        texts.addView(detailView)
-        row.addView(texts)
-        val chipView = TextView(this)
-        chipView.text = chip
-        chipView.setTextColor(
-            Color.parseColor(
-                if (highlighted) "#39FF6A" else "#B9D8C0"
-            )
-        )
-        chipView.textSize = 12f
-        chipView.setTypeface(null, android.graphics.Typeface.BOLD)
-        chipView.setBackgroundResource(R.drawable.bg_design04_chip)
-        chipView.setPadding(dp(10), dp(3), dp(10), dp(3))
-        row.addView(chipView)
-        return row
-    }
-
-    private fun dp(value: Int): Int {
-        return Math.round(
-            value *
-                    resources.displayMetrics.density
-        )
+    ): InfoRowData {
+        return InfoRowData(title, detail, chip, highlighted)
     }
 
     private fun requestUsbPermission() {
@@ -609,7 +1273,6 @@ class AdbToolsActivity : AppCompatActivity() {
 
     /** Anclaje USB/adaptador: interfaz usb/rndis/eth con IPv4 real. */
     private fun refreshTether() {
-        val text: TextView = findViewById(R.id.adbTetherInfo)
         mTetherGateway = null
         try {
             val interfaces =
@@ -630,7 +1293,7 @@ class AdbToolsActivity : AppCompatActivity() {
                     )
                         continue
                     val ip: String = address.hostAddress!!
-                    text.text = getString(
+                    tetherInfoText = getString(
                         R.string.ui_adb_tether_found,
                         iface.name, ip
                     )
@@ -643,7 +1306,7 @@ class AdbToolsActivity : AppCompatActivity() {
         } catch (e: Exception) {
             // Sin interfaces legibles: se declara abajo.
         }
-        text.setText(R.string.ui_adb_tether_none)
+        tetherInfoText = getString(R.string.ui_adb_tether_none)
     }
 
     // ------------------------------------------------------------------
@@ -664,12 +1327,12 @@ class AdbToolsActivity : AppCompatActivity() {
                 mConnectedHost + ":" +
                         AdbWirelessManager.getInstance(this)
                             .connectedPort()
-            mStatus.text = getString(
+            statusText = getString(
                 R.string.ui_adb_connected_to,
                 where
             )
         } else {
-            mStatus.setText(R.string.ui_adb_disconnected)
+            statusText = getString(R.string.ui_adb_disconnected)
         }
         // El escáner existente solo encaja si el host conectado es
         // el objetivo actual (PortScanner trabaja sobre él).
@@ -680,58 +1343,47 @@ class AdbToolsActivity : AppCompatActivity() {
                     && mConnectedHost ==
                     target.getAddress()!!.hostAddress
         }
-        findViewById<View>(R.id.adbScanExistingButton).visibility =
-            if (existingFits) View.VISIBLE else View.GONE
+        scanExistingVisible = existingFits
         refreshPanels()
     }
 
     /** Chip de estado, estadísticas, autorizados y registro reales. */
     private fun refreshPanels() {
         val connected = isConnected()
-        val chip: TextView = findViewById(R.id.adbStateChip)
-        chip.text = if (connected) "● En línea"
+        stateChipText = if (connected) "● En línea"
         else "○ " + getString(R.string.ui_adb_disconnected)
-        chip.setTextColor(
-            Color.parseColor(
-                if (connected) "#39FF6A" else "#B9D8C0"
-            )
-        )
+        stateChipOnline = connected
         if (!mUsbMode) {
             val host: String = mConnectedHost ?: hostInput()
             val port = if (connected)
                 AdbWirelessManager.getInstance(this)
                     .connectedPort()
             else
-                portInput(R.id.adbConnectPort)
-            setText(
-                R.id.adbConnDetail, if (host.isEmpty()) ""
+                portInput(connectPortField)
+            connDetailText = ( if (host.isEmpty()) ""
                 else host + (if (port > 0) " : " + port else "")
             )
-            setText(
-                R.id.adbConnState, if (connected)
+            connStateText = ( if (connected)
                     "● Conexión segura establecida"
                 else
                     "○ Sin conexión · Empareja y conecta"
             )
             val local: String? = localIpv4()
-            setText(R.id.adbNetValue, local ?: "—")
-            setText(
-                R.id.adbPortValue,
+            netValueText = ( local ?: "—")
+            portValueText = (
                 if (port > 0) port.toString() else "—"
             )
-            setText(
-                R.id.adbHeroDetail, if (connected)
+            heroDetailText = ( if (connected)
                     host + ":" + port + " · ADB por Wi-Fi"
                 else
                     "Permite depurar otro aparato por Wi-Fi sin cables"
             )
-            setText(R.id.adbStat1Value, if (connected) "1" else "0")
-            setText(R.id.adbStat2Value, lastAdbActivity())
-            setText(R.id.adbStat3Value, "TLS")
-            val list: LinearLayout = findViewById(R.id.adbAuthorizedList)
-            list.removeAllViews()
+            stat1Value = ( if (connected) "1" else "0")
+            stat2Value = ( lastAdbActivity())
+            stat3Value = ( "TLS")
+            authorizedRows.clear()
             if (connected) {
-                list.addView(
+                authorizedRows.add(
                     infoRow(
                         mConnectedHost ?: "ADB",
                         "Puerto " + port +
@@ -740,7 +1392,7 @@ class AdbToolsActivity : AppCompatActivity() {
                     )
                 )
             } else if (host.isNotEmpty()) {
-                list.addView(
+                authorizedRows.add(
                     infoRow(
                         host,
                         "Objetivo actual · Sin conectar todavía",
@@ -748,7 +1400,7 @@ class AdbToolsActivity : AppCompatActivity() {
                     )
                 )
             } else {
-                list.addView(
+                authorizedRows.add(
                     infoRow(
                         "Sin dispositivos autorizados",
                         "Empareja un aparato con su código para verlo aquí.",
@@ -803,8 +1455,7 @@ class AdbToolsActivity : AppCompatActivity() {
             }
             i--
         }
-        setText(
-            R.id.adbActivityLog, if (shown == 0)
+        activityLogText = ( if (shown == 0)
                 "Sin actividad ADB registrada todavía."
             else
                 builder.toString()
@@ -837,17 +1488,19 @@ class AdbToolsActivity : AppCompatActivity() {
     }
 
     private fun showMenu() {
-        val actions = arrayOf(
+        val actions = listOf(
             "Sincronizar estado",
             getString(R.string.ui_adb_disconnect),
             "Desconectar y olvidar emparejamiento"
         )
-        AlertDialog.Builder(this)
-            .setTitle(
-                if (mUsbMode) R.string.ui_module_usb
-                else R.string.ui_module_wireless_debug
-            )
-            .setItems(actions) { _, which ->
+        dialogs.show(
+            CfgDialog.Items(
+                title = getString(
+                    if (mUsbMode) R.string.ui_module_usb
+                    else R.string.ui_module_wireless_debug
+                ),
+                items = actions
+            ) { which ->
                 if (which == 0) {
                     if (mUsbMode) {
                         refreshUsbDevices()
@@ -860,7 +1513,7 @@ class AdbToolsActivity : AppCompatActivity() {
                     forgetPairing()
                 }
             }
-            .show()
+        )
     }
 
     private fun forgetPairing() {
@@ -884,7 +1537,7 @@ class AdbToolsActivity : AppCompatActivity() {
             mUsbClient.disconnect()
             mConnectedHost = null
             runOnUiThread {
-                mDeviceInfo.setText(R.string.ui_adb_no_info)
+                deviceInfoText = getString(R.string.ui_adb_no_info)
                 refreshStatus()
             }
         }
@@ -908,22 +1561,21 @@ class AdbToolsActivity : AppCompatActivity() {
                 )
                 val text = info.trim()
                 runOnUiThread {
-                    mDeviceInfo.text = if (text.isEmpty())
+                    deviceInfoText = if (text.isEmpty())
                         getString(R.string.ui_adb_no_info)
                     else
                         text
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    mDeviceInfo.text = errorMessage(e, false)
+                    deviceInfoText = errorMessage(e, false)
                 }
             }
         }
     }
 
     private fun runShell() {
-        val input: EditText = findViewById(R.id.adbShellInput)
-        val command: String = input.text.toString().trim()
+        val command: String = shellField.trim()
         if (command.isEmpty())
             return
         if (!isConnected()) {
@@ -940,7 +1592,7 @@ class AdbToolsActivity : AppCompatActivity() {
             val text = "$ " + command + "\n" + output
             runOnUiThread {
                 setWorking(false)
-                mShellOutput.text = text
+                shellOutputText = text
             }
         }
     }
@@ -948,7 +1600,7 @@ class AdbToolsActivity : AppCompatActivity() {
     /** Escaneo TCP real de puertos comunes contra ese aparato. */
     private fun scanHost(host: String) {
         setWorking(true)
-        mScanOutput.setText(R.string.ui_adb_working)
+        scanOutputText = getString(R.string.ui_adb_working)
         mExecutor.execute {
             val open: MutableList<Int> =
                 Collections.synchronizedList(
@@ -1007,7 +1659,7 @@ class AdbToolsActivity : AppCompatActivity() {
             val text = builder.toString().trim()
             runOnUiThread {
                 setWorking(false)
-                mScanOutput.text = text
+                scanOutputText = text
             }
         }
     }
@@ -1040,13 +1692,10 @@ class AdbToolsActivity : AppCompatActivity() {
     // ------------------------------------------------------------------
 
     private fun setupAdvanced() {
-        mAdvancedOutput = findViewById(R.id.adbAdvancedOutput)
-        val box: LinearLayout =
-            findViewById(R.id.adbAdvancedButtons)
-        addAdvancedButton(box, "Información completa del aparato") {
+        addAdvancedButton("Información completa del aparato") {
             runAdvancedShell("echo Modelo:; getprop ro.product.manufacturer; getprop ro.product.model; echo Android:; getprop ro.build.version.release; getprop ro.build.version.sdk; echo Red:; ip addr 2>/dev/null | grep -E 'inet |wlan|eth'; dumpsys wifi 2>/dev/null | grep -m 5 -E 'SSID|mWifiInfo'; echo Almacenamiento:; df -h /data /sdcard 2>/dev/null; echo Bateria:; dumpsys battery")
         }
-        addAdvancedButton(box, "Logcat (filtrar y guardar)") {
+        addAdvancedButton("Logcat (filtrar y guardar)") {
             inputDialog("Filtro logcat (vacío = todo)") { filter ->
                 runAdvanced {
                     var log: String = shellBlocking(
@@ -1075,20 +1724,20 @@ class AdbToolsActivity : AppCompatActivity() {
                 }
             }
         }
-        addAdvancedButton(box, "Aplicaciones instaladas") {
+        addAdvancedButton("Aplicaciones instaladas") {
             runAdvancedShell(
                 "pm list packages -3; echo --- Sistema ---; pm list packages -s | head -n 100"
             )
         }
-        addAdvancedButton(box, "Acción sobre aplicación…") {
+        addAdvancedButton("Acción sobre aplicación…") {
             inputDialog("Paquete (ej. com.example.app)") { pkg ->
                 packageActions(pkg.trim())
             }
         }
-        addAdvancedButton(box, "Instalar APK en el aparato") {
+        addAdvancedButton("Instalar APK en el aparato") {
             pickFile(REQ_INSTALL_APK)
         }
-        addAdvancedButton(box, "Captura de pantalla") {
+        addAdvancedButton("Captura de pantalla") {
             runAdvanced {
                 val png: ByteArray = shellBytesBlocking(
                     "screencap -p", 32L * 1024 * 1024
@@ -1102,7 +1751,7 @@ class AdbToolsActivity : AppCompatActivity() {
                         " bytes)"
             }
         }
-        addAdvancedButton(box, "Grabar pantalla 10 s") {
+        addAdvancedButton("Grabar pantalla 10 s") {
             confirmDialog(
                 "Grabar pantalla",
                 "Se grabarán 10 segundos en el aparato autorizado."
@@ -1126,11 +1775,11 @@ class AdbToolsActivity : AppCompatActivity() {
                 }
             }
         }
-        addAdvancedButton(box, "Control remoto…") { remoteControl() }
-        addAdvancedButton(box, "Enviar archivo (push)…") {
+        addAdvancedButton("Control remoto…") { remoteControl() }
+        addAdvancedButton("Enviar archivo (push)…") {
             pickFile(REQ_PUSH_FILE)
         }
-        addAdvancedButton(box, "Recibir archivo (pull)…") {
+        addAdvancedButton("Recibir archivo (pull)…") {
             inputDialog("Ruta en el aparato") { path ->
                 runAdvanced {
                     val data: ByteArray = shellBytesBlocking(
@@ -1151,7 +1800,7 @@ class AdbToolsActivity : AppCompatActivity() {
                 }
             }
         }
-        addAdvancedButton(box, "Escaneo desde el aparato…") {
+        addAdvancedButton("Escaneo desde el aparato…") {
             inputDialog("IP/host a escanear desde el aparato") { host ->
                 runAdvancedShell(
                     "for p in 21 22 23 53 80 139 443 445 5555 8080 8443; do " +
@@ -1161,17 +1810,17 @@ class AdbToolsActivity : AppCompatActivity() {
                 )
             }
         }
-        addAdvancedButton(box, "Reenvío de puertos ADB…") {
+        addAdvancedButton("Reenvío de puertos ADB…") {
             inputDialog("Puerto local:remoto (ej. 8080:80)") { value ->
                 runAdvanced { forwardPort(value) }
             }
         }
-        addAdvancedButton(box, "Ajustes y dumpsys") {
+        addAdvancedButton("Ajustes y dumpsys") {
             runAdvancedShell(
                 "settings get global device_name; settings get secure android_id; dumpsys activity activities | grep -m 5 -E 'topResumedActivity|mResumedActivity'; dumpsys package | grep -m 5 version"
             )
         }
-        addAdvancedButton(box, "Reiniciar aparato") {
+        addAdvancedButton("Reiniciar aparato") {
             confirmDialog(
                 "Reiniciar",
                 "El aparato autorizado se reiniciará."
@@ -1180,10 +1829,9 @@ class AdbToolsActivity : AppCompatActivity() {
             }
         }
         addAdvancedButton(
-            box,
-            "Desconectar y olvidar emparejamiento"
+                        "Desconectar y olvidar emparejamiento"
         ) { forgetPairing() }
-        addAdvancedButton(box, "USB universal: identificar aparatos") {
+        addAdvancedButton("USB universal: identificar aparatos") {
             runAdvanced({
                 val devices: MutableList<UsbDevice> =
                     UsbInspector.devices(this)
@@ -1203,7 +1851,7 @@ class AdbToolsActivity : AppCompatActivity() {
                 }
             }, false)
         }
-        addAdvancedButton(box, "USB universal: vulnerabilidades") {
+        addAdvancedButton("USB universal: vulnerabilidades") {
             runAdvanced({
                 val devices: MutableList<UsbDevice> =
                     UsbInspector.devices(this)
@@ -1225,10 +1873,10 @@ class AdbToolsActivity : AppCompatActivity() {
                 }
             }, false)
         }
-        addAdvancedButton(box, "Importar base de avisos USB (JSON)") {
+        addAdvancedButton("Importar base de avisos USB (JSON)") {
             pickFile(REQ_IMPORT_USB_DB)
         }
-        addAdvancedButton(box, "Explicar USB con IA") {
+        addAdvancedButton("Explicar USB con IA") {
             startActivity(Intent(this, AiActivity::class.java))
         }
     }
@@ -1248,32 +1896,9 @@ class AdbToolsActivity : AppCompatActivity() {
 
     /** Acciones en cuadrícula de dos columnas, como la imagen. */
     private fun addAdvancedButton(
-        box: LinearLayout,
         label: String, action: SimpleAction
     ) {
-        var row = mAdvancedRow
-        if (row == null || row.childCount >= 2) {
-            row = LinearLayout(this)
-            row.orientation = LinearLayout.HORIZONTAL
-            box.addView(row)
-            mAdvancedRow = row
-        }
-        val button = Button(this)
-        button.text = label
-        button.isAllCaps = false
-        button.setTextColor(Color.WHITE)
-        button.textSize = 13f
-        button.minHeight = dp(64)
-        button.setBackgroundResource(R.drawable.bg_design04_card)
-        val params = LinearLayout.LayoutParams(
-            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-        )
-        params.topMargin = dp(8)
-        if (row.childCount == 1)
-            params.marginStart = dp(9)
-        button.layoutParams = params
-        button.setOnClickListener { action.run() }
-        row.addView(button)
+        advancedButtons.add(label to action)
     }
 
     private fun runAdvancedShell(command: String) {
@@ -1290,7 +1915,7 @@ class AdbToolsActivity : AppCompatActivity() {
             return
         }
         setWorking(true)
-        mAdvancedOutput.setText(R.string.ui_adb_working)
+        advancedOutputText = getString(R.string.ui_adb_working)
         mExecutor.execute {
             val output: String? = try {
                 val result: String? = task.run()
@@ -1303,7 +1928,7 @@ class AdbToolsActivity : AppCompatActivity() {
                 "(sin salida)" else output.trim()
             runOnUiThread {
                 setWorking(false)
-                mAdvancedOutput.text = text
+                advancedOutputText = text
             }
         }
     }
@@ -1368,30 +1993,29 @@ class AdbToolsActivity : AppCompatActivity() {
     }
 
     private fun inputDialog(title: String, action: InputAction) {
-        val input = EditText(this)
-        input.setSingleLine(true)
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setView(input)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                action.run(
-                    input.text.toString()
-                )
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        dialogs.show(
+            CfgDialog.Input(
+                title = title,
+                initial = "",
+                positiveLabel = getString(android.R.string.ok),
+                negativeLabel = getString(android.R.string.cancel)
+            ) { value -> action.run(value) }
+        )
     }
 
     private fun confirmDialog(
         title: String, message: String,
         action: SimpleAction
     ) {
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton("Sí") { _, _ -> action.run() }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        dialogs.show(
+            CfgDialog.Message(
+                title = title,
+                message = message,
+                positiveLabel = "Sí",
+                onPositive = { action.run() },
+                negativeLabel = getString(android.R.string.cancel)
+            )
+        )
     }
 
     private fun packageActions(pkg: String) {
@@ -1399,14 +2023,13 @@ class AdbToolsActivity : AppCompatActivity() {
             toastText("Paquete no válido")
             return
         }
-        val actions = arrayOf(
+        val actions = listOf(
             "Abrir", "Forzar cierre", "Limpiar caché",
             "Limpiar datos", "Desactivar (preinstalada)",
             "Reactivar", "Desinstalar"
         )
-        AlertDialog.Builder(this)
-            .setTitle(pkg)
-            .setItems(actions) { _, which ->
+        dialogs.show(
+            CfgDialog.Items(title = pkg, items = actions) { which ->
                 when (which) {
                     0 ->
                         runAdvancedShell(
@@ -1454,19 +2077,20 @@ class AdbToolsActivity : AppCompatActivity() {
                         }
                 }
             }
-            .show()
+        )
     }
 
     private fun remoteControl() {
-        val actions = arrayOf(
+        val actions = listOf(
             "Atrás", "Inicio", "Recientes", "Arriba",
             "Abajo", "Izquierda", "Derecha", "OK/Enter", "Volumen +",
             "Volumen -", "Encendido", "Escribir texto…", "Toque x,y…"
         )
         val codes = intArrayOf(4, 3, 187, 19, 20, 21, 22, 66, 24, 25, 26)
-        AlertDialog.Builder(this)
-            .setTitle("Control remoto")
-            .setItems(actions) { _, which ->
+        dialogs.show(
+            CfgDialog.Items(
+                title = "Control remoto", items = actions
+            ) { which ->
                 if (which < codes.size) {
                     runAdvancedShell(
                         "input keyevent " + codes[which] +
@@ -1494,7 +2118,7 @@ class AdbToolsActivity : AppCompatActivity() {
                     }
                 }
             }
-            .show()
+        )
     }
 
     @Throws(Exception::class)
@@ -1756,16 +2380,13 @@ class AdbToolsActivity : AppCompatActivity() {
     }
 
     private fun setWorking(working: Boolean) {
-        mProgress.visibility = if (working) View.VISIBLE else View.GONE
-        if (working)
-            setText(
-                R.id.adbStateChip,
-                getString(R.string.ui_adb_working)
-            )
-        if (working)
-            mStatus.setText(R.string.ui_adb_working)
-        else
+        progressVisible = working
+        if (working) {
+            stateChipText = getString(R.string.ui_adb_working)
+            statusText = getString(R.string.ui_adb_working)
+        } else {
             refreshStatus()
+        }
     }
 
     private fun toast(resId: Int) {

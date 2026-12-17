@@ -18,25 +18,51 @@
  */
 package org.csploit.android.plugins.mitm
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.FileObserver
-import android.text.Html
-import android.view.LayoutInflater
 import android.view.MenuItem
-import android.view.View
-import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.AdapterView.OnItemSelectedListener
-import android.widget.ArrayAdapter
-import android.widget.ListView
-import android.widget.ProgressBar
-import android.widget.Spinner
-import android.widget.TextView
 import android.widget.Toast
-import android.widget.ToggleButton
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.csploit.android.ui.compose.CSploitTheme
 import org.apache.commons.compress.utils.IOUtils
 import org.csploit.android.ActionActivity
 import org.csploit.android.R
@@ -60,13 +86,19 @@ import java.net.InetAddress
 import java.util.ArrayList
 import java.util.Collections
 
-open class Sniffer : AppCompatActivity(), AdapterView.OnItemClickListener {
+/**
+ * Sniffer de tráfico (tcpdump + spoofing), migrado a Compose
+ * puro con [CSploitTheme]: Start/Stop con indicador, selector
+ * de ordenación y tarjetas por dirección con ancho de banda
+ * y total reales.
+ */
+open class Sniffer : AppCompatActivity() {
 
-    private var mSniffToggleButton: ToggleButton? = null
-    private var mSortSpinner: Spinner? = null
+    private var progressVisible by mutableStateOf(false)
+    private var toggleChecked by mutableStateOf(false)
+    private var sortExpanded by mutableStateOf(false)
     private var mSortType: Int = 0
-    private var mSniffProgress: ProgressBar? = null
-    private var mListView: ListView? = null
+    private var sortTick by mutableIntStateOf(0)
     private var mAdapter: StatListAdapter? = null
     private var mRunning: Boolean = false
     private var mSampleTime: Int = 1000 // sample every second
@@ -153,141 +185,80 @@ open class Sniffer : AppCompatActivity(), AdapterView.OnItemClickListener {
         }
     }
 
-    open inner class StatListAdapter(layoutId: Int) :
-        ArrayAdapter<AddressStats>(this@Sniffer, layoutId) {
-
-        private var mLayoutId: Int = 0
-        private val mStats: ArrayList<AddressStats> = ArrayList()
-
-        open inner class StatsHolder {
-            @JvmField
-            var address: TextView? = null
-
-            @JvmField
-            var description: TextView? = null
-        }
-
-        init {
-            mLayoutId = layoutId
-        }
+    /**
+     * Estadísticas por dirección, ordenadas según el criterio
+     * elegido; la lista Compose se redibuja con cada paquete.
+     */
+    open inner class StatListAdapter {
+        val stats = mutableStateListOf<AddressStats>()
+        var tick by mutableIntStateOf(0)
 
         open fun getStats(address: String?): AddressStats? {
-            synchronized(mStats) {
-                for (stats in mStats) {
-                    if (stats.mAddress!!.equals(address))
-                        return stats
+            synchronized(stats) {
+                for (entry in stats) {
+                    if (entry.mAddress!!.equals(address))
+                        return entry
                 }
             }
-
             return null
         }
 
         @Synchronized
-        open fun addStats(stats: AddressStats) {
+        open fun addStats(newStats: AddressStats) {
             var found = false
-
-            synchronized(mStats) {
-                for (sstats in mStats) {
-                    if (sstats.mAddress!!.equals(stats.mAddress)) {
-                        sstats.mBytes = stats.mBytes
-                        sstats.mBandwidth = stats.mBandwidth
-                        sstats.mSampledTime = stats.mSampledTime
-                        sstats.mSampledBytes = stats.mSampledBytes
-
+            synchronized(stats) {
+                for (entry in stats) {
+                    if (entry.mAddress!!.equals(newStats.mAddress)) {
+                        entry.mBytes = newStats.mBytes
+                        entry.mBandwidth = newStats.mBandwidth
+                        entry.mSampledTime = newStats.mSampledTime
+                        entry.mSampledBytes = newStats.mSampledBytes
                         found = true
                         break
                     }
                 }
-
                 if (!found)
-                    mStats.add(stats)
-
-                Collections.sort(mStats)
+                    stats.add(newStats)
+                val sorted = ArrayList(stats)
+                Collections.sort(sorted)
+                stats.clear()
+                stats.addAll(sorted)
             }
+            tick++
         }
 
         @Synchronized
         internal fun getByPosition(position: Int): AddressStats {
-            synchronized(mStats) {
-                return mStats.get(position)
+            synchronized(stats) {
+                return stats[position]
             }
         }
 
-        override fun getCount(): Int {
-            synchronized(mStats) {
-                return mStats.size
-            }
+        fun notifyDataSetChanged() {
+            tick++
         }
+    }
 
-        private fun formatSize(size: Long): String {
-            if (size < 1024)
-                return size.toString() + " B"
-            else if (size < (1024 * 1024))
-                return (size / 1024).toString() + " KB"
-            else if (size < (1024 * 1024 * 1024))
-                return (size / (1024 * 1024)).toString() + " MB"
-            else
-                return (size / (1024 * 1024 * 1024)).toString() + " GB"
-        }
+    private fun formatSize(size: Long): String {
+        if (size < 1024)
+            return size.toString() + " B"
+        else if (size < (1024 * 1024))
+            return (size / 1024).toString() + " KB"
+        else if (size < (1024 * 1024 * 1024))
+            return (size / (1024 * 1024)).toString() + " MB"
+        else
+            return (size / (1024 * 1024 * 1024)).toString() + " GB"
+    }
 
-        private fun formatSpeed(speed: Long): String {
-            if (speed < 1024)
-                return speed.toString() + " B/s"
-            else if (speed < (1024 * 1024))
-                return (speed / 1024).toString() + " KB/s"
-            else if (speed < (1024 * 1024 * 1024))
-                return (speed / (1024 * 1024)).toString() + " MB/s"
-            else
-                return (speed / (1024 * 1024 * 1024)).toString() + " GB/s"
-        }
-
-        override fun getView(
-            position: Int,
-            convertView: View?,
-            parent: ViewGroup
-        ): View {
-            var row = convertView
-            var holder: StatsHolder? = null
-
-            if (row == null) {
-                val inflater = this@Sniffer.getSystemService(
-                    Context.LAYOUT_INFLATER_SERVICE
-                ) as LayoutInflater
-                row = inflater.inflate(mLayoutId, parent, false)
-
-                holder = StatsHolder()
-
-                holder.address = row!!.findViewById<TextView>(R.id.statAddress)
-                holder.description =
-                    row.findViewById<TextView>(R.id.statDescription)
-
-                row.setTag(holder)
-            } else {
-                holder = row.getTag() as StatsHolder
-            }
-
-            val stats = getByPosition(position)
-            val target: Target? = System.getTargetByAddress(stats.mAddress)
-
-            if (target != null && target.hasAlias())
-                holder!!.address!!.setText(
-                    Html.fromHtml(
-                        "<b>" + target.getAlias() + "</b> <small>( "
-                            + target.getDisplayAddress() + " )</small>"
-                    )
-                )
-            else
-                holder!!.address!!.setText(stats.mAddress)
-
-            holder.description!!.setText(
-                Html.fromHtml(
-                    "<b>BANDWIDTH</b>: " + formatSpeed(stats.mBandwidth)
-                        + " | <b>TOTAL</b> " + formatSize(stats.mBytes)
-                )
-            )
-
-            return row!!
-        }
+    private fun formatSpeed(speed: Long): String {
+        if (speed < 1024)
+            return speed.toString() + " B/s"
+        else if (speed < (1024 * 1024))
+            return (speed / 1024).toString() + " KB/s"
+        else if (speed < (1024 * 1024 * 1024))
+            return (speed / (1024 * 1024)).toString() + " MB/s"
+        else
+            return (speed / (1024 * 1024 * 1024)).toString() + " GB/s"
     }
 
     public override fun onCreate(savedInstanceState: Bundle?) {
@@ -301,51 +272,186 @@ open class Sniffer : AppCompatActivity(), AdapterView.OnItemClickListener {
             setTheme(R.style.AppTheme)
 
         setTitle(System.getCurrentTarget().toString() + " > MITM > Sniffer")
-        setContentView(R.layout.plugin_mitm_sniffer)
-        BrandHeader.installActionBar(this, getTitle())
-
-        mSniffToggleButton = findViewById<ToggleButton>(R.id.sniffToggleButton)
-        mSniffProgress = findViewById<ProgressBar>(R.id.sniffActivity)
-        mSortSpinner = findViewById<Spinner>(R.id.sortSpinner)
-        mListView = findViewById<ListView>(R.id.listView)
-        mAdapter = StatListAdapter(R.layout.plugin_mitm_sniffer_list_item)
+        mAdapter = StatListAdapter()
         mSampleTime = (java.lang.Double.parseDouble(
             System.getSettings().getString("PREF_SNIFFER_SAMPLE_TIME", "1.0")
         ) * 1000).toInt()
         mSpoofSession = SpoofSession(false, false, null, null)
 
-        mSortSpinner!!.setAdapter(
-            ArrayAdapter<String>(
-                this, android.R.layout.simple_spinner_item, SORT
-            )
-        )
-        mSortSpinner!!.setOnItemSelectedListener(object : OnItemSelectedListener {
-            override fun onItemSelected(
-                adapter: AdapterView<*>?,
-                view: View?,
-                position: Int,
-                id: Long
-            ) {
-                mSortType = position
-            }
-
-            override fun onNothingSelected(arg0: AdapterView<*>?) {
-            }
-        })
-
-        mListView!!.setAdapter(mAdapter)
-
-        mListView!!.setOnItemClickListener(this)
-
-        mSniffToggleButton!!.setOnClickListener(object : View.OnClickListener {
-            override fun onClick(v: View) {
-                if (mRunning) {
-                    setStoppedState()
-                } else {
-                    setStartedState()
+        setContent {
+            CSploitTheme(dark = isDark) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Button(onClick = {
+                                toggleChecked = !toggleChecked
+                                if (mRunning) {
+                                    setStoppedState()
+                                } else {
+                                    setStartedState()
+                                }
+                            }) {
+                                Text(
+                                    stringResource(
+                                        if (toggleChecked)
+                                            R.string.stop
+                                        else
+                                            R.string.start
+                                    ).uppercase()
+                                )
+                            }
+                            Text(
+                                stringResource(R.string.sort),
+                                modifier = Modifier.padding(
+                                    start = 24.dp, end = 8.dp
+                                )
+                            )
+                            Box {
+                                @Suppress("UNUSED_EXPRESSION")
+                                sortTick
+                                OutlinedButton(
+                                    onClick = { sortExpanded = true }
+                                ) {
+                                    Text(SORT[mSortType])
+                                }
+                                DropdownMenu(
+                                    expanded = sortExpanded,
+                                    onDismissRequest = {
+                                        sortExpanded = false
+                                    }
+                                ) {
+                                    for (i in SORT.indices) {
+                                        DropdownMenuItem(
+                                            text = { Text(SORT[i]) },
+                                            onClick = {
+                                                mSortType = i
+                                                sortTick++
+                                                sortExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                            if (progressVisible)
+                                CircularProgressIndicator()
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                        val adapter = mAdapter!!
+                        @Suppress("UNUSED_EXPRESSION")
+                        adapter.tick
+                        LazyColumn(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp)
+                        ) {
+                            items(adapter.stats) { stats ->
+                                val target: Target? =
+                                    System.getTargetByAddress(
+                                        stats.mAddress
+                                    )
+                                val addressText: AnnotatedString =
+                                    if (target != null &&
+                                        target.hasAlias()
+                                    )
+                                        buildAnnotatedString {
+                                            withStyle(
+                                                SpanStyle(
+                                                    fontWeight =
+                                                        FontWeight.Bold
+                                                )
+                                            ) {
+                                                append(target.getAlias())
+                                            }
+                                            withStyle(
+                                                SpanStyle(
+                                                    fontSize = 13.sp
+                                                )
+                                            ) {
+                                                append(
+                                                    " ( " +
+                                                        target
+                                                            .getDisplayAddress() +
+                                                        " )"
+                                                )
+                                            }
+                                        }
+                                    else
+                                        AnnotatedString(
+                                            stats.mAddress ?: ""
+                                        )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 8.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            MaterialTheme.colorScheme
+                                                .surfaceVariant
+                                        )
+                                        .clickable {
+                                            onStatsClick(stats)
+                                        }
+                                        .padding(14.dp)
+                                ) {
+                                    Text(
+                                        addressText,
+                                        fontSize = 18.sp,
+                                        color = MaterialTheme.colorScheme
+                                            .onSurface
+                                    )
+                                    Text(
+                                        buildAnnotatedString {
+                                            withStyle(
+                                                SpanStyle(
+                                                    fontWeight =
+                                                        FontWeight.Bold
+                                                )
+                                            ) { append("BANDWIDTH") }
+                                            append(
+                                                ": " +
+                                                    formatSpeed(
+                                                        stats.mBandwidth
+                                                    ) + " | "
+                                            )
+                                            withStyle(
+                                                SpanStyle(
+                                                    fontWeight =
+                                                        FontWeight.Bold
+                                                )
+                                            ) { append("TOTAL") }
+                                            append(
+                                                " " +
+                                                    formatSize(stats.mBytes)
+                                            )
+                                        },
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme
+                                            .onSurfaceVariant,
+                                        modifier = Modifier
+                                            .padding(top = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        })
+        }
+        BrandHeader.installActionBar(this, getTitle())
 
         ConfirmDialog(
             getString(R.string.file_output),
@@ -368,13 +474,8 @@ open class Sniffer : AppCompatActivity(), AdapterView.OnItemClickListener {
         ).show()
     }
 
-    override fun onItemClick(
-        parent: AdapterView<*>?,
-        view: View?,
-        position: Int,
-        id: Long
-    ) {
-        val address = mAdapter!!.getByPosition(position).mAddress
+    private fun onStatsClick(stats: AddressStats) {
+        val address = stats.mAddress
         val t: Target? = System.getTargetByAddress(address)
 
         if (t == null)
@@ -483,10 +584,10 @@ open class Sniffer : AppCompatActivity(), AdapterView.OnItemClickListener {
             override fun run() {
                 mSpoofSession!!.stop()
 
-                mSniffProgress!!.setVisibility(View.INVISIBLE)
+                progressVisible = false
 
                 mRunning = false
-                mSniffToggleButton!!.setChecked(false)
+                toggleChecked = false
             }
         })
     }
@@ -611,7 +712,7 @@ open class Sniffer : AppCompatActivity(), AdapterView.OnItemClickListener {
 
                     try {
                         mRunning = true
-                        mSniffProgress!!.setVisibility(View.VISIBLE)
+                        progressVisible = true
 
                         mTcpdumpProcess = System.getTools().tcpDump.sniff(
                             PCAP_FILTER, mPcapFileName,

@@ -1,34 +1,67 @@
 package org.csploit.android.gui
 
 import android.content.Context
-import android.os.Build
 import android.os.Bundle
-import android.widget.ImageButton
-import androidx.appcompat.app.AppCompatActivity
-import android.text.Html
-import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
-import android.view.inputmethod.EditorInfo
-import android.widget.EditText
-import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
-
+import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.csploit.android.R
 import org.csploit.android.core.System
 import org.csploit.android.gui.dialogs.FatalDialog
 import org.csploit.android.net.metasploit.ShellSession
+import org.csploit.android.ui.compose.CSploitTheme
 
 /**
- * this Activity allow user to run commands on pwned shells
+ * Consola de comandos sobre sesiones shell obtenidas
+ * (Metasploit), migrada a Compose puro con [CSploitTheme]:
+ * salida monoespaciada seleccionable con autoscroll, entrada
+ * con acción IME «Ejecutar» y botón de envío. Los colores del
+ * prompt (verde) y del comando enviado (rojo) se conservan.
  */
 open class Console : AppCompatActivity() {
 
-    private lateinit var mInput: EditText
-    private lateinit var mOutput: TextView
-    private lateinit var mScrollView: ScrollView
-    private lateinit var runButton: ImageButton
+    private var output by mutableStateOf(AnnotatedString(""))
+    private var inputText by mutableStateOf("")
     private lateinit var mSession: ShellSession
     private lateinit var mReceiver: ConsoleReceiver
 
@@ -37,7 +70,7 @@ open class Console : AppCompatActivity() {
 
         override fun onNewLine(line: String?) {
             this@Console.runOnUiThread {
-                mOutput.append("\n" + line)
+                appendPlain("\n" + line)
             }
         }
 
@@ -50,15 +83,8 @@ open class Console : AppCompatActivity() {
             try {
                 Thread.sleep(200)
                 this@Console.runOnUiThread {
-                    mOutput.append(
-                        Html.fromHtml(
-                            "\n<font color=\"green\">Enter Command:&gt;</font>  "
-                        )
-                    )
-                    mScrollView.fullScroll(ScrollView.FOCUS_DOWN)
-                    mScrollView.scrollBy(0, -mInput.lineHeight)
-                    mInput.setText("")
-                    mInput.requestFocus()
+                    appendPrompt(suffix = "  ")
+                    inputText = ""
                 }
             } catch (e: InterruptedException) {
                 e.printStackTrace()
@@ -81,81 +107,131 @@ open class Console : AppCompatActivity() {
         }
     }
 
+    private fun appendPlain(text: String) {
+        output = buildAnnotatedString {
+            append(output)
+            append(text)
+        }
+    }
+
+    private fun appendPrompt(suffix: String) {
+        output = buildAnnotatedString {
+            append(output)
+            append("\n")
+            withStyle(SpanStyle(color = Color.Green)) {
+                append("Enter Command:>")
+            }
+            append(suffix)
+        }
+    }
+
+    private fun submit() {
+        val command = inputText
+        output = buildAnnotatedString {
+            append(output)
+            withStyle(SpanStyle(color = Color.Red)) {
+                append(command)
+            }
+            append("\n")
+        }
+        mSession.addCommand(command, mReceiver)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (getSharedPreferences("THEME", 0).getBoolean("isDark", true))
+        val dark = getSharedPreferences("THEME", 0)
+            .getBoolean("isDark", true)
+        if (dark)
             setTheme(R.style.DarkTheme)
         else
             setTheme(R.style.AppTheme)
-        setContentView(R.layout.console_layout)
-        BrandHeader.installActionBar(this, title)
-
-        mInput = findViewById(R.id.input)
-        mOutput = findViewById(R.id.output)
-        mScrollView = findViewById(R.id.outputscroll)
-        runButton = findViewById(R.id.myFAB)
-
-        // make TextView scrollable
-        // mOutput.setMovementMethod(ScrollingMovementMethod.getInstance());
-        // mOutput.setHorizontallyScrolling(true);
-
-        // make TextView selectable ( require HONEYCOMB or newer )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.HONEYCOMB)
-            mOutput.setTextIsSelectable(true)
 
         mReceiver = ConsoleReceiver()
         mSession = System.getCurrentSession() as ShellSession
-        mOutput.append(
-            Html.fromHtml(
-                "<font color=\"green\">Enter Command:&gt;</font>\n\n"
-            )
-        )
-        mInput.setImeActionLabel(
-            resources.getString(R.string.run),
-            KeyEvent.KEYCODE_ENTER
-        )
-        runButton.setOnClickListener {
-            mOutput.append(
-                Html.fromHtml(
-                    "<font color=\"red\">" +
-                            mInput.text.toString() + "</font>\n"
-                )
-            )
-            mSession.addCommand(mInput.text.toString(), mReceiver)
+        output = buildAnnotatedString {
+            withStyle(SpanStyle(color = Color.Green)) {
+                append("Enter Command:>")
+            }
+            append("\n\n")
         }
-        mInput.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_DONE ||
-                actionId == EditorInfo.IME_ACTION_NEXT
-            ) {
-                mOutput.append(
-                    Html.fromHtml(
-                        "<font color=\"red\">" +
-                                mInput.text.toString() + "</font>\n"
-                    )
-                )
-                mSession.addCommand(mInput.text.toString(), mReceiver)
-                true
-            } else {
-                false
+
+        setContent {
+            CSploitTheme(dark = dark) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    val scroll = rememberScrollState()
+                    LaunchedEffect(output) {
+                        scroll.animateScrollTo(scroll.maxValue)
+                    }
+                    val focus = FocusRequester()
+                    LaunchedEffect(Unit) { focus.requestFocus() }
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        SelectionContainer(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .background(
+                                    MaterialTheme.colorScheme.surface
+                                )
+                                .verticalScroll(scroll)
+                                .padding(4.dp)
+                        ) {
+                            Text(
+                                output,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 15.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = inputText,
+                                onValueChange = { inputText = it },
+                                placeholder = {
+                                    Text(stringResource(R.string.command))
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization =
+                                        KeyboardCapitalization.None,
+                                    autoCorrectEnabled = false,
+                                    imeAction = ImeAction.Done
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = { submit() }
+                                ),
+                                textStyle = MaterialTheme.typography
+                                    .bodyLarge.copy(
+                                        fontFamily = FontFamily.Monospace
+                                    ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusRequester(focus)
+                            )
+                            IconButton(onClick = { submit() }) {
+                                Icon(
+                                    painter = painterResource(
+                                        R.drawable.ic_hex_check
+                                    ),
+                                    contentDescription =
+                                        stringResource(R.string.ui_scan),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(40.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
-        mInput.setOnKeyListener { _, _, event ->
-            if (event.action == KeyEvent.ACTION_DOWN &&
-                event.keyCode == KeyEvent.KEYCODE_ENTER
-            ) {
-                mOutput.append(
-                    Html.fromHtml(
-                        "<font color=\"red\">" +
-                                mInput.text.toString() + "</font>\n"
-                    )
-                )
-                mSession.addCommand(mInput.text.toString(), mReceiver)
-                true
-            } else {
-                false
-            }
-        }
-        mInput.requestFocus()
+        BrandHeader.installActionBar(this, title)
     }
 
     @Deprecated("Deprecated in Java")
@@ -177,28 +253,17 @@ open class Console : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.clear -> {
-                mOutput.text = ""
+                output = AnnotatedString("")
                 true
             }
             android.R.id.copy -> {
-                if (Build.VERSION.SDK_INT <
-                    Build.VERSION_CODES.HONEYCOMB
-                ) {
-                    @Suppress("DEPRECATION")
-                    val clipboard = getSystemService(
-                        Context.CLIPBOARD_SERVICE
-                    ) as android.text.ClipboardManager
-                    @Suppress("DEPRECATION")
-                    clipboard.text = mOutput.text.toString()
-                } else {
-                    val clipboard = getSystemService(
-                        Context.CLIPBOARD_SERVICE
-                    ) as android.content.ClipboardManager
-                    val clip = android.content.ClipData.newPlainText(
-                        "Copied Text", mOutput.text.toString()
-                    )
-                    clipboard.setPrimaryClip(clip)
-                }
+                val clipboard = getSystemService(
+                    Context.CLIPBOARD_SERVICE
+                ) as android.content.ClipboardManager
+                val clip = android.content.ClipData.newPlainText(
+                    "Copied Text", output.text
+                )
+                clipboard.setPrimaryClip(clip)
                 true
             }
             else -> super.onOptionsItemSelected(item)

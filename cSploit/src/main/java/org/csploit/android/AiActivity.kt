@@ -6,23 +6,81 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.speech.RecognizerIntent
-import android.text.InputType
-import android.view.Gravity
-import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.ScrollView
-import android.widget.SeekBar
-import android.widget.Spinner
-import android.widget.Switch
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AlertDialog
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.csploit.android.ui.compose.CSploitTheme
 import androidx.appcompat.app.AppCompatActivity
 import org.csploit.android.ai.AiActionParser
 import org.csploit.android.ai.AiClient
@@ -70,49 +128,57 @@ class AiActivity : AppCompatActivity() {
     @Volatile
     private var activeDownloadName: String? = null
 
-    private lateinit var providerSpinner: Spinner
-    private lateinit var permissionSpinner: Spinner
-    private lateinit var baseUrlInput: EditText
-    private lateinit var modelInput: EditText
-    private lateinit var apiKeyInput: EditText
-    private lateinit var cloudConsent: CheckBox
-    private lateinit var statusView: TextView
-    private lateinit var transcriptView: TextView
-    private lateinit var localModelInfo: TextView
-    private lateinit var inputView: EditText
-    private lateinit var downloadUrlInput: EditText
-    private lateinit var downloadShaInput: EditText
-    private lateinit var catalogToggle: Button
-    private lateinit var catalogLayout: LinearLayout
-    private lateinit var downloadProgress: ProgressBar
-    private lateinit var downloadProgressText: TextView
+    // Estado Compose (antes vistas del layout ai_tools).
+    private var providerIndex by mutableIntStateOf(0)
+    private var providerExpanded by mutableStateOf(false)
+    private var permissionIndex by mutableIntStateOf(0)
+    private var permissionExpanded by mutableStateOf(false)
+    private var baseUrlText by mutableStateOf("")
+    private var modelText by mutableStateOf("")
+    private var apiKeyText by mutableStateOf("")
+    private var apiKeyEnabled by mutableStateOf(true)
+    private var baseUrlEnabled by mutableStateOf(true)
+    private var modelEnabled by mutableStateOf(true)
+    private var cloudConsentChecked by mutableStateOf(false)
+    private var statusText by mutableStateOf("")
+    private var transcriptText by mutableStateOf("")
+    private var localModelInfoText by mutableStateOf("")
+    private var inputText by mutableStateOf("")
+    private var downloadUrlText by mutableStateOf("")
+    private var downloadShaText by mutableStateOf("")
+    private var catalogVisible by mutableStateOf(false)
+    private var downloadProgressValue by mutableIntStateOf(0)
+    private var downloadProgressVisible by mutableStateOf(false)
+    private var downloadProgressTextValue by mutableStateOf("")
     private var keyVisible: Boolean = false
-    private lateinit var assistantDetail: TextView
-    private lateinit var assistantState: TextView
-    private lateinit var statModels: TextView
-    private lateinit var statStorage: TextView
-    private lateinit var statCpu: TextView
-    private lateinit var temperatureBar: SeekBar
-    private lateinit var temperatureValue: TextView
-    private lateinit var contextValue: TextView
-    private lateinit var offlineSwitch: Switch
-    private var showAllModels: Boolean = false
+    private var assistantDetailText by mutableStateOf("Listo")
+    private var assistantStateText by mutableStateOf("● Activo")
+    private var statModelsText by mutableStateOf("0")
+    private var statStorageText by mutableStateOf("0 GB")
+    private var statCpuText by mutableStateOf("CPU")
+    private var temperatureValueFloat by mutableFloatStateOf(0.7f)
+    private var contextValueText by mutableStateOf("4096 tokens")
+    private var offlineChecked by mutableStateOf(false)
+    private var showAllModels: Boolean by mutableStateOf(false)
+    private var downloadsTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setTheme(R.style.DarkTheme)
-        setContentView(R.layout.ai_tools)
+        if (supportActionBar != null)
+            supportActionBar!!.hide()
         settings = AiSettings(this)
         bindViews()
-        BottomNav.setup(
-            this, findViewById(R.id.aiRoot),
-            BottomNav.TOOLS, null
-        )
         setupDesign04()
         setupProviderSpinner()
         setupPermissionSpinner()
         setupCatalog()
         setupDownloads()
+        setContent {
+            CSploitTheme(dark = true) {
+                AiScreen()
+            }
+        }
         refreshLocalModelInfo()
         appendTranscript(
             "IA", "Configura un proveedor por API, un servidor "
@@ -140,284 +206,174 @@ class AiActivity : AppCompatActivity() {
                     + ". Se ejecutará con el proveedor y el permiso "
                     + "elegidos; las acciones intrusivas pedirán confirmación."
         )
-        inputView.setText(prompt)
-        inputView.setSelection(inputView.text.length)
+        inputText = prompt
         if (intent.getBooleanExtra(EXTRA_AUTO_SEND, false))
-            inputView.post { sendChat() }
+            window.decorView.post { sendChat() }
     }
 
     private fun bindViews() {
-        providerSpinner = findViewById(R.id.aiProvider)
-        permissionSpinner = findViewById(R.id.aiPermission)
-        baseUrlInput = findViewById(R.id.aiBaseUrl)
-        modelInput = findViewById(R.id.aiModel)
-        apiKeyInput = findViewById(R.id.aiApiKey)
-        cloudConsent = findViewById(R.id.aiCloudConsent)
-        statusView = findViewById(R.id.aiStatus)
-        transcriptView = findViewById(R.id.aiTranscript)
-        localModelInfo = findViewById(R.id.aiLocalModelInfo)
-        inputView = findViewById(R.id.aiInput)
-        downloadUrlInput = findViewById(R.id.aiDownloadUrl)
-        downloadShaInput = findViewById(R.id.aiDownloadSha)
-        catalogToggle = findViewById(R.id.aiCatalogToggle)
-        catalogLayout = findViewById(R.id.aiCatalog)
-        downloadProgress = findViewById(R.id.aiDownloadProgress)
-        downloadProgressText = findViewById(R.id.aiDownloadProgressText)
-        assistantDetail = findViewById(R.id.aiAssistantDetail)
-        assistantState = findViewById(R.id.aiAssistantState)
-        statModels = findViewById(R.id.aiStatModels)
-        statStorage = findViewById(R.id.aiStatStorage)
-        statCpu = findViewById(R.id.aiStatCpu)
-        temperatureBar = findViewById(R.id.aiTemperature)
-        temperatureValue = findViewById(R.id.aiTemperatureValue)
-        contextValue = findViewById(R.id.aiContextValue)
-        offlineSwitch = findViewById(R.id.aiOfflineSwitch)
+        cloudConsentChecked = settings.cloudConsent()
+    }
 
-        findViewById<View>(R.id.aiBack).setOnClickListener { finish() }
-        findViewById<View>(R.id.aiSave)
-            .setOnClickListener { saveSettings(true) }
-        findViewById<View>(R.id.aiTest)
-            .setOnClickListener { testConnection() }
-        findViewById<View>(R.id.aiListModels)
-            .setOnClickListener { listModels() }
-        findViewById<View>(R.id.aiShowKey)
-            .setOnClickListener { toggleKey() }
-        findViewById<View>(R.id.aiDeleteKey).setOnClickListener {
-            settings.clearApiKey(currentProvider())
-            apiKeyInput.setText("")
-            updateStatus("Clave borrada para " + currentProvider().label)
-        }
-        findViewById<View>(R.id.aiSend).setOnClickListener { sendChat() }
-        findViewById<View>(R.id.aiCancel).setOnClickListener {
-            client.cancel()
-            downloadCancelled = true
-            updateStatus("Cancelando...")
-        }
-        findViewById<View>(R.id.aiImportModel)
-            .setOnClickListener { importModel() }
-        findViewById<View>(R.id.aiDownload)
-            .setOnClickListener { downloadModel() }
-        catalogToggle.setOnClickListener { toggleCatalog() }
-        updateCatalogToggleLabel()
-        inputView.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId
-                == android.view.inputmethod.EditorInfo.IME_ACTION_SEND
-            ) {
-                sendChat()
-                true
-            } else {
-                false
-            }
-        }
-        cloudConsent.isChecked = settings.cloudConsent()
-        cloudConsent.setOnCheckedChangeListener { _, checked ->
-            settings.setCloudConsent(checked)
-            if (checked)
-                previewCloudData()
-        }
+    private fun onCloudConsentChanged(checked: Boolean) {
+        cloudConsentChecked = checked
+        settings.setCloudConsent(checked)
+        if (checked)
+            previewCloudData()
+    }
+
+    private fun onDeleteKey() {
+        settings.clearApiKey(currentProvider())
+        apiKeyText = ""
+        updateStatus("Clave borrada para " + currentProvider().label)
+    }
+
+    private fun onCancel() {
+        client.cancel()
+        downloadCancelled = true
+        updateStatus("Cancelando...")
     }
 
     /** Diseño 04: ajustes, micrófono, enviar y Ver todos reales. */
     private fun setupDesign04() {
-        findViewById<View>(R.id.aiSettingsButton).setOnClickListener {
-            val card: View = findViewById(R.id.aiProviderCard)
-            val scroll: ScrollView = findViewById(R.id.aiScroll)
-            scroll.post { scroll.smoothScrollTo(0, card.top) }
-        }
-        findViewById<View>(R.id.aiModelsVerTodos).setOnClickListener { v ->
-            showAllModels = !showAllModels
-            (v as TextView).text = if (showAllModels)
-                "Ver menos ‹" else "Ver todos ›"
-            setupDownloads()
-        }
-        temperatureBar.progress =
-            Math.round(settings.temperature() * 100f)
-        temperatureValue.text = String.format(
-            Locale.ROOT, "%.1f",
-            settings.temperature()
-        )
-        temperatureBar.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    seekBar: SeekBar,
-                    progress: Int,
-                    fromUser: Boolean
-                ) {
-                    val value = progress / 100f
-                    settings.setTemperature(value)
-                    temperatureValue.text = String.format(
-                        Locale.ROOT, "%.1f", value
-                    )
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar) {
-                }
-
-                override fun onStopTrackingTouch(seekBar: SeekBar) {
-                    updateStatus(
-                        "Temperatura guardada: "
-                                + temperatureValue.text
-                    )
-                }
-            }
-        )
-        contextValue.text = settings.contextTokens().toString() + " tokens"
-        findViewById<View>(R.id.aiContextRow).setOnClickListener {
-            val values = intArrayOf(2048, 4096, 8192, 16384)
-            val labels = arrayOf(
-                "2048 tokens", "4096 tokens",
-                "8192 tokens", "16384 tokens"
-            )
-            var checked = 1
-            for (i in values.indices)
-                if (values[i] == settings.contextTokens())
-                    checked = i
-            AlertDialog.Builder(this)
-                .setTitle("Contexto")
-                .setSingleChoiceItems(labels, checked) { dialog, which ->
-                    settings.setContextTokens(values[which])
-                    contextValue.text = labels[which]
-                    updateStatus(
-                        "Contexto guardado: "
-                                + labels[which]
-                    )
-                    dialog.dismiss()
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
-        }
-        offlineSwitch.isChecked = settings.offlineMode()
-        offlineSwitch.setOnCheckedChangeListener { _, checked ->
-            settings.setOfflineMode(checked)
-            if (checked) {
-                settings.setProvider(AiProvider.LOCAL_PHONE)
-                providerSpinner.setSelection(
-                    AiProvider.LOCAL_PHONE.ordinal
-                )
-                loadProviderFields(AiProvider.LOCAL_PHONE)
-                updateStatus(
-                    "Modo sin conexión obligatorio activado: "
-                            + "solo GGUF local, nada sale del teléfono."
-                )
-            } else {
-                updateStatus(
-                    "Modo sin conexión desactivado: ya puedes "
-                            + "elegir API o servidor LAN."
-                )
-            }
-            refreshLocalModelInfo()
-        }
-        findViewById<View>(R.id.aiSendUp).setOnClickListener { sendChat() }
-        findViewById<View>(R.id.aiMic).setOnClickListener {
-            val intent = Intent(
-                RecognizerIntent.ACTION_RECOGNIZE_SPEECH
-            )
-            intent.putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-            )
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX")
-            intent.putExtra(
-                RecognizerIntent.EXTRA_PROMPT,
-                "Pregunta a la IA local..."
-            )
-            try {
-                @Suppress("DEPRECATION")
-                startActivityForResult(intent, REQUEST_SPEECH)
-            } catch (e: Exception) {
-                updateStatus(
-                    "Reconocimiento de voz no disponible en "
-                            + "este teléfono: " + e.message
-                )
-                Toast.makeText(
-                    this,
-                    "Reconocimiento de voz no disponible",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
+        temperatureValueFloat = settings.temperature()
+        contextValueText = settings.contextTokens().toString() + " tokens"
+        offlineChecked = settings.offlineMode()
     }
 
-    private fun dp(value: Int): Int {
-        return Math.round(
-            value * resources
-                .displayMetrics.density
+    private fun onTemperatureChanged(value: Float) {
+        temperatureValueFloat = value
+        settings.setTemperature(value)
+    }
+
+    private fun onTemperatureFinished() {
+        updateStatus(
+            "Temperatura guardada: " + String.format(
+                Locale.ROOT, "%.1f", temperatureValueFloat
+            )
         )
+    }
+
+    private fun onContextRowClick() {
+        val values = intArrayOf(2048, 4096, 8192, 16384)
+        val labels = arrayOf(
+            "2048 tokens", "4096 tokens",
+            "8192 tokens", "16384 tokens"
+        )
+        var checked = 1
+        for (i in values.indices)
+            if (values[i] == settings.contextTokens())
+                checked = i
+        AlertDialog.Builder(this)
+            .setTitle("Contexto")
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                settings.setContextTokens(values[which])
+                contextValueText = labels[which]
+                updateStatus(
+                    "Contexto guardado: " + labels[which]
+                )
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun onOfflineChanged(checked: Boolean) {
+        offlineChecked = checked
+        settings.setOfflineMode(checked)
+        if (checked) {
+            settings.setProvider(AiProvider.LOCAL_PHONE)
+            providerIndex = AiProvider.LOCAL_PHONE.ordinal
+            loadProviderFields(AiProvider.LOCAL_PHONE)
+            updateStatus(
+                "Modo sin conexión obligatorio activado: " +
+                        "solo GGUF local, nada sale del teléfono."
+            )
+        } else {
+            updateStatus(
+                "Modo sin conexión desactivado: ya puedes " +
+                        "elegir API o servidor LAN."
+            )
+        }
+        refreshLocalModelInfo()
+    }
+
+    private fun onMicClick() {
+        val intent = Intent(
+            RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+        )
+        intent.putExtra(
+            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+        )
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX")
+        intent.putExtra(
+            RecognizerIntent.EXTRA_PROMPT,
+            "Pregunta a la IA local..."
+        )
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_SPEECH)
+        } catch (e: Exception) {
+            updateStatus(
+                "Reconocimiento de voz no disponible en " +
+                        "este teléfono: " + e.message
+            )
+            Toast.makeText(
+                this,
+                "Reconocimiento de voz no disponible",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun setupProviderSpinner() {
-        val labels: MutableList<String> = ArrayList()
-        for (provider in AiProvider.values())
-            labels.add(provider.label)
-        providerSpinner.adapter = ArrayAdapter<String>(
-            this,
-            android.R.layout.simple_spinner_dropdown_item, labels
-        )
-        providerSpinner.setSelection(settings.provider().ordinal)
+        providerIndex = settings.provider().ordinal
         loadProviderFields(settings.provider())
-        providerSpinner.onItemSelectedListener =
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(
-                    parent: AdapterView<*>, view: View?,
-                    position: Int, id: Long
-                ) {
-                    val provider = AiProvider.values()[position]
-                    if (settings.offlineMode()
-                        && provider != AiProvider.LOCAL_PHONE
-                    ) {
-                        providerSpinner.setSelection(
-                            AiProvider.LOCAL_PHONE.ordinal
-                        )
-                        updateStatus(
-                            "Modo sin conexión obligatorio: "
-                                    + "solo modelo local en el teléfono. "
-                                    + "Apágalo en Ajustes de IA para usar "
-                                    + "API o servidor LAN."
-                        )
-                        return
-                    }
-                    settings.setProvider(provider)
-                    loadProviderFields(provider)
-                    updateStatus(
-                        "Proveedor: " + provider.label
-                                + (if (provider.cloud)
-                            ". Nivel gratuito segun proveedor, con limites."
-                        else
-                            ". Local: no sale a la nube.")
-                    )
-                    refreshLocalModelInfo()
-                }
-
-                override fun onNothingSelected(parent: AdapterView<*>) {
-                }
-            }
     }
 
-    private fun setupPermissionSpinner() {
-        val modes = arrayOf(
-            "Solo consultar",
-            "Preguntar antes de actuar",
-            "Actuar sin preguntar solo en funciones marcadas"
+    private fun onProviderSelected(position: Int) {
+        val provider = AiProvider.values()[position]
+        if (settings.offlineMode()
+            && provider != AiProvider.LOCAL_PHONE
+        ) {
+            providerIndex = AiProvider.LOCAL_PHONE.ordinal
+            updateStatus(
+                "Modo sin conexión obligatorio: " +
+                        "solo modelo local en el teléfono. " +
+                        "Apágalo en Ajustes de IA para usar " +
+                        "API o servidor LAN."
+            )
+            return
+        }
+        providerIndex = position
+        settings.setProvider(provider)
+        loadProviderFields(provider)
+        updateStatus(
+            "Proveedor: " + provider.label
+                    + (if (provider.cloud)
+                ". Nivel gratuito segun proveedor, con limites."
+            else
+                ". Local: no sale a la nube.")
         )
-        permissionSpinner.adapter = ArrayAdapter<String>(
-            this,
-            android.R.layout.simple_spinner_dropdown_item, modes
-        )
-        permissionSpinner.setSelection(settings.permissionMode())
-        permissionSpinner.onItemSelectedListener =
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(
-                    parent: AdapterView<*>, view: View?,
-                    position: Int, id: Long
-                ) {
-                    settings.setPermissionMode(position)
-                    if (position == AiPolicy.MODE_AUTO_MARKED)
-                        chooseAutoMarkedTools()
-                }
+        refreshLocalModelInfo()
+    }
 
-                override fun onNothingSelected(parent: AdapterView<*>) {
-                }
-            }
+    private val permissionModes = arrayOf(
+        "Solo consultar",
+        "Preguntar antes de actuar",
+        "Actuar sin preguntar solo en funciones marcadas"
+    )
+
+    private fun setupPermissionSpinner() {
+        permissionIndex = settings.permissionMode()
+    }
+
+    private fun onPermissionSelected(position: Int) {
+        permissionIndex = position
+        settings.setPermissionMode(position)
+        if (position == AiPolicy.MODE_AUTO_MARKED)
+            chooseAutoMarkedTools()
     }
 
     private fun chooseAutoMarkedTools() {
@@ -438,26 +394,25 @@ class AiActivity : AppCompatActivity() {
     }
 
     private fun currentProvider(): AiProvider {
-        return AiProvider.values()[providerSpinner.selectedItemPosition]
+        return AiProvider.values()[providerIndex]
     }
 
     private fun loadProviderFields(provider: AiProvider) {
-        baseUrlInput.setText(settings.baseUrl(provider))
-        modelInput.setText(settings.model(provider))
-        apiKeyInput.setText(
+        baseUrlText = settings.baseUrl(provider)
+        modelText = settings.model(provider)
+        apiKeyText =
             if (settings.hasApiKey(provider)) "********" else ""
-        )
-        apiKeyInput.isEnabled = provider.cloud
-        baseUrlInput.isEnabled = provider != AiProvider.LOCAL_PHONE
-        modelInput.isEnabled = provider != AiProvider.LOCAL_PHONE
+        apiKeyEnabled = provider.cloud
+        baseUrlEnabled = provider != AiProvider.LOCAL_PHONE
+        modelEnabled = provider != AiProvider.LOCAL_PHONE
     }
 
     private fun saveSettings(announce: Boolean): Boolean {
         val provider: AiProvider = currentProvider()
         settings.setProvider(provider)
-        settings.setBaseUrl(provider, baseUrlInput.text.toString())
-        settings.setModel(provider, modelInput.text.toString())
-        val key = apiKeyInput.text.toString().trim()
+        settings.setBaseUrl(provider, baseUrlText)
+        settings.setModel(provider, modelText)
+        val key = apiKeyText.trim()
         try {
             if (key.isNotEmpty() && key != "********")
                 settings.setApiKey(provider, key)
@@ -465,7 +420,7 @@ class AiActivity : AppCompatActivity() {
             updateStatus("No se pudo cifrar la clave: " + e.message)
             return false
         }
-        settings.setCloudConsent(cloudConsent.isChecked)
+        settings.setCloudConsent(cloudConsentChecked)
         if (announce)
             updateStatus(
                 "Guardado: " + provider.label + " / "
@@ -477,17 +432,12 @@ class AiActivity : AppCompatActivity() {
     private fun toggleKey() {
         keyVisible = !keyVisible
         if (keyVisible) {
-            apiKeyInput.setText(settings.apiKey(currentProvider()))
-            apiKeyInput.inputType = InputType.TYPE_CLASS_TEXT
+            apiKeyText = settings.apiKey(currentProvider())
         } else {
-            apiKeyInput.setText(
+            apiKeyText =
                 if (settings.hasApiKey(currentProvider()))
                     "********" else ""
-            )
-            apiKeyInput.inputType = InputType.TYPE_CLASS_TEXT or
-                    InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-        apiKeyInput.setSelection(apiKeyInput.text.length)
     }
 
     private fun previewCloudData() {
@@ -546,7 +496,7 @@ class AiActivity : AppCompatActivity() {
                     AlertDialog.Builder(this)
                         .setTitle("Modelos reales del servidor")
                         .setItems(items) { _, which ->
-                            modelInput.setText(items[which])
+                            modelText = items[which]
                             saveSettings(true)
                         }
                         .setNegativeButton(android.R.string.cancel, null)
@@ -566,7 +516,7 @@ class AiActivity : AppCompatActivity() {
     }
 
     private fun sendChat() {
-        val text = inputView.text.toString().trim()
+        val text = inputText.trim()
         if (text.isEmpty() || busy)
             return
         if (!saveSettings(false))
@@ -584,7 +534,7 @@ class AiActivity : AppCompatActivity() {
                             + "Activa el consentimiento si estas de acuerdo."
                 )
                 .setPositiveButton("Activar y enviar") { _, _ ->
-                    cloudConsent.isChecked = true
+                    cloudConsentChecked = true
                     settings.setCloudConsent(true)
                     sendChat()
                 }
@@ -592,7 +542,7 @@ class AiActivity : AppCompatActivity() {
                 .show()
             return
         }
-        inputView.setText("")
+        inputText = ""
         appendTranscript("Tu", text)
         history.add(AiClient.Message("user", text))
         val chosenProvider: AiProvider = provider
@@ -760,8 +710,7 @@ class AiActivity : AppCompatActivity() {
                         RecognizerIntent.EXTRA_RESULTS
                     )
                 if (results != null && results.isNotEmpty()) {
-                    inputView.setText(results[0])
-                    inputView.setSelection(inputView.text.length)
+                    inputText = results[0]
                     updateStatus("Dictado recibido. Revisa y pulsa Enviar.")
                     return
                 }
@@ -804,12 +753,12 @@ class AiActivity : AppCompatActivity() {
 
     /** Descarga manual desde la URL pegada por el usuario. */
     private fun downloadModel() {
-        val url = downloadUrlInput.text.toString().trim()
+        val url = downloadUrlText.trim()
         if (!url.startsWith("https://") && !url.startsWith("http://")) {
             updateStatus("Pega una URL directa de descarga GGUF.")
             return
         }
-        val expectedSha = downloadShaInput.text.toString().trim()
+        val expectedSha = downloadShaText.trim()
             .lowercase(Locale.ROOT)
         var name = url.substring(url.lastIndexOf('/') + 1)
         val query = name.indexOf('?')
@@ -965,7 +914,7 @@ class AiActivity : AppCompatActivity() {
         settings.setLocalModelPath(target.absolutePath)
         settings.setProvider(AiProvider.LOCAL_PHONE)
         runOnUiThread {
-            providerSpinner.setSelection(AiProvider.LOCAL_PHONE.ordinal)
+            providerIndex = AiProvider.LOCAL_PHONE.ordinal
             setupDownloads()
             refreshLocalModelInfo()
             updateStatus(
@@ -984,16 +933,14 @@ class AiActivity : AppCompatActivity() {
     }
 
     private fun showDownloadProgress(percent: Int, text: String) {
-        downloadProgress.visibility = View.VISIBLE
-        downloadProgress.progress = percent
-        downloadProgressText.visibility = View.VISIBLE
-        downloadProgressText.text = text
+        downloadProgressVisible = true
+        downloadProgressValue = percent
+        downloadProgressTextValue = text
         updateStatus(text)
     }
 
     private fun hideDownloadProgress() {
-        downloadProgress.visibility = View.GONE
-        downloadProgressText.visibility = View.GONE
+        downloadProgressVisible = false
     }
 
     @Throws(Exception::class)
@@ -1072,11 +1019,11 @@ class AiActivity : AppCompatActivity() {
         val path: String? = settings.localModelPath()
         val file: File? = if (path == null) null else File(path)
         if (file == null || !file.isFile) {
-            localModelInfo.text = localEngineStatus() +
+            localModelInfoText = localEngineStatus() +
                     "\nModelos en " + modelsDir().absolutePath
         } else {
             val ram = AiModelCatalog.estimatedRamBytes(file.length())
-            localModelInfo.text = file.name + "\n" +
+            localModelInfoText = file.name + "\n" +
                     formatBytes(file.length()) + " - RAM estimada " +
                     formatBytes(ram) +
                     " - ARM64/Android 9+ para inferencia"
@@ -1090,25 +1037,25 @@ class AiActivity : AppCompatActivity() {
             for (model in files)
                 used += model.length()
         val free = modelsDir().usableSpace
-        statModels.text = count.toString()
-        statStorage.text = formatBytes(used) + " / " +
+        statModelsText = count.toString()
+        statStorageText = formatBytes(used) + " / " +
                 formatBytes(free) + " libre"
-        statCpu.text = Runtime.getRuntime().availableProcessors()
+        statCpuText = Runtime.getRuntime().availableProcessors()
             .toString() + " núcleos · GGUF"
         val provider: AiProvider = if (settings.offlineMode())
             AiProvider.LOCAL_PHONE else settings.provider()
         if (provider == AiProvider.LOCAL_PHONE) {
-            assistantDetail.text = if (file != null && file.isFile)
+            assistantDetailText = if (file != null && file.isFile)
                 file.name + " · " + count +
                         " modelo(s) descargado(s)"
             else
                 "Sin modelo local · " + count +
                         " descargado(s). Elige uno abajo."
         } else {
-            assistantDetail.text = provider.label + " · " +
+            assistantDetailText = provider.label + " · " +
                     settings.model(provider)
         }
-        assistantState.text = if (file != null && file.isFile
+        assistantStateText = if (file != null && file.isFile
             || provider != AiProvider.LOCAL_PHONE
         )
             "● Activo" else "● Sin modelo"
@@ -1150,45 +1097,11 @@ class AiActivity : AppCompatActivity() {
      * la lista de paginas (Hugging Face, Ollama, etc.).
      */
     private fun toggleCatalog() {
-        val show = catalogLayout.visibility != View.VISIBLE
-        catalogLayout.visibility = if (show) View.VISIBLE else View.GONE
-        updateCatalogToggleLabel()
-    }
-
-    private fun updateCatalogToggleLabel() {
-        val shown = catalogLayout.visibility == View.VISIBLE
-        catalogToggle.text = getString(R.string.ui_ai_catalog) +
-                (if (shown) " \u25B2" else " \u25BC")
+        catalogVisible = !catalogVisible
     }
 
     private fun setupCatalog() {
-        for (entry in AiModelCatalog.ENTRIES) {
-            val button = Button(this)
-            button.text = entry.name + " - " + entry.note
-            button.isAllCaps = false
-            button.setBackgroundResource(R.drawable.bg_button_outline_ui)
-            button.setOnClickListener {
-                try {
-                    startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse(entry.url)
-                        )
-                    )
-                } catch (e: Exception) {
-                    Toast.makeText(this, entry.url, Toast.LENGTH_LONG).show()
-                }
-            }
-            val params = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            params.topMargin = 8
-            button.layoutParams = params
-            catalogLayout.addView(button)
-        }
-        catalogLayout.visibility = View.GONE
-        updateCatalogToggleLabel()
+        catalogVisible = false
     }
 
     /**
@@ -1198,93 +1111,9 @@ class AiActivity : AppCompatActivity() {
      * y cargar si ya está descargado. Sin botón general.
      */
     private fun setupDownloads() {
-        val list: LinearLayout = findViewById(R.id.aiDownloadList)
-        list.removeAllViews()
-        val count = if (showAllModels) AiModelCatalog.DOWNLOADS.size
-        else Math.min(4, AiModelCatalog.DOWNLOADS.size)
-        val activePath: String? = settings.localModelPath()
-        for (i in 0 until count) {
-            val model: AiModelCatalog.DownloadableModel =
-                AiModelCatalog.DOWNLOADS[i]
-            val downloaded = File(modelsDir(), model.fileName!!)
-            val isDownloaded = downloaded.isFile &&
-                    downloaded.length() == model.sizeBytes
-            val isActive = isDownloaded && activePath != null &&
-                    activePath == downloaded.absolutePath
-
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.HORIZONTAL
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.setBackgroundResource(R.drawable.bg_design04_card)
-            row.setPadding(dp(12), dp(10), dp(12), dp(10))
-            val rowParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            rowParams.topMargin = dp(8)
-            row.layoutParams = rowParams
-            row.isClickable = true
-            row.isFocusable = true
-            row.setOnClickListener { showModelDownloadOptions(model) }
-
-            val icon = TextView(this)
-            icon.text = model.name.substring(0, 1)
-            icon.gravity = Gravity.CENTER
-            icon.setTextColor(0xFF39FF6A.toInt())
-            icon.textSize = 20f
-            icon.typeface = android.graphics.Typeface.DEFAULT_BOLD
-            icon.setBackgroundResource(R.drawable.bg_design04_icon)
-            row.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
-
-            val texts = LinearLayout(this)
-            texts.orientation = LinearLayout.VERTICAL
-            val textParams = LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-            )
-            textParams.marginStart = dp(12)
-            texts.layoutParams = textParams
-            val title = TextView(this)
-            title.text = model.name
-            title.setTextColor(0xFFFFFFFF.toInt())
-            title.textSize = 16f
-            title.typeface = android.graphics.Typeface.DEFAULT_BOLD
-            texts.addView(title)
-            val detail = TextView(this)
-            detail.text = model.label() + " · RAM " +
-                    AiModelCatalog.formatSize(
-                        AiModelCatalog.estimatedRamBytes(
-                            model.sizeBytes
-                        )
-                    )
-            detail.setTextColor(0xFFB9D8C0.toInt())
-            detail.textSize = 13f
-            texts.addView(detail)
-            row.addView(texts)
-
-            val action = Button(this)
-            action.text = if (isActive) "Cargado"
-            else if (isDownloaded) "Cargar" else "Descargar"
-            action.isAllCaps = false
-            action.textSize = 13f
-            action.setTextColor(
-                if (isActive) 0xFF021006.toInt() else 0xFF39FF6A.toInt()
-            )
-            action.setBackgroundResource(
-                if (isActive)
-                    R.drawable.bg_button_primary_ui
-                else
-                    R.drawable.bg_button_outline_ui
-            )
-            action.minWidth = 0
-            action.setPadding(dp(14), 0, dp(14), 0)
-            action.setOnClickListener { showModelDownloadOptions(model) }
-            row.addView(
-                action, LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(42)
-                )
-            )
-            list.addView(row)
-        }
+        // La lista Compose se redibuja con datos reales del
+        // catálogo y del disco al cambiar este contador.
+        downloadsTick++
     }
 
     /** Opciones al pulsar un modelo: descargar/cargar o cancelar. */
@@ -1379,15 +1208,15 @@ class AiActivity : AppCompatActivity() {
     }
 
     private fun appendTranscript(who: String, text: String) {
-        val current = transcriptView.text.toString()
-        transcriptView.text = if (current.isEmpty())
+        val current = transcriptText
+        transcriptText = if (current.isEmpty())
             who + ": " + text
         else
             current + "\n\n" + who + ": " + text
     }
 
     private fun updateStatus(status: String) {
-        statusView.text = getString(R.string.ui_ai_status) + ": " + status
+        statusText = getString(R.string.ui_ai_status) + ": " + status
     }
 
     private fun hex(bytes: ByteArray): String {
@@ -1407,6 +1236,955 @@ class AiActivity : AppCompatActivity() {
         client.cancel()
         localEngine.close()
         super.onDestroy()
+    }
+
+
+    // ------------------------------------------------------------------
+    // Compose puro (diseño 04)
+    // ------------------------------------------------------------------
+
+    @Composable
+    private fun AiScreen() {
+        val phosphor = Color(0xFF39FF6A)
+        val pale = Color(0xFFB9D8C0)
+        val scroll = rememberScrollState()
+        val scope = rememberCoroutineScope()
+        var providerCardY by mutableIntStateOf(0)
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFF020604)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(scroll)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Cabecera
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_hex_back),
+                            contentDescription = "Volver",
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clickable { finish() }
+                                .padding(8.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.ui_ai_title),
+                                color = Color.White,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                stringResource(R.string.ui_ai_subtitle),
+                                color = pale,
+                                fontSize = 13.sp
+                            )
+                        }
+                        Image(
+                            painter = painterResource(
+                                R.drawable.ic_hex_settings
+                            ),
+                            contentDescription = "Ajustes de IA",
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clickable {
+                                    scope.launch {
+                                        scroll.animateScrollTo(
+                                            providerCardY
+                                        )
+                                    }
+                                }
+                                .padding(8.dp)
+                        )
+                    }
+
+                    // Asistente local
+                    AiCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(58.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xFF0B3316))
+                                    .padding(11.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(
+                                        R.drawable.ic_hex_ai
+                                    ),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 14.dp)
+                            ) {
+                                Text(
+                                    "Asistente local",
+                                    color = Color.White,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    assistantDetailText,
+                                    color = pale,
+                                    fontSize = 14.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    assistantStateText,
+                                    color = phosphor,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .padding(top = 6.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color(0xFF0B3316))
+                                        .padding(
+                                            horizontal = 11.dp,
+                                            vertical = 4.dp
+                                        )
+                                )
+                            }
+                        }
+                        Text(
+                            "▁▂▅▃▇▅▂▆▃▅▇▂▅▃▆▅▂▇▅▃",
+                            color = phosphor,
+                            fontSize = 16.sp,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+
+                    // Estadísticas reales
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        AiStat(statModelsText, "Modelos", pale)
+                        AiStat(statStorageText, "Almacenamiento", pale)
+                        AiStat(statCpuText, "Acelerado", pale)
+                    }
+
+                    if (statusText.isNotEmpty())
+                        Text(statusText, color = pale, fontSize = 13.sp)
+
+                    // Modelos disponibles
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Modelos disponibles",
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            if (showAllModels) "Ver menos ‹"
+                            else "Ver todos ›",
+                            color = phosphor,
+                            fontSize = 14.sp,
+                            modifier = Modifier.clickable {
+                                showAllModels = !showAllModels
+                                setupDownloads()
+                            }
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.ui_ai_downloads_note),
+                        color = pale,
+                        fontSize = 13.sp
+                    )
+                    if (downloadProgressVisible) {
+                        LinearProgressIndicator(
+                            progress = { downloadProgressValue / 100f },
+                            color = phosphor,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            downloadProgressTextValue,
+                            color = pale,
+                            fontSize = 13.sp
+                        )
+                    }
+                    @Suppress("UNUSED_EXPRESSION")
+                    downloadsTick
+                    val count = if (showAllModels)
+                        AiModelCatalog.DOWNLOADS.size
+                    else
+                        Math.min(4, AiModelCatalog.DOWNLOADS.size)
+                    val activePath: String? = settings.localModelPath()
+                    for (i in 0 until count) {
+                        val model = AiModelCatalog.DOWNLOADS[i]
+                        val downloaded = File(modelsDir(), model.fileName!!)
+                        val isDownloaded = downloaded.isFile &&
+                            downloaded.length() == model.sizeBytes
+                        val isActive = isDownloaded &&
+                            activePath != null &&
+                            activePath == downloaded.absolutePath
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF07110A))
+                                .border(
+                                    1.dp, Color(0xFF1E4D2A),
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .clickable {
+                                    showModelDownloadOptions(model)
+                                }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF0B3316)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    model.name.substring(0, 1),
+                                    color = phosphor,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 12.dp)
+                            ) {
+                                Text(
+                                    model.name,
+                                    color = Color.White,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    model.label() + " · RAM " +
+                                        AiModelCatalog.formatSize(
+                                            AiModelCatalog
+                                                .estimatedRamBytes(
+                                                    model.sizeBytes
+                                                )
+                                        ),
+                                    color = pale,
+                                    fontSize = 13.sp
+                                )
+                            }
+                            if (isActive)
+                                Button(onClick = {
+                                    showModelDownloadOptions(model)
+                                }) { Text("Cargado") }
+                            else
+                                OutlinedButton(onClick = {
+                                    showModelDownloadOptions(model)
+                                }) {
+                                    Text(
+                                        if (isDownloaded) "Cargar"
+                                        else "Descargar"
+                                    )
+                                }
+                        }
+                    }
+
+                    // Ajustes de IA
+                    Text(
+                        "Ajustes de IA",
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    AiCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Temperatura",
+                                color = Color.White,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                String.format(
+                                    Locale.ROOT, "%.1f",
+                                    temperatureValueFloat
+                                ),
+                                color = phosphor
+                            )
+                        }
+                        Slider(
+                            value = temperatureValueFloat,
+                            onValueChange = { onTemperatureChanged(it) },
+                            onValueChangeFinished = {
+                                onTemperatureFinished()
+                            },
+                            valueRange = 0f..1f
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onContextRowClick() }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Contexto",
+                                color = Color.White,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                contextValueText + " ›",
+                                color = phosphor
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Modo sin conexión",
+                                    color = Color.White
+                                )
+                                Text(
+                                    "Obligatorio",
+                                    color = pale,
+                                    fontSize = 13.sp
+                                )
+                            }
+                            Switch(
+                                checked = offlineChecked,
+                                onCheckedChange = { onOfflineChanged(it) }
+                            )
+                        }
+                    }
+
+                    // Conversación
+                    if (transcriptText.isNotEmpty())
+                        AiCard {
+                            SelectionContainer {
+                                Text(
+                                    transcriptText,
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 320.dp)
+                                        .verticalScroll(
+                                            rememberScrollState()
+                                        )
+                                )
+                            }
+                        }
+
+                    // Proveedor y modelos locales
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned {
+                                providerCardY =
+                                    it.positionInParent().y.toInt()
+                            }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF07110A))
+                                .border(
+                                    1.dp, Color(0xFF1E4D2A),
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .padding(14.dp),
+                            verticalArrangement =
+                                Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.ui_ai_provider),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = { providerExpanded = true },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        AiProvider.values()[providerIndex]
+                                            .label
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = providerExpanded,
+                                    onDismissRequest = {
+                                        providerExpanded = false
+                                    }
+                                ) {
+                                    for (i in AiProvider.values().indices) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    AiProvider.values()[i]
+                                                        .label
+                                                )
+                                            },
+                                            onClick = {
+                                                providerExpanded = false
+                                                onProviderSelected(i)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            OutlinedTextField(
+                                value = baseUrlText,
+                                onValueChange = { baseUrlText = it },
+                                enabled = baseUrlEnabled,
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            R.string.ui_ai_base_url
+                                        )
+                                    )
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = modelText,
+                                onValueChange = { modelText = it },
+                                enabled = modelEnabled,
+                                label = {
+                                    Text(
+                                        stringResource(R.string.ui_ai_model)
+                                    )
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = apiKeyText,
+                                onValueChange = { apiKeyText = it },
+                                enabled = apiKeyEnabled,
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            R.string.ui_ai_api_key
+                                        )
+                                    )
+                                },
+                                singleLine = true,
+                                visualTransformation = if (keyVisible)
+                                    VisualTransformation.None
+                                else
+                                    PasswordVisualTransformation(),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                stringResource(R.string.ui_ai_free_note),
+                                color = pale,
+                                fontSize = 13.sp
+                            )
+                            Row(
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { saveSettings(true) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        stringResource(R.string.ui_ai_save)
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { testConnection() },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        stringResource(R.string.ui_ai_test)
+                                    )
+                                }
+                            }
+                            Row(
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { listModels() },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            R.string.ui_ai_list_models
+                                        )
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { toggleKey() },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            R.string.ui_ai_show_key
+                                        )
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { onDeleteKey() },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            R.string.ui_ai_delete_key
+                                        )
+                                    )
+                                }
+                            }
+                            Text(
+                                stringResource(
+                                    R.string.ui_ai_permission
+                                ),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        permissionExpanded = true
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(permissionModes[permissionIndex])
+                                }
+                                DropdownMenu(
+                                    expanded = permissionExpanded,
+                                    onDismissRequest = {
+                                        permissionExpanded = false
+                                    }
+                                ) {
+                                    for (i in permissionModes.indices) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(permissionModes[i])
+                                            },
+                                            onClick = {
+                                                permissionExpanded = false
+                                                onPermissionSelected(i)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                verticalAlignment =
+                                    Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = cloudConsentChecked,
+                                    onCheckedChange = {
+                                        onCloudConsentChanged(it)
+                                    }
+                                )
+                                Text(
+                                    stringResource(
+                                        R.string.ui_ai_cloud_consent
+                                    ),
+                                    color = pale,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable {
+                                            onCloudConsentChanged(
+                                                !cloudConsentChecked
+                                            )
+                                        }
+                                )
+                            }
+                            Text(
+                                stringResource(
+                                    R.string.ui_ai_local_models
+                                ),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                localModelInfoText,
+                                color = pale,
+                                fontSize = 13.sp
+                            )
+                            OutlinedButton(
+                                onClick = { importModel() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    stringResource(
+                                        R.string.ui_ai_import_model
+                                    )
+                                )
+                            }
+                            OutlinedTextField(
+                                value = downloadUrlText,
+                                onValueChange = { downloadUrlText = it },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            R.string.ui_ai_download_url
+                                        )
+                                    )
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Uri
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = downloadShaText,
+                                onValueChange = { downloadShaText = it },
+                                label = { Text("SHA-256 (opcional)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedButton(
+                                onClick = { downloadModel() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    stringResource(
+                                        R.string.ui_ai_download_from_url
+                                    )
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { toggleCatalog() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    stringResource(R.string.ui_ai_catalog) +
+                                        if (catalogVisible) " ▲" else " ▼"
+                                )
+                            }
+                            if (catalogVisible) {
+                                for (entry in AiModelCatalog.ENTRIES) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            try {
+                                                startActivity(
+                                                    Intent(
+                                                        Intent.ACTION_VIEW,
+                                                        Uri.parse(entry.url)
+                                                    )
+                                                )
+                                            } catch (e: Exception) {
+                                                Toast.makeText(
+                                                    this@AiActivity,
+                                                    entry.url,
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            entry.name + " - " + entry.note
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Entrada de chat
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = inputText,
+                            onValueChange = { inputText = it },
+                            placeholder = {
+                                Text(
+                                    stringResource(
+                                        R.string.ui_ai_chat_hint
+                                    )
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                imeAction = ImeAction.Send
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onSend = { sendChat() }
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "🎙",
+                            fontSize = 22.sp,
+                            modifier = Modifier
+                                .clickable { onMicClick() }
+                                .padding(8.dp)
+                        )
+                        Text(
+                            "↑",
+                            color = phosphor,
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color(0xFF0B3316))
+                                .clickable { sendChat() }
+                                .padding(
+                                    horizontal = 14.dp, vertical = 8.dp
+                                )
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { onCancel() },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.ui_ai_cancel))
+                        }
+                        Button(
+                            onClick = { sendChat() },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.ui_ai_send))
+                        }
+                    }
+                }
+                AiBottomNav(phosphor, pale)
+            }
+        }
+    }
+
+    @Composable
+    private fun AiCard(content: @Composable () -> Unit) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF07110A))
+                .border(1.dp, Color(0xFF1E4D2A), RoundedCornerShape(16.dp))
+                .padding(14.dp)
+        ) {
+            content()
+        }
+    }
+
+    @Composable
+    private fun androidx.compose.foundation.layout.RowScope.AiStat(
+        value: String,
+        label: String,
+        pale: Color
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                value,
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(label, color = pale, fontSize = 13.sp)
+        }
+    }
+
+    /** Barra inferior del diseño, cableada a pantallas reales. */
+    @Composable
+    private fun AiBottomNav(phosphor: Color, pale: Color) {
+        var scanning by mutableStateOf(BottomNav.isScanningReal())
+        LaunchedEffect(Unit) {
+            while (true) {
+                scanning = BottomNav.isScanningReal()
+                delay(500)
+            }
+        }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 22.dp)
+                    .clip(
+                        RoundedCornerShape(
+                            topStart = 20.dp, topEnd = 20.dp
+                        )
+                    )
+                    .background(Color(0xFF07110A))
+                    .padding(
+                        start = 8.dp, top = 8.dp,
+                        end = 8.dp, bottom = 10.dp
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AiBottomNavItem(
+                    R.drawable.ic_ui_home, R.string.ui_devices,
+                    false, phosphor, pale
+                ) { navigateAiBottom(BottomNav.DEVICES) }
+                AiBottomNavItem(
+                    R.drawable.ic_ui_globe, R.string.ui_network,
+                    false, phosphor, pale
+                ) { navigateAiBottom(BottomNav.NETWORK) }
+                Spacer(modifier = Modifier.weight(1f))
+                AiBottomNavItem(
+                    R.drawable.ic_ui_tools, R.string.ui_tools,
+                    true, phosphor, pale
+                ) { }
+                AiBottomNavItem(
+                    R.drawable.ic_ui_settings,
+                    R.string.ui_settings_short,
+                    false, phosphor, pale
+                ) { navigateAiBottom(BottomNav.SETTINGS) }
+            }
+            val transition = rememberInfiniteTransition(label = "radar")
+            val rotation by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(1600, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "radarRotation"
+            )
+            val pulse by transition.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.07f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(650),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "radarPulse"
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .size(64.dp)
+                    .scale(if (scanning) pulse else 1f)
+                    .clip(CircleShape)
+                    .background(phosphor)
+                    .clickable {
+                        org.csploit.android.core.AppLog.button(
+                            "Barra inferior: escaneo central"
+                        )
+                        val intent = Intent(
+                            this@AiActivity, MainActivity::class.java
+                        )
+                        intent.addFlags(
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                        intent.putExtra(
+                            MainActivity.EXTRA_START_NETWORK_SCAN, true
+                        )
+                        startActivity(intent)
+                    }
+                    .padding(13.dp)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_radar_sweep),
+                    contentDescription = stringResource(R.string.ui_scan),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .rotate(if (scanning) rotation else 0f)
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun androidx.compose.foundation.layout.RowScope.AiBottomNavItem(
+        iconRes: Int,
+        labelRes: Int,
+        selected: Boolean,
+        phosphor: Color,
+        pale: Color,
+        onClick: () -> Unit
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    if (selected) Color(0xFF0B3316) else Color.Transparent
+                )
+                .clickable { onClick() }
+                .padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = stringResource(labelRes),
+                modifier = Modifier.size(24.dp)
+            )
+            Text(
+                stringResource(labelRes),
+                color = if (selected) phosphor else pale,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+    }
+
+    private fun navigateAiBottom(index: Int) {
+        val names = arrayOf(
+            "Dispositivos", "Red", "Herramientas", "Ajustes"
+        )
+        org.csploit.android.core.AppLog.navigation(
+            "Barra inferior → " + names[index]
+        )
+        when (index) {
+            BottomNav.DEVICES -> {
+                val intent = Intent(this, MainActivity::class.java)
+                intent.addFlags(
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+                startActivity(intent)
+            }
+            BottomNav.NETWORK ->
+                startActivity(
+                    Intent(this, WifiScannerActivity::class.java)
+                )
+            BottomNav.TOOLS ->
+                if (System.getCurrentTarget() != null) {
+                    startActivity(
+                        Intent(this, ActionActivity::class.java)
+                    )
+                } else {
+                    Toast.makeText(
+                        this, R.string.select_target, Toast.LENGTH_SHORT
+                    ).show()
+                    val intent = Intent(this, MainActivity::class.java)
+                    intent.addFlags(
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                    startActivity(intent)
+                }
+            BottomNav.SETTINGS ->
+                startActivity(
+                    Intent(this, SettingsUiActivity::class.java)
+                )
+        }
     }
 
     companion object {

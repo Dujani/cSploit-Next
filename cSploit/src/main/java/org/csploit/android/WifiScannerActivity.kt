@@ -20,29 +20,21 @@ package org.csploit.android
 
 import android.annotation.SuppressLint
 import android.os.Bundle
-import android.view.ViewGroup
-import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.fragment.app.FragmentContainerView
+import org.csploit.android.ui.compose.FragmentHost
+import org.csploit.android.ui.compose.fragmentHostRoot
 import org.csploit.android.ui.compose.CSploitTheme
 
 /**
- * Actividad migrada a Kotlin + Compose. El contenido sigue siendo
- * [WifiScannerFragment] (Java) alojado en un
- * [FragmentContainerView] dentro de un [AndroidView], con el
- * mismo id (R.id.mainframe), tema, ActionBar oculta y
- * comportamiento que la versión Java con R.layout.main.
- *
- * El contenedor se crea y se cuelga de la raíz de forma síncrona
- * en onCreate, antes de que Compose componga al adjuntarse la
- * ventana: si el sistema restaura el fragmento (muerte del
- * proceso), el FragmentManager crea su vista en onStart y
- * necesita encontrar R.id.mainframe ya en la jerarquía. Al
- * componer, AndroidView adopta ese mismo contenedor.
+ * Actividad en Compose puro: setContent con el tema diseño 03 y
+ * el fragmento (cuya vista ya es Compose) alojado en el
+ * contenedor síncrono de FragmentHost, con el mismo id
+ * (R.id.mainframe), tema y comportamiento de siempre. El
+ * contenedor se cuelga de la raíz en onCreate, antes de que
+ * Compose componga: si el sistema restaura el fragmento (muerte
+ * del proceso), el FragmentManager necesita encontrar su id ya
+ * en la jerarquía; al componer, FragmentHost lo adopta.
  */
 class WifiScannerActivity : AppCompatActivity() {
 
@@ -55,40 +47,21 @@ class WifiScannerActivity : AppCompatActivity() {
             .getBoolean("isDark", true)
         setTheme(if (dark) R.style.DarkTheme else R.style.AppTheme)
 
-        val fragmentContainer = FragmentContainerView(this).apply {
-            id = R.id.mainframe
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
-        val root = FrameLayout(this).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            addView(fragmentContainer)
-        }
+        val (root, fragmentContainer) =
+            fragmentHostRoot(this, R.id.mainframe)
         setContentView(root)
         // La pantalla Red ya incluye su cabecera (logo + título); ocultar la
         // ActionBar del tema para no duplicarla.
         supportActionBar?.hide()
 
         val composeView = ComposeView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
             )
             setContent {
                 CSploitTheme(dark = dark) {
-                    AndroidView(
-                        factory = {
-                            (fragmentContainer.parent as? ViewGroup)
-                                ?.removeView(fragmentContainer)
-                            fragmentContainer
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    FragmentHost(fragmentContainer)
                 }
             }
         }

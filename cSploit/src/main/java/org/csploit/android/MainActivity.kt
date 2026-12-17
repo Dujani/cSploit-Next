@@ -29,8 +29,12 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.FragmentHost
+import org.csploit.android.ui.compose.fragmentHostRoot
 
 class MainActivity : AppCompatActivity() {
 
@@ -72,11 +76,29 @@ class MainActivity : AppCompatActivity() {
             setTheme(R.style.DarkTheme)
         else
             setTheme(R.style.AppTheme)
-        setContentView(R.layout.main)
-        if (findViewById<android.view.View>(R.id.mainframe) != null) {
-            if (savedInstanceState != null) {
-                return
+        // Compose puro: setContent con el tema diseño 03; el
+        // fragmento (cuya vista ya es Compose) se aloja en el
+        // contenedor síncrono de FragmentHost para que la
+        // restauración tras muerte del proceso encuentre su id.
+        val dark = themePrefs.getBoolean("isDark", true)
+        val (root, fragmentContainer) =
+            fragmentHostRoot(this, R.id.mainframe)
+        setContentView(root)
+        val composeView = ComposeView(this).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setContent {
+                CSploitTheme(dark = dark) {
+                    FragmentHost(fragmentContainer)
+                }
             }
+        }
+        root.addView(composeView)
+        f = supportFragmentManager
+            .findFragmentById(R.id.mainframe) as? MainFragment
+        if (savedInstanceState == null && f == null) {
             f = MainFragment()
             supportFragmentManager.beginTransaction()
                 .add(R.id.mainframe, f!!).commit()

@@ -18,23 +18,42 @@
  */
 package org.csploit.android.plugins.mitm
 
-import android.content.Context
 import android.content.Intent
-import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
-import android.view.View
-import android.view.View.OnClickListener
-import android.view.ViewGroup
-import android.widget.BaseExpandableListAdapter
-import android.widget.ExpandableListView
-import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
-import android.widget.ToggleButton
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.csploit.android.ui.compose.CSploitTheme
 import org.csploit.android.R
 import org.csploit.android.core.ChildManager
 import org.csploit.android.core.System
@@ -49,12 +68,16 @@ import java.io.IOException
 import java.util.ArrayList
 import java.util.HashMap
 
+/**
+ * Password sniffer (ettercap), migrado a Compose puro con
+ * [CSploitTheme]: botón Start/Stop con indicador y lista
+ * expandible por protocolo con las cuentas reales capturadas.
+ */
 open class PasswordSniffer : AppCompatActivity() {
 
-    private var mSniffToggleButton: ToggleButton? = null
-    private var mSniffProgress: ProgressBar? = null
-    private var mListView: ExpandableListView? = null
-    private var mAdapter: ListViewAdapter? = null
+    private var progressVisible by mutableStateOf(false)
+    private var toggleChecked by mutableStateOf(false)
+    private var toggleEnabled by mutableStateOf(true)
     private var mRunning: Boolean = false
     private var mFileOutput: String? = null
     private var mFileWriter: FileWriter? = null
@@ -62,129 +85,45 @@ open class PasswordSniffer : AppCompatActivity() {
     private var mSpoofSession: SpoofSession? = null
     private var mMenu: Menu? = null
 
-    open inner class ListViewAdapter(context: Context) : BaseExpandableListAdapter() {
-
-        private var mGroups: HashMap<String, ArrayList<String>>
-        private var mContext: Context? = null
-
-        init {
-            mGroups = HashMap<String, ArrayList<String>>()
-            mContext = context
-        }
+    /**
+     * Grupos protocolo -> cuentas, en orden de llegada. Al
+     * añadir una cuenta su grupo queda expandido, como hacía
+     * el ExpandableListView original.
+     */
+    open inner class ListViewAdapter {
+        val groups = mutableStateMapOf<String, SnapshotStateList<String>>()
+        val groupOrder = mutableStateListOf<String>()
+        val expanded = mutableStateMapOf<String, Boolean>()
+        var tick by mutableIntStateOf(0)
 
         open fun children(name: String?): Boolean {
-            return mGroups.containsKey(name)
+            return groups.containsKey(name)
         }
 
         open fun addGroup(name: String) {
-            mGroups.put(name, ArrayList<String>())
-            notifyDataSetChanged()
+            if (!groups.containsKey(name)) {
+                groups[name] = mutableStateListOf()
+                groupOrder.add(name)
+            }
+            tick++
         }
 
         open fun hasChild(group: String?, line: String?): Boolean {
-            val children = mGroups.get(group)
-
-            if (children != null) {
-                for (child in children) {
-                    if (child == line)
-                        return true
-                }
-            }
-
-            return false
+            val children = groups[group]
+            return children != null && children.contains(line)
         }
 
         @Synchronized
         open fun addChild(group: String, child: String) {
-            if (mGroups.get(group) == null)
+            if (groups[group] == null)
                 addGroup(group)
-
-            mGroups.get(group)!!.add(child)
-
-            val keys = mGroups.keys.toTypedArray()
-            val groups = keys.size
-
-            for (i in 0 until groups) {
-                if (keys[i].toString() == group) {
-                    mListView!!.expandGroup(i)
-                    break
-                }
-            }
-
-            notifyDataSetChanged()
-        }
-
-        private fun getGroupAt(position: Int): ArrayList<String> {
-            return mGroups.get(mGroups.keys.toTypedArray()[position])!!
-        }
-
-        override fun getChild(groupPosition: Int, childPosition: Int): Any {
-            return getGroupAt(groupPosition).get(childPosition)
-        }
-
-        override fun getChildId(groupPosition: Int, childPosition: Int): Long {
-            return ((groupPosition * 10) + childPosition).toLong()
-        }
-
-        override fun getChildrenCount(groupPosition: Int): Int {
-            return getGroupAt(groupPosition).size
-        }
-
-        override fun getGroup(groupPosition: Int): Any {
-            return mGroups.keys.toTypedArray()[groupPosition]
-        }
-
-        override fun getGroupCount(): Int {
-            return mGroups.size
-        }
-
-        override fun getGroupId(groupPosition: Int): Long {
-            return groupPosition.toLong()
-        }
-
-        override fun getGroupView(
-            groupPosition: Int,
-            isExpanded: Boolean,
-            convertView: View?,
-            parent: ViewGroup?
-        ): View {
-            var row = convertView as TextView?
-            if (row == null)
-                row = TextView(mContext)
-
-            row.setText(getGroup(groupPosition).toString())
-            row.setTextSize(20f)
-            row.setTypeface(Typeface.DEFAULT_BOLD)
-            row.setPadding(50, 0, 0, 0)
-
-            return row
-        }
-
-        override fun getChildView(
-            groupPosition: Int,
-            childPosition: Int,
-            isLastChild: Boolean,
-            convertView: View?,
-            parent: ViewGroup?
-        ): View {
-            var row = convertView as TextView?
-            if (row == null)
-                row = TextView(mContext)
-
-            row.setText(getChild(groupPosition, childPosition).toString())
-            row.setPadding(30, 0, 0, 0)
-
-            return row
-        }
-
-        override fun hasStableIds(): Boolean {
-            return true
-        }
-
-        override fun isChildSelectable(groupPosition: Int, childPosition: Int): Boolean {
-            return true
+            groups[group]!!.add(child)
+            expanded[group] = true
+            tick++
         }
     }
+
+    private var mAdapter: ListViewAdapter? = null
 
     public override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -195,8 +134,6 @@ open class PasswordSniffer : AppCompatActivity() {
         else
             setTheme(R.style.AppTheme)
         setTitle(System.getCurrentTarget().toString() + " > MITM > Password Sniffer")
-        setContentView(R.layout.plugin_mitm_password_sniffer)
-        BrandHeader.installActionBar(this, getTitle())
 
         // Fase 2: contraseñas olfateadas al directorio privado (600),
         // no al almacenamiento compartido. Solo el nombre base de la
@@ -212,23 +149,102 @@ open class PasswordSniffer : AppCompatActivity() {
             System.getSensitivePath(),
             passwordFilename
         ).getAbsolutePath()
-        mSniffToggleButton = findViewById<ToggleButton>(R.id.sniffToggleButton)
-        mSniffProgress = findViewById<ProgressBar>(R.id.sniffActivity)
-        mListView = findViewById<ExpandableListView>(R.id.listView)
-        mAdapter = ListViewAdapter(this)
+        mAdapter = ListViewAdapter()
         mSpoofSession = SpoofSession(false, false, null, null)
 
-        mListView!!.setAdapter(mAdapter)
-
-        mSniffToggleButton!!.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View?) {
-                if (mRunning) {
-                    setStoppedState()
-                } else {
-                    setStartedState()
+        setContent {
+            CSploitTheme(dark = isDark) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Button(
+                                onClick = {
+                                    toggleChecked = !toggleChecked
+                                    if (mRunning) {
+                                        setStoppedState()
+                                    } else {
+                                        setStartedState()
+                                    }
+                                },
+                                enabled = toggleEnabled
+                            ) {
+                                Text(
+                                    if (toggleChecked) "STOP" else "START"
+                                )
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                            if (progressVisible)
+                                CircularProgressIndicator()
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                        val adapter = mAdapter!!
+                        // Leer el tick redibuja al llegar cuentas.
+                        @Suppress("UNUSED_EXPRESSION")
+                        adapter.tick
+                        LazyColumn(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp)
+                        ) {
+                            items(adapter.groupOrder) { group ->
+                                val isExpanded =
+                                    adapter.expanded[group] == true
+                                Text(
+                                    (if (isExpanded) "▾ " else "▸ ") +
+                                        group,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme
+                                        .onSurface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            adapter.expanded[group] =
+                                                !isExpanded
+                                            adapter.tick++
+                                        }
+                                        .padding(
+                                            start = 16.dp,
+                                            top = 8.dp,
+                                            bottom = 8.dp
+                                        )
+                                )
+                                if (isExpanded) {
+                                    for (child in
+                                        adapter.groups[group] ?: emptyList())
+                                        Text(
+                                            child,
+                                            color = MaterialTheme
+                                                .colorScheme.onSurface,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(
+                                                    start = 30.dp,
+                                                    top = 4.dp,
+                                                    bottom = 4.dp
+                                                )
+                                        )
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        })
+        }
+        BrandHeader.installActionBar(this, getTitle())
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -243,7 +259,7 @@ open class PasswordSniffer : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.getItemId()) {
             R.id.action_fields -> {
-                if (mSniffToggleButton!!.isEnabled() == false)
+                if (!toggleEnabled)
                     Toast.makeText(
                         this,
                         "The changes won't take effect until you stop the current traffic sniffing",
@@ -277,9 +293,9 @@ open class PasswordSniffer : AppCompatActivity() {
             System.errorLogging(e)
         }
 
-        mSniffProgress!!.setVisibility(View.INVISIBLE)
+        progressVisible = false
         mRunning = false
-        mSniffToggleButton!!.setChecked(false)
+        toggleChecked = false
     }
 
     private fun setStartedState() {
@@ -356,11 +372,11 @@ open class PasswordSniffer : AppCompatActivity() {
                 Toast.LENGTH_LONG
             ).show()
 
-            mSniffProgress!!.setVisibility(View.VISIBLE)
+            progressVisible = true
             mRunning = true
         } catch (e: ChildManager.ChildNotStartedException) {
             System.errorLogging(e)
-            mSniffToggleButton!!.setChecked(false)
+            toggleChecked = false
             Toast.makeText(
                 this@PasswordSniffer,
                 getString(R.string.child_not_started),

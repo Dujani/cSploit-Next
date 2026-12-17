@@ -5,27 +5,57 @@ import android.content.ActivityNotFoundException
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.Color
-import android.graphics.Typeface
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.EditText
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.appcompat.app.ActionBar
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import org.csploit.android.core.ActivityLog
@@ -33,8 +63,21 @@ import org.csploit.android.core.AppLog
 import org.csploit.android.core.Plugin
 import org.csploit.android.core.PrivilegeProvider
 import org.csploit.android.core.System
-import org.csploit.android.gui.ActivityChartView
 import org.csploit.android.gui.BottomNav
+import org.csploit.android.ui.compose.CSploitActivityChart
+import org.csploit.android.ui.compose.CSploitBottomNav
+import org.csploit.android.ui.compose.CSploitCard
+import org.csploit.android.ui.compose.CSploitChip
+import org.csploit.android.ui.compose.CSploitDeviceIcon
+import org.csploit.android.ui.compose.CSploitDivider
+import org.csploit.android.ui.compose.CSploitOutlineButton
+import org.csploit.android.ui.compose.CSploitPrimaryButton
+import org.csploit.android.ui.compose.CSploitSearchBar
+import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.ChipKind
+import org.csploit.android.ui.compose.DeviceIconKind
+import org.csploit.android.ui.compose.Phosphor
+import org.csploit.android.ui.compose.WarningAmber
 import org.csploit.android.gui.dialogs.FinishDialog
 import org.csploit.android.net.DeviceState
 import org.csploit.android.net.Target
@@ -78,14 +121,16 @@ import java.util.Locale
 open class ActionFragment : Fragment() {
 
     /** Módulos de la imagen; «Ver todos» muestra TODOS. */
-    private var mShowAllModules: Boolean = true // TODOS por defecto
+    private var mShowAllModules by mutableStateOf(true) // TODOS por defecto
 
     private var mAvailable: ArrayList<Plugin>? = null
 
     /** Buscador/filtro del catálogo Core (imagen 04). */
     private var mCatalogQuery: String = ""
-    private var mCatalogFilter: CoreToolCatalog.Filter =
+    private var mCatalogSearchText by mutableStateOf("")
+    private var mCatalogFilter by mutableStateOf(
         CoreToolCatalog.Filter.TODOS
+    )
 
     /** Caché por construcción de rejilla (se limpia en buildGrids). */
     private var mInstalledVersionsCache: Map<String, String>? = null
@@ -150,23 +195,69 @@ open class ActionFragment : Fragment() {
     }
 
     private var mTarget: Target? = null
-    private var mRoot: View? = null
     private var mLatencyMeasured: Boolean = false
     private var mTypeLabel: String? = null
     private var mSystemLabel: String? = null
 
+    // Pantalla Herramientas en Compose puro: estado que antes
+    // vivía en las vistas del layout, leído por ToolsScreen().
+    private var mIsDark by mutableStateOf(true)
+    private var mSelectedTab by mutableIntStateOf(TAB_TOOLS)
+    private var mDetailName by mutableStateOf("")
+    private var mDetailStatus by mutableStateOf("")
+    /** 0 remoto, 1 en línea, 2 sin conexión. */
+    private var mDetailStatusKind by mutableIntStateOf(2)
+    private var mDetailAddress by mutableStateOf("")
+    private var mDetailVendorMac by mutableStateOf<String?>(null)
+    private var mDetailType by mutableStateOf("")
+    private var mDetailSystem by mutableStateOf("")
+    private var mDetailLatency by mutableStateOf("")
+    private var mDetailLatencyMeasuredOk by mutableStateOf(false)
+    private var mDetailIconRes by mutableIntStateOf(R.drawable.ic_ui_computer)
+    private var mDetailIconKind by
+        mutableStateOf(DeviceIconKind.GREEN)
+    private var mServicesPorts by
+        mutableStateOf<List<Target.Port>>(emptyList())
+    private var mServicesEmptyText by mutableStateOf("")
+    private var mLastScanText by mutableStateOf("")
+    private var mOpenPortsText by mutableStateOf("")
+    private var mActivityDaily by mutableStateOf(IntArray(0))
+    private var mCoreVersionText by
+        mutableStateOf("Comprobando núcleo…")
+    private var mCoreStateText by mutableStateOf("● Comprobando")
+    private var mCoreInstalledNow by mutableStateOf(false)
+    private var mCorePercentText by mutableStateOf("—")
+    private var mCatalogStatTools by mutableStateOf("—")
+    private var mCatalogStatInstalled by mutableStateOf("—")
+    private var mCatalogStatReady by mutableStateOf("—")
+    private var mVisibleEntries by
+        mutableStateOf<List<ModuleEntry>>(emptyList())
+    private var mVisibleCount by mutableIntStateOf(0)
+    private var mCatalogEmpty by mutableStateOf(false)
+    private var mGridTick by mutableIntStateOf(0)
+    private var mToolModeEntry by mutableStateOf<ModuleEntry?>(null)
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
+    ): View {
         super.onCreate(savedInstanceState)
         setHasOptionsMenu(true)
-        return inflater.inflate(R.layout.actions_layout, container, false)
+        // Compose puro: sin layout XML ni búsqueda de vistas.
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(
+                ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+            )
+            setContent {
+                CSploitTheme(dark = mIsDark) {
+                    ToolsScreen()
+                }
+            }
+        }
     }
 
     override fun onViewCreated(v: View, savedInstanceState: Bundle?) {
         super.onViewCreated(v, savedInstanceState)
-        mRoot = v
 
         val activity: FragmentActivity? = getActivity()
         if (activity == null)
@@ -174,23 +265,18 @@ open class ActionFragment : Fragment() {
 
         val themePrefs: SharedPreferences =
             activity.getSharedPreferences("THEME", 0)
-        if (themePrefs.getBoolean("isDark", true)) {
+        mIsDark = themePrefs.getBoolean("isDark", true)
+        if (mIsDark) {
             activity.setTheme(R.style.DarkTheme)
-            v.setBackgroundColor(
-                ContextCompat.getColor(
-                    activity,
-                    R.color.background_window_dark
-                )
-            )
         } else {
             activity.setTheme(R.style.AppTheme)
-            v.setBackgroundColor(
-                ContextCompat.getColor(
-                    activity,
-                    R.color.background_window
-                )
-            )
         }
+        mDetailLatency = getString(R.string.ui_unknown)
+        mDetailType = getString(R.string.ui_unknown)
+        mDetailSystem = getString(R.string.ui_unknown)
+        mServicesEmptyText = getString(R.string.ui_no_open_ports)
+        mLastScanText = getString(R.string.ui_no_activity)
+        mOpenPortsText = getString(R.string.ui_no_open_ports)
 
         activity.setTitle(R.string.ui_device_detail)
         if (activity is AppCompatActivity) {
@@ -200,10 +286,6 @@ open class ActionFragment : Fragment() {
                 actionBar.setDisplayHomeAsUpEnabled(true)
             }
         }
-
-        // Botón central: escaneo de red en Dispositivos, no el
-        // escáner de puertos (ese queda en su tarjeta).
-        BottomNav.setup(activity, v, BottomNav.TOOLS, null)
 
         mTarget = System.getCurrentTarget()
         if (mTarget == null) {
@@ -221,69 +303,7 @@ open class ActionFragment : Fragment() {
         // o requiera root/core se muestra con su motivo real.
         mAvailable = ArrayList<Plugin>(System.getPlugins()!!)
         mEntries = buildModuleEntries()
-        setupCatalogPanel()
         buildGrids()
-
-        v.findViewById<View>(R.id.tabServices).setOnClickListener {
-            selectTab(TAB_SERVICES)
-        }
-        v.findViewById<View>(R.id.tabTools).setOnClickListener {
-            selectTab(TAB_TOOLS)
-        }
-        v.findViewById<View>(R.id.viewAllModules).setOnClickListener { view ->
-            // Ver todos: TODOS los módulos en la cuadrícula;
-            // Ver menos vuelve a los seis de la imagen.
-            mShowAllModules = !mShowAllModules
-            (view as TextView).setText(
-                if (mShowAllModules)
-                    R.string.ui_view_less
-                else
-                    R.string.ui_view_all
-            )
-            buildGrids()
-        }
-        // Acciones rápidas de la imagen: Escanear ahora (escáner
-        // de puertos real de este objetivo) y Exportar informe.
-        // El botón central sigue escaneando la red.
-        val exportListener = View.OnClickListener {
-            exportReport()
-        }
-        v.findViewById<View>(R.id.toolsExportReportButton)
-            .setOnClickListener(exportListener)
-        // El chevron del registro abre el detalle real de eventos.
-        val activityListener = View.OnClickListener {
-            showActivityDetail()
-        }
-        v.findViewById<View>(R.id.toolsActivityLogCard)
-            .setOnClickListener(activityListener)
-
-        v.findViewById<View>(R.id.scanNowButton)
-            .setOnClickListener {
-                val scanner: Plugin? = findPlugin("PortScanner")
-                val blocked: String? = if (scanner == null) null
-                else blockedReason(
-                    ModuleEntry(scanner)
-                )
-                if (blocked != null) {
-                    openBlockedModuleDetail(
-                        ModuleEntry(scanner),
-                        blocked
-                    )
-                    return@setOnClickListener
-                }
-                if (scanner == null) {
-                    Toast.makeText(
-                        requireActivity(),
-                        R.string.something_went_wrong,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    return@setOnClickListener
-                }
-                launchPlugin(
-                    scanner, null, true, null,
-                    R.string.ui_module_port_scan
-                )
-            }
 
         // Como la imagen central: Herramientas (módulos) primero
         // a la vista; Servicios queda en su pestaña.
@@ -292,12 +312,60 @@ open class ActionFragment : Fragment() {
         measureLatency()
     }
 
+    /** «Ver todos» / «Ver menos» de la cuadrícula de módulos. */
+    private fun onViewAllModulesClick() {
+        mShowAllModules = !mShowAllModules
+        buildGrids()
+    }
+
+    /** Escanear ahora: escáner de puertos real de este objetivo. */
+    private fun onScanNowClick() {
+        val scanner: Plugin? = findPlugin("PortScanner")
+        val blocked: String? = if (scanner == null) null
+        else blockedReason(
+            ModuleEntry(scanner)
+        )
+        if (blocked != null) {
+            openBlockedModuleDetail(
+                ModuleEntry(scanner),
+                blocked
+            )
+            return
+        }
+        if (scanner == null) {
+            Toast.makeText(
+                requireActivity(),
+                R.string.something_went_wrong,
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        launchPlugin(
+            scanner, null, true, null,
+            R.string.ui_module_port_scan
+        )
+    }
+
+    /** El héroe abre Actualizaciones: ahí se instala el core. */
+    private fun onCoreHeroClick() {
+        AppLog.button("Catálogo: cSploit Core")
+        startActivity(
+            Intent(
+                requireActivity(),
+                UpdatesSettingsActivity::class.java
+            )
+        )
+        requireActivity().overridePendingTransition(
+            R.anim.fadeout, R.anim.fadein
+        )
+    }
+
     override fun onResume() {
         super.onResume()
         // Al volver de un módulo (escaneo de puertos, Inspector) los
         // puertos, el sistema detectado y el registro pueden haber
         // cambiado: se refrescan con los datos actuales del objetivo.
-        if (mRoot != null && mTarget != null) {
+        if (mTarget != null) {
             refreshDynamic()
             // Al volver de Vulnerabilidades, el conteo de hallazgos
             // de su tarjeta debe reflejar lo encontrado de verdad.
@@ -328,71 +396,45 @@ open class ActionFragment : Fragment() {
     // ------------------------------------------------------------------
 
     private fun refreshDynamic() {
-        if (mRoot == null || mTarget == null || getActivity() == null)
+        if (mTarget == null || getActivity() == null)
             return
 
-        val name: TextView = mRoot!!.findViewById(R.id.detailName)
-        val status: TextView = mRoot!!.findViewById(R.id.detailStatus)
-        val address: TextView = mRoot!!.findViewById(R.id.detailAddress)
-        val vendorMac: TextView = mRoot!!.findViewById(R.id.detailVendorMac)
-        val type: TextView = mRoot!!.findViewById(R.id.detailType)
-        val system: TextView = mRoot!!.findViewById(R.id.detailSystem)
-        val icon: ImageView = mRoot!!.findViewById(R.id.detailIcon)
-
-        name.setText(mTarget!!.toString())
-        address.setText(mTarget!!.getDisplayAddress())
+        mDetailName = mTarget!!.toString()
+        mDetailAddress = mTarget!!.getDisplayAddress() ?: ""
 
         if (mTarget!!.getType() == Target.Type.REMOTE) {
             // Remoto: no se comprueba si esta en linea.
-            status.setText(R.string.ui_remote)
-            status.setBackgroundResource(R.drawable.bg_chip_ui)
-            status.setTextColor(
-                ContextCompat.getColor(
-                    requireActivity(),
-                    R.color.md_secondary_dark
-                )
-            )
+            mDetailStatus = getString(R.string.ui_remote)
+            mDetailStatusKind = 0
         } else if (mTarget!!.isConnected()) {
-            status.setText(R.string.ui_online)
-            status.setBackgroundResource(R.drawable.bg_chip_online_ui)
-            status.setTextColor(
-                ContextCompat.getColor(
-                    requireActivity(),
-                    R.color.md_primary_dark
-                )
-            )
+            mDetailStatus = getString(R.string.ui_online)
+            mDetailStatusKind = 1
         } else {
-            status.setText(R.string.ui_offline)
-            status.setBackgroundResource(R.drawable.bg_chip_ui)
-            status.setTextColor(
-                resolveAttrColor(
-                    android.R.attr.textColorSecondary,
-                    R.color.gray_text
-                )
-            )
+            mDetailStatus = getString(R.string.ui_offline)
+            mDetailStatusKind = 2
         }
 
         val vendorMacText: String? = vendorMacText()
-        if (vendorMacText == null || vendorMacText.isEmpty()) {
-            vendorMac.setVisibility(View.GONE)
-        } else {
-            vendorMac.setVisibility(View.VISIBLE)
-            vendorMac.setText(vendorMacText)
-        }
+        mDetailVendorMac =
+            if (vendorMacText == null || vendorMacText.isEmpty())
+                null else vendorMacText
 
         mTypeLabel = typeLabel()
-        type.setText(mTypeLabel)
+        mDetailType = mTypeLabel ?: ""
         // Tarjeta de dispositivo como la imagen: glifo dentro de
         // cuadrado redondeado de color según el tipo.
-        icon.setImageResource(typeGlyph())
-        icon.setBackgroundResource(typeBackground())
-        icon.setColorFilter(null)
-        icon.setPadding(dp(14), dp(14), dp(14), dp(14))
+        mDetailIconRes = typeGlyph()
+        mDetailIconKind = when (typeBackground()) {
+            R.drawable.bg_device_orange_ui -> DeviceIconKind.ORANGE
+            R.drawable.bg_device_blue_ui -> DeviceIconKind.BLUE
+            R.drawable.bg_device_purple_ui -> DeviceIconKind.PURPLE
+            else -> DeviceIconKind.GREEN
+        }
 
         val os: String? = mTarget!!.getDeviceOS()
         mSystemLabel = if (os != null && !os.trim().isEmpty())
             os.trim() else getString(R.string.ui_unknown)
-        system.setText(mSystemLabel)
+        mDetailSystem = mSystemLabel ?: ""
 
         buildServices()
         refreshActivityLog()
@@ -616,9 +658,8 @@ open class ActionFragment : Fragment() {
             return
         mLatencyMeasured = true
         val address: InetAddress? = mTarget!!.getAddress()
-        val latency: TextView = mRoot!!.findViewById(R.id.detailLatency)
         if (address == null) {
-            latency.setText(R.string.ui_unknown)
+            mDetailLatency = getString(R.string.ui_unknown)
             return
         }
         Thread {
@@ -631,18 +672,15 @@ open class ActionFragment : Fragment() {
                 measured = -1
             }
             val result: Long = measured
-            latency.post {
+            val activity = getActivity() ?: return@Thread
+            activity.runOnUiThread {
                 if (!isAdded || getActivity() == null)
-                    return@post
+                    return@runOnUiThread
                 if (result >= 0) {
-                    latency.setText(result.toString() + " ms")
-                    latency.setTextColor(
-                        ContextCompat.getColor(
-                            requireActivity(), R.color.md_primary_dark
-                        )
-                    )
+                    mDetailLatency = result.toString() + " ms"
+                    mDetailLatencyMeasuredOk = true
                 } else {
-                    latency.setText(R.string.ui_unknown)
+                    mDetailLatency = getString(R.string.ui_unknown)
                 }
             }
         }.start()
@@ -661,88 +699,15 @@ open class ActionFragment : Fragment() {
     }
 
     private fun buildServices() {
-        val list: LinearLayout = mRoot!!.findViewById(R.id.servicesList)
-        val empty: TextView = mRoot!!.findViewById(R.id.servicesEmpty)
-        list.removeAllViews()
-
         val ports: List<Target.Port> = sortedOpenPorts()
-        empty.setVisibility(if (ports.isEmpty()) View.VISIBLE else View.GONE)
+        mServicesPorts = ports
         if (ports.isEmpty())
-            empty.setText(
+            mServicesEmptyText = getString(
                 if (DeviceState.hasCompletedPortScan(mTarget))
                     R.string.ui_no_open_ports
                 else
                     R.string.ui_not_scanned
             )
-
-        for (port in ports) {
-            val row = LinearLayout(requireActivity())
-            row.setOrientation(LinearLayout.HORIZONTAL)
-            row.setGravity(Gravity.CENTER_VERTICAL)
-            row.setBackgroundResource(R.drawable.bg_card_ui)
-            row.setPadding(dp(14), dp(12), dp(14), dp(12))
-            val rowParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            rowParams.bottomMargin = dp(10)
-            row.setLayoutParams(rowParams)
-
-            val icon = ImageView(requireActivity())
-            icon.setImageResource(R.drawable.ic_hex_service)
-            icon.setBackgroundResource(0)
-            icon.setColorFilter(null)
-            icon.setPadding(dp(2), dp(2), dp(2), dp(2))
-            icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
-            row.addView(icon, LinearLayout.LayoutParams(dp(40), dp(40)))
-
-            val texts = LinearLayout(requireActivity())
-            texts.setOrientation(LinearLayout.VERTICAL)
-            val textsParams = LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-            )
-            textsParams.setMarginStart(dp(12))
-            texts.setLayoutParams(textsParams)
-
-            val title = StringBuilder()
-            title.append(port.getNumber()).append('/')
-                .append(port.getProtocol()!!.name.lowercase(Locale.US))
-            if (port.haveService())
-                title.append(" · ").append(port.getService()!!.trim())
-            val titleView = TextView(requireActivity())
-            titleView.setText(title.toString())
-            titleView.setTextSize(14f)
-            titleView.setTypeface(Typeface.DEFAULT_BOLD)
-            titleView.setTextColor(
-                resolveAttrColor(
-                    R.attr.colorOnSurface,
-                    R.color.md_on_surface_dark
-                )
-            )
-            texts.addView(titleView)
-
-            if (port.haveVersion()) {
-                val versionView = TextView(requireActivity())
-                versionView.setText(port.getVersion()!!.trim())
-                versionView.setTextSize(12f)
-                versionView.setTextColor(
-                    resolveAttrColor(
-                        R.attr.colorOnSurfaceVariant, R.color.gray_text
-                    )
-                )
-                val versionParams =
-                    LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    )
-                versionParams.topMargin = dp(3)
-                versionView.setLayoutParams(versionParams)
-                texts.addView(versionView)
-            }
-
-            row.addView(texts)
-            list.addView(row)
-        }
     }
 
     private fun lastScanKey(): String {
@@ -786,37 +751,9 @@ open class ActionFragment : Fragment() {
             openPortsText = getString(R.string.ui_not_scanned)
 
         val daily: IntArray = ActivityLog.dailyCounts(targetKey, 7)
-        updateActivityViews(
-            R.id.toolsDetailLastScan,
-            R.id.toolsDetailOpenPorts, R.id.toolsActivityChart,
-            R.id.toolsActivityChartEmpty,
-            lastScanText, openPortsText, daily
-        )
-    }
-
-    private fun updateActivityViews(
-        lastScanId: Int, openPortsId: Int,
-        chartId: Int, emptyId: Int,
-        lastScanText: String,
-        openPortsText: String, daily: IntArray
-    ) {
-        val lastScan: TextView? = mRoot!!.findViewById(lastScanId)
-        val openPorts: TextView? = mRoot!!.findViewById(openPortsId)
-        val chart: ActivityChartView? =
-            mRoot!!.findViewById(chartId)
-        val empty: TextView? = mRoot!!.findViewById(emptyId)
-        if (lastScan != null)
-            lastScan.setText(lastScanText)
-        if (openPorts != null)
-            openPorts.setText(openPortsText)
-        if (chart != null) {
-            chart.setValues(daily)
-            if (empty != null)
-                empty.setVisibility(
-                    if (chart.hasActivity())
-                        View.GONE else View.VISIBLE
-                )
-        }
+        mLastScanText = lastScanText
+        mOpenPortsText = openPortsText
+        mActivityDaily = daily
     }
 
     /** «hace X» con el tiempo real desde el ultimo escaneo. */
@@ -904,46 +841,7 @@ open class ActionFragment : Fragment() {
     // ------------------------------------------------------------------
 
     private fun selectTab(tab: Int) {
-        if (mRoot == null)
-            return
-        val sections: IntArray = intArrayOf(
-            R.id.servicesSection,
-            R.id.toolsSection
-        )
-        val texts: IntArray = intArrayOf(
-            R.id.tabServicesText,
-            R.id.tabToolsText
-        )
-        val indicators: IntArray = intArrayOf(
-            R.id.tabServicesIndicator,
-            R.id.tabToolsIndicator
-        )
-        val activeColor: Int = resolveAttrColor(
-            R.attr.colorOnSurface,
-            R.color.md_on_surface_dark
-        )
-        val inactiveColor: Int = resolveAttrColor(
-            R.attr.colorOnSurfaceVariant,
-            R.color.gray_text
-        )
-        val indicatorColor: Int = ContextCompat.getColor(
-            requireActivity(),
-            R.color.md_primary_dark
-        )
-
-        for (i in sections.indices) {
-            mRoot!!.findViewById<View>(sections[i]).setVisibility(
-                if (i == tab) View.VISIBLE else View.GONE
-            )
-            val text: TextView = mRoot!!.findViewById(texts[i])
-            text.setTextColor(if (i == tab) activeColor else inactiveColor)
-            text.setTypeface(
-                if (i == tab) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            )
-            mRoot!!.findViewById<View>(indicators[i]).setBackgroundColor(
-                if (i == tab) indicatorColor else Color.TRANSPARENT
-            )
-        }
+        mSelectedTab = tab
     }
 
     private fun findPlugin(className: String): Plugin? {
@@ -1101,7 +999,7 @@ open class ActionFragment : Fragment() {
     }
 
     private fun buildGrids() {
-        if (mRoot == null || mEntries == null || getActivity() == null)
+        if (mEntries == null || getActivity() == null)
             return
         // Estado de herramientas fresco en cada reconstrucción
         // (p. ej. al volver de Actualizaciones), pero leído una
@@ -1113,129 +1011,28 @@ open class ActionFragment : Fragment() {
         val filtering: Boolean = mCatalogFilter !=
                 CoreToolCatalog.Filter.TODOS ||
                 !mCatalogQuery.trim().isEmpty()
-        val count: Int = if (mShowAllModules || filtering)
+        mVisibleEntries = visible
+        mVisibleCount = if (mShowAllModules || filtering)
             visible.size
         else
             Math.min(INITIAL_MODULES, visible.size)
-        buildModuleGrid(
-            mRoot!!.findViewById(R.id.modulesGridTools), visible, count
-        )
-        val empty: View? = mRoot!!.findViewById(R.id.catalogEmpty)
-        if (empty != null)
-            empty.setVisibility(
-                if (visible.isEmpty())
-                    View.VISIBLE else View.GONE
-            )
+        mCatalogEmpty = visible.isEmpty()
+        mGridTick++
     }
 
-    /** Buscador, chips de estado y héroe del catálogo Core. */
-    private fun setupCatalogPanel() {
-        if (mRoot == null)
-            return
-        val search: EditText? = mRoot!!.findViewById(
-            R.id.catalogSearch
-        )
-        if (search != null)
-            search.addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(
-                    text: CharSequence?,
-                    start: Int, count: Int,
-                    after: Int
-                ) {
-                }
-
-                override fun onTextChanged(
-                    text: CharSequence?,
-                    start: Int, before: Int,
-                    count: Int
-                ) {
-                    mCatalogQuery = if (text == null) ""
-                    else text.toString()
-                    buildGrids()
-                }
-
-                override fun afterTextChanged(editable: Editable?) {
-                }
-            })
-        bindCatalogChip(
-            R.id.catalogFilterAll,
-            CoreToolCatalog.Filter.TODOS
-        )
-        bindCatalogChip(
-            R.id.catalogFilterInstalled,
-            CoreToolCatalog.Filter.INSTALADAS
-        )
-        bindCatalogChip(
-            R.id.catalogFilterReady,
-            CoreToolCatalog.Filter.LISTAS
-        )
-        bindCatalogChip(
-            R.id.catalogFilterNotInstalled,
-            CoreToolCatalog.Filter.NO_INSTALADAS
-        )
-        val hero: View? = mRoot!!.findViewById(R.id.coreHeroCard)
-        if (hero != null)
-            hero.setOnClickListener {
-                // El héroe abre Actualizaciones: ahí se
-                // instala/actualiza el core de verdad.
-                AppLog.button("Catálogo: cSploit Core")
-                startActivity(
-                    Intent(
-                        requireActivity(),
-                        UpdatesSettingsActivity::class.java
-                    )
-                )
-                requireActivity().overridePendingTransition(
-                    R.anim.fadeout, R.anim.fadein
-                )
-            }
-        updateCatalogChips()
+    /** Buscador del catálogo Compose: mismo filtrado real. */
+    private fun onCatalogSearchChanged(text: String) {
+        mCatalogSearchText = text
+        mCatalogQuery = text
+        buildGrids()
     }
 
-    private fun bindCatalogChip(
-        id: Int,
+    /** Chip de filtro del catálogo Compose. */
+    private fun onCatalogFilterSelected(
         filter: CoreToolCatalog.Filter
     ) {
-        val chip: View? = mRoot!!.findViewById(id)
-        if (chip == null)
-            return
-        chip.setOnClickListener {
-            mCatalogFilter = filter
-            updateCatalogChips()
-            buildGrids()
-        }
-    }
-
-    private fun updateCatalogChips() {
-        if (mRoot == null)
-            return
-        val ids: IntArray = intArrayOf(
-            R.id.catalogFilterAll,
-            R.id.catalogFilterInstalled,
-            R.id.catalogFilterReady,
-            R.id.catalogFilterNotInstalled
-        )
-        val filters: Array<CoreToolCatalog.Filter> =
-            CoreToolCatalog.Filter.values()
-        for (i in ids.indices) {
-            val chip: TextView? = mRoot!!.findViewById(ids[i])
-            if (chip == null)
-                continue
-            val selected: Boolean = filters[i] == mCatalogFilter
-            chip.setBackgroundResource(
-                if (selected)
-                    R.drawable.bg_chip_filter_selected_ui
-                else
-                    R.drawable.bg_chip_filter_ui
-            )
-            chip.setTextColor(
-                if (selected) 0xFF02140A.toInt() else 0xFFFFFFFF.toInt()
-            )
-            chip.setTypeface(
-                null, if (selected)
-                    Typeface.BOLD else Typeface.NORMAL
-            )
-        }
+        mCatalogFilter = filter
+        buildGrids()
     }
 
     /** Instalada: core en disco; módulo integrado en la app. */
@@ -1301,7 +1098,7 @@ open class ActionFragment : Fragment() {
 
     /** Héroe y conteos del catálogo, todo medido ahora. */
     private fun refreshCatalogPanel() {
-        if (mRoot == null || mEntries == null)
+        if (mEntries == null)
             return
         var installed: Int = 0
         var ready: Int = 0
@@ -1322,53 +1119,28 @@ open class ActionFragment : Fragment() {
         }
         val coreVersion: String? = System.getCoreVersion()
         val coreInstalledNow: Boolean = System.isCoreInstalled()
-        val version: TextView? = mRoot!!.findViewById(
-            R.id.coreVersionText
-        )
-        if (version != null)
-            version.setText(
-                if (coreInstalledNow)
-                    (if (coreVersion == null)
-                        "Core instalado · versión no registrada"
-                    else
-                        "v" + coreVersion + " · Instalado")
+        mCoreInstalledNow = coreInstalledNow
+        mCoreVersionText =
+            if (coreInstalledNow)
+                (if (coreVersion == null)
+                    "Core instalado · versión no registrada"
                 else
-                    "Core no instalado · toca para instalarlo"
-            )
-        val chip: TextView? = mRoot!!.findViewById(
-            R.id.coreStateChip
-        )
-        if (chip != null) {
-            chip.setText(
-                if (coreInstalledNow)
-                    "● Núcleo activo" else "○ Núcleo no instalado"
-            )
-            chip.setTextColor(
-                if (coreInstalledNow)
-                    0xFF39FF6A.toInt() else 0xFFFFB020.toInt()
-            )
-        }
-        val percent: TextView? = mRoot!!.findViewById(
-            R.id.corePercentText
-        )
-        if (percent != null)
-            percent.setText(
-                if (coreWithComponent == 0) "—"
-                else
-                    Math.round(
-                        100f * coreInstalled
-                                / coreWithComponent
-                    ).toString() + "%"
-            )
-        setCatalogStat(R.id.catalogStatTools, mEntries!!.size)
-        setCatalogStat(R.id.catalogStatInstalled, installed)
-        setCatalogStat(R.id.catalogStatReady, ready)
-    }
-
-    private fun setCatalogStat(id: Int, value: Int) {
-        val stat: TextView? = mRoot!!.findViewById(id)
-        if (stat != null)
-            stat.setText(value.toString())
+                    "v" + coreVersion + " · Instalado")
+            else
+                "Core no instalado · toca para instalarlo"
+        mCoreStateText =
+            if (coreInstalledNow)
+                "● Núcleo activo" else "○ Núcleo no instalado"
+        mCorePercentText =
+            if (coreWithComponent == 0) "—"
+            else
+                Math.round(
+                    100f * coreInstalled
+                            / coreWithComponent
+                ).toString() + "%"
+        mCatalogStatTools = mEntries!!.size.toString()
+        mCatalogStatInstalled = installed.toString()
+        mCatalogStatReady = ready.toString()
     }
 
     /** Versión instalada real del componente, o null. */
@@ -1384,62 +1156,6 @@ open class ActionFragment : Fragment() {
         return mInstalledVersionsCache!!.get(
             componentId
         )
-    }
-
-    // Cuadrícula de 2 columnas como la imagen central.
-    private fun buildModuleGrid(
-        grid: LinearLayout,
-        entries: ArrayList<ModuleEntry>,
-        count: Int
-    ) {
-        grid.removeAllViews()
-        val inflater: LayoutInflater = LayoutInflater.from(requireActivity())
-        var i: Int = 0
-        while (i < count) {
-            val row = LinearLayout(requireActivity())
-            row.setOrientation(LinearLayout.HORIZONTAL)
-            val rowParams =
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            if (i > 0)
-                rowParams.topMargin = dp(10)
-            row.setLayoutParams(rowParams)
-            var j: Int = i
-            while (j < Math.min(i + 2, count)) {
-                val card: View = moduleCard(
-                    inflater, row,
-                    entries[j]
-                )
-                val params =
-                    LinearLayout.LayoutParams(
-                        0,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        1f
-                    )
-                if (j > i)
-                    params.setMarginStart(dp(10))
-                card.setLayoutParams(params)
-                row.addView(card)
-                j++
-            }
-            if (count - i == 1) {
-                // Hueco para que la última tarjeta no se estire.
-                val spacer = View(requireActivity())
-                val params =
-                    LinearLayout.LayoutParams(
-                        0,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        1f
-                    )
-                params.setMarginStart(dp(10))
-                spacer.setLayoutParams(params)
-                row.addView(spacer)
-            }
-            grid.addView(row)
-            i += 2
-        }
     }
 
     /**
@@ -1482,86 +1198,75 @@ open class ActionFragment : Fragment() {
         // RouterPwn es web: no requiere core.
     }
 
-    private fun moduleCard(
-        inflater: LayoutInflater, parent: ViewGroup,
-        entry: ModuleEntry
-    ): View {
+    /** Datos reales de una tarjeta de módulo para Compose. */
+    private class ModuleCardData(
+        val iconRes: Int,
+        val name: String,
+        val description: String,
+        val descriptionMaxLines: Int,
+        val badge: String?,
+        val badgeColor: Color,
+        val alpha: Float
+    )
+
+    private fun moduleCardData(entry: ModuleEntry): ModuleCardData {
         val plugin: Plugin? = entry.plugin
-        val card: View =
-            inflater.inflate(R.layout.actions_list_item, parent, false)
-
-        val icon: ImageView = card.findViewById(R.id.actionIcon)
-        val name: TextView = card.findViewById(R.id.actionName)
-        val description: TextView =
-            card.findViewById(R.id.actionDescription)
-        val badge: TextView = card.findViewById(R.id.actionBadge)
-
-        icon.setImageResource(
+        val iconRes: Int =
             if (entry.iconRes != 0)
                 entry.iconRes
             else if (entry.coreTool != null)
                 coreToolIcon(entry.coreTool!!)
             else
                 moduleIcon(plugin!!)
-        )
-        // Icono hexagonal degradado: sin tinte que lo aplane.
-        icon.setColorFilter(null)
         if (entry.coreTool != null) {
             // Herramienta del core: nombre, qué hace y estado
             // real (instalada / requiere root / interna / no
             // viene en el core), sin fingir disponibilidad.
-            name.setText(entry.coreTool!!.name)
-            description.setMaxLines(4)
-            description.setText(
-                entry.coreTool!!.category.label
-                        + " · " + entry.coreTool!!.description
-            )
             val status: CoreToolCatalog.Status =
                 coreToolStatus(entry)
-            badge.setText(coreToolBadge(status))
-            badge.setTextColor(
-                if (status.isReady()) 0xFF39FF6A.toInt()
+            return ModuleCardData(
+                iconRes = iconRes,
+                name = entry.coreTool!!.name,
+                description = entry.coreTool!!.category.label
+                        + " · " + entry.coreTool!!.description,
+                descriptionMaxLines = 4,
+                badge = coreToolBadge(status),
+                badgeColor = if (status.isReady()) Phosphor
                 else if (status.state
                     == CoreToolCatalog.State.NOT_IN_CORE
                 )
-                    0xFFB9D8C0.toInt() else 0xFFFFB020.toInt()
+                    Color(0xFFB9D8C0) else WarningAmber,
+                alpha = 1f
             )
-            badge.setVisibility(View.VISIBLE)
-        } else {
-            if (entry.titleRes != 0)
-                name.setText(entry.titleRes)
-            else
-                name.setText(plugin!!.getName())
-            if (entry.descriptionRes != 0)
-                description.setText(entry.descriptionRes)
-            else
-                description.setText(plugin!!.getDescription())
-
-            val blocked: String? = blockedReason(entry)
-            card.setAlpha(if (blocked != null) 0.65f else 1f)
-            val findings: Int = if (entry.findingsBadge && mTarget != null
-                && mTarget!!.getExploits() != null
-            )
-                mTarget!!.getExploits().size else 0
-            if (blocked != null) {
-                badge.setText(blocked)
-                badge.setVisibility(View.VISIBLE)
-            } else if (findings > 0) {
-                badge.setText(
-                    getString(
-                        R.string.ui_module_findings, findings
-                    )
+        }
+        val name: String = if (entry.titleRes != 0)
+            getString(entry.titleRes)
+        else
+            getString(plugin!!.getName())
+        val description: String = if (entry.descriptionRes != 0)
+            getString(entry.descriptionRes)
+        else
+            getString(plugin!!.getDescription())
+        val blocked: String? = blockedReason(entry)
+        val findings: Int = if (entry.findingsBadge && mTarget != null
+            && mTarget!!.getExploits() != null
+        )
+            mTarget!!.getExploits().size else 0
+        return ModuleCardData(
+            iconRes = iconRes,
+            name = name,
+            description = description,
+            descriptionMaxLines = Int.MAX_VALUE,
+            badge = when {
+                blocked != null -> blocked
+                findings > 0 -> getString(
+                    R.string.ui_module_findings, findings
                 )
-                badge.setVisibility(View.VISIBLE)
-            } else {
-                badge.setVisibility(View.GONE)
-            }
-        }
-
-        card.setOnClickListener {
-            showToolModeDialog(entry)
-        }
-        return card
+                else -> null
+            },
+            badgeColor = Phosphor,
+            alpha = if (blocked != null) 0.65f else 1f
+        )
     }
 
     private fun pluginClassName(plugin: Plugin): String {
@@ -1892,114 +1597,67 @@ open class ActionFragment : Fragment() {
             launchPlugin(entry)
             return
         }
-        val layout = LinearLayout(activity)
-        layout.setOrientation(LinearLayout.VERTICAL)
-        layout.setPadding(dp(20), dp(8), dp(20), dp(4))
-        val message = TextView(activity)
-        message.setText(
-            entryDescription(entry)
-                    + "\n\nElige cómo usarla sobre " + targetHost() + ":"
+        // Diálogo Compose en ToolsScreen() con las mismas tres
+        // acciones reales: IA, Terminal o Manualmente.
+        mToolModeEntry = entry
+    }
+
+    private fun onToolModeAi(entry: ModuleEntry) {
+        val activity: Activity = getActivity() ?: return
+        mToolModeEntry = null
+        AppLog.button("Herramientas: " + entryName(entry) + " con IA")
+        val intent = Intent(activity, AiActivity::class.java)
+        intent.putExtra(AiActivity.EXTRA_TOOL_NAME, entryName(entry))
+        intent.putExtra(
+            AiActivity.EXTRA_TOOL_PROMPT,
+            aiToolPrompt(entry)
         )
-        layout.addView(message)
-
-        val dialog: AlertDialog = AlertDialog.Builder(activity)
-            .setTitle(entryName(entry))
-            .setView(layout)
-            .setNegativeButton(R.string.cancel, null)
-            .create()
-
-        val ai = Button(activity)
-        ai.setText("IA")
-        ai.setAllCaps(false)
-        ai.setBackgroundResource(R.drawable.bg_button_primary_ui)
-        ai.setOnClickListener {
-            dialog.dismiss()
-            AppLog.button("Herramientas: " + entryName(entry) + " con IA")
-            val intent = Intent(activity, AiActivity::class.java)
-            intent.putExtra(AiActivity.EXTRA_TOOL_NAME, entryName(entry))
-            intent.putExtra(
-                AiActivity.EXTRA_TOOL_PROMPT,
-                aiToolPrompt(entry)
-            )
-            intent.putExtra(AiActivity.EXTRA_AUTO_SEND, true)
-            startActivity(intent)
-            activity.overridePendingTransition(
-                R.anim.fadeout,
-                R.anim.fadein
-            )
-        }
-        val aiParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+        intent.putExtra(AiActivity.EXTRA_AUTO_SEND, true)
+        startActivity(intent)
+        activity.overridePendingTransition(
+            R.anim.fadeout,
+            R.anim.fadein
         )
-        aiParams.topMargin = dp(14)
-        ai.setLayoutParams(aiParams)
-        layout.addView(ai)
+    }
 
-        val terminal = Button(activity)
-        terminal.setText("Terminal")
-        terminal.setAllCaps(false)
-        terminal.setBackgroundResource(R.drawable.bg_button_outline_ui)
-        terminal.setOnClickListener {
-            dialog.dismiss()
-            AppLog.button(
-                "Herramientas: " + entryName(entry)
-                        + " con Terminal"
-            )
-            val intent = Intent(activity, TerminalActivity::class.java)
-            intent.putExtra(
-                TerminalActivity.EXTRA_TOOL_NAME,
-                entryName(entry)
-            )
-            intent.putExtra(
-                TerminalActivity.EXTRA_TERMINAL_TOOL_ID,
-                terminalToolId(entry)
-            )
-            intent.putExtra(
-                TerminalActivity.EXTRA_COMMAND,
-                terminalCommand(entry)
-            )
-            intent.putExtra(
-                TerminalActivity.EXTRA_TARGET_HOST,
-                targetHost()
-            )
-            startActivity(intent)
-            activity.overridePendingTransition(
-                R.anim.fadeout,
-                R.anim.fadein
-            )
-        }
-        val terminalParams =
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        terminalParams.topMargin = dp(10)
-        terminal.setLayoutParams(terminalParams)
-        layout.addView(terminal)
+    private fun onToolModeTerminal(entry: ModuleEntry) {
+        val activity: Activity = getActivity() ?: return
+        mToolModeEntry = null
+        AppLog.button(
+            "Herramientas: " + entryName(entry)
+                    + " con Terminal"
+        )
+        val intent = Intent(activity, TerminalActivity::class.java)
+        intent.putExtra(
+            TerminalActivity.EXTRA_TOOL_NAME,
+            entryName(entry)
+        )
+        intent.putExtra(
+            TerminalActivity.EXTRA_TERMINAL_TOOL_ID,
+            terminalToolId(entry)
+        )
+        intent.putExtra(
+            TerminalActivity.EXTRA_COMMAND,
+            terminalCommand(entry)
+        )
+        intent.putExtra(
+            TerminalActivity.EXTRA_TARGET_HOST,
+            targetHost()
+        )
+        startActivity(intent)
+        activity.overridePendingTransition(
+            R.anim.fadeout,
+            R.anim.fadein
+        )
+    }
 
-        val manual = Button(activity)
-        manual.setText("Manualmente")
-        manual.setAllCaps(false)
-        manual.setBackgroundResource(R.drawable.bg_button_outline_ui)
-        manual.setOnClickListener {
-            dialog.dismiss()
-            AppLog.button(
-                "Herramientas: " + entryName(entry)
-                        + " manualmente"
-            )
-            launchPlugin(entry)
-        }
-        val manualParams =
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        manualParams.topMargin = dp(10)
-        manual.setLayoutParams(manualParams)
-        layout.addView(manual)
-
-        dialog.show()
+    private fun onToolModeManual(entry: ModuleEntry) {
+        mToolModeEntry = null
+        AppLog.button(
+            "Herramientas: " + entryName(entry)
+                    + " manualmente"
+        )
+        launchPlugin(entry)
     }
 
     private fun launchPlugin(entry: ModuleEntry?) {
@@ -2591,33 +2249,682 @@ open class ActionFragment : Fragment() {
         }
     }
 
-    // ------------------------------------------------------------------
-    // Utilidades
-    // ------------------------------------------------------------------
+    // ---- Pantalla Herramientas en Compose puro (diseño 03) ----
 
-    private fun dp(value: Int): Int {
-        return Math.round(
-            TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP,
-                value.toFloat(), getResources().getDisplayMetrics()
-            )
-        )
+    @Composable
+    private fun ToolsScreen() {
+        val colors = MaterialTheme.colorScheme
+        @Suppress("UNUSED_EXPRESSION") mGridTick
+        Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            start = 16.dp, top = 12.dp,
+                            end = 16.dp, bottom = 16.dp
+                        )
+                ) {
+                    DeviceDetailCard()
+                    Spacer(Modifier.height(14.dp))
+                    ToolsTabs()
+                    CSploitDivider()
+                    if (mSelectedTab == TAB_SERVICES) {
+                        ServicesSection()
+                    } else {
+                        ToolsSection()
+                    }
+                }
+                // Botón central: escaneo de red en Dispositivos, no
+                // el escáner de puertos (ese queda en su tarjeta).
+                CSploitBottomNav(selected = BottomNav.TOOLS)
+            }
+        }
+        ToolModeDialog()
     }
 
-    private fun resolveAttrColor(attr: Int, fallbackColorRes: Int): Int {
-        val activity: Activity? = getActivity()
-        if (activity == null)
-            return Color.GRAY
-        val value = TypedValue()
-        if (activity.getTheme().resolveAttribute(attr, value, true)) {
-            if (value.resourceId != 0)
-                return ContextCompat.getColor(activity, value.resourceId)
-            if (value.type >= TypedValue.TYPE_FIRST_COLOR_INT
-                && value.type <= TypedValue.TYPE_LAST_COLOR_INT
-            )
-                return value.data
+    @Composable
+    private fun DeviceDetailCard() {
+        val colors = MaterialTheme.colorScheme
+        CSploitCard(
+            modifier = Modifier.fillMaxWidth(),
+            gradient = true,
+            contentPadding = 16.dp
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CSploitDeviceIcon(
+                    iconRes = mDetailIconRes,
+                    kind = mDetailIconKind,
+                    size = 64.dp,
+                    iconPadding = 15.dp,
+                    contentDescriptionRes = R.string.image
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = mDetailName,
+                            color = colors.onSurface,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        CSploitChip(
+                            text = mDetailStatus,
+                            kind = if (mDetailStatusKind == 1)
+                                ChipKind.ONLINE else ChipKind.NEUTRAL
+                        )
+                    }
+                    Text(
+                        text = mDetailAddress,
+                        color = colors.secondary,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (mDetailVendorMac != null) {
+                        Text(
+                            text = mDetailVendorMac!!,
+                            color = colors.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            CSploitDivider()
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DetailStat(
+                    iconRes = R.drawable.ic_ui_computer,
+                    labelRes = R.string.ui_type,
+                    value = mDetailType,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(40.dp)
+                        .background(colors.outline)
+                )
+                DetailStat(
+                    iconRes = R.drawable.ic_ui_globe,
+                    labelRes = R.string.ui_system,
+                    value = mDetailSystem,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                )
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(40.dp)
+                        .background(colors.outline)
+                )
+                DetailStat(
+                    iconRes = R.drawable.ic_ui_radar,
+                    labelRes = R.string.ui_latency,
+                    value = mDetailLatency,
+                    valueColor = if (mDetailLatencyMeasuredOk) Phosphor
+                    else colors.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                )
+            }
         }
-        return ContextCompat.getColor(activity, fallbackColorRes)
+    }
+
+    @Composable
+    private fun DetailStat(
+        iconRes: Int,
+        labelRes: Int,
+        value: String,
+        modifier: Modifier = Modifier,
+        valueColor: Color = MaterialTheme.colorScheme.onSurface
+    ) {
+        val colors = MaterialTheme.colorScheme
+        Column(modifier = modifier) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(labelRes),
+                    color = colors.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = value,
+                color = valueColor,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+    }
+
+    @Composable
+    private fun ToolsTabs() {
+        val colors = MaterialTheme.colorScheme
+        Row(modifier = Modifier.fillMaxWidth()) {
+            listOf(
+                TAB_SERVICES to R.string.ui_services,
+                TAB_TOOLS to R.string.ui_tools
+            ).forEach { (tab, labelRes) ->
+                val selected = mSelectedTab == tab
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(role = Role.Tab) { selectTab(tab) }
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(labelRes),
+                        color = if (selected) colors.onSurface
+                        else colors.onSurfaceVariant,
+                        fontSize = 15.sp,
+                        fontWeight = if (selected) FontWeight.Bold
+                        else FontWeight.Normal,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(
+                                if (selected) Phosphor
+                                else Color.Transparent
+                            )
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun ServicesSection() {
+        val colors = MaterialTheme.colorScheme
+        Column(modifier = Modifier.padding(top = 14.dp)) {
+            Text(
+                text = stringResource(R.string.ui_services),
+                color = colors.onSurface,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(10.dp))
+            if (mServicesPorts.isEmpty()) {
+                CSploitCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = mServicesEmptyText,
+                        color = colors.secondary,
+                        fontSize = 13.sp
+                    )
+                }
+            } else {
+                mServicesPorts.forEach { port ->
+                    CSploitCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        contentPadding = 12.dp
+                    ) {
+                        Row(
+                            verticalAlignment =
+                                Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(
+                                    R.drawable.ic_hex_service
+                                ),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .padding(2.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 12.dp)
+                            ) {
+                                val title = StringBuilder()
+                                title.append(port.getNumber()).append('/')
+                                    .append(
+                                        port.getProtocol()!!.name
+                                            .lowercase(Locale.US)
+                                    )
+                                if (port.haveService())
+                                    title.append(" · ")
+                                        .append(
+                                            port.getService()!!.trim()
+                                        )
+                                Text(
+                                    text = title.toString(),
+                                    color = colors.onSurface,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (port.haveVersion()) {
+                                    Text(
+                                        text = port.getVersion()!!.trim(),
+                                        color = colors.onSurfaceVariant,
+                                        fontSize = 12.sp,
+                                        modifier =
+                                            Modifier.padding(top = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun ToolsSection() {
+        val colors = MaterialTheme.colorScheme
+        Column(modifier = Modifier.padding(top = 14.dp)) {
+            CoreHeroCard()
+            Spacer(Modifier.height(12.dp))
+            CatalogStatsCard()
+            Spacer(Modifier.height(12.dp))
+            CSploitSearchBar(
+                value = mCatalogSearchText,
+                onValueChange = { onCatalogSearchChanged(it) },
+                hint = "Buscar herramienta…"
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    CoreToolCatalog.Filter.TODOS to "Todos",
+                    CoreToolCatalog.Filter.INSTALADAS to "Instaladas",
+                    CoreToolCatalog.Filter.LISTAS to "Listas",
+                    CoreToolCatalog.Filter.NO_INSTALADAS to
+                        "No instaladas"
+                ).forEach { (filter, label) ->
+                    CSploitChip(
+                        text = label,
+                        kind = if (filter == mCatalogFilter)
+                            ChipKind.FILTER_SELECTED
+                        else ChipKind.FILTER,
+                        onClick = { onCatalogFilterSelected(filter) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.ui_modules),
+                    color = colors.onSurface,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = stringResource(
+                        if (mShowAllModules) R.string.ui_view_less
+                        else R.string.ui_view_all
+                    ),
+                    color = colors.primary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clickable(role = Role.Button) {
+                            onViewAllModulesClick()
+                        }
+                        .padding(6.dp)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            // Cuadrícula de 2 columnas como la imagen central.
+            val shown = mVisibleEntries.take(mVisibleCount)
+            shown.chunked(2).forEach { rowEntries ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowEntries.forEach { entry ->
+                        ModuleCard(
+                            entry = entry,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (rowEntries.size == 1)
+                        Spacer(Modifier.weight(1f))
+                }
+            }
+            if (mCatalogEmpty) {
+                CSploitCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    design04 = true
+                ) {
+                    Text(
+                        text = "Ninguna herramienta coincide con la " +
+                            "búsqueda o el filtro.",
+                        color = colors.onSurfaceVariant,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.ui_quick_actions),
+                color = colors.onSurface,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CSploitPrimaryButton(
+                    text = stringResource(R.string.ui_scan_now),
+                    iconRes = R.drawable.ic_ui_radar,
+                    onClick = { onScanNowClick() },
+                    modifier = Modifier.weight(1f)
+                )
+                CSploitOutlineButton(
+                    text = stringResource(R.string.ui_export_report),
+                    iconRes = R.drawable.ic_ui_export,
+                    onClick = { exportReport() },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            ActivityLogCard()
+        }
+    }
+
+    @Composable
+    private fun CoreHeroCard() {
+        val colors = MaterialTheme.colorScheme
+        CSploitCard(
+            modifier = Modifier.fillMaxWidth(),
+            design04 = true,
+            onClick = { onCoreHeroClick() }
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CSploitDeviceIcon(
+                    iconRes = R.drawable.ic_hex_tools,
+                    kind = DeviceIconKind.GREEN,
+                    size = 54.dp,
+                    iconPadding = 10.dp
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
+                    Text(
+                        text = "cSploit Core",
+                        color = colors.onSurface,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = mCoreVersionText,
+                        color = colors.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = mCoreStateText,
+                        color = if (mCoreInstalledNow) Phosphor
+                        else WarningAmber,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(
+                        painter = painterResource(
+                            R.drawable.ic_hex_radar
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier.size(52.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Text(
+                        text = mCorePercentText,
+                        color = colors.onSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "del core instalado",
+                        color = colors.onSurfaceVariant,
+                        fontSize = 10.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun CatalogStatsCard() {
+        val colors = MaterialTheme.colorScheme
+        CSploitCard(
+            modifier = Modifier.fillMaxWidth(),
+            design04 = true
+        ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                listOf(
+                    mCatalogStatTools to "Herramientas",
+                    mCatalogStatInstalled to "Instaladas",
+                    mCatalogStatReady to "Listas para usar"
+                ).forEach { (value, label) ->
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = value,
+                            color = colors.onSurface,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = label,
+                            color = colors.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun ModuleCard(entry: ModuleEntry, modifier: Modifier) {
+        val colors = MaterialTheme.colorScheme
+        val data = moduleCardData(entry)
+        CSploitCard(
+            modifier = modifier.alpha(data.alpha),
+            design04 = true,
+            onClick = { showToolModeDialog(entry) }
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(data.iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(36.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Spacer(Modifier.weight(1f))
+                Image(
+                    painter = painterResource(R.drawable.ic_ui_chevron),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    contentScale = ContentScale.Fit
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = data.name,
+                color = colors.onSurface,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = data.description,
+                color = colors.onSurfaceVariant,
+                fontSize = 12.sp,
+                maxLines = data.descriptionMaxLines,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (data.badge != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = data.badge,
+                    color = data.badgeColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun ActivityLogCard() {
+        val colors = MaterialTheme.colorScheme
+        CSploitCard(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { showActivityDetail() }
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.ui_activity_log),
+                    color = colors.onSurface,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Image(
+                    painter = painterResource(R.drawable.ic_ui_chevron),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    contentScale = ContentScale.Fit
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = mLastScanText,
+                color = colors.onSurfaceVariant,
+                fontSize = 12.sp
+            )
+            Text(
+                text = mOpenPortsText,
+                color = colors.onSurfaceVariant,
+                fontSize = 12.sp
+            )
+            Spacer(Modifier.height(12.dp))
+            Box(modifier = Modifier.fillMaxWidth()) {
+                CSploitActivityChart(values = mActivityDaily)
+                if (mActivityDaily.all { it <= 0 }) {
+                    Text(
+                        text = stringResource(
+                            R.string.ui_activity_empty_chart
+                        ),
+                        color = colors.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .fillMaxWidth()
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(
+                    R.string.ui_activity_last_7_days
+                ),
+                color = colors.onSurfaceVariant,
+                fontSize = 11.sp
+            )
+        }
+    }
+
+    /** IA, Terminal o Manualmente, como el diálogo de siempre. */
+    @Composable
+    private fun ToolModeDialog() {
+        val entry = mToolModeEntry ?: return
+        AlertDialog(
+            onDismissRequest = { mToolModeEntry = null },
+            title = { Text(entryName(entry)) },
+            text = {
+                Column {
+                    Text(
+                        entryDescription(entry) +
+                            "\n\nElige cómo usarla sobre " +
+                            targetHost() + ":"
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    CSploitPrimaryButton(
+                        text = "IA",
+                        onClick = { onToolModeAi(entry) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    CSploitOutlineButton(
+                        text = "Terminal",
+                        onClick = { onToolModeTerminal(entry) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    CSploitOutlineButton(
+                        text = "Manualmente",
+                        onClick = { onToolModeManual(entry) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { mToolModeEntry = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 
     companion object {

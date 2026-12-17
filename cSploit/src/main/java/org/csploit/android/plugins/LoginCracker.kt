@@ -18,29 +18,39 @@
  */
 package org.csploit.android.plugins
 
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.Menu
-import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
-import android.view.View.OnClickListener
-import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.AdapterView.OnItemSelectedListener
-import android.widget.ArrayAdapter
-import android.widget.BaseAdapter
-import android.widget.ImageButton
-import android.widget.ProgressBar
-import android.widget.Spinner
-import android.widget.SpinnerAdapter
-import android.widget.TextView
-import androidx.core.content.ContextCompat
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.csploit.android.R
 import org.csploit.android.core.ChildManager
 import org.csploit.android.core.Plugin
@@ -60,20 +70,30 @@ import java.util.Locale
 open class LoginCracker : Plugin(
     R.string.login_cracker, R.string.login_cracker_desc,
     arrayOf(Target.Type.ENDPOINT, Target.Type.REMOTE),
-    R.layout.plugin_login_cracker, R.drawable.ic_hex_login_cracker
+    Plugin.NO_LAYOUT, R.drawable.ic_hex_login_cracker
 ) {
 
-    private var mPortSpinner: Spinner? = null
-    private var mProtocolSpinner: Spinner? = null
+    override fun hasComposeContent(): Boolean = true
+
+    private val mPortSpinner = ComposeSpinnerState<String>()
+    private val mProtocolSpinner = ComposeSpinnerState<String>()
     private var mProtocolAdapter: ProtocolAdapter? = null
-    private var mCharsetSpinner: Spinner? = null
-    private var mUserSpinner: Spinner? = null
-    private var mMinSpinner: Spinner? = null
-    private var mMaxSpinner: Spinner? = null
-    private var mStartButton: ImageButton? = null
-    private var mStatusText: TextView? = null
-    private var mActivity: ProgressBar? = null
-    private var mProgressBar: ProgressBar? = null
+    private val mCharsetSpinner =
+        ComposeSpinnerState<String>(CHARSETS.toList())
+    private val mUserSpinner =
+        ComposeSpinnerState<String>(USERNAMES.toList())
+    private val mMinSpinner =
+        ComposeSpinnerState<String>(LENGTHS.toList())
+    private val mMaxSpinner =
+        ComposeSpinnerState<String>(LENGTHS.toList())
+    private val mStartButton =
+        ComposeImageState(R.drawable.ic_hex_play)
+    private val mStatusText = ComposeTextState()
+    private val mActivity = ComposeProgressState().apply {
+        visibility = View.INVISIBLE
+        isIndeterminate = true
+    }
+    private val mProgressBar = ComposeProgressState()
     private var mWordlistPicker: Intent? = null
     private var mUserWordlist: String? = null
     private var mPassWordlist: String? = null
@@ -92,15 +112,11 @@ open class LoginCracker : Plugin(
 
         this@LoginCracker.runOnUiThread(object : Runnable {
             override fun run() {
-                mActivity!!.setVisibility(View.INVISIBLE)
-                mProgressBar!!.setProgress(0)
-                mStartButton!!.setImageDrawable(
-                    ContextCompat.getDrawable(
-                        getBaseContext(), R.drawable.ic_hex_play
-                    )
-                )
-                mStatusText!!.setTextColor(Color.GREEN)
-                mStatusText!!.setText(
+                mActivity.visibility = View.INVISIBLE
+                mProgressBar.progress = 0
+                mStartButton.setImageResource(R.drawable.ic_hex_play)
+                mStatusText.setTextColor(Color.GREEN)
+                mStatusText.setText(
                     "USERNAME = " + user + " - PASSWORD = "
                         + pass
                 )
@@ -117,25 +133,21 @@ open class LoginCracker : Plugin(
 
         this@LoginCracker.runOnUiThread(object : Runnable {
             override fun run() {
-                mActivity!!.setVisibility(View.INVISIBLE)
-                mProgressBar!!.setProgress(0)
-                mStartButton!!.setImageDrawable(
-                    ContextCompat.getDrawable(
-                        getBaseContext(), R.drawable.ic_hex_play
-                    )
-                )
+                mActivity.visibility = View.INVISIBLE
+                mProgressBar.progress = 0
+                mStartButton.setImageResource(R.drawable.ic_hex_play)
                 if (!mAccountFound) {
-                    mStatusText!!.setTextColor(Color.DKGRAY)
-                    mStatusText!!.setText(getString(R.string.stopped_dots))
+                    mStatusText.setTextColor(Color.DKGRAY)
+                    mStatusText.setText(getString(R.string.stopped_dots))
                 }
             }
         })
     }
 
     private fun setStartedState() {
-        val min = Integer.parseInt(mMinSpinner!!.getSelectedItem() as String)
+        val min = Integer.parseInt(mMinSpinner.selectedItem as String)
         var max = Integer
-            .parseInt(mMaxSpinner!!.getSelectedItem() as String)
+            .parseInt(mMaxSpinner.selectedItem as String)
 
         if (min > max)
             max = min + 1
@@ -143,29 +155,23 @@ open class LoginCracker : Plugin(
         mAccountFound = false
 
         try {
-            mStartButton!!.setImageDrawable(
-                ContextCompat.getDrawable(
-                    getBaseContext(), R.drawable.ic_hex_stop
-                )
-            )
+            mStartButton.setImageResource(R.drawable.ic_hex_stop)
             mProcess =
                 System.getTools().hydra
                     .crack(
                         System.getCurrentTarget()!!,
                         Integer.parseInt(
-                            mPortSpinner!!
-                                .getSelectedItem() as String
+                            mPortSpinner.selectedItem as String
                         ),
-                        mProtocolSpinner!!.getSelectedItem() as String,
-                        if (mCustomCharset == null) CHARSETS_MAPPING[mCharsetSpinner!!
-                            .getSelectedItemPosition()] else mCustomCharset,
-                        min, max, mUserSpinner!!.getSelectedItem() as String?,
+                        mProtocolSpinner.selectedItem as String,
+                        if (mCustomCharset == null) CHARSETS_MAPPING[mCharsetSpinner.selectedItemPosition] else mCustomCharset,
+                        min, max, mUserSpinner.selectedItem,
                         mUserWordlist, mPassWordlist, mReceiver
                     )
 
-            mActivity!!.setVisibility(View.VISIBLE)
-            mStatusText!!.setTextColor(Color.DKGRAY)
-            mStatusText!!.setText(getString(R.string.starting_dots))
+            mActivity.visibility = View.VISIBLE
+            mStatusText.setTextColor(Color.DKGRAY)
+            mStatusText.setText(getString(R.string.starting_dots))
             mRunning = true
         } catch (e: ChildManager.ChildNotStartedException) {
             setStoppedState()
@@ -194,162 +200,84 @@ open class LoginCracker : Plugin(
 
         mProtocolAdapter = ProtocolAdapter()
 
-        mPortSpinner = findViewById<Spinner>(R.id.portSpinner)
-        mPortSpinner!!.setAdapter(
-            ArrayAdapter<String>(
-                this,
-                android.R.layout.simple_spinner_item, ports
-            )
+        mPortSpinner.setItems(ports)
+        mPortSpinner.onItemSelected = { position ->
+            val port = mPortSpinner.items.getOrNull(position)
+            val protocolIndex =
+                mProtocolAdapter!!.getIndexByPort(port)
+            if (protocolIndex != -1)
+                mProtocolSpinner.setSelection(protocolIndex)
+        }
+
+        mProtocolSpinner.setItems(
+            mProtocolAdapter!!.protocols()
         )
-        mPortSpinner!!.setOnItemSelectedListener(object : OnItemSelectedListener {
-            override fun onItemSelected(
-                adapter: AdapterView<*>?, view: View?,
-                position: Int, id: Long
-            ) {
-                val port = adapter!!.getItemAtPosition(position) as String?
-                val protocolIndex = mProtocolAdapter!!.getIndexByPort(port)
+        mProtocolSpinner.onItemSelected = { position ->
+            val portIndex = mProtocolAdapter!!
+                .getPortIndexByProtocol(position)
+            if (portIndex != -1)
+                mPortSpinner.setSelection(portIndex)
+        }
 
-                if (protocolIndex != -1)
-                    mProtocolSpinner!!.setSelection(protocolIndex)
-            }
-
-            override fun onNothingSelected(arg0: AdapterView<*>?) {
-            }
-        })
-
-        mProtocolSpinner = findViewById<Spinner>(R.id.protocolSpinner)
-        mProtocolSpinner!!.setAdapter(ProtocolAdapter())
-        mProtocolSpinner!!
-            .setOnItemSelectedListener(object : OnItemSelectedListener {
-                override fun onItemSelected(
-                    adapter: AdapterView<*>?,
-                    view: View?, position: Int, id: Long
-                ) {
-                    val portIndex = mProtocolAdapter!!
-                        .getPortIndexByProtocol(position)
-                    if (portIndex != -1)
-                        mPortSpinner!!.setSelection(portIndex)
-                }
-
-                override fun onNothingSelected(arg0: AdapterView<*>?) {
-                }
-            })
-
-        mCharsetSpinner = findViewById<Spinner>(R.id.charsetSpinner)
-        mCharsetSpinner!!.setAdapter(
-            ArrayAdapter<String>(
-                this,
-                android.R.layout.simple_spinner_item, CHARSETS
-            )
-        )
-        mCharsetSpinner!!.setOnItemSelectedListener(object : OnItemSelectedListener {
-            override fun onItemSelected(
-                adapter: AdapterView<*>?, view: View?,
-                position: Int, id: Long
-            ) {
-                if (CHARSETS_MAPPING[position] == null) {
-                    InputDialog(
-                        getString(R.string.custom_charset),
-                        getString(R.string.enter_chars_wanted),
-                        this@LoginCracker, object : InputDialogListener {
-                            override fun onInputEntered(input: String) {
-                                var input = input.trim()
-                                if (!input.isEmpty())
-                                    mCustomCharset = "aA1" + input
-                                else {
-                                    mCustomCharset = null
-                                    mCharsetSpinner!!.setSelection(0)
-                                }
+        mCharsetSpinner.setItems(CHARSETS.toList())
+        mCharsetSpinner.onItemSelected = { position ->
+            if (CHARSETS_MAPPING[position] == null) {
+                InputDialog(
+                    getString(R.string.custom_charset),
+                    getString(R.string.enter_chars_wanted),
+                    this@LoginCracker, object : InputDialogListener {
+                        override fun onInputEntered(input: String) {
+                            val trimmed = input.trim()
+                            if (trimmed.isNotEmpty())
+                                mCustomCharset = "aA1" + trimmed
+                            else {
+                                mCustomCharset = null
+                                mCharsetSpinner.setSelection(0)
                             }
                         }
-                    ).show()
-                } else
-                    mCustomCharset = null
-            }
+                    }
+                ).show()
+            } else
+                mCustomCharset = null
+        }
 
-            override fun onNothingSelected(arg0: AdapterView<*>?) {
-            }
-        })
-
-        mUserSpinner = findViewById<Spinner>(R.id.userSpinner)
-        mUserSpinner!!.setAdapter(
-            ArrayAdapter<String>(
-                this,
-                android.R.layout.simple_spinner_item, USERNAMES
-            )
-        )
-        mUserSpinner!!.setOnItemSelectedListener(object : OnItemSelectedListener {
-            override fun onItemSelected(
-                adapter: AdapterView<*>?, view: View?,
-                position: Int, id: Long
-            ) {
-                val user = adapter!!.getItemAtPosition(position) as String?
-                if (user != null && user == "-- ADD --") {
-                    InputDialog(
-                        getString(R.string.add_username),
-                        getString(R.string.enter_username),
-                        this@LoginCracker, object : InputDialogListener {
-                            override fun onInputEntered(input: String) {
-                                USERNAMES = Arrays.copyOf(
-                                    USERNAMES,
-                                    USERNAMES.size + 1
-                                )
-                                USERNAMES[USERNAMES.size - 1] = "-- ADD --"
-                                USERNAMES[USERNAMES.size - 2] = input
-
-                                mUserSpinner!!
-                                    .setAdapter(
-                                        ArrayAdapter<String>(
-                                            this@LoginCracker,
-                                            android.R.layout.simple_spinner_item,
-                                            USERNAMES
-                                        )
-                                    )
-                                mUserSpinner!!
-                                    .setSelection(USERNAMES.size - 2)
-                            }
+        mUserSpinner.setItems(USERNAMES.toList())
+        mUserSpinner.onItemSelected = { position ->
+            val user = mUserSpinner.items.getOrNull(position)
+            if (user != null && user == "-- ADD --") {
+                InputDialog(
+                    getString(R.string.add_username),
+                    getString(R.string.enter_username),
+                    this@LoginCracker, object : InputDialogListener {
+                        override fun onInputEntered(input: String) {
+                            USERNAMES = Arrays.copyOf(
+                                USERNAMES,
+                                USERNAMES.size + 1
+                            )
+                            USERNAMES[USERNAMES.size - 1] =
+                                "-- ADD --"
+                            USERNAMES[USERNAMES.size - 2] = input
+                            mUserSpinner.setItems(
+                                USERNAMES.toList()
+                            )
+                            mUserSpinner.setSelection(
+                                USERNAMES.size - 2
+                            )
                         }
-                    ).show()
-                }
+                    }
+                ).show()
             }
+        }
 
-            override fun onNothingSelected(arg0: AdapterView<*>?) {
-            }
-        })
-
-        mMaxSpinner = findViewById<Spinner>(R.id.maxSpinner)
-        mMaxSpinner!!.setAdapter(
-            ArrayAdapter<String>(
-                this,
-                android.R.layout.simple_spinner_item, LENGTHS
-            )
-        )
-        mMinSpinner = findViewById<Spinner>(R.id.minSpinner)
-        mMinSpinner!!.setAdapter(
-            ArrayAdapter<String>(
-                this,
-                android.R.layout.simple_spinner_item, LENGTHS
-            )
-        )
-
-        mStartButton = findViewById<ImageButton>(R.id.startFAB)
-        mStatusText = findViewById<TextView>(R.id.statusText)
-        mProgressBar = findViewById<ProgressBar>(R.id.progressBar)
-        mActivity = findViewById<ProgressBar>(R.id.activity)
-
-        mProgressBar!!.setMax(100)
-
+        mMaxSpinner.setItems(LENGTHS.toList())
+        mMinSpinner.setItems(LENGTHS.toList())
+        mStatusText.setText(R.string.stopped)
+        mProgressBar.max = 100
         mReceiver = AttemptReceiver()
-
-        mStartButton!!.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                if (mRunning) {
-                    setStoppedState()
-                } else {
-                    setStartedState()
-                }
-            }
-        })
+        // El Spinner clasico avisaba la seleccion inicial al
+        // dibujarse y sincronizaba protocolo con el puerto.
+        if (ports.isNotEmpty())
+            mPortSpinner.onItemSelected?.invoke(0)
 
         mWordlistPicker = Intent()
         mWordlistPicker!!.addCategory(Intent.CATEGORY_OPENABLE)
@@ -361,8 +289,16 @@ open class LoginCracker : Plugin(
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        val inflater: MenuInflater = getMenuInflater()
-        inflater.inflate(R.menu.login_cracker, menu)
+        // Menu construido por codigo (sin XML), mismos ids y
+        // titulos que el menu clasico de listas de palabras.
+        menu.add(
+            Menu.NONE, R.id.user_wordlist, Menu.NONE,
+            R.string.login_user_wordlist
+        ).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        menu.add(
+            Menu.NONE, R.id.pass_wordlist, Menu.NONE,
+            R.string.login_pass_wordlist
+        ).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
         return super.onCreateOptionsMenu(menu)
     }
 
@@ -448,63 +384,64 @@ open class LoginCracker : Plugin(
         overridePendingTransition(R.anim.fadeout, R.anim.fadein)
     }
 
-    open inner class ProtocolAdapter() : BaseAdapter(), SpinnerAdapter {
+    /**
+     * Protocolos Hydra ordenados: primero los de puertos
+     * abiertos reales, despues el resto alfabetico. Alimenta
+     * el desplegable Compose (antes adaptador Spinner).
+     */
+    open inner class ProtocolAdapter {
 
         private var mOpenPorts: MutableList<Target.Port>? = null
         private var mProtocols: ArrayList<String>? = null
 
-        private inner class Holder {
-            @JvmField
-            var textView: TextView? = null
-
-            @JvmField
-            var protocol: String? = null
-        }
-
         init {
-            mOpenPorts = ArrayList(System.getCurrentTarget()!!.getOpenPorts())
-            mProtocols = ArrayList<String>(Arrays.asList(*PROTOCOLS))
-
-            // first sort alphabetically
+            mOpenPorts = ArrayList(
+                System.getCurrentTarget()!!.getOpenPorts()
+            )
+            mProtocols = ArrayList<String>(
+                Arrays.asList(*PROTOCOLS)
+            )
             Collections.sort(mProtocols!!, Collator.getInstance())
-
-            // remove open ports protocols from the list
-            val openProtocols: MutableList<String> = ArrayList<String>()
+            val openProtocols: MutableList<String> =
+                ArrayList<String>()
             val iterator = mProtocols!!.iterator()
-
             while (iterator.hasNext()) {
                 val sProtocol = iterator.next()
-
                 if (hasProtocolOpenPort(sProtocol)) {
                     iterator.remove()
                     openProtocols.add(sProtocol)
                 }
             }
-
             Collections.sort(openProtocols, Collator.getInstance())
-
-            // add open ports protocol on top of the list
             mProtocols!!.addAll(0, openProtocols)
         }
 
-        private fun hasProtocolOpenPort(sProtocol: String?): Boolean {
+        open fun protocols(): List<String> =
+            ArrayList(mProtocols!!)
+
+        /** true si el protocolo tiene puerto abierto real. */
+        open fun hasProtocolOpenPort(
+            sProtocol: String?
+        ): Boolean {
             for (port in mOpenPorts!!) {
-                val protocol = System.getProtocolByPort("" + port.getNumber())
+                val protocol = System.getProtocolByPort(
+                    "" + port.getNumber()
+                )
                 if (protocol != null
                     && (protocol == sProtocol || sProtocol!!
-                        .lowercase(Locale.getDefault()).contains(protocol))
+                        .lowercase(Locale.getDefault())
+                        .contains(protocol))
                 ) {
                     return true
                 }
             }
-
             return false
         }
 
         open fun getIndexByPort(port: String?): Int {
-            val portProtocol: String? = System.getProtocolByPort(port)
+            val portProtocol: String? =
+                System.getProtocolByPort(port)
             var protocol: String
-
             if (portProtocol != null) {
                 for (i in 0 until mProtocols!!.size) {
                     protocol = mProtocols!!.get(i)
@@ -516,18 +453,15 @@ open class LoginCracker : Plugin(
                     }
                 }
             }
-
             return -1
         }
 
         open fun getPortIndexByProtocol(position: Int): Int {
             val protocol = mProtocols!!.get(position)
             var portProtocol: String?
-
             for (i in 0 until mOpenPorts!!.size) {
                 portProtocol = System.getProtocolByPort(
-                    ""
-                        + mOpenPorts!!.get(i).getNumber()
+                    "" + mOpenPorts!!.get(i).getNumber()
                 )
                 if (portProtocol != null) {
                     if (portProtocol == protocol
@@ -537,60 +471,7 @@ open class LoginCracker : Plugin(
                         return i
                 }
             }
-
             return -1
-        }
-
-        override fun getCount(): Int {
-            return mProtocols!!.size
-        }
-
-        override fun getItem(position: Int): Any {
-            return mProtocols!!.get(position)
-        }
-
-        override fun getItemId(position: Int): Long {
-            return position.toLong()
-        }
-
-        override fun getView(
-            position: Int,
-            convertView: View?,
-            parent: ViewGroup?
-        ): View {
-            var spinView = convertView
-            val holder: Holder
-
-            if (spinView == null) {
-                val inflater = this@LoginCracker
-                    .getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
-
-                holder = Holder()
-
-                spinView = inflater.inflate(
-                    android.R.layout.simple_spinner_item, parent, false
-                )
-
-                holder.textView = if (spinView != null) spinView
-                    .findViewById<TextView>(android.R.id.text1) else null
-
-                holder.protocol = mProtocols!!.get(position)
-
-                if (holder.textView != null)
-                    holder.textView!!.setText(holder.protocol)
-
-                if (spinView != null)
-                    spinView.setTag(holder)
-            } else {
-                holder = spinView.getTag() as Holder
-            }
-
-            if (hasProtocolOpenPort(holder.protocol) && holder.textView != null) {
-                holder.textView!!.setTextColor(Color.GREEN)
-                holder.textView!!.setTypeface(null, Typeface.BOLD)
-            }
-
-            return spinView!!
         }
     }
 
@@ -659,9 +540,9 @@ open class LoginCracker : Plugin(
 
             this@LoginCracker.runOnUiThread(object : Runnable {
                 override fun run() {
-                    mStatusText!!.setTextColor(Color.DKGRAY)
-                    mStatusText!!.setText(text)
-                    mProgressBar!!.setProgress(percentage)
+                    mStatusText.setTextColor(Color.DKGRAY)
+                    mStatusText.setText(text)
+                    mProgressBar.progress = percentage
                 }
             })
         }
@@ -683,8 +564,8 @@ open class LoginCracker : Plugin(
 
             this@LoginCracker.runOnUiThread(object : Runnable {
                 override fun run() {
-                    mStatusText!!.setTextColor(Color.YELLOW)
-                    mStatusText!!.setText(error)
+                    mStatusText.setTextColor(Color.YELLOW)
+                    mStatusText.setText(error)
                 }
             })
         }
@@ -697,8 +578,8 @@ open class LoginCracker : Plugin(
             this@LoginCracker.runOnUiThread(object : Runnable {
                 override fun run() {
                     setStoppedState()
-                    mStatusText!!.setTextColor(Color.RED)
-                    mStatusText!!.setText(error)
+                    mStatusText.setTextColor(Color.RED)
+                    mStatusText.setText(error)
                 }
             })
         }
@@ -715,6 +596,166 @@ open class LoginCracker : Plugin(
             }
             super.onEnd(code)
         }
+    }
+
+
+    /** Pantalla Compose pura (formulario clasico, sin XML). */
+    @Composable
+    override fun ComposeContent() {
+        PluginScreen(this, scroll = false, bottomNav = false) {
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(Modifier.fillMaxWidth()) {
+                        LoginLabel(
+                            R.string.service,
+                            Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        LoginLabel(
+                            R.string.port,
+                            Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        PluginDropdown(
+                            state = mProtocolSpinner,
+                            modifier = Modifier.weight(1f),
+                            itemColor = { protocol ->
+                                if (mProtocolAdapter
+                                        ?.hasProtocolOpenPort(
+                                            protocol
+                                        ) == true
+                                ) PluginColors.Phosphor
+                                else null
+                            }
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        PluginDropdown(
+                            state = mPortSpinner,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        LoginLabel(
+                            R.string.Charset,
+                            Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        LoginLabel(
+                            R.string.username,
+                            Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        PluginDropdown(
+                            state = mCharsetSpinner,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        PluginDropdown(
+                            state = mUserSpinner,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        LoginLabel(
+                            R.string.min_length,
+                            Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        LoginLabel(
+                            R.string.max_length,
+                            Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        PluginDropdown(
+                            state = mMinSpinner,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        PluginDropdown(
+                            state = mMaxSpinner,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(end = 76.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StateText(
+                            mStatusText,
+                            color = MaterialTheme
+                                .colorScheme.onSurfaceVariant,
+                            fontSize = 16.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (mActivity.visibility != View.GONE &&
+                            mActivity.visibility != View.INVISIBLE
+                        ) {
+                            PluginProgress(
+                                mActivity,
+                                modifier = Modifier.width(28.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    PluginProgress(
+                        mProgressBar,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 76.dp)
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
+                Image(
+                    painter = painterResource(
+                        mStartButton.imageRes
+                            ?: R.drawable.ic_hex_play
+                    ),
+                    contentDescription = stringResource(
+                        R.string.ui_scan
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp)
+                        .size(56.dp)
+                        .clickable {
+                            if (mRunning) setStoppedState()
+                            else setStartedState()
+                        }
+                        .semantics {
+                            contentDescription = "Iniciar o detener"
+                        }
+                        .padding(2.dp),
+                    colorFilter = ColorFilter.tint(
+                        PluginColors.Phosphor
+                    )
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun LoginLabel(textRes: Int, modifier: Modifier) {
+        Text(
+            text = stringResource(textRes).uppercase(),
+            color = MaterialTheme.colorScheme.primary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = modifier
+                .background(
+                    androidx.compose.ui.graphics.Color.Transparent
+                )
+        )
     }
 
     companion object {

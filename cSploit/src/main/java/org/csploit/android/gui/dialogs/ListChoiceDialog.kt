@@ -1,29 +1,17 @@
-/*
- * This file is part of the dSploit.
- *
- * Copyleft of Simone Margaritelli aka evilsocket <evilsocket@gmail.com>
- *
- * dSploit is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * dSploit is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with dSploit.  If not, see <http://www.gnu.org/licenses/>.
- */
 package org.csploit.android.gui.dialogs
 
 import android.content.DialogInterface
-import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.ListView
 import androidx.appcompat.app.AlertDialog
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import org.csploit.android.R
 
@@ -38,33 +26,14 @@ class ListChoiceDialog : AlertDialog {
         activity: FragmentActivity,
         listener: ChoiceDialog.ChoiceDialogListener?
     ) : super(activity) {
-        val mList = ListView(activity)
-
         val _items = Array(items.size) { i ->
             activity.getString(items[i]!!)
         }
 
-        mList.adapter = ArrayAdapter<String>(
-            activity, android.R.layout.simple_list_item_1, _items
-        )
-
-        mList.setOnItemClickListener(object :
-            AdapterView.OnItemClickListener {
-            override fun onItemClick(
-                parent: AdapterView<*>?,
-                view: View?,
-                position: Int,
-                id: Long
-            ) {
-                listener!!.onChoice(position)
-                this@ListChoiceDialog.dismiss()
-            }
-        })
-
         setTitle(activity.getString(title!!))
 
         setIcon(R.drawable.ic_hex_tools)
-        setView(mList)
+        setChoiceList(activity, _items, listener)
 
         setButton(
             DialogInterface.BUTTON_NEGATIVE,
@@ -86,27 +55,8 @@ class ListChoiceDialog : AlertDialog {
         activity: FragmentActivity,
         listener: ChoiceDialog.ChoiceDialogListener?
     ) : super(activity) {
-        val mList = ListView(activity)
-
-        mList.adapter = ArrayAdapter<String>(
-            activity, android.R.layout.simple_list_item_1, items
-        )
-
-        mList.setOnItemClickListener(object :
-            AdapterView.OnItemClickListener {
-            override fun onItemClick(
-                parent: AdapterView<*>?,
-                view: View?,
-                position: Int,
-                id: Long
-            ) {
-                listener!!.onChoice(position)
-                this@ListChoiceDialog.dismiss()
-            }
-        })
-
         setTitle(title)
-        setView(mList)
+        setChoiceList(activity, items, listener)
 
         setButton(
             DialogInterface.BUTTON_NEGATIVE,
@@ -128,29 +78,10 @@ class ListChoiceDialog : AlertDialog {
         activity: FragmentActivity,
         listener: ChoiceDialog.ChoiceDialogListener?
     ) : super(activity) {
-        val mList = ListView(activity)
-
         val _items = Array(items.size) { i -> items[i].toString() }
 
-        mList.adapter = ArrayAdapter<String>(
-            activity, android.R.layout.simple_list_item_1, _items
-        )
-
-        mList.setOnItemClickListener(object :
-            AdapterView.OnItemClickListener {
-            override fun onItemClick(
-                parent: AdapterView<*>?,
-                view: View?,
-                position: Int,
-                id: Long
-            ) {
-                listener!!.onChoice(position)
-                this@ListChoiceDialog.dismiss()
-            }
-        })
-
         setTitle(title)
-        setView(mList)
+        setChoiceList(activity, _items, listener)
 
         setButton(
             DialogInterface.BUTTON_NEGATIVE,
@@ -161,5 +92,33 @@ class ListChoiceDialog : AlertDialog {
                 }
             }
         )
+    }
+
+    private fun setChoiceList(
+        activity: FragmentActivity,
+        items: Array<String>,
+        listener: ChoiceDialog.ChoiceDialogListener?
+    ) {
+        setView(DialogMessages.composeView(activity) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+            ) {
+                itemsIndexed(items) { position, item ->
+                    Text(
+                        item,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                listener!!.onChoice(position)
+                                this@ListChoiceDialog.dismiss()
+                            }
+                            .padding(horizontal = 24.dp, vertical = 14.dp)
+                    )
+                }
+            }
+        })
     }
 }

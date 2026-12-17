@@ -19,33 +19,17 @@
 package org.csploit.android
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Bundle
-import android.view.ViewGroup
-import android.widget.FrameLayout
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.fragment.app.FragmentContainerView
-import org.csploit.android.gui.BrandHeader
 import org.csploit.android.ui.compose.CSploitTheme
 
 /**
- * Actividad migrada a Kotlin + Compose. El contenido sigue siendo
- * [SettingsFragment] (Java) alojado en un [FragmentContainerView]
- * dentro de un [AndroidView], con el mismo id (R.id.mainframe),
- * tema, cabecera de marca y comportamiento que la versión Java
- * con R.layout.main. SettingsFragment sigue reemplazando
- * android.R.id.content con su PrefsFrag, que queda por encima de
- * la raíz igual que antes.
- *
- * El contenedor se crea y se cuelga de la raíz de forma síncrona
- * en onCreate, antes de que Compose componga al adjuntarse la
- * ventana: si el sistema restaura el fragmento (muerte del
- * proceso), el FragmentManager crea su vista en onStart y
- * necesita encontrar R.id.mainframe ya en la jerarquía. Al
- * componer, AndroidView adopta ese mismo contenedor.
+ * Ajustes clasicos en Compose puro (setContent, sin layout XML ni
+ * fragmento alojado): el contenido y la logica reales viven en
+ * [SettingsFragment], con el tema elegido (THEME/isDark) y la
+ * cabecera de marca aprobada dentro del composable.
  */
 class SettingsActivity : AppCompatActivity() {
 
@@ -53,68 +37,43 @@ class SettingsActivity : AppCompatActivity() {
     var f: SettingsFragment? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         val dark = getSharedPreferences("THEME", 0)
             .getBoolean("isDark", true)
         setTheme(if (dark) R.style.DarkTheme else R.style.AppTheme)
+        super.onCreate(savedInstanceState)
+        supportActionBar?.hide()
 
-        val fragmentContainer = FragmentContainerView(this).apply {
-            id = R.id.mainframe
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
-        val root = FrameLayout(this).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            addView(fragmentContainer)
-        }
-        setContentView(root)
-        BrandHeader.installActionBar(
-            this, getString(R.string.menu_settings)
-        )
-
-        val composeView = ComposeView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setContent {
-                CSploitTheme(dark = dark) {
-                    AndroidView(
-                        factory = {
-                            (fragmentContainer.parent as? ViewGroup)
-                                ?.removeView(fragmentContainer)
-                            fragmentContainer
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+        val fragment = SettingsFragment(this)
+        f = fragment
+        setContent {
+            CSploitTheme(dark = dark) {
+                fragment.Content()
             }
-        }
-        root.addView(composeView)
-
-        f = supportFragmentManager
-            .findFragmentById(R.id.mainframe) as? SettingsFragment
-        if (savedInstanceState == null && f == null) {
-            f = SettingsFragment()
-            supportFragmentManager.beginTransaction()
-                .add(R.id.mainframe, f!!).commit()
         }
     }
 
-    @SuppressLint("MissingSuperCall") // el fragmento decide; super cerraría la actividad
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+        f?.onDirectoryResult(requestCode, resultCode, data)
+    }
+
+    override fun onDestroy() {
+        f?.dispose()
+        super.onDestroy()
+    }
+
+    @SuppressLint("MissingSuperCall") // el controlador decide y cierra
+    @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        val fragment = f ?: supportFragmentManager
-            .findFragmentById(R.id.mainframe) as? SettingsFragment
-        if (fragment != null) {
-            f = fragment
+        val fragment = f
+        if (fragment != null)
             fragment.onBackPressed()
-        } else {
+        else
             finish()
-        }
     }
 }

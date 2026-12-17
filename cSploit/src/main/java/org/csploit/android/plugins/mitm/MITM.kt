@@ -20,10 +20,7 @@ package org.csploit.android.plugins.mitm
 
 import android.annotation.TargetApi
 import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.Color
 import android.net.Uri
 import android.os.AsyncTask
 import android.os.Build
@@ -31,17 +28,70 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore.MediaColumns
-import android.view.LayoutInflater
-import android.view.View
-import android.view.View.OnClickListener
-import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import android.widget.ImageView
-import android.widget.ListView
-import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import org.csploit.android.ActionActivity
+import org.csploit.android.MainActivity
 import org.csploit.android.R
+import org.csploit.android.SettingsUiActivity
+import org.csploit.android.WifiScannerActivity
+import org.csploit.android.core.AppLog
 import org.csploit.android.SettingsActivity
 import org.csploit.android.SettingsFragment
 import org.csploit.android.core.Child
@@ -50,7 +100,6 @@ import org.csploit.android.core.Logger
 import org.csploit.android.core.Plugin
 import org.csploit.android.core.System
 import org.csploit.android.gui.BottomNav
-import org.csploit.android.gui.LiveLog
 import org.csploit.android.gui.dialogs.ChoiceDialog
 import org.csploit.android.gui.dialogs.ChoiceDialog.ChoiceDialogListener
 import org.csploit.android.gui.dialogs.ConfirmDialog
@@ -77,43 +126,70 @@ import java.util.ArrayList
 import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
 
-//TODO: completely rewrite this class, it's monstrous
+/**
+ * Sesión MitM (diseño 04), migrada a Compose puro: cabecera,
+ * héroe con objetivo y estado real de la sesión, puertos
+ * reales del proxy/servidor/HTTPS, acciones existentes,
+ * registro en vivo y barra inferior. Sin layout XML: el
+ * plugin declara [Plugin.NO_LAYOUT] y dibuja en
+ * [ComposeContent].
+ */
 open class MITM : Plugin(
     R.string.mitm,
     R.string.mitm_desc,
     arrayOf(Target.Type.ENDPOINT, Target.Type.NETWORK),
-    R.layout.plugin_mitm,
+    NO_LAYOUT,
     R.drawable.ic_hex_mitm
 ) {
 
-    private var mActionListView: ListView? = null
-    private var mActionAdapter: ActionAdapter? = null
-    private var mActions: ArrayList<Action> = ArrayList<Action>()
+    private val mActions = mutableStateListOf<Action>()
     private var mImagePicker: Intent? = null
     private var mScriptPicker: Intent? = null
-    private var mCurrentActivity: ProgressBar? = null
+    private var mCurrentActivity: MutableState<Boolean>? = null
     private var mSpoofSession: SpoofSession? = null
     private var mConnectionKillerProcess: Child? = null
-    private var mLog: LiveLog? = null
-    private var mHeaderSubtitle: TextView? = null
-    private var mTargetName: TextView? = null
-    private var mTargetDetail: TextView? = null
-    private var mStateChip: TextView? = null
-    private var mStopSession: TextView? = null
-    private var mRunningActionName: String? = null
+    private var mRunningActionName: String? by mutableStateOf(null)
+    private var headerSubtitle by mutableStateOf("MitM")
+    private var targetName by mutableStateOf("Sin objetivo")
+    private var targetDetail by mutableStateOf(
+        "Elige un objetivo en Dispositivos"
+    )
+    private var sessionRunning by mutableStateOf(false)
+    private var headerTick by mutableIntStateOf(0)
+    private val logLines = mutableStateListOf<String>()
+
+    override fun hasComposeContent(): Boolean = true
+
+    /** Registro en vivo (antes LiveLog sobre el layout). */
+    private fun log(message: String?) {
+        if (message == null)
+            return
+        val stamp = java.text.SimpleDateFormat(
+            "HH:mm:ss", java.util.Locale.ROOT
+        ).format(java.util.Date())
+        runOnUiThread {
+            if (logLines.size >= 300) {
+                val half = logLines.size / 2
+                repeat(half) { logLines.removeAt(0) }
+            }
+            logLines.add("[" + stamp + "] " + message)
+        }
+    }
 
     internal class Action(
         @JvmField var name: String?,
         @JvmField var description: String?,
         @JvmField var resourceId: Int,
-        @JvmField var listener: OnClickListener?,
+        @JvmField var listener: ((Action) -> Unit)?,
         @JvmField var enabler: ActionEnabler?
     ) {
+        /** Indicador de actividad de esta acción (antes ProgressBar). */
+        val runningState: MutableState<Boolean> = mutableStateOf(false)
 
         constructor(
             name: String?,
             description: String?,
-            listener: OnClickListener?
+            listener: ((Action) -> Unit)?
         ) : this(name, description, R.drawable.ic_hex_plugin, listener, null)
 
         interface ActionEnabler {
@@ -121,151 +197,23 @@ open class MITM : Plugin(
         }
     }
 
-    internal inner class ActionAdapter(
-        layoutId: Int,
-        actions: ArrayList<Action>
-    ) : ArrayAdapter<Action>(this@MITM, layoutId, actions) {
-
-        private var mLayoutId: Int = 0
-        private var mActions: ArrayList<Action>
-
-        open inner class ActionHolder {
-            @JvmField
-            var icon: ImageView? = null
-
-            @JvmField
-            var name: TextView? = null
-
-            @JvmField
-            var description: TextView? = null
-
-            @JvmField
-            var activity: ProgressBar? = null
-        }
-
-        init {
-            mLayoutId = layoutId
-            mActions = actions
-        }
-
-        @TargetApi(Build.VERSION_CODES.JELLY_BEAN)
-        override fun getView(
-            position: Int,
-            convertView: View?,
-            parent: ViewGroup
-        ): View {
-            var row = convertView
-            var holder: ActionHolder? = null
-
-            if (row == null) {
-                val inflater = this@MITM.getSystemService(
-                    Context.LAYOUT_INFLATER_SERVICE
-                ) as LayoutInflater
-                row = inflater.inflate(mLayoutId, parent, false)
-                // Diseno 04: tarjeta negra con borde verde fosforescente,
-                // icono en su caja y textos blanco/verde palido.
-                row!!.setBackgroundResource(R.drawable.bg_design04_card)
-                holder = ActionHolder()
-                holder.icon = row.findViewById<ImageView>(R.id.actionIcon)
-                holder.name = row.findViewById<TextView>(R.id.itemName)
-                holder.description =
-                    row.findViewById<TextView>(R.id.itemDescription)
-                holder.activity =
-                    row.findViewById<ProgressBar>(R.id.itemActivity)
-                row.setTag(holder)
-            } else
-                holder = row.getTag() as ActionHolder
-
-            val action = mActions.get(position)
-
-            holder!!.icon!!.setImageResource(action.resourceId)
-            holder.icon!!.setBackgroundResource(R.drawable.bg_design04_icon)
-            holder.icon!!.setPadding(dp(8), dp(8), dp(8), dp(8))
-            holder.name!!.setText(action.name)
-            holder.name!!.setTextColor(Color.WHITE)
-            holder.description!!.setText(action.description)
-            holder.description!!.setTextColor(Color.rgb(0xB9, 0xD8, 0xC0))
-            holder.activity!!.setIndeterminateTintList(
-                ColorStateList.valueOf(Color.rgb(0x39, 0xFF, 0x6A))
-            )
-            // Las filas se reciclan al desplazar: el indicador sigue
-            // a la accion en curso, no a la vista reutilizada.
-            holder.activity!!.setVisibility(
-                if (action.name == mRunningActionName)
-                    View.VISIBLE else View.INVISIBLE
-            )
-
-            val enabled = action.enabler == null || action.enabler!!.isEnabled()
-            row.setEnabled(enabled)
-            row.setAlpha(if (enabled) 1f else 0.45f)
-            row.setOnClickListener(object : OnClickListener {
-                override fun onClick(v: View) {
-                    if (mLog != null)
-                        mLog!!.log("Acción: " + action.name + ".")
-                    if (action.listener != null)
-                        action.listener!!.onClick(v)
-                    refreshSessionHeader()
-                    // Algunas acciones confirman en dialogo o fallan de
-                    // forma asincrona; el estado se relee poco despues.
-                    Handler(Looper.getMainLooper()).postDelayed(
-                        object : Runnable {
-                            override fun run() {
-                                refreshSessionHeader()
-                            }
-                        }, 1200
-                    )
-                }
-            })
-
-            return row
-        }
-    }
-
-    private fun dp(value: Int): Int {
-        return Math.round(value * getResources().getDisplayMetrics().density)
-    }
-
     private fun isSessionRunning(): Boolean {
         if (mSpoofSession != null || mConnectionKillerProcess != null)
             return true
-        if (mActionListView == null)
-            return false
-        for (i in 0 until mActionListView!!.getChildCount()) {
-            val row = mActionListView!!.getChildAt(i)
-            if (row == null || row.getTag() !is ActionAdapter.ActionHolder)
-                continue
-            val activity = (row.getTag() as ActionAdapter.ActionHolder).activity
-            if (activity != null && activity.getVisibility() == View.VISIBLE)
-                return true
-        }
-        return false
+        return mActions.any { it.runningState.value }
     }
 
     private fun syncRunningAction() {
-        if (mActionListView == null)
-            return
-        for (i in 0 until mActionListView!!.getChildCount()) {
-            val row = mActionListView!!.getChildAt(i)
-            if (row == null || row.getTag() !is ActionAdapter.ActionHolder)
-                continue
-            val activity = (row.getTag() as ActionAdapter.ActionHolder).activity
-            val position = mActionListView!!.getPositionForView(row)
-            if (activity != null && activity.getVisibility() == View.VISIBLE &&
-                position >= 0 && position < mActions.size
-            ) {
-                mRunningActionName = mActions.get(position).name
-                return
-            }
-        }
-        if (!isSessionRunning())
+        val running = mActions.firstOrNull { it.runningState.value }
+        if (running != null)
+            mRunningActionName = running.name
+        else if (!isSessionRunning())
             mRunningActionName = null
     }
 
     /** Cabecera de la sesion con objetivo, red y estado reales. */
     private fun refreshSessionHeader() {
         syncRunningAction()
-        if (mTargetName == null)
-            return
         val target: Target? = System.getCurrentTarget()
         val network: Network? = System.getNetwork()
         var networkLabel = ""
@@ -274,14 +222,10 @@ open class MITM : Plugin(
             networkLabel = if (ssid != null && !ssid.isEmpty())
                 ssid else network.getNetworkRepresentation()
         }
-        if (mHeaderSubtitle != null)
-            mHeaderSubtitle!!.setText(
-                if (networkLabel.isEmpty())
-                    "MitM" else networkLabel + " · MitM"
-            )
-        mTargetName!!.setText(
-            if (target == null) "Sin objetivo" else target.toString()
-        )
+        headerSubtitle = if (networkLabel.isEmpty())
+            "MitM" else networkLabel + " · MitM"
+        targetName = if (target == null) "Sin objetivo"
+        else target.toString()
         val detail: String
         if (target == null)
             detail = "Elige un objetivo en Dispositivos"
@@ -296,33 +240,9 @@ open class MITM : Plugin(
             detail = target.getDisplayAddress() + " · Tethering activo"
         else
             detail = target.getDisplayAddress() + " · Sin puerta de enlace"
-        mTargetDetail!!.setText(detail)
-
-        val running = isSessionRunning()
-        mStateChip!!.setText(if (running) "● En vivo" else "○ Sin sesión")
-        mStateChip!!.setTextColor(
-            if (running)
-                Color.rgb(0x39, 0xFF, 0x6A) else Color.rgb(0xB9, 0xD8, 0xC0)
-        )
-        if (mStopSession != null) {
-            mStopSession!!.setAlpha(if (running) 1f else 0.35f)
-            mStopSession!!.setTextColor(
-                if (running)
-                    Color.rgb(0x39, 0xFF, 0x6A) else Color.rgb(0xB9, 0xD8, 0xC0)
-            )
-        }
-        val actions = findViewById<TextView>(R.id.mitmStatActions)
-        if (actions != null)
-            actions.setText(mActions.size.toString())
-        val proxy = findViewById<TextView>(R.id.mitmStatProxyPort)
-        if (proxy != null)
-            proxy.setText(System.HTTP_PROXY_PORT.toString())
-        val server = findViewById<TextView>(R.id.mitmStatServerPort)
-        if (server != null)
-            server.setText(System.HTTP_SERVER_PORT.toString())
-        val https = findViewById<TextView>(R.id.mitmStatHttpsPort)
-        if (https != null)
-            https.setText(System.HTTPS_REDIR_PORT.toString())
+        targetDetail = detail
+        sessionRunning = isSessionRunning()
+        headerTick++
     }
 
     @Deprecated("Deprecated in Java")
@@ -365,8 +285,7 @@ open class MITM : Plugin(
                     mSpoofSession = SpoofSession(true, true, fileName, mimeType)
 
                     if (mCurrentActivity != null)
-                        if (mCurrentActivity != null)
-                            mCurrentActivity!!.setVisibility(View.VISIBLE)
+                        mCurrentActivity!!.value = true
 
                     mSpoofSession!!.start(object : OnSessionReadyListener {
                         override fun onSessionReady() {
@@ -455,7 +374,7 @@ open class MITM : Plugin(
                         js = "<script type=\"text/javascript\">\n" + js +
                             "\n</script>\n"
 
-                    mCurrentActivity!!.setVisibility(View.VISIBLE)
+                    mCurrentActivity!!.value = true
 
                     Toast.makeText(
                         this@MITM, getString(R.string.tap_again),
@@ -559,8 +478,7 @@ open class MITM : Plugin(
                 ErrorDialog(
                     getString(R.string.error), error, this@MITM
                 ).show()
-                if (mLog != null)
-                    mLog!!.log("Error de sesión: " + error)
+                log("Error de sesión: " + error)
 
                 mCurrentActivity = null
                 setStoppedState()
@@ -591,22 +509,10 @@ open class MITM : Plugin(
             )
                 System.setForwarding(true)
 
-            if (mActionListView != null) {
-                for (i in 0 until mActionListView!!.getChildCount()) {
-                    val row = mActionListView!!.getChildAt(i)
-                    if (row == null ||
-                        row.getTag() !is ActionAdapter.ActionHolder
-                    )
-                        continue
-                    val activity =
-                        (row.getTag() as ActionAdapter.ActionHolder).activity
-                    if (activity != null)
-                        activity.setVisibility(View.INVISIBLE)
-                }
-            }
+            for (action in mActions)
+                action.runningState.value = false
             mRunningActionName = null
-            if (mLog != null)
-                mLog!!.log("Sesión detenida.")
+            log("Sesión detenida.")
         }
         refreshSessionHeader()
     }
@@ -622,53 +528,6 @@ open class MITM : Plugin(
         super.onCreate(savedInstanceState)
 
         CheckForOpenPortsTask().execute()
-
-        mActionListView = findViewById<ListView>(R.id.actionListView)
-        mActionAdapter = ActionAdapter(
-            R.layout.plugin_mitm_list_item, mActions
-        )
-
-        mActionListView!!.setAdapter(mActionAdapter)
-
-        mLog = LiveLog(this)
-        mHeaderSubtitle = findViewById<TextView>(R.id.mitmHeaderSubtitle)
-        mTargetName = findViewById<TextView>(R.id.mitmTargetName)
-        mTargetDetail = findViewById<TextView>(R.id.mitmTargetDetail)
-        mStateChip = findViewById<TextView>(R.id.mitmStateChip)
-        mStopSession = findViewById<TextView>(R.id.mitmStopSession)
-        BottomNav.setup(
-            this, findViewById<View>(R.id.mitmRoot),
-            BottomNav.TOOLS, null
-        )
-        findViewById<View>(R.id.mitmBack).setOnClickListener(
-            object : OnClickListener {
-                override fun onClick(v: View) {
-                    onBackPressed()
-                }
-            }
-        )
-        findViewById<View>(R.id.mitmMenu).setOnClickListener(
-            object : OnClickListener {
-                override fun onClick(v: View) {
-                    // Ajustes reales de puertos/proxy de la sesion.
-                    startActivityForResult(
-                        Intent(this@MITM, SettingsActivity::class.java),
-                        SettingsFragment.SETTINGS_DONE
-                    )
-                }
-            }
-        )
-        mStopSession!!.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                if (isSessionRunning())
-                    setStoppedState()
-                else
-                    Toast.makeText(
-                        this@MITM, "Sin sesión activa",
-                        Toast.LENGTH_SHORT
-                    ).show()
-            }
-        })
 
         mImagePicker = Intent(
             Intent.ACTION_PICK,
@@ -688,10 +547,9 @@ open class MITM : Plugin(
                 getString(R.string.mitm_simple_sniff),
                 getString(R.string.mitm_simple_sniff_desc),
                 R.drawable.ic_hex_mitm_sniffer,
-                object : OnClickListener {
-                    override fun onClick(v: View) {
+                actionListener@ { action ->
                         if (!System.checkNetworking(this@MITM))
-                            return
+                            return@actionListener
 
                         setStoppedState()
 
@@ -704,7 +562,6 @@ open class MITM : Plugin(
                         overridePendingTransition(
                             R.anim.fadeout, R.anim.fadein
                         )
-                    }
                 }, null
             )
         )
@@ -714,10 +571,9 @@ open class MITM : Plugin(
                 getString(R.string.mitm_password_sniff),
                 getString(R.string.mitm_password_sniff_desc),
                 R.drawable.ic_hex_mitm_passwords,
-                object : OnClickListener {
-                    override fun onClick(v: View) {
+                actionListener@ { action ->
                         if (!System.checkNetworking(this@MITM))
-                            return
+                            return@actionListener
 
                         setStoppedState()
 
@@ -730,7 +586,6 @@ open class MITM : Plugin(
                         overridePendingTransition(
                             R.anim.fadeout, R.anim.fadein
                         )
-                    }
                 }, null
             )
         )
@@ -740,10 +595,9 @@ open class MITM : Plugin(
                 getString(R.string.mitm_dns_spoofing),
                 getString(R.string.mitm_dns_spoofing_desc),
                 R.drawable.ic_hex_mitm_dns,
-                object : OnClickListener {
-                    override fun onClick(v: View) {
+                actionListener@ { action ->
                         if (!System.checkNetworking(this@MITM))
-                            return
+                            return@actionListener
 
                         setStoppedState()
 
@@ -756,7 +610,6 @@ open class MITM : Plugin(
                         overridePendingTransition(
                             R.anim.fadeout, R.anim.fadein
                         )
-                    }
                 }, null
             )
         )
@@ -766,10 +619,9 @@ open class MITM : Plugin(
                 getString(R.string.mitm_session_hijack),
                 getString(R.string.mitm_session_hijack_desc),
                 R.drawable.ic_hex_mitm_hijack,
-                object : OnClickListener {
-                    override fun onClick(v: View) {
+                actionListener@ { action ->
                         if (!System.checkNetworking(this@MITM))
-                            return
+                            return@actionListener
 
                         setStoppedState()
 
@@ -782,7 +634,6 @@ open class MITM : Plugin(
                         overridePendingTransition(
                             R.anim.fadeout, R.anim.fadein
                         )
-                    }
                 }, null
             )
         )
@@ -792,15 +643,13 @@ open class MITM : Plugin(
                 getString(R.string.mitm_connection_kill),
                 getString(R.string.mitm_connection_kill_desc),
                 R.drawable.ic_hex_mitm_kill,
-                object : OnClickListener {
-                    override fun onClick(v: View) {
+                actionListener@ { action ->
                         if (!System.checkNetworking(this@MITM))
-                            return
+                            return@actionListener
 
-                        val activity =
-                            v.findViewById<ProgressBar>(R.id.itemActivity)
+                        val activity = action.runningState
 
-                        if (activity.getVisibility() == View.INVISIBLE) {
+                        if (!activity.value) {
                             if (System.getCurrentTarget()!!.getType() !=
                                 Target.Type.ENDPOINT
                             ) {
@@ -847,9 +696,7 @@ open class MITM : Plugin(
                                                                         "arpspoof error",
                                                                         Toast.LENGTH_LONG
                                                                     ).show()
-                                                                    activity.setVisibility(
-                                                                        View.INVISIBLE
-                                                                    )
+                                                                    activity.value = false
                                                                     mConnectionKillerProcess =
                                                                         null
                                                                     mRunningActionName =
@@ -866,7 +713,9 @@ open class MITM : Plugin(
                                         System.setForwarding(false)
                                     }
 
-                                    activity.setVisibility(View.VISIBLE)
+                                    activity.value = true
+                                                mRunningActionName = action.name
+                                                refreshSessionHeader()
 
                                     Toast.makeText(
                                         this@MITM,
@@ -895,9 +744,8 @@ open class MITM : Plugin(
                                 System.setForwarding(true)
                             }
 
-                            activity.setVisibility(View.INVISIBLE)
+                            activity.value = false
                         }
-                    }
                 }, object : Action.ActionEnabler {
                     override fun isEnabled(): Boolean {
                         val network: Network? = System.getNetwork()
@@ -913,15 +761,13 @@ open class MITM : Plugin(
                 getString(R.string.mitm_redirect),
                 getString(R.string.mitm_redirect_desc),
                 R.drawable.ic_hex_mitm_redirect,
-                object : OnClickListener {
-                    override fun onClick(v: View) {
+                actionListener@ { action ->
                         if (!System.checkNetworking(this@MITM))
-                            return
+                            return@actionListener
 
-                        val activity =
-                            v.findViewById<ProgressBar>(R.id.itemActivity)
+                        val activity = action.runningState
 
-                        if (activity.getVisibility() == View.INVISIBLE) {
+                        if (!activity.value) {
                             setStoppedState()
 
                             RedirectionDialog(
@@ -954,9 +800,9 @@ open class MITM : Plugin(
                                                 val url = URL(address)
                                                 address = url.getHost()
 
-                                                activity.setVisibility(
-                                                    View.VISIBLE
-                                                )
+                                                activity.value = true
+                                                mRunningActionName = action.name
+                                                refreshSessionHeader()
                                                 Toast.makeText(
                                                     this@MITM,
                                                     getString(R.string.tap_again),
@@ -1012,7 +858,6 @@ open class MITM : Plugin(
                             ).show()
                         } else
                             setStoppedState()
-                    }
                 }, null
             )
         )
@@ -1022,15 +867,13 @@ open class MITM : Plugin(
                 getString(R.string.mitm_image_replace),
                 getString(R.string.mitm_image_replace_desc),
                 R.drawable.ic_hex_mitm_image,
-                object : OnClickListener {
-                    override fun onClick(v: View) {
+                actionListener@ { action ->
                         if (!System.checkNetworking(this@MITM))
-                            return
+                            return@actionListener
 
-                        val activity =
-                            v.findViewById<ProgressBar>(R.id.itemActivity)
+                        val activity = action.runningState
 
-                        if (activity.getVisibility() == View.INVISIBLE) {
+                        if (!activity.value) {
                             setStoppedState()
 
                             ChoiceDialog(
@@ -1080,9 +923,9 @@ open class MITM : Plugin(
                                                             ) image
                                                             else "http://" + image
 
-                                                            activity.setVisibility(
-                                                                View.VISIBLE
-                                                            )
+                                                            activity.value = true
+                                                mRunningActionName = action.name
+                                                refreshSessionHeader()
 
                                                             val resource = image
                                                             mSpoofSession =
@@ -1185,7 +1028,6 @@ open class MITM : Plugin(
                             mCurrentActivity = null
                             setStoppedState()
                         }
-                    }
                 }, null
             )
         )
@@ -1195,15 +1037,13 @@ open class MITM : Plugin(
                 getString(R.string.mitm_video_replace),
                 getString(R.string.mitm_video_replace_desc),
                 R.drawable.ic_hex_mitm_video,
-                object : OnClickListener {
-                    override fun onClick(v: View) {
+                actionListener@ { action ->
                         if (!System.checkNetworking(this@MITM))
-                            return
+                            return@actionListener
 
-                        val activity =
-                            v.findViewById<ProgressBar>(R.id.itemActivity)
+                        val activity = action.runningState
 
-                        if (activity.getVisibility() == View.INVISIBLE) {
+                        if (!activity.value) {
                             setStoppedState()
 
                             InputDialog(
@@ -1303,9 +1143,9 @@ open class MITM : Plugin(
                                                     }
                                                 )
 
-                                                activity.setVisibility(
-                                                    View.VISIBLE
-                                                )
+                                                activity.value = true
+                                                mRunningActionName = action.name
+                                                refreshSessionHeader()
 
                                                 Toast.makeText(
                                                     this@MITM,
@@ -1336,7 +1176,6 @@ open class MITM : Plugin(
                             ).show()
                         } else
                             setStoppedState()
-                    }
                 }, null
             )
         )
@@ -1346,15 +1185,13 @@ open class MITM : Plugin(
                 getString(R.string.mitm_script_injection),
                 getString(R.string.mitm_script_injection_desc),
                 R.drawable.ic_hex_mitm_injection,
-                object : OnClickListener {
-                    override fun onClick(v: View) {
+                actionListener@ { action ->
                         if (!System.checkNetworking(this@MITM))
-                            return
+                            return@actionListener
 
-                        val activity =
-                            v.findViewById<ProgressBar>(R.id.itemActivity)
+                        val activity = action.runningState
 
-                        if (activity.getVisibility() == View.INVISIBLE) {
+                        if (!activity.value) {
                             setStoppedState()
 
                             ChoiceDialog(
@@ -1450,9 +1287,9 @@ open class MITM : Plugin(
                                                                         }
                                                                     )
 
-                                                                activity.setVisibility(
-                                                                    View.VISIBLE
-                                                                )
+                                                                activity.value = true
+                                                mRunningActionName = action.name
+                                                refreshSessionHeader()
 
                                                                 Toast.makeText(
                                                                     this@MITM,
@@ -1495,7 +1332,6 @@ open class MITM : Plugin(
                             mCurrentActivity = null
                             setStoppedState()
                         }
-                    }
                 }, null
             )
         )
@@ -1505,15 +1341,13 @@ open class MITM : Plugin(
                 getString(R.string.mitm_custom),
                 getString(R.string.mitm_custom_desc),
                 R.drawable.ic_hex_mitm_custom,
-                object : OnClickListener {
-                    override fun onClick(v: View) {
+                actionListener@ { action ->
                         if (!System.checkNetworking(this@MITM))
-                            return
+                            return@actionListener
 
-                        val activity =
-                            v.findViewById<ProgressBar>(R.id.itemActivity)
+                        val activity = action.runningState
 
-                        if (activity.getVisibility() == View.INVISIBLE) {
+                        if (!activity.value) {
                             setStoppedState()
 
                             CustomFilterDialog(
@@ -1578,9 +1412,9 @@ open class MITM : Plugin(
                                                     }
                                                 )
 
-                                                activity.setVisibility(
-                                                    View.VISIBLE
-                                                )
+                                                activity.value = true
+                                                mRunningActionName = action.name
+                                                refreshSessionHeader()
 
                                                 Toast.makeText(
                                                     this@MITM,
@@ -1619,26 +1453,560 @@ open class MITM : Plugin(
                             ).show()
                         } else
                             setStoppedState()
-                    }
                 }, null
             )
         )
         refreshSessionHeader()
-        if (mLog != null) {
-            val target: Target? = System.getCurrentTarget()
-            mLog!!.log(
-                "Listo. Objetivo: " +
-                    (if (target == null) "sin objetivo" else target.toString()) +
-                    " · " + mActions.size + " acciones."
+        val target: Target? = System.getCurrentTarget()
+        log(
+            "Listo. Objetivo: " +
+                (if (target == null) "sin objetivo" else target.toString()) +
+                " · " + mActions.size + " acciones."
+        )
+    }
+
+
+    // ------------------------------------------------------------------
+    // Compose puro (diseño 04): cabecera, héroe, puertos,
+    // acciones, registro en vivo y barra inferior.
+    // ------------------------------------------------------------------
+
+    @Composable
+    override fun ComposeContent() {
+        val phosphor = Color(0xFF39FF6A)
+        val pale = Color(0xFFB9D8C0)
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFF020604)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(
+                            start = 14.dp, top = 8.dp,
+                            end = 14.dp, bottom = 10.dp
+                        )
+                ) {
+                    // Cabecera: volver, título y ajustes de sesión.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "←",
+                            color = Color.White,
+                            fontSize = 24.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clickable { onBackPressed() }
+                                .padding(top = 6.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment =
+                                Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                "Sesión de red",
+                                color = Color.White,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                headerSubtitle,
+                                color = pale,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            "⋮",
+                            color = Color.White,
+                            fontSize = 24.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clickable {
+                                    // Ajustes reales de puertos/proxy.
+                                    @Suppress("DEPRECATION")
+                                    startActivityForResult(
+                                        Intent(
+                                            this@MITM,
+                                            SettingsActivity::class.java
+                                        ),
+                                        SettingsFragment.SETTINGS_DONE
+                                    )
+                                }
+                                .padding(top = 6.dp)
+                        )
+                    }
+
+                    // Héroe: objetivo, detalle, estado y parada.
+                    @Suppress("UNUSED_EXPRESSION")
+                    headerTick
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF07110A))
+                            .border(
+                                1.dp, Color(0xFF1E4D2A),
+                                RoundedCornerShape(16.dp)
+                            )
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(58.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF0B3316))
+                                .padding(11.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(
+                                    R.drawable.ic_hex_mitm
+                                ),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 14.dp)
+                        ) {
+                            Text(
+                                targetName,
+                                color = Color.White,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                targetDetail,
+                                color = phosphor,
+                                fontSize = 14.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                if (sessionRunning)
+                                    "● En vivo" else "○ Sin sesión",
+                                color = if (sessionRunning)
+                                    phosphor else pale,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .padding(top = 7.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xFF0B3316))
+                                    .padding(
+                                        horizontal = 11.dp,
+                                        vertical = 4.dp
+                                    )
+                            )
+                        }
+                        Text(
+                            "■",
+                            color = if (sessionRunning)
+                                phosphor else pale,
+                            fontSize = 20.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .padding(start = 10.dp)
+                                .size(52.dp)
+                                .alpha(if (sessionRunning) 1f else 0.35f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF0B3316))
+                                .clickable {
+                                    if (isSessionRunning())
+                                        setStoppedState()
+                                    else
+                                        Toast.makeText(
+                                            this@MITM,
+                                            "Sin sesión activa",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                }
+                                .padding(top = 12.dp)
+                        )
+                    }
+
+                    // Puertos reales.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp)
+                    ) {
+                        StatCell("Acciones", mActions.size.toString(), pale)
+                        StatCell(
+                            "Proxy HTTP",
+                            System.HTTP_PROXY_PORT.toString(), pale
+                        )
+                        StatCell(
+                            "Servidor",
+                            System.HTTP_SERVER_PORT.toString(), pale
+                        )
+                        StatCell(
+                            "HTTPS",
+                            System.HTTPS_REDIR_PORT.toString(), pale
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Acciones de la sesión",
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "Toca de nuevo para detener",
+                            color = phosphor,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        items(mActions) { action ->
+                            ActionRow(action, phosphor, pale)
+                        }
+                    }
+
+                    // Registro en vivo.
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF04140A))
+                            .border(
+                                1.dp, Color(0xFF1E4D2A),
+                                RoundedCornerShape(12.dp)
+                            )
+                            .padding(
+                                horizontal = 12.dp, vertical = 8.dp
+                            )
+                    ) {
+                        Text(
+                            "REGISTRO EN VIVO",
+                            color = phosphor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        val logScroll = rememberScrollState()
+                        LaunchedEffect(logLines.size) {
+                            logScroll.animateScrollTo(
+                                logScroll.maxValue
+                            )
+                        }
+                        Text(
+                            logLines.joinToString("\n"),
+                            color = phosphor,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 72.dp)
+                                .verticalScroll(logScroll)
+                                .padding(top = 4.dp)
+                        )
+                    }
+                }
+                MitmBottomNav(phosphor, pale)
+            }
+        }
+    }
+
+    @Composable
+    private fun androidx.compose.foundation.layout.RowScope.StatCell(
+        label: String,
+        value: String,
+        pale: Color
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, color = pale, fontSize = 13.sp)
+            Text(
+                value,
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
             )
+        }
+    }
+
+    @Composable
+    private fun ActionRow(action: Action, phosphor: Color, pale: Color) {
+        val enabled = action.enabler == null ||
+            action.enabler!!.isEnabled()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .alpha(if (enabled) 1f else 0.45f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF07110A))
+                .border(
+                    1.dp, Color(0xFF1E4D2A), RoundedCornerShape(16.dp)
+                )
+                .clickable(enabled = enabled) {
+                    log("Acción: " + action.name + ".")
+                    action.listener?.invoke(action)
+                    refreshSessionHeader()
+                    // Algunas acciones confirman en diálogo o fallan
+                    // de forma asíncrona; el estado se relee después.
+                    Handler(Looper.getMainLooper()).postDelayed(
+                        { refreshSessionHeader() }, 1200
+                    )
+                }
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF0B3316))
+                    .padding(8.dp)
+            ) {
+                Image(
+                    painter = painterResource(action.resourceId),
+                    contentDescription = stringResource(R.string.app_name),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 14.dp)
+            ) {
+                Text(
+                    action.name ?: "",
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    action.description ?: "",
+                    color = pale,
+                    fontSize = 14.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
+            if (action.name == mRunningActionName &&
+                action.runningState.value
+            )
+                CircularProgressIndicator(
+                    color = phosphor,
+                    modifier = Modifier.size(24.dp)
+                )
+        }
+    }
+
+    /** Barra inferior del diseño, cableada a pantallas reales. */
+    @Composable
+    private fun MitmBottomNav(phosphor: Color, pale: Color) {
+        var scanning by mutableStateOf(BottomNav.isScanningReal())
+        LaunchedEffect(Unit) {
+            while (true) {
+                scanning = BottomNav.isScanningReal()
+                delay(500)
+            }
+        }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 22.dp)
+                    .clip(
+                        RoundedCornerShape(
+                            topStart = 20.dp, topEnd = 20.dp
+                        )
+                    )
+                    .background(Color(0xFF07110A))
+                    .padding(
+                        start = 8.dp, top = 8.dp,
+                        end = 8.dp, bottom = 10.dp
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BottomNavItem(
+                    R.drawable.ic_ui_home, R.string.ui_devices,
+                    false, phosphor, pale
+                ) { navigateBottom(BottomNav.DEVICES) }
+                BottomNavItem(
+                    R.drawable.ic_ui_globe, R.string.ui_network,
+                    false, phosphor, pale
+                ) { navigateBottom(BottomNav.NETWORK) }
+                Spacer(modifier = Modifier.weight(1f))
+                BottomNavItem(
+                    R.drawable.ic_ui_tools, R.string.ui_tools,
+                    true, phosphor, pale
+                ) { }
+                BottomNavItem(
+                    R.drawable.ic_ui_settings,
+                    R.string.ui_settings_short,
+                    false, phosphor, pale
+                ) { navigateBottom(BottomNav.SETTINGS) }
+            }
+            // Botón central: escaneo real, gira solo escaneando.
+            val transition = rememberInfiniteTransition(
+                label = "radar"
+            )
+            val rotation by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(1600, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "radarRotation"
+            )
+            val pulse by transition.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.07f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(650),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "radarPulse"
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .size(64.dp)
+                    .scale(if (scanning) pulse else 1f)
+                    .clip(CircleShape)
+                    .background(phosphor)
+                    .clickable {
+                        AppLog.button("Barra inferior: escaneo central")
+                        val intent = Intent(
+                            this@MITM, MainActivity::class.java
+                        )
+                        intent.addFlags(
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        )
+                        intent.putExtra(
+                            MainActivity.EXTRA_START_NETWORK_SCAN, true
+                        )
+                        startActivity(intent)
+                    }
+                    .padding(13.dp)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_radar_sweep),
+                    contentDescription = stringResource(R.string.ui_scan),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .rotate(if (scanning) rotation else 0f)
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun androidx.compose.foundation.layout.RowScope.BottomNavItem(
+        iconRes: Int,
+        labelRes: Int,
+        selected: Boolean,
+        phosphor: Color,
+        pale: Color,
+        onClick: () -> Unit
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    if (selected) Color(0xFF0B3316) else Color.Transparent
+                )
+                .clickable { onClick() }
+                .padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = stringResource(labelRes),
+                modifier = Modifier.size(24.dp)
+            )
+            Text(
+                stringResource(labelRes),
+                color = if (selected) phosphor else pale,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+    }
+
+    private fun navigateBottom(index: Int) {
+        val names = arrayOf(
+            "Dispositivos", "Red", "Herramientas", "Ajustes"
+        )
+        AppLog.navigation("Barra inferior → " + names[index])
+        when (index) {
+            BottomNav.DEVICES -> {
+                val intent = Intent(this, MainActivity::class.java)
+                intent.addFlags(
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+                startActivity(intent)
+            }
+            BottomNav.NETWORK ->
+                startActivity(
+                    Intent(this, WifiScannerActivity::class.java)
+                )
+            BottomNav.TOOLS ->
+                if (System.getCurrentTarget() != null) {
+                    startActivity(
+                        Intent(this, ActionActivity::class.java)
+                    )
+                } else {
+                    Toast.makeText(
+                        this, R.string.select_target, Toast.LENGTH_SHORT
+                    ).show()
+                    val intent = Intent(this, MainActivity::class.java)
+                    intent.addFlags(
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                    startActivity(intent)
+                }
+            BottomNav.SETTINGS ->
+                startActivity(
+                    Intent(this, SettingsUiActivity::class.java)
+                )
         }
     }
 
     protected override fun onResume() {
         super.onResume()
         refreshSessionHeader()
-        if (mActionAdapter != null)
-            mActionAdapter!!.notifyDataSetChanged()
     }
 
     @Deprecated("Deprecated in Java")

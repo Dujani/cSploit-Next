@@ -23,31 +23,60 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.Editable
-import android.text.TextWatcher
-import android.view.Gravity
-import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
-import android.widget.EditText
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.csploit.android.R
 import org.csploit.android.core.AppLog
 import org.csploit.android.core.Plugin
 import org.csploit.android.core.System
-import org.csploit.android.gui.BottomNav
-import org.csploit.android.gui.LiveLog
 import org.csploit.android.gui.dialogs.ChoiceDialog
 import org.csploit.android.gui.dialogs.ConfirmDialog
 import org.csploit.android.gui.dialogs.ErrorDialog
@@ -79,43 +108,48 @@ open class Sessions : Plugin(
         Target.Type.ENDPOINT,
         Target.Type.REMOTE
     ),
-    R.layout.plugin_sessions_layout,
+    Plugin.NO_LAYOUT,
     R.drawable.ic_hex_sessions
 ) {
 
-    private var mStatus: TextView? = null
-    private var mProgress: ProgressBar? = null
-    private var mLog: LiveLog? = null
-    private var mSearch: EditText? = null
-    private var mHeroIcon: ImageView? = null
-    private var mHeroName: TextView? = null
-    private var mHeroDetail: TextView? = null
-    private var mHeroChip: TextView? = null
-    private var mHeroDuration: TextView? = null
-    private var mCount: TextView? = null
-    private var mSeeAll: TextView? = null
-    private var mEmpty: TextView? = null
-    private var mRows: LinearLayout? = null
-    private var mListScroll: View? = null
-    private var mExpanded: View? = null
-    private var mTabs: LinearLayout? = null
-    private var mSideRows: LinearLayout? = null
-    private var mPrompt: TextView? = null
-    private var mConnected: TextView? = null
-    private var mTypeChip: TextView? = null
-    private var mOutput: TextView? = null
-    private var mOutputScroll: ScrollView? = null
-    private var mInput: EditText? = null
-    private var mSecurityTitle: TextView? = null
-    private var mSecurityDetail: TextView? = null
-    private var mStatDuration: TextView? = null
-    private var mStatCommands: TextView? = null
-    private var mStatOutput: TextView? = null
-    private var mStatState: TextView? = null
+    override fun hasComposeContent(): Boolean = true
 
-    private var mSelected: Session? = null
-    private var mShowAll: Boolean = false
-    private var mExpandedOpen: Boolean = false
+    private val mStatus = ComposeTextState()
+    private val mProgress = ComposeProgressState().apply {
+        visibility = View.INVISIBLE
+        isIndeterminate = true
+    }
+    private var mLog: ComposeLiveLog? = null
+    private val mSearch = ComposeEditState()
+    private val mHeroIcon =
+        ComposeImageState(R.drawable.ic_hex_computer)
+    private val mHeroName = ComposeTextState("Sin sesiones")
+    private val mHeroDetail = ComposeTextState()
+    private val mHeroChip = ComposeTextState("Sin sesión")
+    private val mHeroDuration = ComposeTextState("00:00:00")
+    private val mCount = ComposeTextState("0")
+    private val mSeeAll = ComposeTextState("Ver todas")
+    private val mEmpty = ComposeTextState()
+    private val mSessions = mutableStateListOf<Session>()
+    private val mPrompt = ComposeTextState()
+    private val mConnected = ComposeTextState("● Conectado")
+    private val mTypeChip = ComposeTextState()
+    private val mOutput = ComposeTextState()
+    private val mInput = ComposeEditState().apply {
+        hint = "Escribe un comando…"
+    }
+    private val mSecurityTitle =
+        ComposeTextState("Sesión Metasploit")
+    private val mSecurityDetail = ComposeTextState()
+    private val mStatDuration = ComposeTextState("00:00:00")
+    private val mStatCommands =
+        ComposeTextState("0 ejecutados")
+    private val mStatOutput = ComposeTextState("0 B")
+    private val mStatState = ComposeTextState("Sin sesión")
+
+    private var mSelected: Session? by mutableStateOf(null)
+    private var mShowAll: Boolean by mutableStateOf(false)
+    private var mExpandedOpen: Boolean by mutableStateOf(false)
     private var mFilterType: String? = null
     private val mOutputs: MutableMap<String, StringBuilder> =
         HashMap()
@@ -135,8 +169,7 @@ open class Sessions : Plugin(
     private fun setStatus(text: String?) {
         runOnUiThread(object : Runnable {
             override fun run() {
-                if (mStatus != null)
-                    mStatus!!.setText(text)
+                mStatus.setText(text)
             }
         })
     }
@@ -223,8 +256,7 @@ open class Sessions : Plugin(
     }
 
     private fun matchesSearch(session: Session): Boolean {
-        val query = if (mSearch == null) ""
-            else mSearch!!.getText().toString().trim()
+        val query = mSearch.text.trim()
                 .lowercase(Locale.ROOT)
         if (mFilterType != null &&
             !sessionType(session)
@@ -252,6 +284,8 @@ open class Sessions : Plugin(
 
     private fun renderAll() {
         val all = allSessions()
+        mSessions.clear()
+        mSessions.addAll(all)
         if (mSelected != null && !all.contains(mSelected))
             mSelected = null
         if (mSelected == null && !all.isEmpty())
@@ -262,163 +296,93 @@ open class Sessions : Plugin(
     }
 
     private fun renderHero(all: MutableList<Session>) {
-        if (mCount != null)
-            mCount!!.setText(all.size.toString())
+        mCount.setText(all.size.toString())
         if (mSelected == null) {
             val target: Target? = System.getCurrentTarget()
-            if (mHeroName != null)
-                mHeroName!!.setText(
+            mHeroName.setText(
                     if (target == null)
                         "Sin objetivo" else target.toString()
                 )
-            if (mHeroDetail != null)
-                mHeroDetail!!.setText(
+            mHeroDetail.setText(
                     if (target == null)
                         "Elige un dispositivo"
                     else
                         target.getCommandLineRepresentation() +
                             " • Sin sesiones"
                 )
-            if (mHeroChip != null) {
-                mHeroChip!!.setText("Sin sesión")
-                mHeroChip!!.setBackgroundResource(
+            run {
+                mHeroChip.setText("Sin sesión")
+                mHeroChip.setBackgroundResource(
                     R.drawable.bg_chip_closed_ui
                 )
-                mHeroChip!!.setTextColor(0xFFB9D8C0.toInt())
+                mHeroChip.setTextColor(0xFFB9D8C0.toInt())
             }
-            if (mHeroDuration != null)
-                mHeroDuration!!.setText("00:00:00")
-            if (mHeroIcon != null && target != null)
-                mHeroIcon!!.setImageResource(
+            mHeroDuration.setText("00:00:00")
+            if (target != null)
+                mHeroIcon.setImageResource(
                     target.getDrawableResourceId()
                 )
             return
         }
-        if (mHeroIcon != null)
-            mHeroIcon!!.setImageResource(sessionIcon(mSelected!!))
-        if (mHeroName != null)
-            mHeroName!!.setText(sessionName(mSelected!!))
-        if (mHeroDetail != null)
-            mHeroDetail!!.setText(
+        mHeroIcon.setImageResource(sessionIcon(mSelected!!))
+        mHeroName.setText(sessionName(mSelected!!))
+        mHeroDetail.setText(
                 sessionAddress(mSelected!!) +
                     " • " + sessionType(mSelected!!)
             )
-        if (mHeroChip != null) {
+        run {
             val active = mSelected!!.isRunning()
-            mHeroChip!!.setText(
+            mHeroChip.setText(
                 if (active)
                     "● Sesión activa" else "● Finalizada"
             )
-            mHeroChip!!.setBackgroundResource(
+            mHeroChip.setBackgroundResource(
                 if (active)
                     R.drawable.bg_chip_open_ui
                 else
                     R.drawable.bg_chip_closed_ui
             )
-            mHeroChip!!.setTextColor(
+            mHeroChip.setTextColor(
                 if (active)
                     0xFF39FF6A.toInt() else 0xFFB9D8C0.toInt()
             )
         }
-        if (mHeroDuration != null)
-            mHeroDuration!!.setText(durationText(mSelected!!))
-    }
-
-    private fun sessionRow(session: Session, compact: Boolean): View {
-        val row = LayoutInflater.from(this).inflate(
-            R.layout.plugin_sessions_list_item, null as ViewGroup?, false
-        )
-        row.findViewById<ImageView>(R.id.itemIcon)
-            .setImageResource(sessionIcon(session))
-        row.findViewById<TextView>(R.id.itemTitle)
-            .setText(sessionName(session))
-        row.findViewById<TextView>(R.id.itemDescription)
-            .setText(
-                if (compact) sessionAddress(session)
-                else sessionAddress(session) + " • " +
-                    sessionType(session)
-            )
-        val detail =
-            row.findViewById<TextView>(R.id.itemDetail)
-        var info: String? = session.getInfo()
-        if (info == null || info.trim().isEmpty())
-            info = session.getDescription()
-        detail.setText(if (info == null) "" else info.trim())
-        detail.setVisibility(
-            if (compact || info == null ||
-                info.trim().isEmpty()
-            )
-                View.GONE else View.VISIBLE
-        )
-        val state =
-            row.findViewById<TextView>(R.id.itemState)
-        val active = session.isRunning()
-        state.setText(if (active) "● Activa" else "● Finalizada")
-        state.setBackgroundResource(
-            if (active)
-                R.drawable.bg_chip_open_ui
-            else
-                R.drawable.bg_chip_closed_ui
-        )
-        state.setTextColor(
-            if (active) 0xFF39FF6A.toInt() else 0xFFB9D8C0.toInt()
-        )
-        row.findViewById<TextView>(R.id.itemDuration)
-            .setText(durationText(session))
-        if (session === mSelected)
-            row.setBackgroundResource(
-                R.drawable.bg_design04_card
-            )
-        row.setOnClickListener(object : View.OnClickListener {
-            override fun onClick(v: View) {
-                select(session, true)
-            }
-        })
-        row.setOnLongClickListener(object : View.OnLongClickListener {
-            override fun onLongClick(v: View): Boolean {
-                showSessionOptions(session)
-                return true
-            }
-        })
-        return row
+        mHeroDuration.setText(durationText(mSelected!!))
     }
 
     private fun renderRows(all: MutableList<Session>) {
-        if (mRows == null)
-            return
-        mRows!!.removeAllViews()
         val visible = ArrayList<Session>()
         for (session in all)
             if (matchesSearch(session))
                 visible.add(session)
-        val limit = if (mShowAll) visible.size
-            else Math.min(4, visible.size)
-        for (i in 0 until limit)
-            mRows!!.addView(sessionRow(visible.get(i), false))
-        if (mSeeAll != null)
-            mSeeAll!!.setText(
-                if (visible.size > 4)
-                    (if (mShowAll) "Ver menos" else "Ver todas")
-                else
-                    ""
-            )
-        if (mEmpty != null) {
-            mEmpty!!.setVisibility(
-                if (visible.isEmpty())
-                    View.VISIBLE else View.GONE
-            )
-            mEmpty!!.setText(
-                if (all.isEmpty())
-                    "No hay sesiones abiertas. Ejecuta antes " +
-                        "un exploit desde Vulnerabilidades o " +
-                        "comprueba que msfrpcd está activo " +
-                        "(core + root/daemon)."
-                else
-                    "Ninguna sesión coincide con la búsqueda" +
-                        (if (mFilterType == null) "."
-                        else " y el filtro " + mFilterType + ".")
-            )
-        }
+        mSeeAll.setText(
+            if (visible.size > 4)
+                (if (mShowAll) "Ver menos" else "Ver todas")
+            else
+                ""
+        )
+        mEmpty.visibility = if (visible.isEmpty())
+            View.VISIBLE else View.GONE
+        mEmpty.setText(
+            if (all.isEmpty())
+                "No hay sesiones abiertas. Ejecuta antes " +
+                    "un exploit desde Vulnerabilidades o " +
+                    "comprueba que msfrpcd está activo " +
+                    "(core + root/daemon)."
+            else
+                "Ninguna sesión coincide con la búsqueda" +
+                    (if (mFilterType == null) "."
+                    else " y el filtro " + mFilterType + ".")
+        )
+    }
+
+    /** Sesiones visibles tras busqueda/filtro, para Compose. */
+    private fun visibleSessions(): List<Session> {
+        val visible = ArrayList<Session>()
+        for (session in mSessions)
+            if (matchesSearch(session))
+                visible.add(session)
+        return visible
     }
 
     private fun promptOf(session: Session): String {
@@ -482,168 +446,68 @@ open class Sessions : Plugin(
     }
 
     private fun renderExpanded(all: MutableList<Session>) {
-        if (mTabs != null) {
-            mTabs!!.removeAllViews()
-            for (session in all) {
-                val tab = LinearLayout(this)
-                tab.setOrientation(LinearLayout.HORIZONTAL)
-                tab.setGravity(Gravity.CENTER_VERTICAL)
-                val selected = session === mSelected
-                tab.setBackgroundResource(
-                    if (selected)
-                        R.drawable.bg_chip_filter_selected_ui
-                    else
-                        R.drawable.bg_design04_chip
-                )
-                tab.setPadding(22, 12, 14, 12)
-                val params =
-                    LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams
-                            .WRAP_CONTENT,
-                        LinearLayout.LayoutParams
-                            .WRAP_CONTENT
-                    )
-                params.rightMargin = 16
-                tab.setLayoutParams(params)
-                val label = TextView(this)
-                label.setText(
-                    sessionName(session) + "\n" +
-                        sessionAddress(session)
-                )
-                label.setTextColor(
-                    if (selected)
-                        0xFF031507.toInt() else 0xFFFFFFFF.toInt()
-                )
-                label.setTextSize(12f)
-                label.setTypeface(
-                    null,
-                    Typeface.BOLD
-                )
-                tab.addView(label)
-                val close = TextView(this)
-                close.setText("  ×")
-                close.setTextColor(
-                    if (selected)
-                        0xFF031507.toInt() else 0xFFB9D8C0.toInt()
-                )
-                close.setTextSize(16f)
-                close.setPadding(10, 4, 6, 4)
-                close.setOnClickListener(
-                    object : View.OnClickListener {
-                        override fun onClick(v: View) {
-                            confirmClose(session)
-                        }
-                    }
-                )
-                tab.addView(close)
-                tab.setOnClickListener(object : View.OnClickListener {
-                    override fun onClick(v: View) {
-                        select(session, false)
-                    }
-                })
-                mTabs!!.addView(tab)
-            }
-            val add = TextView(this)
-            add.setText("+")
-            add.setTextColor(0xFFFFFFFF.toInt())
-            add.setTextSize(22f)
-            add.setGravity(Gravity.CENTER)
-            add.setPadding(16, 10, 16, 10)
-            add.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    showNewConnection()
-                }
-            })
-            mTabs!!.addView(add)
-        }
-        if (mSideRows != null) {
-            mSideRows!!.removeAllViews()
-            for (session in all)
-                mSideRows!!.addView(sessionRow(session, true))
-        }
+        // Pestanas y lista lateral las deriva Compose de
+        // mSessions/mSelected; aqui quedan prompt/estado.
         if (mSelected == null) {
-            if (mPrompt != null)
-                mPrompt!!.setText("Sin sesión seleccionada")
-            if (mConnected != null) {
-                mConnected!!.setText("● Sin conexión")
-                mConnected!!.setTextColor(0xFFB9D8C0.toInt())
-            }
-            if (mOutput != null)
-                mOutput!!.setText(
-                    "No hay sesiones abiertas de " +
-                        "Metasploit.\nEjecuta antes un exploit " +
-                        "desde Vulnerabilidades o comprueba " +
-                        "que msfrpcd está activo " +
-                        "(core + root/daemon)."
-                )
+            mPrompt.setText("Sin sesión seleccionada")
+            mConnected.setText("● Sin conexión")
+            mConnected.setTextColor(0xFFB9D8C0.toInt())
+            mOutput.setText(
+                "No hay sesiones abiertas de " +
+                    "Metasploit.\nEjecuta antes un exploit " +
+                    "desde Vulnerabilidades o comprueba " +
+                    "que msfrpcd está activo " +
+                    "(core + root/daemon)."
+            )
             updateStats()
             return
         }
-        if (mPrompt != null)
-            mPrompt!!.setText(promptOf(mSelected!!))
+        mPrompt.setText(promptOf(mSelected!!))
         val connected = mSelected!!.isRunning() &&
             System.getMsfRpc() != null
-        if (mConnected != null) {
-            mConnected!!.setText(
-                if (connected)
-                    "● Conectado" else "● Sin conexión"
-            )
-            mConnected!!.setTextColor(
-                if (connected)
-                    0xFF39FF6A.toInt() else 0xFFFFB020.toInt()
-            )
-        }
-        if (mTypeChip != null)
-            mTypeChip!!.setText(
-                sessionType(mSelected!!) +
-                    (if (mSelected!!.getPort() > 0)
-                        " :" + mSelected!!.getPort() else "")
-            )
-        if (mSecurityTitle != null) {
-            val type = sessionType(mSelected!!)
-                .lowercase(Locale.ROOT)
-            mSecurityTitle!!.setText(
-                if (type.contains("ssh"))
-                    "Conexión cifrada SSH"
-                else
-                    "Sesión Metasploit"
-            )
-        }
-        if (mSecurityDetail != null)
-            mSecurityDetail!!.setText(
-                if (System.getMsfRpc() != null)
-                    "msfrpcd · " + sessionType(mSelected!!)
-                else
-                    "Sin RPC · core/root"
-            )
-        if (mOutput != null)
-            mOutput!!.setText(outputOf(mSelected!!).toString())
-        if (mInput != null) {
-            mInput!!.setEnabled(
-                mSelected!!.haveShell() &&
-                    connected
-            )
-            mInput!!.setHint(
-                if (mSelected!!.haveShell())
-                    "Escribe un comando…"
-                else
-                    "Sesión sin shell"
-            )
-        }
+        mConnected.setText(
+            if (connected)
+                "● Conectado" else "● Sin conexión"
+        )
+        mConnected.setTextColor(
+            if (connected)
+                0xFF39FF6A.toInt() else 0xFFFFB020.toInt()
+        )
+        mTypeChip.setText(
+            sessionType(mSelected!!) +
+                (if (mSelected!!.getPort() > 0)
+                    " :" + mSelected!!.getPort() else "")
+        )
+        val type = sessionType(mSelected!!)
+            .lowercase(Locale.ROOT)
+        mSecurityTitle.setText(
+            if (type.contains("ssh"))
+                "Conexión cifrada SSH"
+            else
+                "Sesión Metasploit"
+        )
+        mSecurityDetail.setText(
+            if (System.getMsfRpc() != null)
+                "msfrpcd · " + sessionType(mSelected!!)
+            else
+                "Sin RPC · core/root"
+        )
+        mOutput.setText(outputOf(mSelected!!).toString())
+        mInput.isEnabled = mSelected!!.haveShell() && connected
+        mInput.hint = if (mSelected!!.haveShell())
+            "Escribe un comando…"
+        else
+            "Sesión sin shell"
         updateStats()
         scrollOutput()
     }
 
     private fun updateStats() {
         if (mSelected == null) {
-            if (mStatDuration != null)
-                mStatDuration!!.setText("00:00:00")
-            if (mStatCommands != null)
-                mStatCommands!!.setText("0 ejecutados")
-            if (mStatOutput != null)
-                mStatOutput!!.setText("0 B")
-            if (mStatState != null)
-                mStatState!!.setText("Sin sesión")
+            mStatDuration.setText("00:00:00")
+            mStatCommands.setText("0 ejecutados")
+            mStatOutput.setText("0 B")
+            mStatState.setText("Sin sesión")
             return
         }
         val key = sessionKey(mSelected!!)
@@ -653,15 +517,12 @@ open class Sessions : Plugin(
             else output.toString().toByteArray(
                 StandardCharsets.UTF_8
             ).size
-        if (mStatDuration != null)
-            mStatDuration!!.setText(durationText(mSelected!!))
-        if (mStatCommands != null)
-            mStatCommands!!.setText(
+        mStatDuration.setText(durationText(mSelected!!))
+        mStatCommands.setText(
                 (if (commands == null)
                     0 else commands).toString() + " ejecutados"
             )
-        if (mStatOutput != null)
-            mStatOutput!!.setText(
+        mStatOutput.setText(
                 if (bytes < 1024)
                     bytes.toString() + " B"
                 else
@@ -670,8 +531,7 @@ open class Sessions : Plugin(
                         bytes / 1024f
                     )
             )
-        if (mStatState != null)
-            mStatState!!.setText(
+        mStatState.setText(
                 if (mSelected!!.isRunning())
                     "Sesión activa" else "Finalizada"
             )
@@ -679,47 +539,27 @@ open class Sessions : Plugin(
 
     private fun updateDurations() {
         if (mSelected != null) {
-            if (mHeroDuration != null)
-                mHeroDuration!!.setText(durationText(mSelected!!))
-            if (mStatDuration != null)
-                mStatDuration!!.setText(durationText(mSelected!!))
+            mHeroDuration.setText(durationText(mSelected!!))
+            mStatDuration.setText(durationText(mSelected!!))
         }
     }
 
     private fun scrollOutput() {
-        if (mOutputScroll != null)
-            mOutputScroll!!.post(object : Runnable {
-                override fun run() {
-                    mOutputScroll!!.fullScroll(View.FOCUS_DOWN)
-                }
-            })
+        // El autoscroll lo hace Compose al cambiar mOutput.
     }
 
     private fun setExpanded(open: Boolean) {
         mExpandedOpen = open
-        if (mListScroll != null)
-            mListScroll!!.setVisibility(
-                if (open)
-                    View.GONE else View.VISIBLE
-            )
-        if (mExpanded != null)
-            mExpanded!!.setVisibility(
-                if (open)
-                    View.VISIBLE else View.GONE
-            )
-        if (open) {
+        if (open)
             renderAll()
-            if (mInput != null && mInput!!.isEnabled())
-                mInput!!.requestFocus()
-        }
     }
 
     private fun appendOutput(session: Session, text: String?) {
         outputOf(session).append(text)
         runOnUiThread(object : Runnable {
             override fun run() {
-                if (session === mSelected && mOutput != null) {
-                    mOutput!!.setText(
+                if (session === mSelected) {
+        mOutput.setText(
                         outputOf(session).toString()
                     )
                     scrollOutput()
@@ -730,10 +570,10 @@ open class Sessions : Plugin(
     }
 
     private fun sendCommand() {
-        if (mSelected == null || mInput == null)
+        if (mSelected == null)
             return
         val session = mSelected!!
-        val command = mInput!!.getText().toString().trim()
+        val command = mInput.text.trim()
         if (command.isEmpty())
             return
         if (session !is ShellSession ||
@@ -746,7 +586,7 @@ open class Sessions : Plugin(
             ).show()
             return
         }
-        mInput!!.setText("")
+        mInput.setText("")
         val key = sessionKey(session)
         val count: Int? = mCommandCounts.get(key)
         mCommandCounts.put(key, if (count == null) 1 else count + 1)
@@ -1036,8 +876,7 @@ open class Sessions : Plugin(
                 else " para " + target
                     .getCommandLineRepresentation() + "…")
         )
-        if (mProgress != null)
-            mProgress!!.setVisibility(View.VISIBLE)
+        mProgress.visibility = View.VISIBLE
         Thread(object : Runnable {
             override fun run() {
                 System.getMsfRpc()!!.updateSessions()
@@ -1045,10 +884,7 @@ open class Sessions : Plugin(
                     override fun run() {
                         if (isFinishing() || isDestroyed())
                             return
-                        if (mProgress != null)
-                            mProgress!!.setVisibility(
-                                View.INVISIBLE
-                            )
+                        mProgress.visibility = View.INVISIBLE
                         val all = allSessions()
                         if (all.isEmpty()) {
                             val msg = getString(
@@ -1083,272 +919,851 @@ open class Sessions : Plugin(
         }, "sessions-refresh").start()
     }
 
-    private fun bindClick(id: Int, action: Runnable) {
-        val view: View? = findViewById(id)
-        if (view != null)
-            view.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View) {
-                    action.run()
-                }
-            })
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         UIThread = this
-
-        mStatus = findViewById(R.id.sessionsStatus)
-        mProgress = findViewById(R.id.sessionsProgress)
-        mSearch = findViewById(R.id.sessionsSearch)
-        mHeroIcon = findViewById(R.id.sessionsHeroIcon)
-        mHeroName = findViewById(R.id.sessionsHeroName)
-        mHeroDetail = findViewById(R.id.sessionsHeroDetail)
-        mHeroChip = findViewById(R.id.sessionsHeroChip)
-        mHeroDuration =
-            findViewById(R.id.sessionsHeroDuration)
-        mCount = findViewById(R.id.sessionsCount)
-        mSeeAll = findViewById(R.id.sessionsSeeAll)
-        mEmpty = findViewById(R.id.sessionsEmpty)
-        mRows = findViewById(R.id.sessionsRows)
-        mListScroll = findViewById(R.id.sessionsListScroll)
-        mExpanded = findViewById(R.id.sessionsExpanded)
-        mTabs = findViewById(R.id.sessionsTabs)
-        mSideRows = findViewById(R.id.sessionsSideRows)
-        mPrompt = findViewById(R.id.sessionsPrompt)
-        mConnected = findViewById(R.id.sessionsConnected)
-        mTypeChip = findViewById(R.id.sessionsTypeChip)
-        mOutput = findViewById(R.id.sessionsOutput)
-        mOutputScroll =
-            findViewById(R.id.sessionsOutputScroll)
-        mInput = findViewById(R.id.sessionsInput)
-        mSecurityTitle =
-            findViewById(R.id.sessionsSecurityTitle)
-        mSecurityDetail =
-            findViewById(R.id.sessionsSecurityDetail)
-        mStatDuration =
-            findViewById(R.id.sessionsStatDuration)
-        mStatCommands =
-            findViewById(R.id.sessionsStatCommands)
-        mStatOutput = findViewById(R.id.sessionsStatOutput)
-        mStatState = findViewById(R.id.sessionsStatState)
-        mLog = LiveLog(this)
-
-        BottomNav.setup(
-            this,
-            findViewById<View>(R.id.sessionsRoot),
-            BottomNav.TOOLS,
-            null
-        )
-
-        bindClick(
-            R.id.sessionsFilter,
-            object : Runnable {
-                override fun run() {
-                    showTypeFilter()
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsOpenConsole,
-            object : Runnable {
-                override fun run() {
-                    if (mSelected == null) {
-                        Toast.makeText(
-                            this@Sessions,
-                            R.string
-                                .no_opened_sessions,
-                            Toast.LENGTH_LONG
-                        ).show()
-                        refreshSessions()
-                    } else {
-                        setExpanded(true)
-                    }
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsClose,
-            object : Runnable {
-                override fun run() {
-                    confirmClose(mSelected)
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsSeeAll,
-            object : Runnable {
-                override fun run() {
-                    mShowAll = !mShowAll
-                    renderAll()
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsNewConnection,
-            object : Runnable {
-                override fun run() {
-                    showNewConnection()
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsAdd,
-            object : Runnable {
-                override fun run() {
-                    showNewConnection()
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsAddExpanded,
-            object : Runnable {
-                override fun run() {
-                    showNewConnection()
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsNewSession,
-            object : Runnable {
-                override fun run() {
-                    showNewConnection()
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsMenu,
-            object : Runnable {
-                override fun run() {
-                    if (mSelected != null)
-                        showSessionOptions(mSelected!!)
-                    else
-                        showNewConnection()
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsBack,
-            object : Runnable {
-                override fun run() {
-                    onBackPressed()
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsCollapse,
-            object : Runnable {
-                override fun run() {
-                    setExpanded(false)
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsConsoleMenu,
-            object : Runnable {
-                override fun run() {
-                    showConsoleOptions()
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsCopy,
-            object : Runnable {
-                override fun run() {
-                    val clipboard = getSystemService(
-                        Context.CLIPBOARD_SERVICE
-                    ) as ClipboardManager?
-                    if (clipboard != null && mOutput != null) {
-                        clipboard.setPrimaryClip(
-                            ClipData.newPlainText(
-                                "Consola remota",
-                                mOutput!!.getText()
-                            )
-                        )
-                        Toast.makeText(
-                            this@Sessions,
-                            "Salida copiada",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                }
-            }
-        )
-        bindClick(
-            R.id.sessionsSend,
-            object : Runnable {
-                override fun run() {
-                    sendCommand()
-                }
-            }
-        )
-
-        if (mSearch != null)
-            mSearch!!.addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(
-                    s: CharSequence?,
-                    start: Int,
-                    count: Int,
-                    after: Int
-                ) {
-                }
-
-                override fun onTextChanged(
-                    s: CharSequence?,
-                    start: Int,
-                    before: Int,
-                    count: Int
-                ) {
-                    renderAll()
-                }
-
-                override fun afterTextChanged(
-                    s: Editable?
-                ) {
-                }
-            })
-
-        if (mInput != null) {
-            mInput!!.setOnEditorActionListener(
-                object : TextView.OnEditorActionListener {
-                    override fun onEditorAction(
-                        v: TextView?,
-                        actionId: Int,
-                        event: KeyEvent?
-                    ): Boolean {
-                        if (actionId ==
-                            EditorInfo.IME_ACTION_SEND ||
-                            actionId ==
-                            EditorInfo.IME_ACTION_DONE
-                        ) {
-                            sendCommand()
-                            return true
-                        }
-                        return false
-                    }
-                }
-            )
-            mInput!!.setOnKeyListener(object : View.OnKeyListener {
-                override fun onKey(
-                    v: View?,
-                    keyCode: Int,
-                    event: KeyEvent?
-                ): Boolean {
-                    if (keyCode == KeyEvent.KEYCODE_ENTER &&
-                        event!!.getAction() ==
-                        KeyEvent.ACTION_DOWN
-                    ) {
-                        sendCommand()
-                        return true
-                    }
-                    return false
-                }
-            })
-        }
-
+        mLog = ComposeLiveLog(this)
+        mSearch.afterTextChanged = { renderAll() }
         renderAll()
         refreshSessions()
         mTicker.postDelayed(mTick, 1000L)
+    }
+
+    private fun onOpenConsoleClick() {
+        if (mSelected == null) {
+            Toast.makeText(
+                this,
+                R.string.no_opened_sessions,
+                Toast.LENGTH_LONG
+            ).show()
+            refreshSessions()
+        } else {
+            setExpanded(true)
+        }
+    }
+
+    private fun onMenuClick() {
+        if (mSelected != null)
+            showSessionOptions(mSelected!!)
+        else
+            showNewConnection()
+    }
+
+    private fun onCopyClick() {
+        val clipboard = getSystemService(
+            Context.CLIPBOARD_SERVICE
+        ) as ClipboardManager?
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(
+                ClipData.newPlainText(
+                    "Consola remota",
+        mOutput.text
+                )
+            )
+            Toast.makeText(
+                this,
+                "Salida copiada",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+
+    /** Pantalla Compose pura (lista + consola, sin XML). */
+    @Composable
+    override fun ComposeContent() {
+        PluginScreen(this, scroll = false) {
+            if (mExpandedOpen) {
+                ExpandedConsole()
+            } else {
+                SessionList()
+            }
+        }
+    }
+
+    @Composable
+    private fun SessionList() {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "←", color = ComposeColor.White,
+                    fontSize = 24.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clickable { onBackPressed() }
+                        .padding(top = 6.dp)
+                )
+                Column(
+                    Modifier.weight(1f),
+                    horizontalAlignment =
+                        Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "Consola remota",
+                        color = ComposeColor.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Gestiona tus sesiones",
+                        color = PluginColors.Muted,
+                        fontSize = 13.sp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(PluginColors.ChipBg)
+                        .border(
+                            1.dp, PluginColors.Border,
+                            RoundedCornerShape(10.dp)
+                        )
+                        .clickable { showNewConnection() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "+", color = ComposeColor.White,
+                        fontSize = 24.sp
+                    )
+                }
+                Text(
+                    "⋮", color = ComposeColor.White,
+                    fontSize = 24.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .size(width = 40.dp, height = 44.dp)
+                        .clickable { onMenuClick() }
+                        .padding(top = 6.dp)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(PluginColors.ChipBg)
+                        .border(
+                            1.dp, PluginColors.Border,
+                            RoundedCornerShape(10.dp)
+                        )
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "⌕", color = PluginColors.Muted,
+                        fontSize = 20.sp
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Box(Modifier.weight(1f)) {
+                        PluginTextField(
+                            state = mSearch,
+                            hint = "Buscar sesión o IP…",
+                            height = 44.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(width = 50.dp, height = 52.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(PluginColors.ChipBg)
+                        .border(
+                            1.dp, PluginColors.Border,
+                            RoundedCornerShape(10.dp)
+                        )
+                        .clickable { showTypeFilter() }
+                        .padding(13.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(
+                            R.drawable.ic_hex_filter
+                        ),
+                        contentDescription = "Filtrar sesiones",
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            PluginCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PluginIconBox(
+                        mHeroIcon.imageRes
+                            ?: R.drawable.ic_hex_computer
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        StateText(
+                            mHeroName, fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        StateText(
+                            mHeroDetail,
+                            color = ComposeColor(0xFFD7E8DA),
+                            fontSize = 14.sp, maxLines = 1
+                        )
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        StateChip(
+                            mHeroChip,
+                            color = PluginColors.Muted
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        StateText(
+                            mHeroDuration,
+                            color = PluginColors.Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                if (mProgress.visibility == View.VISIBLE) {
+                    Spacer(Modifier.height(12.dp))
+                    PluginProgress(mProgress)
+                }
+                Spacer(Modifier.height(9.dp))
+                StateText(
+                    mStatus,
+                    color = ComposeColor(0xFFD7E8DA),
+                    fontSize = 13.sp
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                PrimaryButton(
+                    text = "⌗  Abrir consola",
+                    onClick = { onOpenConsoleClick() },
+                    modifier = Modifier.weight(1f),
+                    height = 54.dp
+                )
+                Spacer(Modifier.width(10.dp))
+                OutlineButton(
+                    text = "Cerrar",
+                    onClick = { confirmClose(mSelected) },
+                    modifier = Modifier.weight(1f),
+                    height = 54.dp
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Sesiones abiertas",
+                    color = ComposeColor.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.width(8.dp))
+                StateChip(mCount)
+                Spacer(Modifier.weight(1f))
+                if (mSeeAll.displayText().isNotEmpty()) {
+                    StateText(
+                        mSeeAll,
+                        color = PluginColors.Phosphor,
+                        fontSize = 13.sp,
+                        modifier = Modifier
+                            .clickable {
+                                mShowAll = !mShowAll
+                                renderAll()
+                            }
+                            .padding(4.dp)
+                    )
+                }
+            }
+            if (mEmpty.visibility != View.GONE) {
+                Spacer(Modifier.height(12.dp))
+                StateText(
+                    mEmpty,
+                    color = PluginColors.Muted,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            val visible = visibleSessions()
+            val limit = if (mShowAll) visible.size
+                else minOf(4, visible.size)
+            for (i in 0 until limit) {
+                SessionRow(visible[i], compact = false)
+                Spacer(Modifier.height(8.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Nueva conexión",
+                color = ComposeColor.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .border(
+                        1.dp, PluginColors.Phosphor,
+                        RoundedCornerShape(14.dp)
+                    )
+                    .clickable { showNewConnection() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "+  Conectar dispositivo",
+                    color = PluginColors.Phosphor,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            LiveLogPanel(mLog)
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    private fun SessionRow(session: Session, compact: Boolean) {
+        val active = session.isRunning()
+        var info: String? = session.getInfo()
+        if (info == null || info.trim().isEmpty())
+            info = session.getDescription()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    if (session === mSelected)
+                        PluginColors.CardMid
+                    else PluginColors.CardTop
+                )
+                .border(
+                    1.dp,
+                    if (session === mSelected)
+                        PluginColors.Border
+                    else PluginColors.BorderDim,
+                    RoundedCornerShape(14.dp)
+                )
+                .combinedClickable(
+                    onClick = { select(session, true) },
+                    onLongClick = {
+                        showSessionOptions(session)
+                    }
+                )
+                .padding(11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PluginIconBox(
+                sessionIcon(session), size = 46.dp,
+                iconPadding = 9.dp
+            )
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    sessionName(session),
+                    color = ComposeColor.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    if (compact) sessionAddress(session) ?: ""
+                    else sessionAddress(session) + " • " +
+                        sessionType(session),
+                    color = ComposeColor(0xFFD7E8DA),
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!compact && info != null &&
+                    info.trim().isNotEmpty()
+                ) {
+                    Text(
+                        info.trim(),
+                        color = PluginColors.Muted,
+                        fontSize = 11.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(PluginColors.ChipBg)
+                        .border(
+                            1.dp,
+                            if (active) PluginColors.Phosphor
+                            else PluginColors.BorderDim,
+                            RoundedCornerShape(10.dp)
+                        )
+                        .padding(
+                            horizontal = 8.dp, vertical = 3.dp
+                        )
+                ) {
+                    Text(
+                        if (active) "● Activa"
+                        else "● Finalizada",
+                        color = if (active)
+                            PluginColors.Phosphor
+                        else PluginColors.Muted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    durationText(session),
+                    color = PluginColors.Muted,
+                    fontSize = 11.sp
+                )
+            }
+            Text(
+                "›", color = PluginColors.Muted,
+                fontSize = 22.sp,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+        }
+    }
+
+    @Composable
+    private fun ExpandedConsole() {
+        val outputScroll = rememberScrollState()
+        val outputText = mOutput.displayText()
+        LaunchedEffect(outputText) {
+            outputScroll.animateScrollTo(
+                outputScroll.maxValue
+            )
+        }
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(mExpandedOpen, mInput.isEnabled) {
+            if (mExpandedOpen && mInput.isEnabled) {
+                try {
+                    focusRequester.requestFocus()
+                } catch (ignored: Exception) {
+                }
+            }
+        }
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(
+                        R.drawable.ic_hex_logo
+                    ),
+                    contentDescription = null,
+                    modifier = Modifier.size(30.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "cSploit — Consola remota",
+                    color = ComposeColor.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "✕", color = ComposeColor.White,
+                    fontSize = 19.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clickable { setExpanded(false) }
+                        .padding(top = 8.dp)
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                mSessions.forEach { session ->
+                    val selected = session === mSelected
+                    Row(
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (selected)
+                                    PluginColors.Phosphor
+                                else PluginColors.ChipBg
+                            )
+                            .border(
+                                1.dp, PluginColors.Border,
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable {
+                                select(session, false)
+                            }
+                            .padding(
+                                start = 11.dp, top = 6.dp,
+                                end = 7.dp, bottom = 6.dp
+                            ),
+                        verticalAlignment =
+                            Alignment.CenterVertically
+                    ) {
+                        Text(
+                            sessionName(session) + "\n" +
+                                sessionAddress(session),
+                            color = if (selected)
+                                PluginColors.OnPhosphor
+                            else ComposeColor.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
+                        Text(
+                            "  ×",
+                            color = if (selected)
+                                PluginColors.OnPhosphor
+                            else PluginColors.Muted,
+                            fontSize = 16.sp,
+                            modifier = Modifier
+                                .clickable {
+                                    confirmClose(session)
+                                }
+                                .padding(
+                                    horizontal = 5.dp,
+                                    vertical = 2.dp
+                                )
+                        )
+                    }
+                }
+                Text(
+                    "+", color = ComposeColor.White,
+                    fontSize = 22.sp,
+                    modifier = Modifier
+                        .clickable { showNewConnection() }
+                        .padding(
+                            horizontal = 8.dp, vertical = 5.dp
+                        )
+                )
+            }
+            Spacer(Modifier.height(9.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                PluginCard(
+                    modifier = Modifier
+                        .width(138.dp)
+                        .fillMaxHeight(),
+                    contentPadding = 9.dp
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment =
+                            Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Sesiones",
+                            color = ComposeColor.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "+", color = ComposeColor.White,
+                            fontSize = 21.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clickable {
+                                    showNewConnection()
+                                }
+                                .padding(top = 3.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .verticalScroll(
+                                rememberScrollState()
+                            )
+                    ) {
+                        mSessions.forEach { session ->
+                            SessionRow(session, compact = true)
+                            Spacer(Modifier.height(6.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlineButton(
+                        text = "⊕ Nueva sesión",
+                        onClick = { showNewConnection() },
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 46.dp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(PluginColors.ChipBg)
+                            .border(
+                                1.dp, PluginColors.Border,
+                                RoundedCornerShape(10.dp)
+                            )
+                            .padding(9.dp),
+                        verticalAlignment =
+                            Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(
+                                R.drawable.ic_hex_shield
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(26.dp)
+                                .padding(3.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Column(Modifier.weight(1f)) {
+                            StateText(
+                                mSecurityTitle,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2
+                            )
+                            StateText(
+                                mSecurityDetail,
+                                color = PluginColors.Muted,
+                                fontSize = 10.sp,
+                                maxLines = 2
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.width(9.dp))
+                PluginCard(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    contentPadding = 10.dp
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment =
+                            Alignment.CenterVertically
+                    ) {
+                        StateText(
+                            mPrompt, fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
+                        )
+                        StateText(
+                            mConnected,
+                            color = PluginColors.Phosphor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        StateChip(mTypeChip)
+                        Text(
+                            "⧉", color = ComposeColor.White,
+                            fontSize = 17.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clickable { onCopyClick() }
+                                .padding(top = 5.dp)
+                        )
+                        Text(
+                            "⚙", color = ComposeColor.White,
+                            fontSize = 17.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clickable {
+                                    showConsoleOptions()
+                                }
+                                .padding(top = 5.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .background(
+                                ComposeColor(0xFF010503)
+                            )
+                            .verticalScroll(outputScroll)
+                            .padding(9.dp)
+                    ) {
+                        SelectionContainer {
+                            Text(
+                                outputText,
+                                color = ComposeColor(0xFFD7FFDE),
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        verticalAlignment =
+                            Alignment.CenterVertically
+                    ) {
+                        Text(
+                            ">_",
+                            color = PluginColors.Phosphor,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .focusRequester(focusRequester)
+                        ) {
+                            PluginTextField(
+                                state = mInput,
+                                hint = mInput.hint,
+                                height = 50.dp,
+                                fontSize = 13.sp,
+                                imeAction = ImeAction.Send,
+                                onImeAction = { sendCommand() },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(PluginColors.ChipBg)
+                                .border(
+                                    1.dp, PluginColors.Border,
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .padding(
+                                    horizontal = 8.dp,
+                                    vertical = 5.dp
+                                )
+                        ) {
+                            Text(
+                                "Enter ↵",
+                                color = PluginColors.Muted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            PluginColors
+                                                .PhosphorBright,
+                                            PluginColors
+                                                .PhosphorEnd
+                                        )
+                                    )
+                                )
+                                .clickable { sendCommand() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "➤",
+                                color = PluginColors.OnPhosphor,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(9.dp))
+            Row(Modifier.fillMaxWidth()) {
+                SessionStat(
+                    "◷ Duración", mStatDuration,
+                    PluginColors.Phosphor, 16,
+                    Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                SessionStat(
+                    "▤ Comandos", mStatCommands,
+                    ComposeColor.White, 13,
+                    Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                SessionStat(
+                    "⇩ Salida", mStatOutput,
+                    ComposeColor.White, 13,
+                    Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                SessionStat(
+                    "● Estado", mStatState,
+                    PluginColors.Phosphor, 13,
+                    Modifier.weight(1f)
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun SessionStat(
+        label: String,
+        value: ComposeTextState,
+        valueColor: ComposeColor,
+        valueSize: Int,
+        modifier: Modifier = Modifier
+    ) {
+        PluginCard(modifier = modifier, contentPadding = 10.dp) {
+            Text(
+                label, color = ComposeColor.White,
+                fontSize = 12.sp, maxLines = 1
+            )
+            StateText(
+                value, color = valueColor,
+                fontSize = valueSize.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1
+            )
+        }
     }
 
     private fun showTypeFilter() {

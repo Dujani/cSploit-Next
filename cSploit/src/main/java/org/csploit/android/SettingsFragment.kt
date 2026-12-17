@@ -23,649 +23,897 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
-import android.os.Bundle
-import android.view.MenuItem
-import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.fragment.app.Fragment
-import androidx.preference.EditTextPreference
-import androidx.preference.Preference
-import androidx.preference.PreferenceFragmentCompat
-import androidx.preference.TwoStatePreference
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.csploit.android.core.ChildManager
 import org.csploit.android.core.ExecChecker
 import org.csploit.android.core.InternalBroadcasts
 import org.csploit.android.core.Logger
 import org.csploit.android.core.System
 import org.csploit.android.gui.DirectoryPicker
-import org.csploit.android.gui.dialogs.ChoiceDialog
-import org.csploit.android.gui.dialogs.ConfirmDialog
 import org.csploit.android.net.GitHubParser
 import org.csploit.android.services.Services
 import org.csploit.android.services.UpdateChecker
 import org.csploit.android.tools.Raw
+import org.csploit.android.ui.compose.CfgBrandTopBar
+import org.csploit.android.ui.compose.CfgCard
+import org.csploit.android.ui.compose.CfgDialog
+import org.csploit.android.ui.compose.CfgDialogHost
+import org.csploit.android.ui.compose.CfgDialogState
+import org.csploit.android.ui.compose.CfgDivider
+import org.csploit.android.ui.compose.CfgNavRow
+import org.csploit.android.ui.compose.CfgScreen
+import org.csploit.android.ui.compose.CfgSwitchRow
 import java.io.File
 
-class SettingsFragment : Fragment() {
+/**
+ * Pantalla clasica de ajustes migrada a Compose puro: ya no es un
+ * Fragment con la pantalla de preferencias XML, sino el
+ * controlador + composable que [SettingsActivity] aloja con
+ * setContent. Conserva las mismas claves, valores por defecto,
+ * iconos, dependencias, validaciones y efectos reales que la
+ * version Preference (tema, manifiesto firmado, puertos, wipe de
+ * MSF, selector de carpeta y avisos a System/NetworkRadar).
+ * Las constantes publicas se conservan tal cual para MITM y
+ * MainFragment.
+ */
+class SettingsFragment(private val activity: AppCompatActivity) {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        val themePrefs: SharedPreferences =
-            requireActivity().getSharedPreferences("THEME", 0)
-        if (themePrefs.getBoolean("isDark", true))
-            requireActivity().setTheme(R.style.PrefsThemeDark)
-        else
-            requireActivity().setTheme(R.style.PrefsTheme)
-        super.onCreate(savedInstanceState)
-        requireActivity().supportFragmentManager.beginTransaction()
-            .replace(android.R.id.content, PrefsFrag())
-            .commit()
+    private val prefs: SharedPreferences = System.getSettings()
+    private val dialogs = CfgDialogState()
+    private var refreshTick by mutableIntStateOf(0)
+    private var mMsfSize: Int = 0
+    private var wipeEnabled by mutableStateOf(false)
+    private var mReceiver: BroadcastReceiver? = null
+
+    init {
+        // URL del manifiesto de release firmado: migra el default
+        // erroneo persistido por versiones anteriores (404) a la
+        // URL real, igual que hacia PrefsFrag.
+        val stored = prefs.getString("PREF_RELEASE_MANIFEST_URL", null)
+        val resolved = UpdateChecker.resolveManifestUrl(stored)
+        if (resolved != stored)
+            prefs.edit()
+                .putString("PREF_RELEASE_MANIFEST_URL", resolved)
+                .apply()
+        // MSF habilitado por defecto: medir tamano y escuchar el
+        // fin del wipe desde el principio, como antes.
+        if (prefs.getBoolean("MSF_ENABLED", true))
+            onMsfEnabled()
     }
 
-    class PrefsFrag : PreferenceFragmentCompat(),
-        SharedPreferences.OnSharedPreferenceChangeListener {
-
-        private var mSavePath: Preference? = null
-        private var mWipeMSF: Preference? = null
-        private var mRubyDir: Preference? = null
-        private var mMsfDir: Preference? = null
-        private var mSnifferSampleTime: EditTextPreference? = null
-        private var mProxyPort: EditTextPreference? = null
-        private var mServerPort: EditTextPreference? = null
-        private var mRedirectorPort: EditTextPreference? = null
-        private var mMsfPort: EditTextPreference? = null
-        private var mHttpBufferSize: EditTextPreference? = null
-        private var mPasswordFilename: EditTextPreference? = null
-        private var mThemeChooser: TwoStatePreference? = null
-        private var mMsfEnabled: TwoStatePreference? = null
-        private var mMsfSize: Int = 0
-        private var mReceiver: BroadcastReceiver? = null
-
-        override fun onViewCreated(v: View, savedInstanceState: Bundle?) {
-            super.onViewCreated(v, savedInstanceState)
-            val themePrefs: SharedPreferences =
-                requireActivity().getSharedPreferences("THEME", 0)
-            val isDark: Boolean = themePrefs.getBoolean("isDark", true)
-            if (isDark) {
-                requireActivity().setTheme(R.style.PrefsThemeDark)
-                v.setBackgroundColor(
-                    ContextCompat.getColor(
-                        requireActivity(),
-                        R.color.background_window_dark
-                    )
-                )
-            } else {
-                requireActivity().setTheme(R.style.PrefsTheme)
-                v.setBackgroundColor(
-                    ContextCompat.getColor(
-                        requireActivity(), R.color.background_window
-                    )
-                )
-            }
-        }
-
-        override fun onCreate(savedInstanceState: Bundle?) {
-            val themePrefs: SharedPreferences =
-                requireActivity().baseContext.getSharedPreferences("THEME", 0)
-            if (themePrefs.getBoolean("isDark", true))
-                requireContext().setTheme(R.style.PrefsThemeDark)
-            else
-                requireActivity().setTheme(R.style.PrefsTheme)
-            super.onCreate(savedInstanceState)
-
-            mSavePath = preferenceScreen.findPreference("PREF_SAVE_PATH")
-            mWipeMSF = preferenceScreen.findPreference("PREF_MSF_WIPE")
-            mRubyDir = preferenceScreen.findPreference("RUBY_DIR")
-            mMsfDir = preferenceScreen.findPreference("MSF_DIR")
-            mMsfPort = preferenceScreen.findPreference("MSF_RPC_PORT")
-            mSnifferSampleTime =
-                preferenceScreen.findPreference("PREF_SNIFFER_SAMPLE_TIME")
-            mProxyPort =
-                preferenceScreen.findPreference("PREF_HTTP_PROXY_PORT")
-            mServerPort =
-                preferenceScreen.findPreference("PREF_HTTP_SERVER_PORT")
-            mRedirectorPort =
-                preferenceScreen.findPreference("PREF_HTTPS_REDIRECTOR_PORT")
-            mHttpBufferSize =
-                preferenceScreen.findPreference("PREF_HTTP_MAX_BUFFER_SIZE")
-            mPasswordFilename =
-                preferenceScreen.findPreference("PREF_PASSWORD_FILENAME")
-            mThemeChooser =
-                preferenceScreen.findPreference("PREF_DARK_THEME")
-            mMsfEnabled = preferenceScreen.findPreference("MSF_ENABLED")
-
-            // URL del manifiesto de release firmado: interfaz real
-            // para PREF_RELEASE_MANIFEST_URL (antes se leía sin
-            // poder cambiarla). Solo https de GitHub permitido, la
-            // misma allowlist que usa el comprobador; vacío =
-            // URL por defecto.
-            val manifestUrl: EditTextPreference? =
-                preferenceScreen.findPreference(
-                    "PREF_RELEASE_MANIFEST_URL"
-                )
-            if (manifestUrl != null) {
-                // Migra el default erróneo persistido por
-                // versiones anteriores (404) a la URL real.
-                val resolved: String = UpdateChecker.resolveManifestUrl(
-                    manifestUrl.text
-                )
-                if (resolved != manifestUrl.text)
-                    manifestUrl.text = resolved
-                manifestUrl.onPreferenceChangeListener =
-                    object : Preference.OnPreferenceChangeListener {
-                        override fun onPreferenceChange(
-                            preference: Preference,
-                            newValue: Any?
-                        ): Boolean {
-                            val url =
-                                if (newValue == null) ""
-                                else newValue.toString().trim()
-                            if (url.isEmpty()
-                                || GitHubParser
-                                    .isAllowedDownloadUrl(
-                                        url
-                                    )
-                            )
-                                return true
-                            Toast.makeText(
-                                activity,
-                                R.string
-                                    .pref_release_manifest_url_invalid,
-                                Toast.LENGTH_LONG
-                            ).show()
-                            return false
-                        }
-                    }
-            }
-
-            mThemeChooser!!.onPreferenceChangeListener =
-                object : Preference.OnPreferenceChangeListener {
-
-                    override fun onPreferenceChange(
-                        preference: Preference,
-                        newValue: Any?
-                    ): Boolean {
-                        val themePrefs: SharedPreferences =
-                            requireActivity().baseContext
-                                .getSharedPreferences("THEME", 0)
-                        themePrefs.edit()
-                            .putBoolean("isDark", newValue as Boolean)
-                            .apply()
-                        Toast.makeText(
-                            requireActivity().baseContext,
-                            getString(R.string.please_restart),
-                            Toast.LENGTH_LONG
-                        ).show()
-                        return true
-                    }
-                }
-
-            mSavePath!!.onPreferenceClickListener =
-                object : Preference.OnPreferenceClickListener {
-                    override fun onPreferenceClick(
-                        preference: Preference
-                    ): Boolean {
-                        startDirectoryPicker(preference)
-                        return true
-                    }
-                }
-
-            if (mMsfEnabled!!.isEnabled)
-                onMsfEnabled()
-        }
-
-        override fun onCreatePreferences(bundle: Bundle?, s: String?) {
-            addPreferencesFromResource(R.xml.preferences)
-        }
-
-        private fun wipe_prompt() {
-            var message = getString(R.string.pref_msfwipe_message)
-            if (mMsfSize > 0) {
-                message += "\n" + String.format(
-                    getString(R.string.pref_msfwipe_size), mMsfSize
-                )
-            }
-            ConfirmDialog(
-                getString(R.string.warning),
-                message,
-                requireActivity(),
-                object : ConfirmDialog.ConfirmDialogListener {
-                    override fun onConfirm() {
-                        InternalBroadcasts.send(
-                            activity,
-                            Intent(SettingsFragment.SETTINGS_WIPE_START)
-                        )
-                    }
-
-                    override fun onCancel() {
-
-                    }
-                }
-            ).show()
-        }
-
-        private fun wipe_prompt_older(oldDir: File) {
-            ConfirmDialog(
-                getString(R.string.warning),
-                getString(R.string.delete_previous_location),
-                requireActivity(),
-                object : ConfirmDialog.ConfirmDialogListener {
-                    override fun onConfirm() {
-                        val i =
-                            Intent(SettingsFragment.SETTINGS_WIPE_START)
-                        i.putExtra(
-                            SettingsFragment.SETTINGS_WIPE_DIR,
-                            oldDir.absolutePath
-                        )
-                        InternalBroadcasts.send(activity, i)
-                    }
-
-                    override fun onCancel() {
-
-                    }
-                }
-            ).show()
-        }
-
-        private fun measureMsfSize() {
+    fun dispose() {
+        val receiver = mReceiver
+        if (receiver != null) {
             try {
-                System.getTools().raw.async(
-                    String.format(
-                        "du -xsm '%s' '%s'",
-                        System.getRubyPath(), System.getMsfPath()
-                    ),
-                    object : Raw.RawReceiver() {
-                        private var size: Int = 0
-
-                        override fun onNewLine(line: String?) {
-                            if (line!!.isEmpty())
-                                return
-                            try {
-                                var start: Int
-                                var end: Int
-                                start = 0
-                                while (start < line.length
-                                    && Character.isSpaceChar(line[start])
-                                )
-                                    start++
-                                end = start + 1
-                                while (end < line.length
-                                    && Character.isDigit(line[end])
-                                )
-                                    end++
-                                size += Integer.parseInt(
-                                    line.substring(start, end)
-                                )
-                            } catch (e: Exception) {
-                                System.errorLogging(e)
-                            }
-                        }
-
-                        override fun onEnd(exitCode: Int) {
-                            if (exitCode == 0)
-                                mMsfSize = size
-                        }
-                    }
-                )
-            } catch (e: ChildManager.ChildNotStartedException) {
-                Logger.error(e.message)
+                activity.unregisterReceiver(receiver)
+            } catch (e: Exception) {
+                // Ya desregistrado.
             }
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onActivityResult(
-            requestCode: Int,
-            resultCode: Int,
-            intent: Intent?
-        ) {
-            if (requestCode == DirectoryPicker.PICK_DIRECTORY
-                && resultCode != AppCompatActivity.RESULT_CANCELED
-            ) {
-                val extras: Bundle? = intent!!.extras
-                val path: String?
-                val key: String?
-                val folder: File
-                var oldPath: String? = null
-
-                if (extras == null) {
-                    Logger.debug("null extra: " + intent)
-                    return
-                }
-
-                path = extras.get(DirectoryPicker.CHOSEN_DIRECTORY) as String?
-                key = extras.get(DirectoryPicker.AFFECTED_PREF) as String?
-
-                if (path == null || key == null) {
-                    Logger.debug("null path or key: " + intent)
-                    return
-                }
-
-                folder = File(path)
-                var checker: ExecChecker? = null
-
-                if (key == "RUBY_DIR") {
-                    oldPath = System.getRubyPath()
-                    checker = ExecChecker.ruby()
-                } else if (key == "MSF_DIR") {
-                    oldPath = System.getMsfPath()
-                    checker = ExecChecker.msf()
-                }
-
-                if (!folder.exists())
-                    Toast.makeText(
-                        activity,
-                        getString(R.string.pref_folder) + " " + path + " "
-                                + getString(R.string.pref_err_exists),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                else if (!folder.canWrite())
-                    Toast.makeText(
-                        activity,
-                        getString(R.string.pref_folder) + " " + path + " "
-                                + getString(R.string.pref_err_writable),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                else if (checker != null && !checker.canExecuteInDir(path))
-                    Toast.makeText(
-                        activity,
-                        getString(R.string.pref_folder) + " " + path + " "
-                                + getString(R.string.pref_err_executable),
-                        Toast.LENGTH_LONG
-                    ).show()
-                else {
-                    preferenceManager.sharedPreferences!!.edit()
-                        .putString(key, path).apply()
-                    if (oldPath != null && oldPath != path) {
-                        val current = File(oldPath)
-
-                        if (current.exists() && current.isDirectory
-                            && current.listFiles()!!.size > 2
-                        ) {
-                            wipe_prompt_older(current)
-                        }
-                    }
-                }
-            }
-        }
-
-        private fun startDirectoryPicker(preference: Preference) {
-            val i = Intent(activity, DirectoryPicker::class.java)
-            i.putExtra(DirectoryPicker.AFFECTED_PREF, preference.key)
-            @Suppress("DEPRECATION")
-            startActivityForResult(i, DirectoryPicker.PICK_DIRECTORY)
-        }
-
-        override fun onResume() {
-            super.onResume()
-            preferenceScreen.sharedPreferences!!
-                .registerOnSharedPreferenceChangeListener(this)
-        }
-
-        override fun onPause() {
-            super.onPause()
-            preferenceScreen.sharedPreferences!!
-                .unregisterOnSharedPreferenceChangeListener(this)
-        }
-
-        override fun onSharedPreferenceChanged(
-            sharedPreferences: SharedPreferences,
-            key: String?
-        ) {
-            var message: String? = null
-
-            if (key == "PREF_SNIFFER_SAMPLE_TIME") {
-                var sampleTime: Double
-
-                try {
-                    sampleTime =
-                        java.lang.Double.parseDouble(mSnifferSampleTime!!.text)
-                    if (sampleTime < 0.4 || sampleTime > 1.0) {
-                        message = getString(R.string.pref_err_sample_time)
-                        sampleTime = 1.0
-                    }
-                } catch (t: Throwable) {
-                    message = getString(R.string.pref_err_invalid_number)
-                    sampleTime = 1.0
-                }
-
-                mSnifferSampleTime!!.text =
-                    java.lang.Double.toString(sampleTime)
-            } else if (key!!.endsWith("_PORT")) {
-                var port: Int
-
-                try {
-                    port = Integer.parseInt(mProxyPort!!.text)
-                    if (port < 1024 || port > 65536) {
-                        message = getString(R.string.pref_err_port_range)
-                        port = 0
-                    } else if (!System.isPortAvailable(port)) {
-                        message = getString(R.string.pref_err_busy_port)
-                        port = 0
-                    }
-                } catch (t: Throwable) {
-                    message = getString(R.string.pref_err_invalid_number)
-                    port = 0
-                }
-
-                if (key == "PREF_HTTP_PROXY_PORT") {
-                    System.HTTP_PROXY_PORT = port
-                } else if (key == "PREF_HTTP_SERVER_PORT") {
-                    System.HTTP_SERVER_PORT = port
-                } else if (key == "PREF_HTTPS_REDIRECTOR_PORT") {
-                    System.HTTPS_REDIR_PORT = port
-                } else if (key == "MSF_RPC_PORT") {
-                    System.MSF_RPC_PORT = port
-                }
-
-                if (port == 0) {
-                    // reset to default value
-                    port = getDefaultPortForKey(key)
-
-                    val editor: SharedPreferences.Editor =
-                        sharedPreferences.edit()
-                    editor.putString(key, Integer.toString(port))
-                    editor.apply()
-                }
-            } else if (key == "PREF_HTTP_MAX_BUFFER_SIZE") {
-                var maxBufferSize: Int
-
-                try {
-                    maxBufferSize =
-                        Integer.parseInt(mHttpBufferSize!!.text)
-                    if (maxBufferSize < 1024 || maxBufferSize > 104857600) {
-                        message = getString(R.string.pref_err_buffer_size)
-                        maxBufferSize = 10485760
-                    }
-                } catch (t: Throwable) {
-                    message = getString(R.string.pref_err_invalid_number)
-                    maxBufferSize = 10485760
-                }
-
-                mHttpBufferSize!!.text = Integer.toString(maxBufferSize)
-            } else if (key == "PREF_PASSWORD_FILENAME") {
-                var passFileName: String?
-
-                try {
-                    passFileName = mPasswordFilename!!.text
-                    if (!java.util.regex.Pattern.matches(
-                            "[^/?*:;{}\\]+]", passFileName ?: ""
-                        )
-                    ) {
-                        message = getString(R.string.invalid_filename)
-                        passFileName = "csploit-password-sniff.log"
-                    }
-                } catch (t: Throwable) {
-                    message = getString(R.string.invalid_filename)
-                    passFileName = "csploit-password-sniff.log"
-                }
-
-                mPasswordFilename!!.text = passFileName
-            } else if (key == "MSF_ENABLED") {
-                if (mMsfEnabled!!.isChecked)
-                    onMsfEnabled()
-            } else if (key == "PREF_AUTO_PORTSCAN") {
-                Services.getNetworkRadar().onAutoScanChanged()
-            }
-
-            if (message != null)
-                Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
-
-            System.onSettingChanged(key)
-        }
-
-        private fun getDefaultPortForKey(key: String): Int {
-            return when (key) {
-                "PREF_HTTP_PROXY_PORT" -> 8080
-                "PREF_HTTP_SERVER_PORT" -> 8081
-                "PREF_HTTPS_REDIRECTOR_PORT" -> 8082
-                "MSF_RPC_PORT" -> 55553
-                else -> 0
-            }
-        }
-
-        private fun onMsfEnabled() {
-            // use mReceiver as "already did that"
-            if (mReceiver != null)
-                return
-
-            // start measureMsfSize ASAP
-            onMsfPathChanged()
-
-            val directoryPickerWithDefaultPath =
-                object : Preference.OnPreferenceClickListener {
-                    override fun onPreferenceClick(
-                        preference: Preference
-                    ): Boolean {
-
-                        val currentValue: String?
-                        val defaultValue: String
-                        val key: String = preference.key
-
-                        when (key) {
-                            "RUBY_DIR" -> {
-                                currentValue = System.getRubyPath()
-                                defaultValue = System.getDefaultRubyPath()
-                            }
-                            "MSF_DIR" -> {
-                                currentValue = System.getMsfPath()
-                                defaultValue = System.getDefaultMsfPath()
-                            }
-                            else -> return true
-                        }
-
-                        if (currentValue != defaultValue) {
-                            val fPref: Preference = preference
-                            ChoiceDialog(
-                                requireActivity(),
-                                getString(R.string.choose_an_option),
-                                arrayOf(
-                                    getString(R.string.restore_default_path),
-                                    getString(R.string.choose_a_custom_path)
-                                ),
-                                object : ChoiceDialog.ChoiceDialogListener {
-                                    override fun onChoice(choice: Int) {
-                                        if (choice == 0) {
-                                            // create default directory if it does not exists
-                                            val f = File(defaultValue)
-                                            if (!f.exists())
-                                                f.mkdirs()
-                                            // simulate directory picker
-                                            val i = Intent()
-                                            i.putExtra(
-                                                DirectoryPicker.AFFECTED_PREF,
-                                                key
-                                            )
-                                            i.putExtra(
-                                                DirectoryPicker.CHOSEN_DIRECTORY,
-                                                defaultValue
-                                            )
-                                            onActivityResult(
-                                                DirectoryPicker.PICK_DIRECTORY,
-                                                AppCompatActivity.RESULT_OK,
-                                                i
-                                            )
-                                        } else {
-                                            startDirectoryPicker(fPref)
-                                        }
-                                    }
-                                }
-                            ).show()
-                        } else {
-                            startDirectoryPicker(preference)
-                        }
-                        return true
-                    }
-                }
-
-            mRubyDir!!.setDefaultValue(System.getDefaultRubyPath())
-            mRubyDir!!.onPreferenceClickListener =
-                directoryPickerWithDefaultPath
-
-            mMsfDir!!.setDefaultValue(System.getDefaultMsfPath())
-            mMsfDir!!.onPreferenceClickListener =
-                directoryPickerWithDefaultPath
-
-            mWipeMSF!!.onPreferenceClickListener =
-                object : Preference.OnPreferenceClickListener {
-                    override fun onPreferenceClick(
-                        preference: Preference
-                    ): Boolean {
-                        wipe_prompt()
-                        return true
-                    }
-                }
-
-            mReceiver = object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) {
-                    if (intent.action == SettingsFragment.SETTINGS_WIPE_DONE) {
-                        onMsfPathChanged()
-                    }
-                }
-            }
-            val filter = IntentFilter()
-            filter.addAction(SettingsFragment.SETTINGS_WIPE_DONE)
-            InternalBroadcasts.register(activity, mReceiver, filter)
-        }
-
-        private fun onMsfPathChanged() {
-            measureMsfSize()
-            var haveMsf = false
-            var dir = File(System.getRubyPath())
-            if (!dir.isDirectory)
-                dir = File(System.getMsfPath())
-            if (dir.isDirectory) {
-                val content: Array<File>? = dir.listFiles()
-                haveMsf = content != null && content.size > 2
-            }
-
-            mWipeMSF!!.isEnabled = haveMsf
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onOptionsItemSelected(item: MenuItem): Boolean {
-            return when (item.itemId) {
-                android.R.id.home -> {
-                    requireActivity().onBackPressed()
-                    true
-                }
-                else -> super.onOptionsItemSelected(item)
-            }
-        }
-
-        override fun onDestroy() {
-            val receiver = mReceiver
-            if (receiver != null) {
-                requireActivity().unregisterReceiver(receiver)
-                mReceiver = null
-            }
-            super.onDestroy()
+            mReceiver = null
         }
     }
 
     fun onBackPressed() {
-        requireActivity().finish()
-        requireActivity().overridePendingTransition(R.anim.fadeout, R.anim.fadein)
+        activity.finish()
+        activity.overridePendingTransition(R.anim.fadeout, R.anim.fadein)
+    }
+
+    // ------------------------------------------------------------------
+    // Escritura + validacion (antes OnSharedPreferenceChangeListener)
+    // ------------------------------------------------------------------
+
+    private fun setBoolean(key: String, value: Boolean) {
+        if (key == "PREF_DARK_THEME") {
+            activity.getSharedPreferences("THEME", 0).edit()
+                .putBoolean("isDark", value).apply()
+            Toast.makeText(
+                activity, activity.getString(R.string.please_restart),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        prefs.edit().putBoolean(key, value).apply()
+        onSettingWritten(key)
+        refreshTick++
+    }
+
+    private fun setString(key: String, value: String) {
+        if (key == "PREF_RELEASE_MANIFEST_URL") {
+            val url = value.trim()
+            if (url.isNotEmpty() && !GitHubParser.isAllowedDownloadUrl(url)) {
+                Toast.makeText(
+                    activity,
+                    R.string.pref_release_manifest_url_invalid,
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+            prefs.edit().putString(key, url).apply()
+        } else {
+            prefs.edit().putString(key, value).apply()
+        }
+        onSettingWritten(key)
+        refreshTick++
+    }
+
+    /**
+     * Misma validacion/correccion que el listener anterior. La de
+     * puertos ahora lee el valor de la clave cambiada (antes leia
+     * siempre el del proxy y lo aplicaba a cualquier puerto).
+     */
+    private fun onSettingWritten(key: String) {
+        var message: String? = null
+        when {
+            key == "PREF_SNIFFER_SAMPLE_TIME" -> {
+                var sampleTime: Double
+                try {
+                    sampleTime = java.lang.Double.parseDouble(
+                        prefs.getString(key, "1.0") ?: "1.0"
+                    )
+                    if (sampleTime < 0.4 || sampleTime > 1.0) {
+                        message = activity.getString(
+                            R.string.pref_err_sample_time
+                        )
+                        sampleTime = 1.0
+                    }
+                } catch (t: Throwable) {
+                    message = activity.getString(
+                        R.string.pref_err_invalid_number
+                    )
+                    sampleTime = 1.0
+                }
+                prefs.edit().putString(
+                    key, java.lang.Double.toString(sampleTime)
+                ).apply()
+            }
+            key.endsWith("_PORT") -> {
+                var port: Int
+                try {
+                    port = Integer.parseInt(
+                        prefs.getString(key, "0") ?: "0"
+                    )
+                    if (port < 1024 || port > 65536) {
+                        message = activity.getString(
+                            R.string.pref_err_port_range
+                        )
+                        port = 0
+                    } else if (!System.isPortAvailable(port)) {
+                        message = activity.getString(
+                            R.string.pref_err_busy_port
+                        )
+                        port = 0
+                    }
+                } catch (t: Throwable) {
+                    message = activity.getString(
+                        R.string.pref_err_invalid_number
+                    )
+                    port = 0
+                }
+                when (key) {
+                    "PREF_HTTP_PROXY_PORT" -> System.HTTP_PROXY_PORT = port
+                    "PREF_HTTP_SERVER_PORT" -> System.HTTP_SERVER_PORT = port
+                    "PREF_HTTPS_REDIRECTOR_PORT" ->
+                        System.HTTPS_REDIR_PORT = port
+                    "MSF_RPC_PORT" -> System.MSF_RPC_PORT = port
+                }
+                if (port == 0) {
+                    port = getDefaultPortForKey(key)
+                    prefs.edit()
+                        .putString(key, Integer.toString(port)).apply()
+                }
+            }
+            key == "PREF_HTTP_MAX_BUFFER_SIZE" -> {
+                var maxBufferSize: Int
+                try {
+                    maxBufferSize = Integer.parseInt(
+                        prefs.getString(key, "10485760") ?: "10485760"
+                    )
+                    if (maxBufferSize < 1024 || maxBufferSize > 104857600) {
+                        message = activity.getString(
+                            R.string.pref_err_buffer_size
+                        )
+                        maxBufferSize = 10485760
+                    }
+                } catch (t: Throwable) {
+                    message = activity.getString(
+                        R.string.pref_err_invalid_number
+                    )
+                    maxBufferSize = 10485760
+                }
+                prefs.edit().putString(
+                    key, Integer.toString(maxBufferSize)
+                ).apply()
+            }
+            key == "PREF_PASSWORD_FILENAME" -> {
+                var passFileName: String?
+                try {
+                    passFileName = prefs.getString(key, null)
+                    if (!java.util.regex.Pattern.matches(
+                            "[^/?*:;{}\\]+]", passFileName ?: ""
+                        )
+                    ) {
+                        message = activity.getString(
+                            R.string.invalid_filename
+                        )
+                        passFileName = "csploit-password-sniff.log"
+                    }
+                } catch (t: Throwable) {
+                    message = activity.getString(R.string.invalid_filename)
+                    passFileName = "csploit-password-sniff.log"
+                }
+                prefs.edit().putString(key, passFileName).apply()
+            }
+            key == "MSF_ENABLED" -> {
+                if (prefs.getBoolean(key, true))
+                    onMsfEnabled()
+            }
+            key == "PREF_AUTO_PORTSCAN" ->
+                Services.getNetworkRadar().onAutoScanChanged()
+        }
+        if (message != null)
+            Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
+        System.onSettingChanged(key)
+    }
+
+    private fun getDefaultPortForKey(key: String): Int {
+        return when (key) {
+            "PREF_HTTP_PROXY_PORT" -> 8080
+            "PREF_HTTP_SERVER_PORT" -> 8081
+            "PREF_HTTPS_REDIRECTOR_PORT" -> 8082
+            "MSF_RPC_PORT" -> 55553
+            else -> 0
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // MSF: tamano, wipe y carpetas
+    // ------------------------------------------------------------------
+
+    private fun onMsfEnabled() {
+        // mReceiver como "ya hecho", igual que antes.
+        if (mReceiver != null)
+            return
+        onMsfPathChanged()
+        mReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == SETTINGS_WIPE_DONE)
+                    onMsfPathChanged()
+            }
+        }
+        val filter = IntentFilter()
+        filter.addAction(SETTINGS_WIPE_DONE)
+        InternalBroadcasts.register(activity, mReceiver, filter)
+    }
+
+    private fun onMsfPathChanged() {
+        measureMsfSize()
+        var haveMsf = false
+        var dir = File(System.getRubyPath())
+        if (!dir.isDirectory)
+            dir = File(System.getMsfPath())
+        if (dir.isDirectory) {
+            val content: Array<File>? = dir.listFiles()
+            haveMsf = content != null && content.size > 2
+        }
+        wipeEnabled = haveMsf
+        refreshTick++
+    }
+
+    private fun measureMsfSize() {
+        try {
+            System.getTools().raw.async(
+                String.format(
+                    "du -xsm '%s' '%s'",
+                    System.getRubyPath(), System.getMsfPath()
+                ),
+                object : Raw.RawReceiver() {
+                    private var size: Int = 0
+
+                    override fun onNewLine(line: String?) {
+                        if (line.isNullOrEmpty())
+                            return
+                        try {
+                            var start = 0
+                            while (start < line.length
+                                && Character.isSpaceChar(line[start])
+                            )
+                                start++
+                            var end = start + 1
+                            while (end < line.length
+                                && Character.isDigit(line[end])
+                            )
+                                end++
+                            size += Integer.parseInt(
+                                line.substring(start, end)
+                            )
+                        } catch (e: Exception) {
+                            System.errorLogging(e)
+                        }
+                    }
+
+                    override fun onEnd(exitCode: Int) {
+                        if (exitCode == 0)
+                            mMsfSize = size
+                    }
+                }
+            )
+        } catch (e: ChildManager.ChildNotStartedException) {
+            Logger.error(e.message)
+        }
+    }
+
+    private fun wipePrompt() {
+        var message = activity.getString(R.string.pref_msfwipe_message)
+        if (mMsfSize > 0) {
+            message += "\n" + String.format(
+                activity.getString(R.string.pref_msfwipe_size), mMsfSize
+            )
+        }
+        dialogs.show(
+            CfgDialog.Message(
+                title = activity.getString(R.string.warning),
+                message = message,
+                positiveLabel = activity.getString(android.R.string.ok),
+                onPositive = {
+                    InternalBroadcasts.send(
+                        activity, Intent(SETTINGS_WIPE_START)
+                    )
+                },
+                negativeLabel = activity.getString(android.R.string.cancel)
+            )
+        )
+    }
+
+    private fun wipePromptOlder(oldDir: File) {
+        dialogs.show(
+            CfgDialog.Message(
+                title = activity.getString(R.string.warning),
+                message = activity.getString(
+                    R.string.delete_previous_location
+                ),
+                positiveLabel = activity.getString(android.R.string.ok),
+                onPositive = {
+                    val i = Intent(SETTINGS_WIPE_START)
+                    i.putExtra(SETTINGS_WIPE_DIR, oldDir.absolutePath)
+                    InternalBroadcasts.send(activity, i)
+                },
+                negativeLabel = activity.getString(android.R.string.cancel)
+            )
+        )
+    }
+
+    private fun startDirectoryPicker(key: String) {
+        val i = Intent(activity, DirectoryPicker::class.java)
+        i.putExtra(DirectoryPicker.AFFECTED_PREF, key)
+        @Suppress("DEPRECATION")
+        activity.startActivityForResult(i, DirectoryPicker.PICK_DIRECTORY)
+    }
+
+    /** RUBY_DIR/MSF_DIR: restaurar defecto o elegir carpeta. */
+    private fun directoryPrefClicked(key: String) {
+        val currentValue: String
+        val defaultValue: String
+        when (key) {
+            "RUBY_DIR" -> {
+                currentValue = System.getRubyPath()
+                defaultValue = System.getDefaultRubyPath()
+            }
+            "MSF_DIR" -> {
+                currentValue = System.getMsfPath()
+                defaultValue = System.getDefaultMsfPath()
+            }
+            else -> {
+                startDirectoryPicker(key)
+                return
+            }
+        }
+        if (currentValue != defaultValue) {
+            dialogs.show(
+                CfgDialog.Items(
+                    title = activity.getString(R.string.choose_an_option),
+                    items = listOf(
+                        activity.getString(R.string.restore_default_path),
+                        activity.getString(R.string.choose_a_custom_path)
+                    )
+                ) { choice ->
+                    if (choice == 0) {
+                        val f = File(defaultValue)
+                        if (!f.exists())
+                            f.mkdirs()
+                        val i = Intent()
+                        i.putExtra(DirectoryPicker.AFFECTED_PREF, key)
+                        i.putExtra(
+                            DirectoryPicker.CHOSEN_DIRECTORY, defaultValue
+                        )
+                        onDirectoryResult(
+                            DirectoryPicker.PICK_DIRECTORY,
+                            AppCompatActivity.RESULT_OK, i
+                        )
+                    } else {
+                        startDirectoryPicker(key)
+                    }
+                }
+            )
+        } else {
+            startDirectoryPicker(key)
+        }
+    }
+
+    /** Resultado del selector de carpeta (antes onActivityResult). */
+    fun onDirectoryResult(requestCode: Int, resultCode: Int, intent: Intent?) {
+        if (requestCode != DirectoryPicker.PICK_DIRECTORY
+            || resultCode == AppCompatActivity.RESULT_CANCELED
+            || intent == null
+        )
+            return
+        val extras = intent.extras
+        if (extras == null) {
+            Logger.debug("null extra: " + intent)
+            return
+        }
+        val path = extras.get(DirectoryPicker.CHOSEN_DIRECTORY) as String?
+        val key = extras.get(DirectoryPicker.AFFECTED_PREF) as String?
+        if (path == null || key == null) {
+            Logger.debug("null path or key: " + intent)
+            return
+        }
+        val folder = File(path)
+        var checker: ExecChecker? = null
+        var oldPath: String? = null
+        if (key == "RUBY_DIR") {
+            oldPath = System.getRubyPath()
+            checker = ExecChecker.ruby()
+        } else if (key == "MSF_DIR") {
+            oldPath = System.getMsfPath()
+            checker = ExecChecker.msf()
+        }
+        when {
+            !folder.exists() -> Toast.makeText(
+                activity,
+                activity.getString(R.string.pref_folder) + " " + path +
+                    " " + activity.getString(R.string.pref_err_exists),
+                Toast.LENGTH_SHORT
+            ).show()
+            !folder.canWrite() -> Toast.makeText(
+                activity,
+                activity.getString(R.string.pref_folder) + " " + path +
+                    " " + activity.getString(R.string.pref_err_writable),
+                Toast.LENGTH_SHORT
+            ).show()
+            checker != null && !checker.canExecuteInDir(path) ->
+                Toast.makeText(
+                    activity,
+                    activity.getString(R.string.pref_folder) + " " + path +
+                        " " +
+                        activity.getString(R.string.pref_err_executable),
+                    Toast.LENGTH_LONG
+                ).show()
+            else -> {
+                prefs.edit().putString(key, path).apply()
+                refreshTick++
+                if (oldPath != null && oldPath != path) {
+                    val current = File(oldPath)
+                    if (current.exists() && current.isDirectory
+                        && (current.listFiles()?.size ?: 0) > 2
+                    ) {
+                        wipePromptOlder(current)
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Pantalla Compose
+    // ------------------------------------------------------------------
+
+    private data class SwitchDef(
+        val key: String, val icon: Int, val title: Int,
+        val desc: Int, val default: Boolean,
+        val dependency: String? = null
+    )
+
+    private data class TextDef(
+        val key: String, val icon: Int, val title: Int,
+        val desc: Int, val default: String,
+        val keyboard: KeyboardType = KeyboardType.Text,
+        val dependency: String? = null
+    )
+
+    @Composable
+    fun Content() {
+        // Releer preferencias reales en cada cambio.
+        @Suppress("UNUSED_EXPRESSION")
+        refreshTick
+        CfgScreen {
+            CfgBrandTopBar(onBack = { onBackPressed() })
+            Text(
+                stringResource(R.string.menu_settings),
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
+            )
+
+            Category(R.string.pref_general) {
+                SwitchRow(
+                    SwitchDef(
+                        "PREF_WAKE_LOCK", R.drawable.ic_hex_signal,
+                        R.string.pref_wake_lock,
+                        R.string.pref_wake_lock_desc, true
+                    )
+                )
+                CfgDivider()
+                CfgNavRow(
+                    R.drawable.ic_hex_save,
+                    stringResource(R.string.pref_save_path),
+                    prefs.getString("PREF_SAVE_PATH", null)
+                        ?: stringResource(R.string.pref_save_path_desc)
+                ) { startDirectoryPicker("PREF_SAVE_PATH") }
+                CfgDivider()
+                SwitchRow(
+                    SwitchDef(
+                        "PREF_DEBUG_ERROR_LOGGING", R.drawable.ic_hex_bug,
+                        R.string.pref_debug_error_logging,
+                        R.string.pref_debug_error_logging_desc, false
+                    )
+                )
+                CfgDivider()
+                SwitchRow(
+                    SwitchDef(
+                        "PREF_ENABLE_PROFILER", R.drawable.ic_hex_radar,
+                        R.string.pref_enable_profiler,
+                        R.string.pref_enable_profiler_desc, false
+                    )
+                )
+                CfgDivider()
+                SwitchRow(
+                    SwitchDef(
+                        "PREF_DARK_THEME", R.drawable.ic_hex_moon,
+                        R.string.pref_theme, R.string.pref_choose_theme,
+                        true
+                    )
+                )
+                CfgDivider()
+                SwitchRow(
+                    SwitchDef(
+                        "PREF_AUTO_PORTSCAN",
+                        R.drawable.ic_hex_port_scanner,
+                        R.string.pref_auto_portscan,
+                        R.string.pref_auto_portscan_desc, true
+                    )
+                )
+            }
+
+            Category(R.string.pref_updates) {
+                SwitchRow(
+                    SwitchDef(
+                        "PREF_CHECK_UPDATES", R.drawable.ic_hex_updates,
+                        R.string.pref_check_updates,
+                        R.string.pref_check_updates_desc, true
+                    )
+                )
+                val updates = listOf(
+                    SwitchDef(
+                        "PREF_UPDATES_APP", R.drawable.ic_hex_logo,
+                        R.string.pref_updates_app,
+                        R.string.pref_updates_app_desc, true,
+                        "PREF_CHECK_UPDATES"
+                    ),
+                    SwitchDef(
+                        "PREF_UPDATES_CORE", R.drawable.ic_hex_shield,
+                        R.string.pref_updates_core,
+                        R.string.pref_updates_core_desc, true,
+                        "PREF_CHECK_UPDATES"
+                    ),
+                    SwitchDef(
+                        "PREF_UPDATES_RUBY", R.drawable.ic_hex_database,
+                        R.string.pref_updates_ruby,
+                        R.string.pref_updates_ruby_desc, true,
+                        "PREF_CHECK_UPDATES"
+                    ),
+                    SwitchDef(
+                        "PREF_UPDATES_GEMS", R.drawable.ic_hex_puzzle,
+                        R.string.pref_updates_gems,
+                        R.string.pref_updates_gems_desc, true,
+                        "PREF_CHECK_UPDATES"
+                    ),
+                    SwitchDef(
+                        "PREF_UPDATES_NOTIFY_INCOMPATIBLE",
+                        R.drawable.ic_hex_warning,
+                        R.string.pref_updates_notify_incompatible,
+                        R.string.pref_updates_notify_incompatible_desc,
+                        true, "PREF_CHECK_UPDATES"
+                    ),
+                    SwitchDef(
+                        "PREF_UPDATES_MSF",
+                        R.drawable.ic_hex_exploit_msf,
+                        R.string.pref_updates_msf,
+                        R.string.pref_updates_msf_desc, true,
+                        "PREF_CHECK_UPDATES"
+                    )
+                )
+                for (def in updates) {
+                    CfgDivider()
+                    SwitchRow(def)
+                }
+                CfgDivider()
+                TextRow(
+                    TextDef(
+                        "PREF_RELEASE_MANIFEST_URL",
+                        R.drawable.ic_hex_globe,
+                        R.string.pref_release_manifest_url,
+                        R.string.pref_release_manifest_url_desc,
+                        UpdateChecker.resolveManifestUrl(null),
+                        KeyboardType.Uri, "PREF_CHECK_UPDATES"
+                    )
+                )
+            }
+
+            Category(R.string.pref_modules) {
+                TextRow(
+                    TextDef(
+                        "PREF_SNIFFER_SAMPLE_TIME",
+                        R.drawable.ic_hex_mitm_sniffer,
+                        R.string.pref_sniffer_sample_time,
+                        R.string.pref_sniffer_sample_time_desc, "1.0",
+                        KeyboardType.Decimal
+                    )
+                )
+                CfgDivider()
+                TextRow(
+                    TextDef(
+                        "PREF_HTTP_PROXY_PORT", R.drawable.ic_hex_globe,
+                        R.string.pref_http_proxy_port,
+                        R.string.pref_http_proxy_port_desc, "8080",
+                        KeyboardType.Number
+                    )
+                )
+                CfgDivider()
+                TextRow(
+                    TextDef(
+                        "PREF_HTTP_SERVER_PORT", R.drawable.ic_hex_service,
+                        R.string.pref_http_server_port,
+                        R.string.pref_http_server_port_desc, "8081",
+                        KeyboardType.Number
+                    )
+                )
+                CfgDivider()
+                SwitchRow(
+                    SwitchDef(
+                        "PREF_HTTPS_REDIRECT",
+                        R.drawable.ic_hex_mitm_redirect,
+                        R.string.pref_https_redirect,
+                        R.string.pref_https_redirect_desc, true
+                    )
+                )
+                CfgDivider()
+                TextRow(
+                    TextDef(
+                        "PREF_HTTPS_REDIRECTOR_PORT",
+                        R.drawable.ic_hex_lock,
+                        R.string.pref_https_redirector_port,
+                        R.string.pref_https_redirector_port_desc, "8082",
+                        KeyboardType.Number
+                    )
+                )
+                CfgDivider()
+                TextRow(
+                    TextDef(
+                        "PREF_HTTP_MAX_BUFFER_SIZE",
+                        R.drawable.ic_hex_database,
+                        R.string.pref_http_max_buffer_size,
+                        R.string.pref_http_max_buffer_size_desc,
+                        "10485760", KeyboardType.Number
+                    )
+                )
+                CfgDivider()
+                TextRow(
+                    TextDef(
+                        "PREF_PASSWORD_FILENAME", R.drawable.ic_hex_key,
+                        R.string.pref_password_filename,
+                        R.string.pref_password_filename_desc,
+                        "csploit-password-sniff.log"
+                    )
+                )
+            }
+
+            Category(R.string.pref_performance) {
+                val entries = stringArrayResource(
+                    R.array.pref_performance_exploit
+                )
+                val values = stringArrayResource(
+                    R.array.pref_performance_exploit_values
+                )
+                val current = prefs.getString("SEARCH_EXDB", "BOTH")
+                val selected = values.indexOf(current ?: "BOTH")
+                CfgNavRow(
+                    R.drawable.ic_hex_exploit_finder,
+                    stringResource(R.string.pref_performance_exploit_desc),
+                    if (selected >= 0) entries[selected]
+                    else stringResource(R.string.choose_method)
+                ) {
+                    dialogs.show(
+                        CfgDialog.SingleChoice(
+                            title = activity.getString(
+                                R.string.pref_performance_exploit_desc
+                            ),
+                            items = entries.toList(),
+                            selected = selected,
+                            cancelLabel = activity.getString(
+                                android.R.string.cancel
+                            )
+                        ) { choice ->
+                            setString("SEARCH_EXDB", values[choice])
+                        }
+                    )
+                }
+                CfgDivider()
+                SwitchRow(
+                    SwitchDef(
+                        "WIDE_SCAN", R.drawable.ic_hex_radar,
+                        R.string.pref_performance_widescan,
+                        R.string.pref_performance_widescan_desc, false
+                    )
+                )
+            }
+
+            Category(R.string.pref_msf) {
+                SwitchRow(
+                    SwitchDef(
+                        "MSF_ENABLED", R.drawable.ic_hex_exploit_msf,
+                        R.string.pref_msf_enable,
+                        R.string.pref_msf_enable_desc, true
+                    )
+                )
+                CfgDivider()
+                SwitchRow(
+                    SwitchDef(
+                        "MSF_NOTIFICATIONS", R.drawable.ic_hex_bell,
+                        R.string.pref_msf_notifications,
+                        R.string.pref_msf_notifications_desc, true
+                    )
+                )
+                CfgDivider()
+                CfgNavRow(
+                    R.drawable.ic_hex_save,
+                    stringResource(R.string.pref_msfdir),
+                    System.getMsfPath()
+                ) { directoryPrefClicked("MSF_DIR") }
+                CfgDivider()
+                CfgNavRow(
+                    R.drawable.ic_hex_database,
+                    stringResource(R.string.pref_rubydir),
+                    System.getRubyPath()
+                ) { directoryPrefClicked("RUBY_DIR") }
+                CfgDivider()
+                TextRow(
+                    TextDef(
+                        "MSF_RPC_USER", R.drawable.ic_hex_info,
+                        R.string.pref_rpc_user,
+                        R.string.pref_rpc_user_desc, "msf"
+                    )
+                )
+                CfgDivider()
+                TextRow(
+                    TextDef(
+                        "MSF_RPC_PSWD", R.drawable.ic_hex_lock,
+                        R.string.pref_rpc_pswd,
+                        R.string.pref_rpc_pswd_desc, "",
+                        KeyboardType.Password
+                    ),
+                    maskValue = true
+                )
+                CfgDivider()
+                TextRow(
+                    TextDef(
+                        "MSF_RPC_HOST", R.drawable.ic_hex_computer,
+                        R.string.pref_rpc_host,
+                        R.string.pref_rpc_host_desc, "127.0.0.1"
+                    )
+                )
+                CfgDivider()
+                TextRow(
+                    TextDef(
+                        "MSF_RPC_PORT", R.drawable.ic_hex_service,
+                        R.string.pref_rpc_port,
+                        R.string.pref_rpc_port_desc, "55553",
+                        KeyboardType.Number
+                    )
+                )
+                CfgDivider()
+                TextRow(
+                    TextDef(
+                        "MSF_MANIFEST_URL", R.drawable.ic_hex_globe,
+                        R.string.pref_msf_manifest,
+                        R.string.pref_msf_manifest_desc, "NONE",
+                        KeyboardType.Uri
+                    )
+                )
+                CfgDivider()
+                CfgNavRow(
+                    R.drawable.ic_hex_warning,
+                    stringResource(R.string.pref_msf_delete),
+                    stringResource(R.string.pref_msf_delete_desc),
+                    enabled = wipeEnabled
+                ) { wipePrompt() }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        CfgDialogHost(dialogs)
+    }
+
+    @Composable
+    private fun Category(titleRes: Int, content: @Composable () -> Unit) {
+        Text(
+            stringResource(titleRes),
+            color = MaterialTheme.colorScheme.primary,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 18.dp, bottom = 10.dp)
+        )
+        CfgCard { Column { content() } }
+    }
+
+    @Composable
+    private fun SwitchRow(def: SwitchDef) {
+        val enabled = def.dependency == null ||
+            prefs.getBoolean(def.dependency, true)
+        CfgSwitchRow(
+            iconRes = def.icon,
+            title = stringResource(def.title),
+            description = stringResource(def.desc),
+            checked = prefs.getBoolean(def.key, def.default),
+            enabled = enabled
+        ) { value -> setBoolean(def.key, value) }
+    }
+
+    @Composable
+    private fun TextRow(def: TextDef, maskValue: Boolean = false) {
+        val enabled = def.dependency == null ||
+            prefs.getBoolean(def.dependency, true)
+        val value = prefs.getString(def.key, def.default) ?: def.default
+        val shown = when {
+            maskValue && value.isNotEmpty() -> "••••••••"
+            value.isEmpty() -> stringResource(def.desc)
+            else -> value
+        }
+        CfgNavRow(
+            iconRes = def.icon,
+            title = stringResource(def.title),
+            value = shown,
+            enabled = enabled
+        ) {
+            dialogs.show(
+                CfgDialog.Input(
+                    title = activity.getString(def.title),
+                    initial = value,
+                    keyboardType = def.keyboard,
+                    positiveLabel = activity.getString(android.R.string.ok),
+                    negativeLabel = activity.getString(
+                        android.R.string.cancel
+                    )
+                ) { newValue -> setString(def.key, newValue) }
+            )
+        }
     }
 
     companion object {

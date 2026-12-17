@@ -20,23 +20,34 @@ package org.csploit.android.plugins
 
 import android.graphics.Color
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.View
-import android.view.View.OnClickListener
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.Spinner
-import android.widget.TextView
 import android.widget.Toast
-import android.widget.ToggleButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.csploit.android.R
 import org.csploit.android.core.Plugin
 import org.csploit.android.core.System
-import org.csploit.android.gui.BottomNav
-import org.csploit.android.gui.LiveLog
 import org.csploit.android.gui.dialogs.ErrorDialog
 import org.csploit.android.net.Target
 import org.csploit.android.net.Target.Type
@@ -59,25 +70,32 @@ import java.nio.charset.StandardCharsets
 open class PacketForger : Plugin(
     R.string.packet_forger, R.string.packet_forger_desc,
     arrayOf(Target.Type.ENDPOINT, Target.Type.REMOTE),
-    R.layout.plugin_packet_forger, R.drawable.ic_hex_packet_forger
-), OnClickListener {
+    Plugin.NO_LAYOUT, R.drawable.ic_hex_packet_forger
+) {
 
-    private var mProtocol: Spinner? = null
-    private var mPort: EditText? = null
-    private var mWaitResponse: CheckBox? = null
-    private var mData: EditText? = null
+    override fun hasComposeContent(): Boolean = true
+
+    private val mProtocol =
+        ComposeSpinnerState<String>(PROTOCOLS.toList())
+    private val mPort = ComposeEditState()
+    private val mWaitResponse =
+        ComposeCheckState(initialText = "Esperar respuesta")
+    private val mData = ComposeEditState()
     private var mBinaryData: ByteArray? = null
-    private var mResponse: EditText? = null
-    private var mSendButton: ToggleButton? = null
-    private var mSendWOL: Button? = null
-    private var mChipTcp: TextView? = null
-    private var mChipUdp: TextView? = null
-    private var mStateChip: TextView? = null
-    private var mByteCount: TextView? = null
-    private var mPayloadCounter: TextView? = null
-    private var mHexPreview: TextView? = null
-    private var mTargetDetail: TextView? = null
-    private var mLog: LiveLog? = null
+    private val mResponse = ComposeEditState()
+    private val mSendButton =
+        ComposeToggleState("■  Detener envío", "➤  Enviar")
+    private val mSendWOL = ComposeTextState("Wake on LAN")
+    private val mChipTcp = ComposeTextState("TCP")
+    private val mChipUdp = ComposeTextState("UDP")
+    private val mStateChip = ComposeTextState("● Listo")
+    private val mByteCount = ComposeTextState("0")
+    private val mPayloadCounter = ComposeTextState("0 bytes")
+    private val mHexPreview = ComposeTextState("—")
+    private val mTargetDetail = ComposeTextState()
+    private val mHeaderSubtitle = ComposeTextState()
+    private val mDestination = ComposeTextState()
+    private var mLog: ComposeLiveLog? = null
 
     @Volatile
     private var mRunning: Boolean = false
@@ -99,115 +117,28 @@ open class PacketForger : Plugin(
             setTheme(R.style.AppTheme)
         super.onCreate(savedInstanceState)
 
-        mProtocol = findViewById<Spinner>(R.id.protocolSpinner)
-        mPort = findViewById<EditText>(R.id.portText)
-        mWaitResponse = findViewById<CheckBox>(R.id.responseCheckBox)
-        mData = findViewById<EditText>(R.id.dataText)
-        mResponse = findViewById<EditText>(R.id.responseText)
-        mSendButton = findViewById<ToggleButton>(R.id.sendButton)
-        mSendWOL = findViewById<Button>(R.id.sendWOL)
-        mChipTcp = findViewById<TextView>(R.id.forgerChipTcp)
-        mChipUdp = findViewById<TextView>(R.id.forgerChipUdp)
-        mStateChip = findViewById<TextView>(R.id.forgerStateChip)
-        mByteCount = findViewById<TextView>(R.id.forgerByteCount)
-        mPayloadCounter = findViewById<TextView>(R.id.forgerPayloadCounter)
-        mHexPreview = findViewById<TextView>(R.id.forgerHexPreview)
-        mTargetDetail = findViewById<TextView>(R.id.forgerTargetDetail)
-        mLog = LiveLog(this)
+        mLog = ComposeLiveLog(this)
 
         val target: Target? = System.getCurrentTarget()
         val destination = if (target == null) "Sin objetivo"
             else target.getCommandLineRepresentation()
-        findViewById<TextView>(R.id.forgerHeaderSubtitle)
-            .setText(destination + " · Paquetes")
-        findViewById<TextView>(R.id.forgerDestination).setText(destination)
+        mHeaderSubtitle.setText(destination + " · Paquetes")
+        mDestination.setText(destination)
 
         if (target == null || target.getType() != Type.ENDPOINT)
-            mSendWOL!!.setVisibility(View.GONE)
+            mSendWOL.visibility = View.GONE
 
-        mProtocol!!.setAdapter(
-            ArrayAdapter<String>(
-                this,
-                android.R.layout.simple_spinner_item, PROTOCOLS
-            )
-        )
-        mProtocol!!.setSelection(TCP_PROTOCOL)
+        mProtocol.setSelection(TCP_PROTOCOL)
 
-        BottomNav.setup(
-            this, findViewById<View>(R.id.forgerRoot),
-            BottomNav.TOOLS, null
-        )
-        findViewById<View>(R.id.forgerBack).setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                onBackPressed()
-            }
-        })
-        findViewById<View>(R.id.forgerClear).setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                if (mRunning)
-                    return
+        mData.afterTextChanged = {
+            // Editar el texto invalida el binario Wake on
+            // LAN: se enviara el texto, no el paquete magico.
+            if (!mSettingWolText)
                 mBinaryData = null
-                mData!!.setText("")
-                mResponse!!.setText("")
-                setState("● Listo", true)
-                refreshPreview()
-                if (mLog != null)
-                    mLog!!.log("Petición y respuesta limpiadas.")
-            }
-        })
-        mChipTcp!!.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                selectProtocol(TCP_PROTOCOL)
-            }
-        })
-        mChipUdp!!.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                selectProtocol(UDP_PROTOCOL)
-            }
-        })
-
-        val watcher = object : TextWatcher {
-            override fun beforeTextChanged(
-                s: CharSequence?, start: Int,
-                count: Int, after: Int
-            ) {
-            }
-
-            override fun onTextChanged(
-                s: CharSequence?, start: Int,
-                before: Int, count: Int
-            ) {
-            }
-
-            override fun afterTextChanged(s: Editable?) {
-                refreshPreview()
-            }
+            refreshPreview()
         }
-        mData!!.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(
-                s: CharSequence?, start: Int,
-                count: Int, after: Int
-            ) {
-            }
+        mPort.afterTextChanged = { refreshPreview() }
 
-            override fun onTextChanged(
-                s: CharSequence?, start: Int,
-                before: Int, count: Int
-            ) {
-            }
-
-            override fun afterTextChanged(s: Editable?) {
-                // Editar el texto invalida el binario Wake on
-                // LAN: se enviara el texto, no el paquete magico.
-                if (!mSettingWolText)
-                    mBinaryData = null
-                refreshPreview()
-            }
-        })
-        mPort!!.addTextChangedListener(watcher)
-
-        mSendButton!!.setOnClickListener(this)
-        mSendWOL!!.setOnClickListener(this)
         selectProtocol(TCP_PROTOCOL)
         refreshPreview()
         if (mLog != null)
@@ -217,31 +148,41 @@ open class PacketForger : Plugin(
             )
     }
 
+    private fun clearRequest() {
+        if (mRunning)
+            return
+        mBinaryData = null
+        mData.setText("")
+        mResponse.setText("")
+        setState("● Listo", true)
+        refreshPreview()
+        if (mLog != null)
+            mLog!!.log("Petición y respuesta limpiadas.")
+    }
+
     private fun selectProtocol(protocol: Int) {
-        mProtocol!!.setSelection(protocol)
+        mProtocol.setSelection(protocol)
         val tcp = protocol == TCP_PROTOCOL
-        mChipTcp!!.setBackgroundResource(
+        mChipTcp.setBackgroundResource(
             if (tcp)
                 R.drawable.bg_chip_selected_ui
             else
                 R.drawable.bg_design04_chip
         )
-        mChipTcp!!.setTextColor(if (tcp) Color.rgb(0x03, 0x15, 0x07) else Color.WHITE)
-        mChipUdp!!.setBackgroundResource(
+        mChipTcp.setTextColor(if (tcp) Color.rgb(0x03, 0x15, 0x07) else Color.WHITE)
+        mChipUdp.setBackgroundResource(
             if (tcp)
                 R.drawable.bg_design04_chip
             else
                 R.drawable.bg_chip_selected_ui
         )
-        mChipUdp!!.setTextColor(if (tcp) Color.WHITE else Color.rgb(0x03, 0x15, 0x07))
+        mChipUdp.setTextColor(if (tcp) Color.WHITE else Color.rgb(0x03, 0x15, 0x07))
         refreshPreview()
     }
 
     private fun setState(text: String?, ok: Boolean) {
-        if (mStateChip == null)
-            return
-        mStateChip!!.setText(text)
-        mStateChip!!.setTextColor(
+        mStateChip.setText(text)
+        mStateChip.setTextColor(
             if (ok) Color.rgb(0x39, 0xFF, 0x6A)
             else Color.rgb(0xFF, 0xB0, 0x20)
         )
@@ -251,30 +192,28 @@ open class PacketForger : Plugin(
     private fun currentPayloadBytes(): ByteArray {
         if (mBinaryData != null)
             return mBinaryData!!
-        val data = if (mData == null) "" else mData!!.getText().toString()
+        val data = mData.text
         return data.toByteArray(StandardCharsets.UTF_8)
     }
 
     /** Contador, destino:puerto y HEX de los bytes reales. */
     private fun refreshPreview() {
-        if (mByteCount == null)
-            return
         val bytes = currentPayloadBytes()
-        mByteCount!!.setText(bytes.size.toString())
-        mPayloadCounter!!.setText(
+        mByteCount.setText(bytes.size.toString())
+        mPayloadCounter.setText(
             bytes.size.toString() + " bytes"
                 + (if (mBinaryData != null) " · binario Wake on LAN" else "")
         )
         val target: Target? = System.getCurrentTarget()
         val destination = if (target == null) "Sin objetivo"
             else target.getCommandLineRepresentation()
-        val port = mPort!!.getText().toString().trim()
-        mTargetDetail!!.setText(
-            PROTOCOLS[mProtocol!!.getSelectedItemPosition()]
+        val port = mPort.text.toString().trim()
+        mTargetDetail.setText(
+            PROTOCOLS[mProtocol.selectedItemPosition]
                 + " → " + destination + (if (port.isEmpty()) "" else ":" + port)
         )
         if (bytes.size == 0) {
-            mHexPreview!!.setText("—")
+            mHexPreview.setText("—")
             return
         }
         val hex = StringBuilder()
@@ -286,14 +225,10 @@ open class PacketForger : Plugin(
         }
         if (bytes.size > shown)
             hex.append(" … (+").append(bytes.size - shown).append(" bytes)")
-        mHexPreview!!.setText(hex.toString())
+        mHexPreview.setText(hex.toString())
     }
 
-    override fun onClick(v: View) {
-        if (v.getId() == R.id.sendWOL) {
-            prepareWakeOnLan()
-            return
-        }
+    private fun onSendClick() {
         if (mRunning) {
             mUserStopped = true
             if (mLog != null)
@@ -306,24 +241,24 @@ open class PacketForger : Plugin(
     }
 
     private fun startSend() {
-        val protocol = mProtocol!!.getSelectedItemPosition()
-        val data = mData!!.getText().toString()
-        val waitResponse = mWaitResponse!!.isChecked()
+        val protocol = mProtocol.selectedItemPosition
+        val data = mData.text.toString()
+        val waitResponse = mWaitResponse.isChecked
         val target: Target? = System.getCurrentTarget()
         var port: Int
         try {
-            port = Integer.parseInt(mPort!!.getText().toString().trim())
+            port = Integer.parseInt(mPort.text.toString().trim())
         } catch (e: Exception) {
             port = -1
         }
         if (target == null) {
-            mSendButton!!.setChecked(false)
+            mSendButton.isChecked = false
             ErrorDialog(getString(R.string.error), "Sin objetivo", this)
                 .show()
             return
         }
         if (port <= 0 || port > 65535) {
-            mSendButton!!.setChecked(false)
+            mSendButton.isChecked = false
             setState("● Puerto no válido", false)
             if (mLog != null)
                 mLog!!.log("Puerto no válido: escribe 1-65535.")
@@ -334,7 +269,7 @@ open class PacketForger : Plugin(
             return
         }
         if (data.isEmpty() && mBinaryData == null) {
-            mSendButton!!.setChecked(false)
+            mSendButton.isChecked = false
             setState("● Payload vacío", false)
             if (mLog != null)
                 mLog!!.log("Payload vacío: nada que enviar.")
@@ -347,7 +282,7 @@ open class PacketForger : Plugin(
 
         val sendPort = port
         val payload = currentPayloadBytes()
-        mResponse!!.setText("")
+        mResponse.setText("")
         mRunning = true
         mUserStopped = false
         setState("● Enviando…", true)
@@ -437,7 +372,7 @@ open class PacketForger : Plugin(
                             return
                         }
                         if (received != null) {
-                            mResponse!!.setText(received)
+                            mResponse.setText(received)
                             if (mLog != null)
                                 mLog!!.log(
                                     "Respuesta recibida: "
@@ -494,9 +429,9 @@ open class PacketForger : Plugin(
                 mLog!!.log("Wake on LAN: el objetivo no tiene MAC conocida.")
             return
         }
-        mResponse!!.setText("")
+        mResponse.setText("")
         selectProtocol(UDP_PROTOCOL)
-        mPort!!.setText("9")
+        mPort.setText("9")
 
         mBinaryData = ByteArray(6 + 16 * mac.size)
         for (i in 0 until 6)
@@ -515,7 +450,7 @@ open class PacketForger : Plugin(
         // El texto es solo representacion: el envio usa el
         // binario real guardado en mBinaryData.
         mSettingWolText = true
-        mData!!.setText(hexBuilder.toString())
+        mData.setText(hexBuilder.toString())
         mSettingWolText = false
         setState("● Wake on LAN listo", true)
         refreshPreview()
@@ -533,7 +468,7 @@ open class PacketForger : Plugin(
     }
 
     private fun setStoppedState(errorMessage: String?) {
-        mSendButton!!.setChecked(false)
+        mSendButton.isChecked = false
         mRunning = false
         // Cerrar los sockets desbloquea el hilo de envio sin
         // recurrir al peligroso Thread.stop().
@@ -562,6 +497,218 @@ open class PacketForger : Plugin(
         setStoppedState(null)
         super.onBackPressed()
         overridePendingTransition(R.anim.fadeout, R.anim.fadein)
+    }
+
+
+    /** Pantalla Compose pura (diseno 04, sin layout XML). */
+    @Composable
+    override fun ComposeContent() {
+        PluginScreen(this) {
+            PluginHeader(
+                title = "Constructor",
+                subtitle = mHeaderSubtitle.displayText(),
+                onBack = { onBackPressed() },
+                rightText = "⋮",
+                rightDescription =
+                    "Limpiar petición y respuesta",
+                onRight = { clearRequest() }
+            )
+            Spacer(Modifier.height(10.dp))
+            PluginCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PluginIconBox(R.drawable.ic_hex_packet_forger)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Paquete personalizado",
+                            color = ComposeColor.White,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        StateText(
+                            mTargetDetail,
+                            color = PluginColors.Phosphor,
+                            fontSize = 14.sp, maxLines = 1
+                        )
+                        Spacer(Modifier.height(7.dp))
+                        StateChip(mStateChip)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(
+                        horizontalAlignment =
+                            Alignment.CenterHorizontally
+                    ) {
+                        StateText(
+                            mByteCount,
+                            color = PluginColors.Phosphor,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Text(
+                            "bytes",
+                            color = PluginColors.Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            SectionTitle("Protocolo")
+            Spacer(Modifier.height(7.dp))
+            Row(Modifier.fillMaxWidth()) {
+                SelectChip(
+                    text = mChipTcp.displayText(),
+                    selected = mProtocol.selectedItemPosition ==
+                        TCP_PROTOCOL,
+                    onClick = { selectProtocol(TCP_PROTOCOL) },
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                SelectChip(
+                    text = mChipUdp.displayText(),
+                    selected = mProtocol.selectedItemPosition ==
+                        UDP_PROTOCOL,
+                    onClick = { selectProtocol(UDP_PROTOCOL) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1.2f)) {
+                    FieldLabel("Destino")
+                    Spacer(Modifier.height(5.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(PluginColors.ChipBg)
+                            .border(
+                                1.dp, PluginColors.Border,
+                                RoundedCornerShape(10.dp)
+                            )
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        StateText(
+                            mDestination,
+                            fontSize = 14.sp, maxLines = 1,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    FieldLabel("Puerto destino")
+                    Spacer(Modifier.height(5.dp))
+                    PluginTextField(
+                        state = mPort,
+                        hint = "80",
+                        keyboardType = KeyboardType.Number,
+                        monospace = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            PluginCheckBox(mWaitResponse)
+            Spacer(Modifier.height(4.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SectionTitle(
+                    "Payload", modifier = Modifier.weight(1f)
+                )
+                StateText(
+                    mPayloadCounter,
+                    color = PluginColors.Muted,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            PluginTextField(
+                state = mData,
+                hint = "GET / HTTP/1.1",
+                singleLine = false,
+                monospace = true,
+                textColor = PluginColors.Phosphor,
+                fontSize = 14.sp,
+                height = 104.dp,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            PluginCard(contentPadding = 12.dp) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "◉  Vista previa",
+                        color = ComposeColor.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        "HEX",
+                        color = PluginColors.Phosphor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                StateText(
+                    mHexPreview,
+                    color = PluginColors.Phosphor,
+                    fontSize = 13.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            SectionTitle("Respuesta")
+            Spacer(Modifier.height(6.dp))
+            PluginTextField(
+                state = mResponse,
+                hint = "Sin respuesta todavía",
+                singleLine = false,
+                monospace = true,
+                textColor = ComposeColor(0xFFD7E8DA),
+                fontSize = 13.sp,
+                height = 104.dp,
+                readOnly = true,
+                selectable = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (mSendWOL.visibility != View.GONE) {
+                    OutlineButton(
+                        text = mSendWOL.displayText(),
+                        onClick = { prepareWakeOnLan() },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                PrimaryButton(
+                    text = if (mSendButton.isChecked)
+                        mSendButton.textOn else mSendButton.textOff,
+                    onClick = {
+                        mSendButton.isChecked =
+                            !mSendButton.isChecked
+                        onSendClick()
+                    },
+                    modifier = Modifier.weight(1.2f)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            LiveLogPanel(mLog)
+        }
     }
 
     companion object {
