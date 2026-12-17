@@ -1249,7 +1249,7 @@ class AiActivity : AppCompatActivity() {
         val pale = Color(0xFFB9D8C0)
         val scroll = rememberScrollState()
         val scope = rememberCoroutineScope()
-        var providerCardY by mutableIntStateOf(0)
+        var providerCardY by remember { mutableIntStateOf(0) }
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color(0xFF020604)
