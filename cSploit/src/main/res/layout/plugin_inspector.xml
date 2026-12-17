@@ -1,5 +1,5 @@
-<!-- 02 Fingerprint: heroe con confianza, SO/Fabricante/Arquitectura/MAC/Hostname/TTL, Servicios detectados, Huella de red y REINICIAR FINGERPRINT. -->
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 02 Fingerprint: heroe con confianza, SO/Fabricante/Arquitectura/MAC/Hostname/TTL, Servicios detectados, Huella de red y REINICIAR FINGERPRINT. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/inspectRoot" android:layout_width="match_parent"

@@ -1,5 +1,5 @@
-<!-- 04 Descubrir servicios: red local Conectado, Servicios/Dispositivos/Puertos, DESCUBRIR SERVICIOS, Filtros y chips Todos/HTTP/SSH/FTP/SMB/DNS, lista servicio IP:puerto Activo. -->
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 04 Descubrir servicios: red local Conectado, Servicios/Dispositivos/Puertos, DESCUBRIR SERVICIOS, Filtros y chips Todos/HTTP/SSH/FTP/SMB/DNS, lista servicio IP:puerto Activo. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/discoverRoot" android:layout_width="match_parent"

@@ -1,5 +1,5 @@
-<!-- 01 Escaneo de puertos: heroe objetivo con radar, Rango/Tiempo/Hilos, INICIAR ESCANEO + Exportar, progreso, tabla PUERTO|SERVICIO|ESTADO|DETALLE y Resumen. Negro verde fosforescente. -->
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 01 Escaneo de puertos: heroe objetivo con radar, Rango/Tiempo/Hilos, INICIAR ESCANEO + Exportar, progreso, tabla PUERTO|SERVICIO|ESTADO|DETALLE y Resumen. Negro verde fosforescente. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/scanRoot" android:layout_width="match_parent"
