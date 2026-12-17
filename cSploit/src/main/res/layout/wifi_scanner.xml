@@ -29,7 +29,7 @@
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:contentDescription="@string/app_name"
-                app:srcCompat="@drawable/ic_hex_logo" />
+                app:srcCompat="@drawable/ic_csploit_logo" />
 
             <TextView
                 android:layout_width="wrap_content"

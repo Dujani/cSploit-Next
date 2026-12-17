@@ -1,16 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icono principal opción 4: ojo de escaneo con anillos y contorno hexagonal. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M54,15 L87.8,34.5 L87.8,73.5 L54,93 L20.2,73.5 L20.2,34.5 Z" android:fillColor="@android:color/transparent" android:strokeWidth="4" android:strokeLineJoin="round">
-        <aapt:attr name="android:strokeColor"><gradient android:startX="20" android:startY="15" android:endX="88" android:endY="93" android:type="linear"><item android:offset="0" android:color="#2EE6A8"/><item android:offset="1" android:color="#22D3EE"/></gradient></aapt:attr>
-    </path>
-    <path android:pathData="M54,34a20,20 0,1 0,0.01 0M54,27a27,27 0,0 1,24,15M30,69a27,27 0,0 0,48,0" android:fillColor="@android:color/transparent" android:strokeColor="#22D3EE" android:strokeWidth="3" android:strokeLineCap="round"/>
-    <path android:pathData="M24,54c8,-11 18,-16 30,-16s22,5 30,16c-8,11 -18,16 -30,16s-22,-5 -30,-16z" android:fillColor="@android:color/transparent" android:strokeWidth="4.5" android:strokeLineJoin="round">
-        <aapt:attr name="android:strokeColor"><gradient android:startX="24" android:startY="38" android:endX="84" android:endY="70" android:type="linear"><item android:offset="0" android:color="#2EE6A8"/><item android:offset="1" android:color="#22D3EE"/></gradient></aapt:attr>
-    </path>
-    <path android:pathData="M54,45a9,9 0,1 0,0.01 0" android:fillColor="@android:color/transparent" android:strokeColor="#2EE6A8" android:strokeWidth="4"/>
-    <path android:pathData="M54,50.5a3.5,3.5 0,1 0,0.01 0" android:fillColor="#22D3EE"/>
+    android:viewportWidth="512" android:viewportHeight="512">
+    <group android:scaleX="0.78" android:scaleY="0.78"
+        android:translateX="56" android:translateY="56">
+    <!-- Hexágono: tramo blanco (superior + superior izquierdo) -->
+    <path
+        android:pathData="M372,58 L140,58 L34,240"
+        android:strokeWidth="34"
+        android:strokeColor="#EFFFF7"
+        android:strokeLineCap="butt"
+        android:fillColor="@android:color/transparent" />
+    <!-- Hexágono: resto verde -->
+    <path
+        android:pathData="M372,58 L478,256 L372,454 L140,454 L34,272"
+        android:strokeWidth="34"
+        android:strokeColor="#2BD9A0"
+        android:strokeLineCap="butt"
+        android:fillColor="@android:color/transparent" />
+    <!-- C: tramo superior blanco -->
+    <path
+        android:pathData="M270,155 A102,102 0 0,1 336,193"
+        android:strokeWidth="80"
+        android:strokeColor="#EFFFF7"
+        android:strokeLineCap="butt"
+        android:fillColor="@android:color/transparent" />
+    <!-- C: resto verde -->
+    <path
+        android:pathData="M270,155 A102,102 0 1,0 324,332"
+        android:strokeWidth="80"
+        android:strokeColor="#2BD9A0"
+        android:strokeLineCap="butt"
+        android:fillColor="@android:color/transparent" />
+    </group>
 </vector>

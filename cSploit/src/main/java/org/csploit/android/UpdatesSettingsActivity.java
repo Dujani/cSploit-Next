@@ -712,7 +712,7 @@ public class UpdatesSettingsActivity extends AppCompatActivity {
         switch (holder.info.kind) {
             case APK:
             case CORE:
-                icon = R.drawable.ic_hex_logo;
+                icon = R.drawable.ic_csploit_logo;
                 break;
             case DAEMON:
             case CLIENT:
