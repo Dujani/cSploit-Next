@@ -26,8 +26,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
-import android.graphics.drawable.Animatable;
-import android.graphics.drawable.Drawable;
 import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
@@ -362,6 +360,8 @@ public class MainFragment extends Fragment {
             }
         });
 
+        BrandHeader.applyBrand((TextView) v.findViewById(
+                R.id.txtBrandNameHome));
         setupHomeUi(v);
 
         mRadarReceiver.register(getActivity());
@@ -1658,6 +1658,7 @@ public class MainFragment extends Fragment {
             if (mScanStopButton != null)
                 mScanStopButton.setText(R.string.ui_close);
             pauseScanAnimator();
+            setCenterRadarAnimating(false);
             return;
         }
         boolean confirmed = radar.isUserScanConfirmed()
@@ -1673,11 +1674,15 @@ public class MainFragment extends Fragment {
             mScanProgress.setVisibility(View.VISIBLE);
         if (mScanStopButton != null)
             mScanStopButton.setText(R.string.ui_stop_scan);
-        // El icono solo gira con el arranque confirmado.
-        if (confirmed)
+        // Panel y botón central solo giran con el escaneo
+        // real confirmado; «iniciando» no finge escaneo.
+        if (confirmed) {
             resumeScanAnimator();
-        else
+            setCenterRadarAnimating(true);
+        } else {
             pauseScanAnimator();
+            setCenterRadarAnimating(false);
+        }
     }
 
     private void showScanFailed(String reason) {
@@ -1767,17 +1772,11 @@ public class MainFragment extends Fragment {
     private void setCenterRadarAnimating(boolean animate) {
         if (getView() == null)
             return;
-        View center = getView().findViewById(R.id.navScanCenter);
-        if (!(center instanceof ImageView))
-            return;
-        Drawable drawable = ((ImageView) center).getDrawable();
-        if (!(drawable instanceof Animatable))
-            return;
-        Animatable animatable = (Animatable) drawable;
-        if (animate && !animatable.isRunning())
-            animatable.start();
-        else if (!animate && animatable.isRunning())
-            animatable.stop();
+        // Barrido girando + pulso; al parar/cancelar/fallar se
+        // detiene al instante, sin esperar al vigilante.
+        BottomNav.setCenterAnimation(
+                getView().findViewById(R.id.navScanCenter),
+                animate);
     }
 
     private void pauseScanUi() {
@@ -1815,7 +1814,6 @@ public class MainFragment extends Fragment {
     private void resumeScanUi() {
         if (!mScanPanelVisible || mScanPanel == null)
             return;
-        setCenterRadarAnimating(!mScanFailedState);
         updateScanPanelState();
         if (mScanTicker == null) {
             mScanTicker = new Runnable() {

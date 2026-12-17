@@ -746,6 +746,10 @@
     <string name="ui_scan_now">Escanear ahora</string>
     <string name="ui_view_less">Ver menos</string>
     <string name="ui_no_compatible_update">No hay una actualización compatible disponible para este componente.</string>
+    <string name="ui_already_installed_use_update">Ya está instalado (%1$s). Si hay una versión más nueva, usa Actualizar.</string>
+    <string name="ui_not_downloaded_use_download">Todavía no está descargado: usa Descargar para instalarlo.</string>
+    <string name="ui_not_in_manifest">El manifiesto firmado no ofrece este componente todavía.</string>
+    <string name="ui_up_to_date_component">Ya tienes la versión disponible: no hay nada más nuevo que instalar.</string>
     <string name="ui_terminal_shell_type">Tipo de shell</string>
     <string name="ui_terminal_mode_shizuku">Shell de Shizuku</string>
     <string name="ui_terminal_mode_root">Shell root</string>

@@ -1,5 +1,7 @@
 package org.csploit.android.gui;
 
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.graphics.drawable.Animatable;
 import android.graphics.drawable.Drawable;
@@ -18,6 +20,8 @@ import org.csploit.android.SettingsUiActivity;
 import org.csploit.android.WifiScannerActivity;
 import org.csploit.android.core.AppLog;
 import org.csploit.android.core.System;
+import org.csploit.android.services.LanSweepScanner;
+import org.csploit.android.services.Services;
 
 /**
  * Barra de navegación inferior del diseño (Dispositivos / Red /
@@ -98,21 +102,12 @@ public final class BottomNav {
                 }
             });
         }
-        View center = root.findViewById(R.id.navScanCenter);
+        final View center = root.findViewById(R.id.navScanCenter);
         if (center != null) {
             center.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     AppLog.button("Barra inferior: escaneo central");
-                    // El barrido del radar gira al pulsar, como
-                    // escaneando de verdad; en Dispositivos sigue
-                    // girando mientras el escaneo esté activo.
-                    if (v instanceof ImageView) {
-                        Drawable drawable =
-                                ((ImageView) v).getDrawable();
-                        if (drawable instanceof Animatable)
-                            ((Animatable) drawable).start();
-                    }
                     if (scanAction != null) {
                         scanAction.run();
                     } else {
@@ -123,9 +118,94 @@ public final class BottomNav {
                                 MainActivity.EXTRA_START_NETWORK_SCAN, true);
                         activity.startActivity(intent);
                     }
+                    // Sin fingir: la animación solo arranca si el
+                    // escaneo real ya está confirmado en curso
+                    // (barrido LAN o radar); si aún está
+                    // «iniciando», el vigilante de abajo la
+                    // arranca al confirmarse y la para al
+                    // terminar o cancelarse.
+                    syncCenterAnimation(center);
                 }
             });
+            // Estado real al entrar en cualquier pantalla y
+            // vigilante mientras la barra se ve: barrido girando
+            // + pulso solo escaneando; parado al terminar,
+            // cancelar o fallar, también si acaba en otra
+            // pantalla.
+            syncCenterAnimation(center);
+            center.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (!center.isAttachedToWindow())
+                        return;
+                    syncCenterAnimation(center);
+                    center.postDelayed(this, 500L);
+                }
+            }, 500L);
         }
+    }
+
+    /** Escaneo real confirmado: radar del core o barrido LAN. */
+    public static boolean isScanningReal() {
+        try {
+            return Services.getNetworkRadar()
+                    .isUserScanConfirmed()
+                    || LanSweepScanner.isRunning();
+        } catch (Throwable t) {
+            return LanSweepScanner.isRunning();
+        }
+    }
+
+    /** Sincroniza la animación con el estado real. */
+    public static void syncCenterAnimation(View center) {
+        setCenterAnimation(center, isScanningReal());
+    }
+
+    /** Gira el barrido y pulsa el botón solo escaneando. */
+    public static void setCenterAnimation(View center,
+                                          boolean scanning) {
+        if (!(center instanceof ImageView))
+            return;
+        Drawable drawable = ((ImageView) center).getDrawable();
+        if (drawable instanceof Animatable) {
+            Animatable animatable = (Animatable) drawable;
+            if (scanning && !animatable.isRunning())
+                animatable.start();
+            else if (!scanning && animatable.isRunning())
+                animatable.stop();
+        }
+        Object tag = center.getTag();
+        ObjectAnimator pulse = tag instanceof ObjectAnimator
+                ? (ObjectAnimator) tag : null;
+        if (scanning && pulse == null) {
+            pulse = ObjectAnimator.ofFloat(center, "scaleX",
+                    1f, 1.07f);
+            // scaleY acompaña con el mismo ritmo mediante
+            // actualización del mismo animador.
+            final View target = center;
+            pulse.addUpdateListener(
+                    new ValueAnimator.AnimatorUpdateListener() {
+                        @Override
+                        public void onAnimationUpdate(
+                                ValueAnimator animation) {
+                            target.setScaleY(target.getScaleX());
+                        }
+                    });
+            pulse.setDuration(650L);
+            pulse.setRepeatCount(ValueAnimator.INFINITE);
+            pulse.setRepeatMode(ValueAnimator.REVERSE);
+            center.setTag(pulse);
+            pulse.start();
+        } else if (!scanning && pulse != null) {
+            pulse.cancel();
+            center.setTag(null);
+            center.setScaleX(1f);
+            center.setScaleY(1f);
+        }
+        center.setContentDescription(center.getContext()
+                .getString(scanning
+                        ? R.string.ui_scanning
+                        : R.string.ui_scan));
     }
 
     private static void tint(View item, int colorRes) {
@@ -136,8 +216,7 @@ public final class BottomNav {
         for (int i = 0; i < group.getChildCount(); i++) {
             View child = group.getChildAt(i);
             if (child instanceof ImageView)
-                // Icono hexagonal degradado: sin tinte, que lo aplanaria.
-                ((ImageView) child).setColorFilter(null);
+                ((ImageView) child).setColorFilter(color);
             else if (child instanceof TextView)
                 ((TextView) child).setTextColor(color);
         }

@@ -34,10 +34,11 @@
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="132dp"
-                    android:layout_height="32dp"
+                    android:layout_width="145dp"
+                    android:layout_height="40dp"
+                    android:adjustViewBounds="true"
                     android:contentDescription="@string/app_name"
-                    android:scaleType="fitStart"
+                    android:scaleType="fitCenter"
                     app:srcCompat="@drawable/ic_csploit_lockup" />
             </LinearLayout>
 
@@ -762,7 +763,7 @@
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        app:srcCompat="@drawable/ic_hex_chevron" />
+                        app:srcCompat="@drawable/ic_ui_chevron" />
                 </LinearLayout>
 
                 <View
@@ -828,7 +829,7 @@
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        app:srcCompat="@drawable/ic_hex_chevron" />
+                        app:srcCompat="@drawable/ic_ui_chevron" />
                 </LinearLayout>
 
                 <View
@@ -893,7 +894,7 @@
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        app:srcCompat="@drawable/ic_hex_chevron" />
+                        app:srcCompat="@drawable/ic_ui_chevron" />
                 </LinearLayout>
 
                 <View
@@ -958,7 +959,7 @@
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        app:srcCompat="@drawable/ic_hex_chevron" />
+                        app:srcCompat="@drawable/ic_ui_chevron" />
                 </LinearLayout>
 
                 <View
@@ -1024,7 +1025,7 @@
                         android:layout_marginStart="8dp"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
-                        app:srcCompat="@drawable/ic_hex_chevron" />
+                        app:srcCompat="@drawable/ic_ui_chevron" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -1039,10 +1040,12 @@
                 android:padding="@dimen/ui_card_padding">
 
                 <ImageView
-                    android:layout_width="@dimen/ui_icon_container"
-                    android:layout_height="@dimen/ui_icon_container"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:adjustViewBounds="true"
                     android:contentDescription="@string/app_name"
                     android:padding="2dp"
+                    android:scaleType="fitCenter"
                     app:srcCompat="@drawable/ic_csploit_logo" />
 
                 <LinearLayout
@@ -1053,6 +1056,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/txtBrandName"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
@@ -1129,7 +1133,7 @@
                     android:layout_marginStart="8dp"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
-                    app:srcCompat="@drawable/ic_hex_chevron" />
+                    app:srcCompat="@drawable/ic_ui_chevron" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

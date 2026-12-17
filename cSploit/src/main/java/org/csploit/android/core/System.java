@@ -845,7 +845,7 @@ public class System {
       return version;
     // Core instalado por componentes (overlay sobre filesDir):
     // no hay un paquete "core" único que escriba filesDir/VERSION
-    // (la release core-v2.0.0 publica daemon/client/herramientas
+    // (la release core-v2.0.1 publica apk/core/daemon/client/herramientas
     // por separado), así que la versión del core es la del daemon
     // aplicado/activado. Sin esto, con todo instalado la app
     // seguía diciendo "cannot find a core for this device".

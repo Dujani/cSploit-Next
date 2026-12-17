@@ -38,6 +38,7 @@ import android.widget.Toast;
 import android.widget.ToggleButton;
 
 import org.csploit.android.R;
+import org.csploit.android.gui.BrandHeader;
 import org.csploit.android.core.ChildManager;
 import org.csploit.android.core.System;
 import org.csploit.android.gui.FileEdit;
@@ -200,7 +201,7 @@ public class PasswordSniffer extends AppCompatActivity {
 			setTheme(R.style.AppTheme);
 		setTitle(System.getCurrentTarget() + " > MITM > Password Sniffer");
 		setContentView(R.layout.plugin_mitm_password_sniffer);
-		getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+		BrandHeader.installActionBar(this, getTitle());
 
 		// Fase 2: contraseñas olfateadas al directorio privado (600),
 		// no al almacenamiento compartido. Solo el nombre base de la

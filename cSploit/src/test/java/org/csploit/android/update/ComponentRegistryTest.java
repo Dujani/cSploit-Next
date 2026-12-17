@@ -20,17 +20,33 @@ public class ComponentRegistryTest extends TestCase {
           "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
   public void testRegistryCoversEverything() {
+    // Exactamente los 26 componentes publicados y firmados en
+    // el manifiesto core-v2.0.1: nada listado sin descargar.
     String[] expected = new String[]{"apk", "core", "daemon",
             "client", "handler-nmap", "handler-hydra",
-            "handler-ettercap", "handler-blind", "handler-raw",
-            "nmap", "hydra", "ettercap", "tcpdump", "ruby", "msf",
-            "msf-gems", "msf-gems-pure", "libraries",
-            "gems", "openssl", "libpcap", "data-exploitdb",
-            "data-cve", "data-nmap"};
-    for (String id : expected)
+            "handler-ettercap", "handler-tcpdump",
+            "handler-arpspoof", "handler-network-radar",
+            "handler-fusemounts", "handler-msfrpcd",
+            "handler-blind", "handler-raw",
+            "nmap", "hydra", "ettercap", "tcpdump", "arpspoof",
+            "ruby", "msf", "msf-gems", "msf-gems-pure",
+            "libraries", "data-nmap", "data-ettercap"};
+    assertEquals(expected.length, ComponentRegistry.all().size());
+    for (String id : expected) {
       assertTrue(id, ComponentRegistry.isKnown(id));
-    assertFalse(ComponentRegistry.isKnown("no-existe"));
-    assertTrue(ComponentRegistry.all().size() >= 40);
+      // Todo lo listado se consume de verdad en ejecución.
+      assertTrue(id, ComponentRegistry.get(id).consumable);
+    }
+    // Retirados por no poder existir como paquete consumible:
+    // librerías sueltas (.a en conjunto en "libraries"), id
+    // heredado de gemas, fuentes en línea sin paquete local y
+    // binarios que el core no compila.
+    String[] removed = new String[]{"gems", "openssl", "libpcap",
+            "data-exploitdb", "data-cve", "data-rapid7",
+            "data-routerpwn", "data-wifi-keygens",
+            "network-radar", "fusemounts", "no-existe"};
+    for (String id : removed)
+      assertFalse(id, ComponentRegistry.isKnown(id));
   }
 
   private File tempDir(String name) throws Exception {

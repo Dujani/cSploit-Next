@@ -82,14 +82,30 @@ public class CoreToolCatalogTest extends TestCase {
     }
 
     public void testInternalToolsExplainThemselves() {
-        for (String id : new String[]{"msfrpcd", "network-radar",
+        CoreToolCatalog.Status status = CoreToolCatalog.evaluate(
+                CoreToolCatalog.byId("msfrpcd"), true, true, false);
+        assertEquals(CoreToolCatalog.State.INTERNAL_ONLY,
+                status.state);
+        assertTrue(status.reason.length() > 20);
+    }
+
+    public void testRadarAndFusemountsHonestlyNotInCore() {
+        // Solo constan sus handlers; los binarios no vienen en
+        // el core y no se ofrecen como descargables.
+        for (String id : new String[]{"network-radar",
                 "fusemounts"}) {
+            CoreToolCatalog.Entry entry = CoreToolCatalog.byId(id);
+            assertNotNull(id, entry);
+            assertNull(id, entry.componentId);
             CoreToolCatalog.Status status = CoreToolCatalog.evaluate(
-                    CoreToolCatalog.byId(id), true, true, false);
-            assertEquals(id, CoreToolCatalog.State.INTERNAL_ONLY,
+                    entry, true, true, true);
+            assertEquals(id, CoreToolCatalog.State.NOT_IN_CORE,
                     status.state);
-            assertTrue(id, status.reason.length() > 20);
+            assertTrue(id, status.reason.contains("handler-"));
         }
+        assertTrue(ComponentRegistry.isKnown(
+                "handler-network-radar"));
+        assertTrue(ComponentRegistry.isKnown("handler-fusemounts"));
     }
 
     public void testRubyRunsFixedDaemonCommand() {

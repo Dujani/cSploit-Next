@@ -29,6 +29,7 @@ public class FileEdit extends AppCompatActivity {
           setTheme(R.style.AppTheme);
         setContentView(R.layout.file_edit);
         setTitle("");
+        BrandHeader.installActionBar(this, null);
 
         mCmdSave = (Button) findViewById(R.id.cmdSave);
         mFileEditText = (EditText) findViewById(R.id.fileText);

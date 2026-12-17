@@ -8,8 +8,21 @@ import java.util.Map;
 /**
  * Registro de TODO lo actualizable/descargable que usa la app:
  * APK, core completo, cada pieza dentro del core (daemon,
- * handlers, herramientas y librerías), Ruby, MSF, gemas y
- * fuentes de datos. Java puro, testeable.
+ * handlers, herramientas y librerías en conjunto), Ruby, MSF,
+ * gemas y datos de nmap/ettercap. Java puro, testeable.
+ *
+ * <p>Regla (core-v2.0.1): todo lo listado aquí está publicado y
+ * firmado en el manifiesto de la release (26 componentes) y la
+ * app lo consume de verdad. Lo que no puede existir como
+ * paquete consumible no se lista: las librerías sueltas viajan
+ * en conjunto en {@code libraries} (son .a estáticas, no se
+ * cargan en ejecución por separado), el id heredado
+ * {@code gems} lo sustituyen {@code msf-gems{,-pure}}, las
+ * fuentes en línea (Exploit-DB/CVE/Rapid7/RouterPwn/keygens)
+ * se consultan por red y no tienen paquete local que aplicar,
+ * y los binarios {@code tools/network-radar} y
+ * {@code tools/fusemounts} no vienen en el core (solo sus
+ * handlers, que sí están listados y publicados).</p>
  *
  * <p>Cada componente se instala versionado en su propio
  * directorio {@code components/<id>/<versión>} con un puntero
@@ -36,7 +49,7 @@ public final class ComponentRegistry {
     public final String handlerAbi;
     /**
      * true si la ejecución consume de verdad la versión activada.
-     * Los paquetes del core (core-v2.0.0) ya vienen con la
+     * Los paquetes del core (core-v2.0.1) ya vienen con la
      * disposición de {@code filesDir}: {@code cSploitd} en la raíz,
      * {@code handlers/*.so}, {@code lib/} (cliente y librerías) y
      * {@code tools/<herramienta>/} (herramientas, ruby, msf y
@@ -44,12 +57,8 @@ public final class ComponentRegistry {
      * librerías, ruby, msf y gemas se aplican como overlay sobre
      * {@code "."} (= filesDir, ver ComponentOverlay), no sobre
      * {@code tools/<id>}: eso anidaría {@code tools/nmap/tools/nmap}.
-     * Solo quedan no consumibles las librerías sueltas (se
-     * actualizan en conjunto como {@code libraries}), el id
-     * heredado {@code gems} (sustituido por {@code msf-gems} y
-     * {@code msf-gems-pure}) y las fuentes de datos que se
-     * consultan en línea: se marcan no compatibles con ese
-     * motivo, sin descargar ni activar fingiendo una actualización.
+     * Todo lo registrado es consumible: si algo no se puede
+     * aplicar en ejecución, no entra en el registro (ver arriba).
      */
     public final boolean consumable;
     /**
@@ -132,8 +141,9 @@ public final class ComponentRegistry {
     addCorePiece("ettercap", "Ettercap", Kind.TOOL, false);
     addCorePiece("tcpdump", "Tcpdump", Kind.TOOL, false);
     addCorePiece("arpspoof", "Arpspoof", Kind.TOOL, false);
-    addCorePiece("network-radar", "Network radar", Kind.TOOL, true);
-    addCorePiece("fusemounts", "Fusemounts", Kind.TOOL, false);
+    // Sin tools/network-radar ni tools/fusemounts: el core no
+    // compila esos binarios (solo sus handlers, arriba); no se
+    // listan como descargables porque no existen en la release.
     // Runtime y framework: tools/ruby, tools/msf y las gemas
     // precompiladas tools/msf-gems{,-pure}; compatibles en
     // conjunto vía requires del manifiesto (ver
@@ -145,44 +155,19 @@ public final class ComponentRegistry {
             true);
     addCorePiece("msf-gems-pure", "MSF gems (pure)", Kind.RUNTIME,
             true);
-    // Id heredado: ya no se publica; las gemas son msf-gems*.
-    add("gems", "Ruby/MSF gems", Kind.RUNTIME, true);
     // Librerías base en conjunto: el paquete trae lib/ e include/.
+    // No hay ids por librería: son .a estáticas enlazadas en las
+    // herramientas, no piezas cargables por separado.
     addCorePiece("libraries", "Core libraries", Kind.LIBRARY,
             false);
-    // Librerías del core.
-    // id -> nombre propio visible (el id no cambia).
-    String[][] libraries = new String[][]{
-            {"openssl", "OpenSSL"}, {"libpcap", "libpcap"},
-            {"libnet", "libnet"}, {"libssh", "libssh"},
-            {"curl", "curl"}, {"pcre2", "PCRE2"},
-            {"libxml2", "libxml2"}, {"sqlite", "SQLite"},
-            {"zlib", "zlib"}, {"expat", "Expat"},
-            {"c-ares", "c-ares"}, {"libyaml", "libyaml"},
-            {"ncurses", "ncurses"}, {"readline", "Readline"},
-            {"libidn2", "libidn2"},
-            {"mariadb-connector", "MariaDB Connector"},
-            {"freetds", "FreeTDS"}, {"neon", "neon"},
-            {"libedit", "libedit"}, {"libtommath", "libtommath"},
-            {"apr", "APR"}, {"apr-util", "APR-util"},
-            {"openldap", "OpenLDAP"}, {"libpq", "libpq"},
-            {"unixodbc", "unixODBC"}, {"subversion", "Subversion"},
-            {"libxslt", "libxslt"}};
-    for (String[] library : libraries)
-      add(library[0], library[1], Kind.LIBRARY, false);
-    // Fuentes de datos descargables.
-    add("data-exploitdb", "Exploit-DB data", Kind.DATA_SOURCE, false);
-    add("data-cve", "CVE data", Kind.DATA_SOURCE, false);
-    add("data-rapid7", "Rapid7 data", Kind.DATA_SOURCE, false);
-    add("data-routerpwn", "RouterPwn data", Kind.DATA_SOURCE, false);
     // Datos que la app/daemon leen de disco: overlay sobre la
-    // carpeta real de la herramienta.
+    // carpeta real de la herramienta. Publicados en core-v2.0.1
+    // desde los propios paquetes nmap/ettercap del core
+    // (share/nmap: services/MAC/scripts; share/ettercap).
     add("data-nmap", "Nmap data (services/MAC/scripts)",
             Kind.DATA_SOURCE, false, true, "tools/nmap");
     add("data-ettercap", "Ettercap data", Kind.DATA_SOURCE, false,
             true, "tools/ettercap/share");
-    add("data-wifi-keygens", "WiFi key generator data",
-            Kind.DATA_SOURCE, false);
   }
 
   private ComponentRegistry() {

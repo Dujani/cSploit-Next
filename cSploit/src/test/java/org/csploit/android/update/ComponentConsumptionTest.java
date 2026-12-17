@@ -153,14 +153,41 @@ public class ComponentConsumptionTest extends TestCase {
         assertEquals(id, ".",
                 ComponentRegistry.get(id).overlayTarget);
     }
-    // Lo que sigue sin consumirse no se aplica fingiendo.
-    assertFalse(ComponentRegistry.get("openssl").consumable);
-    assertFalse(ComponentRegistry.get("data-cve").consumable);
+    // Lo retirado del registro no se aplica fingiendo.
+    assertNull(ComponentRegistry.get("openssl"));
+    assertNull(ComponentRegistry.get("data-cve"));
     File dataDir = new File(filesDir, "components/data-cve/1.0");
     write(new File(dataDir, "cve.txt"), "datos");
     assertFalse(ComponentOverlay.apply(filesDir, "data-cve",
             dataDir, "1.0"));
     assertFalse(new File(filesDir, "cve.txt").exists());
+    // Datos de nmap/ettercap (core-v2.0.1): overlay sobre la
+    // carpeta real de cada herramienta, con la disposición de
+    // los paquetes publicados (share/nmap y ettercap/).
+    File nmapData = new File(filesDir,
+            "components/data-nmap/7.992");
+    write(new File(nmapData, "share/nmap/nmap-services"),
+            "ssh 22/tcp");
+    write(new File(nmapData, "share/nmap/nmap-mac-prefixes"),
+            "000C29 VMware");
+    write(new File(nmapData, "share/nmap/scripts/http-title.nse"),
+            "script");
+    assertTrue(ComponentOverlay.apply(filesDir, "data-nmap",
+            nmapData, "7.992"));
+    assertEquals("ssh 22/tcp", read(new File(filesDir,
+            "tools/nmap/share/nmap/nmap-services")));
+    assertEquals("7.992", ComponentOverlay.appliedVersion(
+            filesDir, "data-nmap"));
+    File etterData = new File(filesDir,
+            "components/data-ettercap/0.8.5.2");
+    write(new File(etterData, "ettercap/etter.services"),
+            "ssh 22/tcp");
+    write(new File(etterData, "ettercap/etter.finger.mac"),
+            "mac");
+    assertTrue(ComponentOverlay.apply(filesDir, "data-ettercap",
+            etterData, "0.8.5.2"));
+    assertEquals("ssh 22/tcp", read(new File(filesDir,
+            "tools/ettercap/share/ettercap/etter.services")));
   }
 
   public void testOverlayRejectsInstallerPaths()
@@ -209,7 +236,7 @@ public class ComponentConsumptionTest extends TestCase {
     write(new File(filesDir, "VERSION"), "2.0.0\n");
     write(new File(filesDir, "tools/nmap/VERSION"), "7.90\n");
     write(new File(filesDir, "VERSIONS"),
-            "daemon=2.0.0\nhandler-nmap 1.0.0\nopenssl=3.5.0\n"
+            "daemon=2.0.0\nhandler-nmap 1.0.0\nlibraries=1.0\n"
                     + "no-existe=1.0\n");
     File rubyDir = new File(filesDir, "ruby");
     // VERSION heredado viejo: no debe tapar el del core.
@@ -228,7 +255,7 @@ public class ComponentConsumptionTest extends TestCase {
     assertEquals("7.90", versions.get("nmap"));
     assertEquals("2.0.0", versions.get("daemon"));
     assertEquals("1.0.0", versions.get("handler-nmap"));
-    assertEquals("3.5.0", versions.get("openssl"));
+    assertEquals("1.0", versions.get("libraries"));
     // Sin dato en disco: ausente, «Desconocido» de verdad.
     assertFalse(versions.containsKey("msf"));
     assertFalse(versions.containsKey("hydra"));
@@ -237,7 +264,7 @@ public class ComponentConsumptionTest extends TestCase {
   private static String component(String id, String version,
                                   String extra) {
     return id + ".version=" + version + "\n"
-            + id + ".url=https://github.com/Dujani/android.native/releases/download/core-v2.0.0/"
+            + id + ".url=https://github.com/Dujani/android.native/releases/download/core-v2.0.1/"
             + id + "-" + version + ".tar.xz\n"
             + id + ".sha256=" + SHA + "\n"
             + id + ".size=1024\n"
@@ -268,7 +295,11 @@ public class ComponentConsumptionTest extends TestCase {
                             + "msf-gems-pure.requires.msf=6.5.14\n")
             + component("nmap", "7.992",
                     "nmap.changelog=Mejora el escaneo\n")
-            + component("data-cve", "1.0", null);
+            + component("data-nmap", "7.992",
+                    "data-nmap.requires.nmap=>=7.0,<8.0\n")
+            + component("data-ettercap", "0.8.5.2",
+                    "data-ettercap.requires.ettercap=>=0.8,<0.9\n")
+            + component("ettercap", "0.8.5.2", null);
     ReleaseManifest manifest = ReleaseManifest.parseSigned(
             ReleaseManifest.HEADER + "\n" + body);
     assertNotNull(manifest);
@@ -288,19 +319,13 @@ public class ComponentConsumptionTest extends TestCase {
             CompatibilityChecker.evaluate(current, manifest,
                     enabled, new CompatibilityChecker.DeviceProfile(
                             "arm64-v8a", 34, "2.0.0"));
-    for (CompatibilityChecker.Decision decision : decisions) {
-      if ("data-cve".equals(decision.componentId)) {
-        // Lo no consumible sigue marcado sin fingir.
-        assertEquals(CompatibilityChecker.Status.INCOMPATIBLE_NEWER,
-                decision.status);
-        assertTrue(decision.reason.contains("no lo consume"));
-      } else {
-        assertEquals(decision.componentId + ": "
-                        + decision.reason,
-                CompatibilityChecker.Status.COMPATIBLE_UPDATE,
-                decision.status);
-      }
-    }
+    // Todo lo del manifiesto (incluidos datos con requires
+    // satisfechos por el conjunto) es compatible e instalable.
+    for (CompatibilityChecker.Decision decision : decisions)
+      assertEquals(decision.componentId + ": "
+                      + decision.reason,
+              CompatibilityChecker.Status.COMPATIBLE_UPDATE,
+              decision.status);
   }
 
   public void testHistoryEncoding() {
@@ -325,5 +350,16 @@ public class ComponentConsumptionTest extends TestCase {
     Map<String, String> decoded = UpdateHistory.decodeChangelogs(
             UpdateHistory.encodeChangelogs(changelogs));
     assertEquals("línea 1\nlínea 2", decoded.get("nmap"));
+
+    // Versiones disponibles del manifiesto: mismo formato
+    // id\tversión, también para lo ya instalado/al día.
+    Map<String, String> offered = new HashMap<String, String>();
+    offered.put("nmap", "7.992");
+    offered.put("ruby", "3.4.13");
+    Map<String, String> offeredDecoded =
+            UpdateHistory.decodeChangelogs(
+                    UpdateHistory.encodeChangelogs(offered));
+    assertEquals("7.992", offeredDecoded.get("nmap"));
+    assertEquals("3.4.13", offeredDecoded.get("ruby"));
   }
 }

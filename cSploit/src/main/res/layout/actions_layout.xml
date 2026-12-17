@@ -48,7 +48,7 @@
                         android:contentDescription="@string/image"
                         android:padding="15dp"
                         android:scaleType="centerInside"
-                        app:srcCompat="@drawable/ic_hex_computer" />
+                        app:srcCompat="@drawable/ic_ui_computer" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -141,7 +141,7 @@
                                 android:layout_width="@dimen/ui_icon_small"
                                 android:layout_height="@dimen/ui_icon_small"
                                 android:contentDescription="@null"
-                                app:srcCompat="@drawable/ic_hex_computer" />
+                                app:srcCompat="@drawable/ic_ui_computer" />
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -187,7 +187,7 @@
                                 android:layout_width="@dimen/ui_icon_small"
                                 android:layout_height="@dimen/ui_icon_small"
                                 android:contentDescription="@null"
-                                app:srcCompat="@drawable/ic_hex_globe" />
+                                app:srcCompat="@drawable/ic_ui_globe" />
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -233,7 +233,7 @@
                                 android:layout_width="@dimen/ui_icon_small"
                                 android:layout_height="@dimen/ui_icon_small"
                                 android:contentDescription="@null"
-                                app:srcCompat="@drawable/ic_hex_radar" />
+                                app:srcCompat="@drawable/ic_ui_radar" />
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -447,7 +447,7 @@
                             android:layout_height="@dimen/ui_icon_size"
                             android:contentDescription="@null"
                             android:importantForAccessibility="no"
-                            app:srcCompat="@drawable/ic_hex_radar" />
+                            app:srcCompat="@drawable/ic_ui_radar" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -477,7 +477,7 @@
                             android:layout_height="@dimen/ui_icon_size"
                             android:contentDescription="@null"
                             android:importantForAccessibility="no"
-                            app:srcCompat="@drawable/ic_hex_export" />
+                            app:srcCompat="@drawable/ic_ui_export" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -522,7 +522,7 @@
                             android:layout_height="@dimen/ui_icon_size"
                             android:contentDescription="@null"
                             android:importantForAccessibility="no"
-                            app:srcCompat="@drawable/ic_hex_chevron" />
+                            app:srcCompat="@drawable/ic_ui_chevron" />
                     </LinearLayout>
 
                     <TextView

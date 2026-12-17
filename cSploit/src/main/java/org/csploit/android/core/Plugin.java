@@ -24,6 +24,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import android.view.MenuItem;
 
 import org.csploit.android.R;
+import org.csploit.android.gui.BrandHeader;
 import org.csploit.android.net.Target;
 import org.csploit.android.net.metasploit.RPCClient;
 
@@ -103,7 +104,8 @@ public abstract class Plugin extends AppCompatActivity {
       setTheme(R.style.AppTheme);
     setTitle(System.getCurrentTarget() + " > " + getString( mNameStringId ) );
     setContentView(mLayoutId);
-    getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+    // Icono + nombre cSploit completos junto al titulo.
+    BrandHeader.installActionBar(this, getTitle());
   }
 
   @Override

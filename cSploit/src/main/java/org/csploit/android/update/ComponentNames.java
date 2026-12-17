@@ -34,17 +34,12 @@ public final class ComponentNames {
       return context.getString(R.string.ui_component_core);
     if ("daemon".equals(id))
       return context.getString(R.string.ui_component_daemon);
-    if ("gems".equals(id) || "msf-gems".equals(id)
-            || "msf-gems-pure".equals(id))
+    if ("msf-gems".equals(id) || "msf-gems-pure".equals(id))
       return context.getString(R.string.ui_component_gems)
               + ("msf-gems-pure".equals(id) ? " (pure)"
-                      : "msf-gems".equals(id) ? " (native)" : "");
-    if ("network-radar".equals(id))
-      return context.getString(R.string.ui_component_network_radar);
+                      : " (native)");
     if ("data-nmap".equals(id))
       return context.getString(R.string.ui_component_data_nmap);
-    if ("data-wifi-keygens".equals(id))
-      return context.getString(R.string.ui_component_wifi_keygens);
     if (info.kind == ComponentRegistry.Kind.HANDLER
             && id.startsWith("handler-"))
       return context.getString(R.string.ui_component_handler,
@@ -66,14 +61,6 @@ public final class ComponentNames {
 
   /** Nombre propio de una fuente de datos descargable. */
   private static String dataSourceName(String source) {
-    if ("exploitdb".equals(source))
-      return "Exploit-DB";
-    if ("cve".equals(source))
-      return "CVE";
-    if ("rapid7".equals(source))
-      return "Rapid7";
-    if ("routerpwn".equals(source))
-      return "RouterPwn";
     if ("ettercap".equals(source))
       return "Ettercap";
     return source;

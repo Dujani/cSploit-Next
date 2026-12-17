@@ -81,7 +81,7 @@ public class UpdateChecker extends Thread
 
   /** Manifiesto de release firmado publicado junto a los assets. */
   public static final String DEFAULT_RELEASE_MANIFEST_URL =
-          "https://github.com/Dujani/android.native/releases/download/core-v2.0.0/release-manifest.txt";
+          "https://github.com/Dujani/android.native/releases/download/core-v2.0.1/release-manifest.txt";
 
   /**
    * Valor por defecto erróneo que preferences.xml persistía en
@@ -94,10 +94,20 @@ public class UpdateChecker extends Thread
   static final String LEGACY_WRONG_MANIFEST_URL =
           "https://github.com/Dujani/cSploit-Next/releases/latest/download/release-manifest.txt";
 
+  /**
+   * Default anterior (core-v2.0.0): su manifiesto no traía apk,
+   * core ni datos de nmap/ettercap. Quien lo tenga persistido
+   * como default se migra al de core-v2.0.1; una URL distinta
+   * puesta por el usuario se respeta.
+   */
+  static final String LEGACY_CORE_200_MANIFEST_URL =
+          "https://github.com/Dujani/android.native/releases/download/core-v2.0.0/release-manifest.txt";
+
   /** URL efectiva del manifiesto: migra el default erróneo. */
   public static String resolveManifestUrl(String stored) {
     if (stored == null || stored.trim().length() == 0
-            || LEGACY_WRONG_MANIFEST_URL.equals(stored.trim()))
+            || LEGACY_WRONG_MANIFEST_URL.equals(stored.trim())
+            || LEGACY_CORE_200_MANIFEST_URL.equals(stored.trim()))
       return DEFAULT_RELEASE_MANIFEST_URL;
     return stored.trim();
   }
@@ -108,6 +118,13 @@ public class UpdateChecker extends Thread
 
   private Context mContext = null;
   private final boolean mForce;
+  /**
+   * Motivo concreto de que el manifiesto firmado no cargara
+   * (HTTP, redirección, red, firma...). Antes todo caía en el
+   * genérico «Sin manifiesto...» y en pantalla no se sabía si
+   * era la URL, la red o la firma; ahora el estado lo dice.
+   */
+  private String mManifestFailure;
 
   public UpdateChecker(Context context){
     this(context, false);
@@ -153,9 +170,19 @@ public class UpdateChecker extends Thread
                           String incompatibleSummary, String status,
                           HashMap<String, String> changelogs,
                           ArrayList<Update> updates) {
+    sendResult(msg, update, compatibleSummary,
+            incompatibleSummary, status, changelogs, updates, null);
+  }
+
+  private void sendResult(String msg, Update update,
+                          String compatibleSummary,
+                          String incompatibleSummary, String status,
+                          HashMap<String, String> changelogs,
+                          ArrayList<Update> updates,
+                          HashMap<String, String> offered) {
     UpdateHistory.saveLastResult(System.getSettings(),
             compatibleSummary, incompatibleSummary, status,
-            changelogs);
+            changelogs, offered);
     String detail = status != null ? status
             : compatibleSummary != null ? compatibleSummary
             : incompatibleSummary != null ? incompatibleSummary
@@ -353,8 +380,9 @@ public class UpdateChecker extends Thread
   /** Descarga acotada siguiendo solo redirecciones HTTPS de GitHub. */
   private byte[] fetchManifest(String urlString) throws Exception {
     if (!GitHubParser.isAllowedDownloadUrl(urlString)) {
-      Logger.warning("UpdateChecker: URL de manifiesto no "
-              + "permitida: " + urlString);
+      mManifestFailure = "URL de manifiesto no permitida: "
+              + urlString;
+      Logger.warning("UpdateChecker: " + mManifestFailure);
       return null;
     }
     URL url = new URL(urlString);
@@ -371,25 +399,27 @@ public class UpdateChecker extends Thread
         if (code >= 300 && code < 400) {
           String location = connection.getHeaderField("Location");
           if (location == null) {
-            Logger.warning("UpdateChecker: redirección del "
-                    + "manifiesto sin Location (" + code + ")");
+            mManifestFailure = "redirección del manifiesto sin "
+                    + "destino (HTTP " + code + ")";
+            Logger.warning("UpdateChecker: " + mManifestFailure);
             return null;
           }
           URL next = new URL(url, location);
           // GitHub redirige a release-assets.githubusercontent.com,
           // permitido por isAllowedDownloadUrl (*.githubusercontent.com).
           if (!GitHubParser.isAllowedDownloadUrl(next)) {
-            Logger.warning("UpdateChecker: redirección del "
-                    + "manifiesto a host no permitido: "
-                    + next.getHost());
+            mManifestFailure = "redirección del manifiesto a un "
+                    + "host no permitido: " + next.getHost();
+            Logger.warning("UpdateChecker: " + mManifestFailure);
             return null;
           }
           url = next;
           continue;
         }
         if (code != HttpURLConnection.HTTP_OK) {
-          Logger.warning("UpdateChecker: manifiesto HTTP "
-                  + code + " en " + url.getHost() + url.getPath());
+          mManifestFailure = "HTTP " + code + " al descargar el "
+                  + "manifiesto de " + url.getHost() + url.getPath();
+          Logger.warning("UpdateChecker: " + mManifestFailure);
           return null;
         }
         InputStream in = connection.getInputStream();
@@ -399,8 +429,10 @@ public class UpdateChecker extends Thread
           int read;
           while ((read = in.read(buffer)) != -1) {
             out.write(buffer, 0, read);
-            if (out.size() > 65536)
+            if (out.size() > 65536) {
+              mManifestFailure = "manifiesto demasiado grande";
               return null;
+            }
           }
           return out.toByteArray();
         } finally {
@@ -410,6 +442,7 @@ public class UpdateChecker extends Thread
         connection.disconnect();
       }
     }
+    mManifestFailure = "demasiadas redirecciones del manifiesto";
     return null;
   }
 
@@ -483,6 +516,7 @@ public class UpdateChecker extends Thread
   private boolean checkSignedReleaseManifest(SharedPreferences prefs,
                                              Set<String> enabled) {
     if (!UpdateManifest.isPublicKeyConfigured()) {
+      mManifestFailure = "clave de firma sin configurar";
       Logger.warning("UpdateChecker: clave de firma sin configurar; "
               + "no se pueden verificar actualizaciones compatibles");
       return false;
@@ -502,14 +536,21 @@ public class UpdateChecker extends Thread
         return false;
       manifest = ReleaseManifest.parseAndVerify(bytes);
     } catch (Exception e) {
+      // Sin red/DNS/TLS: el motivo real, no un genérico.
+      mManifestFailure = "no se pudo descargar el manifiesto ("
+              + e.getClass().getSimpleName()
+              + (e.getMessage() != null
+                      ? ": " + e.getMessage() : "") + ")";
       System.errorLogging(e);
       return false;
     }
     if (manifest == null) {
-      Logger.warning("UpdateChecker: manifiesto de release no válido "
-              + "o firma incorrecta; se rechaza");
+      mManifestFailure = "manifiesto descargado pero no válido "
+              + "o firma incorrecta; se rechaza";
+      Logger.warning("UpdateChecker: " + mManifestFailure);
       return false;
     }
+    mManifestFailure = null;
 
     // Versiones instaladas reales: VERSION de core/ruby/msf,
     // puntero current, overlay aplicado, VERSION de cada
@@ -539,10 +580,18 @@ public class UpdateChecker extends Thread
 
     HashMap<String, String> changelogs =
             new HashMap<String, String>();
-    for (CompatibilityChecker.Decision decision : decisions)
+    // Versión disponible de todo lo que trae el manifiesto,
+    // también lo ya instalado/al día: la tarjeta la muestra
+    // junto a la instalada real o «No descargado».
+    HashMap<String, String> offered =
+            new HashMap<String, String>();
+    for (CompatibilityChecker.Decision decision : decisions) {
+      offered.put(decision.componentId,
+              decision.component.version);
       if (decision.component.changelog != null)
         changelogs.put(decision.componentId,
                 decision.component.changelog);
+    }
     if (!compatible.isEmpty()) {
       // Todos los compatibles en una cola (APK al final, para
       // que el instalador del sistema no corte el resto): al
@@ -564,17 +613,17 @@ public class UpdateChecker extends Thread
       if (!updates.isEmpty()) {
         sendResult(UPDATE_AVAILABLE, updates.get(0),
                 compatibleSummary, incompatibleSummary, null,
-                changelogs, updates);
+                changelogs, updates, offered);
         return true;
       }
     }
     if (!incompatible.isEmpty()) {
       sendResult(UPDATE_INCOMPATIBLE, null, null,
-              incompatibleSummary, null, changelogs);
+              incompatibleSummary, null, changelogs, null, offered);
       return true;
     }
     sendResult(UPDATE_NOT_AVAILABLE, null, null, null, null,
-            changelogs);
+            changelogs, null, offered);
     return true;
   }
 
@@ -637,12 +686,11 @@ public class UpdateChecker extends Thread
       enabled.remove("ruby");
     if (!checkMsf)
       enabled.remove("msf");
-    // PREF_UPDATES_GEMS excluye las gemas de la comprobación:
-    // el id heredado y los actuales msf-gems{,-pure}. Ojo: si
+    // PREF_UPDATES_GEMS excluye las gemas de la comprobación
+    // (msf-gems{,-pure}). Ojo: si
     // msf las requiere y están desactivadas, el conjunto
     // ruby/msf/gemas se marca no compatible con ese motivo.
     if (!prefs.getBoolean("PREF_UPDATES_GEMS", true)) {
-      enabled.remove("gems");
       enabled.remove("msf-gems");
       enabled.remove("msf-gems-pure");
     }
@@ -658,6 +706,8 @@ public class UpdateChecker extends Thread
     // rechaza antes de extraer/instalar.
     String status = UpdateManifest.isPublicKeyConfigured()
             ? "Sin manifiesto de actualizaciones firmado disponible"
+                    + (mManifestFailure != null
+                            ? ": " + mManifestFailure : "")
             : "Clave de firma de actualizaciones sin configurar";
 
     Update update = null;

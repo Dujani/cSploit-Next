@@ -21,6 +21,8 @@
             android:paddingEnd="@dimen/ui_screen_padding"
             android:paddingBottom="@dimen/ui_screen_padding">
 
+            <include layout="@layout/brand_header_ui" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

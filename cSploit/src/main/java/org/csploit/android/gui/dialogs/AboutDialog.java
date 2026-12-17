@@ -40,7 +40,7 @@ public class AboutDialog extends AlertDialog {
     final TextView tv = (TextView) view.findViewById(R.id.buildinfo);
     tv.setText("Built by " + BuildConfig.BUILD_NAME + " on " + df.format(BuildConfig.BUILD_TIME));
     this.setTitle(activity.getString(R.string.about_csploit_v_) + System.getAppVersionName());
-    setIcon(R.drawable.ic_hex_info);
+    setIcon(R.drawable.ic_csploit_logo);
     this.setView(view);
 
     this.setButton(BUTTON_POSITIVE, "Ok", new DialogInterface.OnClickListener() {
