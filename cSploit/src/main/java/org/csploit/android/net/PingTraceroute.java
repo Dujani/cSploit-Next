@@ -214,7 +214,9 @@ public final class PingTraceroute {
         Matcher reply = REPLY.matcher(output);
         if (reply.find()) {
             double rtt = parseDouble(reply.group(2), elapsedMs);
-            return new Hop(ttl, reply.group(1), rtt, true, null);
+            String addr = reply.group(1);
+            if (addr.endsWith(":")) addr = addr.substring(0, addr.length() - 1);
+            return new Hop(ttl, addr, rtt, true, null);
         }
         Matcher exceeded = EXCEEDED.matcher(output);
         if (exceeded.find())
