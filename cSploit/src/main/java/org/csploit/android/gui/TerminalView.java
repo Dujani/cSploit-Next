@@ -84,8 +84,8 @@ public class TerminalView extends AppCompatEditText {
         setHorizontallyScrolling(false);
         setVerticalScrollBarEnabled(true);
         setScrollbarFadingEnabled(false);
-        if (android.os.Build.VERSION.SDK_INT >= 23)
-            setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+        if (android.os.Build.VERSION.SDK_INT >= 29)
+            setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
         setOnEditorActionListener(new OnEditorActionListener() {
             @Override
             public boolean onEditorAction(android.widget.TextView v,
