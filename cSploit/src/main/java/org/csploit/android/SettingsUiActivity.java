@@ -112,7 +112,6 @@ public class SettingsUiActivity extends AppCompatActivity {
         else
             setTheme(R.style.AppTheme);
         setContentView(R.layout.settings_ui);
-        BrandHeader.applyGradient((TextView) findViewById(R.id.brandSploitText));
         if (getSupportActionBar() != null)
             getSupportActionBar().hide();
 

@@ -307,7 +307,6 @@ public class WifiScannerFragment extends ListFragment
         mWifiMatcher = new WirelessMatcher(getResources().openRawResource(R.raw.alice));
         mScanReceiver = new ScanReceiver();
         mConnectionReceiver = new ConnectionReceiver();
-        BrandHeader.applyGradient((TextView) v.findViewById(R.id.brandSploitText));
         mStatusText = (TextView) v.findViewById(R.id.scanStatusText);
         mCurrentSsidText = (TextView) v.findViewById(R.id.currentSsidText);
         mCurrentWifiDetailText = (TextView) v.findViewById(R.id.currentWifiDetailText);

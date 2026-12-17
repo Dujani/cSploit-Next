@@ -34,28 +34,12 @@
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="32dp"
+                    android:layout_width="132dp"
                     android:layout_height="32dp"
                     android:contentDescription="@string/app_name"
-                    app:srcCompat="@drawable/ic_csploit_logo" />
+                    android:scaleType="fitStart"
+                    app:srcCompat="@drawable/ic_csploit_lockup" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="c"
-                    android:textColor="#35FF0A"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/brandSploitText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Sploit"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
             </LinearLayout>
 
             <!-- Cabecera: campana, titulo grande y subtitulo, engranaje tenue -->

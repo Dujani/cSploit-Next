@@ -286,8 +286,6 @@ public class MainFragment extends Fragment {
             if (actionBar != null)
                 actionBar.hide();
         }
-        BrandHeader.applyGradient(
-                (TextView) v.findViewById(R.id.brandSploitText));
         View headerAdd = v.findViewById(R.id.headerAddButton);
         if (headerAdd != null)
             headerAdd.setOnClickListener(new View.OnClickListener() {
