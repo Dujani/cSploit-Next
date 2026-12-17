@@ -187,11 +187,17 @@ public final class LanSweepScanner {
         return true;
     }
 
-    /** true si el equipo contesta a ICMP o a algún puerto TCP. */
+    /**
+     * true solo con prueba real: conexión TCP aceptada, o
+     * respuesta ICMP/rechazo TCP corroborada por una MAC en la
+     * tabla ARP. En la red de Dujani el router contestaba por
+     * casi todas las IP (197 falsos positivos en la auditoría
+     * del clon): isReachable y el rechazo sin MAC no bastan.
+     */
     private static boolean probe(InetAddress address) {
+        boolean answered = false;
         try {
-            if (address.isReachable(600))
-                return true;
+            answered = address.isReachable(600);
         } catch (Exception ignored) {
         }
         for (int port : PROBE_PORTS) {
@@ -202,8 +208,7 @@ public final class LanSweepScanner {
                 socket.connect(new InetSocketAddress(address, port), 350);
                 return true;
             } catch (ConnectException refused) {
-                // Rechazo activo: el equipo está ahí.
-                return true;
+                answered = true;
             } catch (Exception ignored) {
             } finally {
                 try {
@@ -212,7 +217,7 @@ public final class LanSweepScanner {
                 }
             }
         }
-        return false;
+        return answered && arpMac(address.getHostAddress()) != null;
     }
 
     private static Map<String, byte[]> readArpTable() {

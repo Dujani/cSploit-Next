@@ -1294,6 +1294,13 @@ public class WifiScannerFragment extends ListFragment
             }
         }
 
+        // LAN real conectada aunque el SSID no se pueda leer
+        // sin permiso WiFi: no decir «Sin conexión» con IP local.
+        if (!connected && network != null && network.isConnected()) {
+            connected = true;
+            if (ssid == null)
+                ssid = getString(R.string.ui_my_local_network);
+        }
         mCurrentSsid = connected ? ssid : null;
         mCurrentBssid = connected ? bssid : null;
 
