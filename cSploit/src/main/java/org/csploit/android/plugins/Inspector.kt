@@ -216,8 +216,8 @@ open class Inspector : Plugin(
         runOnUiThread(object : Runnable {
             override fun run() {
                 mActivity.visibility = View.VISIBLE
-                                        mActivity.progress = 0
-                                        mPercent.setText("0%")
+                mActivity.progress = 0
+                mPercent.setText("0%")
                 mToggleIcon.setImageResource(
                     R.drawable.ic_hex_stop
                 )
@@ -232,7 +232,7 @@ open class Inspector : Plugin(
         mRunning = false
         runOnUiThread(object : Runnable {
             override fun run() {
-                                        mActivity.progress = 100
+                mActivity.progress = 100
                 mToggleIcon.setImageResource(
                     R.drawable.ic_hex_radar
                 )
@@ -612,7 +612,7 @@ open class Inspector : Plugin(
                                     Network.Protocol.TCP
                                 )
                                 if (mLog != null)
-                                    mLog!!.log(
+                mLog!!.log(
                                         "Puerto abierto: " +
                                             port + "/tcp · " +
                                             "Abierto · " +
@@ -636,12 +636,12 @@ open class Inspector : Plugin(
                                         val pct = if (total == 0)
                                             0 else done * 100 /
                                             total
-                                        mActivity.progress = pct
-                                        mPercent.setText(
+                mActivity.progress = pct
+                mPercent.setText(
                                                 pct.toString() + "%"
                                             )
                                         if (mRunning)
-                                            mStatus.setText(
+                mStatus.setText(
                                                 "Analizando " +
                                                     host + ": " +
                                                     done + "/" +
@@ -784,7 +784,7 @@ open class Inspector : Plugin(
             AppLog.result(summary)
             runOnUiThread(object : Runnable {
                 override fun run() {
-                                        mPercent.setText("100%")
+                        mPercent.setText("100%")
                 }
             })
         }
@@ -1385,7 +1385,7 @@ open class Inspector : Plugin(
                         AppLog.result(summary)
                         if (mLog != null)
                             mLog!!.log(summary)
-                                        mPercent.setText("100%")
+                        mPercent.setText("100%")
                         updateView()
                         setStoppedState(summary)
                     } else {

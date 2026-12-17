@@ -341,33 +341,33 @@ open class PortScanner : Plugin(
                         else network.getNetworkRepresentation()
                     val connected = network != null &&
                         network.getLocalAddress() != null
-                                            mTargetName.setText(
+                        mTargetName.setText(
                             if (ssid == null || ssid.isEmpty())
                                 "Mi red local" else ssid
                         )
-                                            mTargetIp.setText(
+                        mTargetIp.setText(
                             if (cidr == null || cidr.isEmpty())
                                 host else cidr
                         )
-                                            mHeaderSubtitle.setText(
+                        mHeaderSubtitle.setText(
                             "Mi red local" +
                                 (if (cidr == null || cidr.isEmpty())
                                     "" else " • " + cidr)
                         )
-                                            mOnlineChip.setText(
+                        mOnlineChip.setText(
                             if (connected)
                                 "Conectado" else "Sin conexión"
                         )
-                                            mMode.setText(
+                        mMode.setText(
                             "Objetivo del descubrimiento: " + name +
                                 " (" + host + ") · " + modeLabel() +
                                 ". La lista reúne los servicios activos ya " +
                                 "conocidos en la red local."
                         )
                 } else {
-                                            mTargetName.setText(name)
-                                            mTargetIp.setText(host)
-                                            mHeaderSubtitle.setText(name + " • " + host)
+                        mTargetName.setText(name)
+                        mTargetIp.setText(host)
+                        mHeaderSubtitle.setText(name + " • " + host)
                     if (mOnlineChip != null) {
                         var open = 0
                         for (row in mPortList)
@@ -378,7 +378,7 @@ open class PortScanner : Plugin(
                             else "● Sin confirmar"
                         )
                     }
-                                            mMode.setText("Modo: " + modeLabel())
+                        mMode.setText("Modo: " + modeLabel())
                     run {
                         var open = 0
                         for (row in mPortList)
@@ -675,10 +675,10 @@ open class PortScanner : Plugin(
                                 runOnUiThread(object : Runnable {
                                     override fun run() {
                                         if (total > 0)
-                                            mScanProgress.progress =
+                        mScanProgress.progress =
                                                 done * 100 / total
                                         if (total > 0)
-                                            mPercent.setText(
+                        mPercent.setText(
                                                 "Puertos: " + done +
                                                     " / " + total
                                             )
@@ -687,9 +687,9 @@ open class PortScanner : Plugin(
                                                 0L,
                                                 (java.lang.System
                                                     .currentTimeMillis() -
-                                                    mScanStartedAt) / 1000
+                        mScanStartedAt) / 1000
                                             )
-                                            mTime.setText(
+                        mTime.setText(
                                                 elapsed.toString() + " s"
                                             )
                                         }
@@ -698,9 +698,9 @@ open class PortScanner : Plugin(
                                         if (milestone > mLastMilestone &&
                                             milestone < 100
                                         ) {
-                                            mLastMilestone = milestone
+                        mLastMilestone = milestone
                                             if (mLog != null)
-                                                mLog!!.log(
+                        mLog!!.log(
                                                     "Progreso " + milestone +
                                                         "%: " + done + "/" +
                                                         total +
@@ -710,7 +710,7 @@ open class PortScanner : Plugin(
                                                 )
                                         }
                                         if (mRunning && total > 0)
-                                            mStatus.setText(
+                        mStatus.setText(
                                                 "Escaneando… " +
                                                     (done * 100 / total) + "%"
                                             )
@@ -1593,7 +1593,7 @@ open class PortScanner : Plugin(
                         override fun onInputEntered(input: String) {
                             val trimmed = input.trim()
                             if (trimmed.isEmpty()) {
-                                mCustomPorts = null
+                        mCustomPorts = null
                                 showIdleStatus()
                                 return
                             }
@@ -1606,10 +1606,10 @@ open class PortScanner : Plugin(
                                         normalized.append(',')
                                     normalized.append(port)
                                 }
-                                mCustomPorts = normalized.toString()
+                        mCustomPorts = normalized.toString()
                                 hideParametersField()
                                 if (mMenu != null)
-                                    mMenu!!.findItem(
+                        mMenu!!.findItem(
                                         R.id.scanner_custom_parameters
                                     )
                                         .setChecked(false)
@@ -2335,12 +2335,12 @@ open class PortScanner : Plugin(
                         AppLog.result(summary)
                         if (mLog != null)
                             mLog!!.log(summary)
-                                                    mPercent.setText(
+                        mPercent.setText(
                                 "Puertos: " +
                                     plannedPortCount() + " / " +
                                     plannedPortCount()
                             )
-                                                    mScanProgress.progress = 100
+                        mScanProgress.progress = 100
                         if (mPreferences != null)
                             mPreferences!!.edit()
                                 .putLong(
