@@ -1456,6 +1456,7 @@ public class WifiScannerFragment extends ListFragment
     }
 
     /** Seguridad real de la red actual según su BSSID en el escaneo. */
+    @SuppressLint("MissingPermission") // protegido por try/catch SecurityException
     private String currentSecurityLabel(String bssid) {
         try {
             if(mWifiManager != null && bssid != null) {
