@@ -45,6 +45,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import org.csploit.android.R;
+import org.csploit.android.gui.BrandHeader;
 import org.csploit.android.core.System;
 
 import java.net.HttpCookie;
@@ -145,7 +146,7 @@ public class HijackerWebView extends AppCompatActivity {
     supportRequestWindowFeature(Window.FEATURE_PROGRESS);
     setTitle(System.getCurrentTarget() + " > MITM > Session Hijacker");
     setContentView(R.layout.plugin_mitm_hijacker_webview);
-    getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+    BrandHeader.installActionBar(this, getTitle());
 
     mWebView = (WebView) findViewById(R.id.webView);
     mWebView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);

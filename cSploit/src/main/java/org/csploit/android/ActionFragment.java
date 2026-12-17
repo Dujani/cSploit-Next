@@ -558,7 +558,7 @@ public class ActionFragment extends Fragment {
             return R.drawable.ic_hex_phone;
         if (looksComputer())
             return R.drawable.ic_hex_computer;
-        return R.drawable.ic_hex_tools;
+        return R.drawable.ic_ui_tools;
     }
 
 
@@ -931,7 +931,7 @@ public class ActionFragment extends Fragment {
                 R.color.md_primary_dark, null, false));
         addEntry(entries, portScanner == null ? null : new ModuleEntry(
                 portScanner, R.string.ui_module_discover,
-                R.string.ui_module_discover_desc, R.drawable.ic_hex_discover,
+                R.string.ui_module_discover_desc, R.drawable.ic_ui_radar,
                 R.color.md_secondary_dark, DISCOVER_SERVICES_PORTS, false));
         Plugin mitm = findPlugin("MITM");
         addEntry(entries, mitm == null ? null : new ModuleEntry(
@@ -1158,42 +1158,42 @@ public class ActionFragment extends Fragment {
     private int moduleIcon(Plugin plugin) {
         String name = pluginClassName(plugin);
         if (name.equals("PortScanner"))
-            return R.drawable.ic_hex_port_scanner;
+            return R.drawable.ic_ui_radar;
         if (name.equals("Inspector"))
-            return R.drawable.ic_hex_inspector;
+            return R.drawable.ic_ui_fingerprint;
         if (name.equals("ExploitFinder"))
-            return R.drawable.ic_hex_exploit_finder;
+            return R.drawable.ic_ui_bug;
         if (name.equals("MITM"))
-            return R.drawable.ic_hex_mitm;
+            return R.drawable.ic_ui_lock;
         if (name.equals("Sessions"))
-            return R.drawable.ic_hex_sessions;
+            return R.drawable.ic_ui_terminal;
         if (name.equals("Traceroute"))
-            return R.drawable.ic_hex_traceroute;
+            return R.drawable.ic_ui_share;
         if (name.equals("RouterPwn"))
-            return R.drawable.ic_hex_router_pwn;
+            return R.drawable.ic_ui_router;
         if (name.equals("PacketForger"))
-            return R.drawable.ic_hex_packet_forger;
+            return R.drawable.ic_ui_cube;
         if (name.equals("LoginCracker"))
-            return R.drawable.ic_hex_login_cracker;
-        return R.drawable.ic_hex_tools;
+            return R.drawable.ic_ui_key;
+        return R.drawable.ic_ui_tools;
     }
 
     private int coreToolIcon(CoreToolCatalog.Entry tool) {
         if ("nmap".equals(tool.id))
-            return R.drawable.ic_hex_port_scanner;
+            return R.drawable.ic_ui_radar;
         if ("hydra".equals(tool.id))
-            return R.drawable.ic_hex_login_cracker;
+            return R.drawable.ic_ui_key;
         if ("ettercap".equals(tool.id) || "arpspoof".equals(tool.id))
-            return R.drawable.ic_hex_mitm;
+            return R.drawable.ic_ui_lock;
         if ("dnsspoof".equals(tool.id))
-            return R.drawable.ic_hex_mitm_dns;
+            return R.drawable.ic_ui_globe;
         if ("tcpdump".equals(tool.id))
-            return R.drawable.ic_hex_mitm_sniffer;
+            return R.drawable.ic_ui_signal;
         if ("msf".equals(tool.id) || "msfrpcd".equals(tool.id))
-            return R.drawable.ic_hex_sessions;
+            return R.drawable.ic_ui_terminal;
         if ("network-radar".equals(tool.id))
-            return R.drawable.ic_hex_discover;
-        return R.drawable.ic_hex_tools;
+            return R.drawable.ic_ui_radar;
+        return R.drawable.ic_ui_tools;
     }
 
     /**

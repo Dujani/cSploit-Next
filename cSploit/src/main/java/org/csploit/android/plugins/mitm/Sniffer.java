@@ -42,6 +42,7 @@ import android.widget.ToggleButton;
 import org.apache.commons.compress.utils.IOUtils;
 import org.csploit.android.ActionActivity;
 import org.csploit.android.R;
+import org.csploit.android.gui.BrandHeader;
 import org.csploit.android.core.Child;
 import org.csploit.android.core.Logger;
 import org.csploit.android.core.ChildManager;
@@ -298,7 +299,7 @@ public class Sniffer extends AppCompatActivity implements AdapterView.OnItemClic
 
     setTitle(System.getCurrentTarget() + " > MITM > Sniffer");
     setContentView(R.layout.plugin_mitm_sniffer);
-    getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+    BrandHeader.installActionBar(this, getTitle());
 
     mSniffToggleButton = (ToggleButton) findViewById(R.id.sniffToggleButton);
     mSniffProgress = (ProgressBar) findViewById(R.id.sniffActivity);

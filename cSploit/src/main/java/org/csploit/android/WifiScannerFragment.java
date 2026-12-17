@@ -76,7 +76,6 @@ import org.csploit.android.core.ManagedReceiver;
 import org.csploit.android.core.PrivilegeProvider;
 import org.csploit.android.core.System;
 import org.csploit.android.gui.BottomNav;
-import org.csploit.android.gui.BrandHeader;
 import org.csploit.android.helpers.ThreadHelper;
 import org.csploit.android.net.DeviceState;
 import org.csploit.android.net.Network;

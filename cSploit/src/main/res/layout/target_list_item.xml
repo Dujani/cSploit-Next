@@ -21,11 +21,11 @@
 
         <ImageView
             android:id="@+id/itemIcon"
-            android:layout_width="@dimen/ui_icon_container"
-            android:layout_height="@dimen/ui_icon_container"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
             android:contentDescription="@string/image"
-            android:padding="13dp"
-            android:scaleType="centerInside"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
             app:srcCompat="@drawable/ic_ui_computer"
             android:background="@drawable/bg_device_blue_ui" />
 
@@ -102,7 +102,7 @@
                 android:layout_gravity="end"
                 android:contentDescription="@null"
                 android:importantForAccessibility="no"
-                app:srcCompat="@drawable/ic_hex_chevron" />
+                app:srcCompat="@drawable/ic_ui_chevron" />
 
             <TextView
                 android:id="@+id/portCount"

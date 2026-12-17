@@ -34,6 +34,9 @@ public final class UpdateHistory {
           "PREF_UPDATES_LAST_CHANGELOGS";
   public static final String PREF_LAST_RESULT_AT =
           "PREF_UPDATES_LAST_RESULT_AT";
+  /** Versión disponible por id según el último manifiesto. */
+  public static final String PREF_LAST_OFFERED =
+          "PREF_UPDATES_LAST_OFFERED";
 
   static final int MAX_ENTRIES = 50;
 
@@ -78,6 +81,24 @@ public final class UpdateHistory {
                                     String incompatibleSummary,
                                     String status,
                                     Map<String, String> changelogs) {
+    saveLastResult(prefs, compatibleSummary, incompatibleSummary,
+            status, changelogs, null);
+  }
+
+  /**
+   * Igual, con las versiones disponibles del manifiesto firmado
+   * (todas, también las ya instaladas): sin esto la tarjeta solo
+   * conocía la versión ofrecida si salía compatible/no
+   * compatible, y al estar al día no podía mostrar «Disponible».
+   * Sin manifiesto verificado (offered null/vacío) se borra lo
+   * anterior para no mostrar versiones ya no confirmadas.
+   */
+  public static void saveLastResult(SharedPreferences prefs,
+                                    String compatibleSummary,
+                                    String incompatibleSummary,
+                                    String status,
+                                    Map<String, String> changelogs,
+                                    Map<String, String> offered) {
     if (prefs == null)
       return;
     SharedPreferences.Editor editor = prefs.edit();
@@ -87,8 +108,21 @@ public final class UpdateHistory {
     if (changelogs != null && !changelogs.isEmpty())
       editor.putString(PREF_LAST_CHANGELOGS,
               encodeChangelogs(changelogs));
+    if (offered != null && !offered.isEmpty())
+      editor.putString(PREF_LAST_OFFERED, encodeChangelogs(offered));
+    else
+      editor.remove(PREF_LAST_OFFERED);
     editor.putLong(PREF_LAST_RESULT_AT, System.currentTimeMillis());
     editor.apply();
+  }
+
+  /** Versiones disponibles del último manifiesto, por id. */
+  public static Map<String, String> offeredVersions(
+          SharedPreferences prefs) {
+    if (prefs == null)
+      return new HashMap<String, String>();
+    return decodeChangelogs(prefs.getString(PREF_LAST_OFFERED,
+            null));
   }
 
   /** Notas de cambios guardadas del último manifiesto, por id. */

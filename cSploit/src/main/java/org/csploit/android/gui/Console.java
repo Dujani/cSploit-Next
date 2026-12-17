@@ -85,7 +85,7 @@ public class Console extends AppCompatActivity {
         else
           setTheme(R.style.AppTheme);
         setContentView(R.layout.console_layout);
-        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        BrandHeader.installActionBar(this, getTitle());
 
         mInput = (EditText) findViewById(R.id.input);
         mOutput = (TextView) findViewById(R.id.output);

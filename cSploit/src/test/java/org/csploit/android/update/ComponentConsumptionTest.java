@@ -325,5 +325,16 @@ public class ComponentConsumptionTest extends TestCase {
     Map<String, String> decoded = UpdateHistory.decodeChangelogs(
             UpdateHistory.encodeChangelogs(changelogs));
     assertEquals("línea 1\nlínea 2", decoded.get("nmap"));
+
+    // Versiones disponibles del manifiesto: mismo formato
+    // id\tversión, también para lo ya instalado/al día.
+    Map<String, String> offered = new HashMap<String, String>();
+    offered.put("nmap", "7.992");
+    offered.put("ruby", "3.4.13");
+    Map<String, String> offeredDecoded =
+            UpdateHistory.decodeChangelogs(
+                    UpdateHistory.encodeChangelogs(offered));
+    assertEquals("7.992", offeredDecoded.get("nmap"));
+    assertEquals("3.4.13", offeredDecoded.get("ruby"));
   }
 }

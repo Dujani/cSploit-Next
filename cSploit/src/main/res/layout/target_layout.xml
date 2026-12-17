@@ -27,19 +27,32 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <ImageView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:adjustViewBounds="true"
+                android:background="@drawable/bg_card_ui"
+                android:contentDescription="@string/app_name"
+                android:padding="5dp"
+                android:scaleType="fitCenter"
+                app:srcCompat="@drawable/ic_csploit_logo" />
+
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="12dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
-                <ImageView
-                    android:layout_width="181dp"
-                    android:layout_height="44dp"
-                    android:contentDescription="@string/app_name"
-                    android:scaleType="fitStart"
-                    app:srcCompat="@drawable/ic_csploit_lockup" />
+                <TextView
+                    android:id="@+id/txtBrandNameHome"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/app_name"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -53,26 +66,26 @@
                 android:id="@+id/headerAddButton"
                 android:layout_width="@dimen/ui_icon_container"
                 android:layout_height="@dimen/ui_icon_container"
-                android:background="@drawable/bg_card_ui"
+                android:background="@drawable/bg_circle_ui"
                 android:clickable="true"
                 android:contentDescription="@string/menu_add"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:padding="8dp"
-                app:srcCompat="@drawable/ic_hex_frame" />
+                app:srcCompat="@drawable/ic_ui_cube" />
 
             <ImageView
                 android:id="@+id/headerOverflowButton"
                 android:layout_width="@dimen/ui_icon_container"
                 android:layout_height="@dimen/ui_icon_container"
                 android:layout_marginStart="8dp"
-                android:background="@drawable/bg_card_ui"
+                android:background="@drawable/bg_circle_ui"
                 android:clickable="true"
                 android:contentDescription="@string/ui_all_settings"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:padding="8dp"
-                app:srcCompat="@drawable/ic_hex_more" />
+                app:srcCompat="@drawable/ic_ui_more" />
         </LinearLayout>
 
         <!-- Buscador redondeado con filtro a la derecha -->
@@ -89,7 +102,7 @@
                 android:layout_width="@dimen/ui_icon_size"
                 android:layout_height="@dimen/ui_icon_size"
                 android:contentDescription="@string/ui_search_hint"
-                app:srcCompat="@drawable/ic_hex_search" />
+                app:srcCompat="@drawable/ic_ui_search" />
 
             <EditText
                 android:id="@+id/searchInput"
@@ -115,8 +128,9 @@
                 android:background="@drawable/bg_chip_ui"
                 android:contentDescription="@string/iface_dialog_title"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:padding="@dimen/ui_icon_padding"
-                app:srcCompat="@drawable/ic_hex_filter" />
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                app:srcCompat="@drawable/ic_ui_filter" />
         </LinearLayout>
 
         <!-- Tarjeta «Mi red local» con datos reales de la red -->
@@ -135,12 +149,13 @@
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="@dimen/ui_icon_container"
-                    android:layout_height="@dimen/ui_icon_container"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:background="@drawable/bg_device_green_ui"
                     android:contentDescription="@string/ui_my_local_network"
                     android:padding="12dp"
-                    android:scaleType="centerInside"
-                    app:srcCompat="@drawable/ic_hex_wifi" />
+                    android:scaleType="fitCenter"
+                    app:srcCompat="@drawable/ic_ui_wifi" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -432,7 +447,7 @@
                     android:contentDescription="@string/ui_scanning"
                     android:padding="2dp"
                     android:scaleType="centerInside"
-                    app:srcCompat="@drawable/ic_hex_radar" />
+                    app:srcCompat="@drawable/ic_ui_radar" />
 
                 <LinearLayout
                     android:layout_width="0dp"

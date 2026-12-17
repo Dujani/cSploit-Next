@@ -46,6 +46,7 @@ import android.widget.Toast;
 import android.widget.ToggleButton;
 
 import org.csploit.android.R;
+import org.csploit.android.gui.BrandHeader;
 import org.csploit.android.core.ChildManager;
 import org.csploit.android.core.Logger;
 import org.csploit.android.core.System;
@@ -409,7 +410,7 @@ public class Hijacker extends AppCompatActivity {
 		setTitle(System.getCurrentTarget() + " > MITM > "
 				+ getString(R.string.session_sniffer));
 		setContentView(R.layout.plugin_mitm_hijacker);
-		getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+		BrandHeader.installActionBar(this, getTitle());
 
 		mHijackToggleButton = (ToggleButton) findViewById(R.id.hijackToggleButton);
 		mHijackProgress = (ProgressBar) findViewById(R.id.hijackActivity);

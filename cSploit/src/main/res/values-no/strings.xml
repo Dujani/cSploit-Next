@@ -885,6 +885,10 @@
     <string name="ui_scan_now">Scan now</string>
     <string name="ui_view_less">View less</string>
     <string name="ui_no_compatible_update">No compatible update is available for this component.</string>
+    <string name="ui_already_installed_use_update">Already installed (%1$s). If a newer version exists, use Update.</string>
+    <string name="ui_not_downloaded_use_download">Not downloaded yet: use Download to install it.</string>
+    <string name="ui_not_in_manifest">The signed manifest does not offer this component yet.</string>
+    <string name="ui_up_to_date_component">You already have the available version: nothing newer to install.</string>
     <string name="ui_terminal_shell_type">Shell type</string>
     <string name="ui_terminal_mode_shizuku">Shizuku shell</string>
     <string name="ui_terminal_mode_root">Root shell</string>

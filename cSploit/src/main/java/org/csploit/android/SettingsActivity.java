@@ -24,6 +24,8 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.csploit.android.gui.BrandHeader;
+
 public class SettingsActivity extends AppCompatActivity {
 
     SettingsFragment f;
@@ -37,6 +39,8 @@ public class SettingsActivity extends AppCompatActivity {
         else
             setTheme(R.style.AppTheme);
         setContentView(R.layout.main);
+        BrandHeader.installActionBar(this,
+                getString(R.string.menu_settings));
         if (findViewById(R.id.mainframe) != null) {
             if (savedInstanceState != null) {
                 return;

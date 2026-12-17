@@ -112,6 +112,11 @@ public class SettingsUiActivity extends AppCompatActivity {
         else
             setTheme(R.style.AppTheme);
         setContentView(R.layout.settings_ui);
+        // Nombre de marca: c fosforescente, Sploit blanco,
+        // punto de la i fosforescente.
+        BrandHeader.applyBrand(
+                (android.widget.TextView) findViewById(
+                        R.id.txtBrandName));
         if (getSupportActionBar() != null)
             getSupportActionBar().hide();
 

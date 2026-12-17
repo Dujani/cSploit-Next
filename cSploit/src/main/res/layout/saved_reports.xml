@@ -25,10 +25,12 @@
             android:paddingEnd="@dimen/ui_screen_padding"
             android:paddingBottom="@dimen/ui_screen_padding">
 
+            <include layout="@layout/brand_header_ui" />
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="32dp"
+                android:layout_marginTop="6dp"
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/ui_saved_reports"
                 android:textColor="?attr/colorOnSurface"

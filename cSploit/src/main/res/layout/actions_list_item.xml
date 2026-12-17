@@ -6,7 +6,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="108dp"
+    android:minHeight="118dp"
     android:background="@drawable/bg_card_ui"
     android:foreground="?attr/selectableItemBackground"
     android:orientation="vertical"
@@ -23,12 +23,11 @@
 
         <ImageView
             android:id="@+id/actionIcon"
-            android:layout_width="@dimen/ui_icon_container"
-            android:layout_height="@dimen/ui_icon_container"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:contentDescription="@string/image"
-            android:padding="2dp"
-            android:scaleType="centerInside"
-            app:srcCompat="@drawable/ic_hex_tools" />
+            android:scaleType="fitCenter"
+            app:srcCompat="@drawable/ic_ui_tools" />
 
         <View
             android:layout_width="0dp"
@@ -41,7 +40,7 @@
             android:layout_height="@dimen/ui_icon_small"
             android:contentDescription="@null"
             android:importantForAccessibility="no"
-            app:srcCompat="@drawable/ic_hex_chevron" />
+            app:srcCompat="@drawable/ic_ui_chevron" />
     </LinearLayout>
 
     <TextView

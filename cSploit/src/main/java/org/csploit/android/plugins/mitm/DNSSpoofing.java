@@ -30,6 +30,7 @@ import android.widget.Toast;
 import android.widget.ToggleButton;
 
 import org.csploit.android.R;
+import org.csploit.android.gui.BrandHeader;
 import org.csploit.android.core.ChildManager;
 import org.csploit.android.core.Logger;
 import org.csploit.android.core.System;
@@ -66,7 +67,7 @@ public class DNSSpoofing extends AppCompatActivity {
 
 		setTitle(System.getCurrentTarget() + " > MITM > DNS spoofing");
 		setContentView(R.layout.plugin_mitm_dns_spoofing);
-		getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+		BrandHeader.installActionBar(this, getTitle());
 
 		mTextDnsList = (TextView) findViewById(R.id.textViewDNSList);
 		mCmdSave = (Button) findViewById(R.id.cmd_save);
