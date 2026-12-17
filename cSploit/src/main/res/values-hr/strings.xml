@@ -848,4 +848,15 @@
     <string name="ui_module_not_for_target">Not available for this target</string>
     <string name="ui_module_requires_router">Only for the gateway/router</string>
     <string name="ui_module_requires_core">Requires the core: download it in Updates</string>
+    <string name="ui_section_appearance_alerts">Appearance and alerts</string>
+    <string name="ui_section_scan_data">Scanning and data</string>
+    <string name="ui_section_privileges">Privileges</string>
+    <string name="ui_themes_designs">Themes · Designs</string>
+    <string name="ui_design_option_1">Design 1 · Side rail</string>
+    <string name="ui_design_option_1_desc">Cyan to violet, floating side rail</string>
+    <string name="ui_design_option_2">Design 2 · Blue dock</string>
+    <string name="ui_design_option_2_desc">Blue, cyan and violet, bottom dock</string>
+    <string name="ui_design_option_3">Design 3 · Magenta dock</string>
+    <string name="ui_design_option_3_desc">Magenta to orange, bottom dock (main)</string>
+    <string name="ui_design_active">Active</string>
 </resources>
