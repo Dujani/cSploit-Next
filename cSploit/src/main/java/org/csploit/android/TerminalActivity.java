@@ -23,6 +23,8 @@ import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import org.csploit.android.core.AppLog;
 import org.csploit.android.core.PrivilegeProvider;
@@ -124,6 +126,7 @@ public class TerminalActivity extends AppCompatActivity {
                     }
                 });
         bindViews();
+        setupKeyboardInsets();
         registerUsbPermissionReceiver();
         setupToolSpinner();
         refreshAll();
@@ -168,6 +171,59 @@ public class TerminalActivity extends AppCompatActivity {
             }
         }
         super.onDestroy();
+    }
+
+    /**
+     * Con el teclado visible (IME) se ocultan el selector de
+     * shell, los botones y la zona de herramientas/
+     * distribuciones: con adjustResize la ventana se encoge y
+     * esas zonas fijas (botones 2x2 + ScrollView de 220dp)
+     * aplastaban la consola hasta no poder ver ni escribir.
+     * Al cerrar el teclado todo vuelve a su sitio. La consola
+     * conserva además minHeight en el layout.
+     */
+    private void setupKeyboardInsets() {
+        final View[] collapsible = new View[]{
+                findViewById(R.id.terminalShellLabel),
+                findViewById(R.id.terminalModeSpinner),
+                findViewById(R.id.terminalModeInfo),
+                findViewById(R.id.terminalButtons),
+                findViewById(R.id.terminalToolsTitle),
+                findViewById(R.id.terminalScroll)};
+        View root = findViewById(R.id.terminalRoot);
+        if (root == null)
+            return;
+        final float density = getResources()
+                .getDisplayMetrics().density;
+        ViewCompat.setOnApplyWindowInsetsListener(root,
+                new androidx.core.view.OnApplyWindowInsetsListener() {
+                    @Override
+                    public WindowInsetsCompat onApplyWindowInsets(
+                            View view, WindowInsetsCompat insets) {
+                        int imeBottom = insets.getInsets(
+                                WindowInsetsCompat.Type.ime()).bottom;
+                        // Umbral sobre la barra de navegación:
+                        // isVisible(ime) no es fiable antes de
+                        // API 30, el inset inferior sí.
+                        boolean keyboardVisible =
+                                imeBottom > 120 * density;
+                        int visibility = keyboardVisible
+                                ? View.GONE : View.VISIBLE;
+                        for (View zone : collapsible)
+                            if (zone != null)
+                                zone.setVisibility(visibility);
+                        if (keyboardVisible && outputView != null)
+                            outputView.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    int length = outputView
+                                            .getText().length();
+                                    outputView.setSelection(length);
+                                }
+                            });
+                        return insets;
+                    }
+                });
     }
 
     private void bindViews() {

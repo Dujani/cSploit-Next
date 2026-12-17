@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Trazar ruta: panel futurista con estado, progreso por salto,
-     columnas Salto | Dirección | Tiempo y registro en vivo. -->
+<!-- Trazar ruta, diseño futurista elegido (solo al abrir la
+     herramienta): héroe con radar y objetivo, estadísticas
+     Saltos máx./Protocolo/Estado, progreso por salto, tabla
+     Salto|Dirección|Tiempo, registro en vivo y botón verde
+     INICIAR TRAZADO / DETENER. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -14,7 +17,129 @@
         android:orientation="vertical"
         android:padding="@dimen/ui_card_padding">
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:background="@drawable/bg_device_green_ui"
+                android:contentDescription="@null"
+                android:padding="12dp"
+                android:src="@drawable/ic_hex_globe" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Trazar ruta"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="@dimen/ui_title_size"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Diagnóstico de ruta · Saltos · Latencia"
+                    android:textColor="?attr/colorPrimary"
+                    android:textSize="@dimen/ui_small_size" />
+            </LinearLayout>
+
+            <ImageView
+                android:layout_width="72dp"
+                android:layout_height="72dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:padding="2dp"
+                android:src="@drawable/ic_hex_radar" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Saltos máx."
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="@dimen/ui_small_size" />
+                <TextView
+                    android:id="@+id/traceStatHops"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="30"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="@dimen/ui_title_size"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Protocolo"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="@dimen/ui_small_size" />
+                <TextView
+                    android:id="@+id/traceStatProtocol"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ICMP"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="@dimen/ui_title_size"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Estado"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="@dimen/ui_small_size" />
+                <TextView
+                    android:id="@+id/traceStatState"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_chip_open_ui"
+                    android:paddingStart="10dp"
+                    android:paddingTop="3dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="3dp"
+                    android:text="● Listo"
+                    android:textColor="?attr/colorPrimary"
+                    android:textSize="@dimen/ui_small_size"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
         <TextView
+            android:layout_marginTop="12dp"
             android:id="@+id/traceStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -114,31 +239,36 @@
     <include layout="@layout/submenu_live_log" />
 
     <LinearLayout
+        android:id="@+id/traceToggleContainer"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center_vertical|end"
+        android:layout_height="@dimen/ui_button_height"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_button_primary_ui"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
+        android:gravity="center"
         android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/traceToggleButton"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/ui_scan"
+            android:padding="6dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_hex_play" />
 
         <TextView
             android:id="@+id/traceToggleLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:letterSpacing="0.08"
-            android:text="TRAZAR RUTA"
-            android:textColor="?attr/colorPrimary"
-            android:textSize="@dimen/ui_small_size"
+            android:layout_marginStart="8dp"
+            android:letterSpacing="0.04"
+            android:text="INICIAR TRAZADO"
+            android:textColor="@color/md_on_primary_dark"
+            android:textSize="@dimen/ui_button_size"
             android:textStyle="bold" />
-
-        <ImageButton
-            android:id="@+id/traceToggleButton"
-            android:layout_width="56dp"
-            android:layout_height="@dimen/ui_input_height"
-            android:background="@android:color/transparent"
-            android:contentDescription="@string/ui_scan"
-            android:padding="2dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_hex_play" />
     </LinearLayout>
 </LinearLayout>

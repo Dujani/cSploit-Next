@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Detalle de herramienta, diseño 03: tarjeta con icono/nombre,
+<!-- Detalle de herramienta abierta, diseño futurista elegido
+     (imagen Trazar ruta): héroe con radar, estadísticas,
+     tabla Campo|Detalle, proceso y registro. Diseño 03: tarjeta con icono/nombre,
      estado, tabla Campo|Detalle, proceso en vivo con registro,
      resultado detallado y acción principal que desbloquea o
      ejecuta. Ninguna tarjeta de Herramientas queda muerta. -->
@@ -80,6 +82,83 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Estadísticas reales de la herramienta (imagen: fila
+         Tiempo/Saltos/Pérdida): Estado, Privilegio, Componente -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_submenu_panel_ui"
+        android:orientation="horizontal"
+        android:padding="@dimen/ui_card_padding">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Estado"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="@dimen/ui_small_size" />
+            <TextView
+                android:id="@+id/toolStatState"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="@dimen/ui_body_size"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Privilegio"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="@dimen/ui_small_size" />
+            <TextView
+                android:id="@+id/toolStatPrivilege"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="@dimen/ui_body_size"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Componente"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="@dimen/ui_small_size" />
+            <TextView
+                android:id="@+id/toolStatComponent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="@dimen/ui_body_size"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -129,6 +208,15 @@
         android:background="@drawable/bg_submenu_panel_ui"
         android:orientation="vertical"
         android:padding="@dimen/ui_card_padding">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:text="Proceso"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="@dimen/ui_button_size"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/toolStatus"

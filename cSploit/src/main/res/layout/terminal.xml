@@ -5,6 +5,7 @@
      herramientas/distribuciones en zona desplazable. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/terminalRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?android:attr/colorBackground"
@@ -68,8 +69,13 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Selector de tipo de shell, arriba -->
+    <!-- Selector de tipo de shell, arriba. Con el teclado
+         visible se ocultan selector, botones y la zona de
+         herramientas/distribuciones (TerminalActivity,
+         WindowInsets IME) para que la consola no quede
+         aplastada por el adjustResize. -->
     <TextView
+        android:id="@+id/terminalShellLabel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
@@ -109,6 +115,7 @@
         android:layout_height="0dp"
         android:layout_marginTop="10dp"
         android:layout_weight="1"
+        android:minHeight="160dp"
         android:background="@color/md_surface_dark"
         android:fontFamily="monospace"
         android:gravity="top|start"
@@ -124,6 +131,7 @@
 
     <!-- Botones en 2x2: el texto no se parte en dos lineas -->
     <LinearLayout
+        android:id="@+id/terminalButtons"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
@@ -203,6 +211,7 @@
     </LinearLayout>
 
     <TextView
+        android:id="@+id/terminalToolsTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"

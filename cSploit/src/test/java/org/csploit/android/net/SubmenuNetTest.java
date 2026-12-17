@@ -48,6 +48,20 @@ public class SubmenuNetTest {
     }
 
     @Test
+    public void versionDetailFromRealBanner() {
+        assertEquals("OpenSSH 8.9", KnownServices.versionDetail(
+                "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.1"));
+        assertEquals("vsftpd 3.0.5", KnownServices.versionDetail(
+                "220 (vsFTPd 3.0.5) FTP server ready"));
+        assertEquals("Apache 2.4.52", KnownServices.versionDetail(
+                "HTTP/1.1 200 OK · Server: Apache/2.4.52 (Ubuntu)"));
+        assertEquals("nginx 1.24.0", KnownServices.versionDetail(
+                "HTTP/1.1 200 OK · Server: nginx/1.24.0"));
+        assertEquals("hola", KnownServices.versionDetail("hola"));
+        assertNull(KnownServices.versionDetail(null));
+    }
+
+    @Test
     public void probeHelpersParseHttpAndSanitize() {
         String http = "HTTP/1.1 200 OK\r\nServer: nginx/1.25\r\n"
                 + "Content-Length: 0\r\n\r\n";

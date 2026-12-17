@@ -304,6 +304,18 @@ public class MainFragment extends Fragment {
                         }
                     });
 
+        // «Escanear» junto a Dispositivos (imagen 01): misma
+        // acción real que el botón central.
+        View devicesScan = v.findViewById(R.id.devicesScanButton);
+        if (devicesScan != null)
+            devicesScan.setOnClickListener(
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View view) {
+                            startScanWithState();
+                        }
+                    });
+
         mTargetAdapter = new TargetAdapter();
         lv.setEmptyView(v.findViewById(android.R.id.empty));
         lv.setAdapter(mTargetAdapter);

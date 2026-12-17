@@ -233,6 +233,21 @@ public class ToolDetailActivity extends AppCompatActivity {
                         ((TextView) findViewById(
                                 R.id.toolDetailTable))
                                 .setText(table.toString());
+                        ((TextView) findViewById(
+                                R.id.toolStatState)).setText(
+                                text(getIntent(), EXTRA_STATE,
+                                        "—"));
+                        ((TextView) findViewById(
+                                R.id.toolStatPrivilege)).setText(
+                                root ? "Root/daemon"
+                                        : shizuku ? "Shizuku"
+                                        : "Normal");
+                        ((TextView) findViewById(
+                                R.id.toolStatComponent)).setText(
+                                component == null ? "—"
+                                        : component + (installed
+                                        ? " · instalado"
+                                        : " · no instalado"));
                         StringBuilder status =
                                 new StringBuilder(reason);
                         if (!note.isEmpty()) {

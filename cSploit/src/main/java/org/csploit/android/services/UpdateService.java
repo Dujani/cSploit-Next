@@ -605,43 +605,58 @@ public class UpdateService extends IntentService
   }
 
   /**
-   * delete a directory recursively
-   * @param f the file/directory to delete
-   * @throws IOException if cannot delete something
-   */
-  private void deleteRecursively(File f) throws IOException {
-    File[] files = f.listFiles();
-
-    if(files != null) {
-      for( File c : files) {
-        deleteRecursively(c);
-      }
-    }
-    if (!f.delete())
-      throw new IOException("Failed to delete file: " + f);
-  }
-
-  /**
-   * wipe the destination dir ( rm -rf )
+   * Limpia el directorio destino antes de extraer. Solo si es
+   * un directorio dedicado dentro de filesDir (staging de
+   * componente/núcleo, ruby, msf): nunca filesDir entero ni un
+   * ancestro de la descarga. Antes, con el núcleo extrayendo
+   * sobre filesDir, esto era un rm -rf de todo filesDir vía
+   * daemon (o un borrado parcial si el daemon estaba apagado),
+   * que se llevaba por delante estado de la app y dejaba la
+   * extracción a medias. Sin raw/root: borrado Java de mejor
+   * esfuerzo, archivo a archivo.
    */
   private void wipe() {
     File outputFile;
     if(mCurrentTask==null||mCurrentTask.outputDir==null||mCurrentTask.outputDir.isEmpty()||
             !(outputFile = new File(mCurrentTask.outputDir)).exists())
       return;
-
     try {
-      System.getTools().raw.run("rm -rf '" + mCurrentTask.outputDir + "'");
-      return;
-    } catch (Exception e) {
-      System.errorLogging(e);
-    }
-
-    try {
-      deleteRecursively(outputFile);
+      File filesDir = getFilesDir().getCanonicalFile();
+      File target = outputFile.getCanonicalFile();
+      String filesPath = filesDir.getPath();
+      if (target.getPath().equals(filesPath)
+              || !target.getPath().startsWith(
+                      filesPath + File.separator)) {
+        Logger.warning("wipe rechazado fuera de un directorio"
+                + " dedicado: " + target);
+        return;
+      }
+      if (mCurrentTask.path != null) {
+        String download = new File(mCurrentTask.path)
+                .getCanonicalPath();
+        if (download.startsWith(target.getPath()
+                + File.separator)) {
+          Logger.warning("wipe rechazado: contiene la descarga");
+          return;
+        }
+      }
     } catch (IOException e) {
       System.errorLogging(e);
+      return;
     }
+    deleteRecursivelyQuietly(outputFile);
+  }
+
+  /** Borrado recursivo de mejor esfuerzo: sigue tras un fallo. */
+  static void deleteRecursivelyQuietly(File file) {
+    if (file == null)
+      return;
+    File[] children = file.listFiles();
+    if (children != null)
+      for (File child : children)
+        deleteRecursivelyQuietly(child);
+    if (!file.delete() && file.exists())
+      Logger.warning("no se pudo borrar " + file);
   }
 
   /**
@@ -1253,6 +1268,7 @@ public class UpdateService extends IntentService
     ArchiveEntry entry;
     CountingInputStream counter;
     OutputStream outputStream = null;
+    File tmpEntryFile = null;
     File f,inFile;
     File canonicalOutputDir;
     File[] list;
@@ -1394,7 +1410,14 @@ public class UpdateService extends IntentService
             throw new UnsafeArchiveException(String.format(
                     "archive file entry over existing directory: '%s'", name));
 
-          outputStream = new FileOutputStream(f);
+          // Temporal + rename al cerrar: nunca truncar en sitio
+          // un archivo de root o en ejecución (eso hacía fallar
+          // la extracción del núcleo a mitad); renombrar lo
+          // sustituye conservando el inode viejo para quien lo
+          // tenga abierto.
+          tmpEntryFile = new File(parent, f.getName()
+                  + ".tmp-" + java.lang.System.nanoTime());
+          outputStream = new FileOutputStream(tmpEntryFile);
 
           // check il file is an ELF or a script
           if((!isTar || mCurrentTask.fixShebang) && entry.getSize() > 4) {
@@ -1471,6 +1494,14 @@ public class UpdateService extends IntentService
 
           outputStream.close();
           outputStream = null;
+          if (!tmpEntryFile.renameTo(f)) {
+            if ((f.exists() || isSymbolicLink(f)) && !f.delete())
+              throw new IOException(
+                      "no se pudo sustituir '" + name + "'");
+            if (!tmpEntryFile.renameTo(f))
+              throw new IOException(
+                      "no se pudo aplicar '" + name + "'");
+          }
 
           if (total > 0) {
             percentage = (short) (((double) counter.getBytesRead() / total) * 100);
@@ -1532,6 +1563,8 @@ public class UpdateService extends IntentService
         is.close();
       if(outputStream != null)
         outputStream.close();
+      if(tmpEntryFile != null)
+        tmpEntryFile.delete();
     }
   }
 
@@ -1631,6 +1664,32 @@ public class UpdateService extends IntentService
     }
   }
 
+  /**
+   * El núcleo se extrae a staging (863 MB descomprimidos en
+   * core-2.0.1) y luego se aplica sobre el instalado: sin
+   * espacio libre suficiente se dice antes de descargar,
+   * con las cifras, en vez de fallar a mitad.
+   */
+  private void checkCoreInstallSpace() throws IOException {
+    long archiveBytes = mCurrentTask.expectedSize > 0
+            ? mCurrentTask.expectedSize
+            : new File(mCurrentTask.path).length();
+    if (archiveBytes <= 0)
+      return; // sin tamaño firmado no se inventa una cifra
+    // Descarga + descomprimido medido (3,65x el .tar.xz en
+    // staging) + margen para temporales del overlay.
+    long needed = archiveBytes * 5;
+    long available = new android.os.StatFs(
+            getFilesDir().getAbsolutePath()).getAvailableBytes();
+    if (available < needed)
+      throw new IOException("espacio insuficiente para instalar"
+              + " el núcleo " + mCurrentTask.version + ": quedan "
+              + (available / (1024 * 1024)) + " MB libres y hacen"
+              + " falta unos " + (needed / (1024 * 1024))
+              + " MB (descarga + extracción en staging). Libera"
+              + " espacio y pulsa Reintentar.");
+  }
+
   @Override
   protected void onHandleIntent(Intent intent) {
     mCurrentTask = (Update) intent.getSerializableExtra(UPDATE);
@@ -1654,6 +1713,8 @@ public class UpdateService extends IntentService
         throw new KeyException(
                 "update without download URL (local pre-planted files "
                         + "are not accepted)");
+      if (mCurrentTask instanceof CoreUpdate)
+        checkCoreInstallSpace();
       if (!haveLocalFile())
         downloadFile();
 
@@ -1665,8 +1726,21 @@ public class UpdateService extends IntentService
       if (mCurrentTask instanceof MsfUpdate)
         installGems();
 
+      // Núcleo completo: overlay desde staging y VERSION
+      // verificada antes de anunciar DONE. Si falla, el error
+      // dice qué archivo y VERSION sigue en la anterior.
+      if (mCurrentTask instanceof CoreUpdate) {
+        sendProgress(95, "Aplicando núcleo");
+        UpdateFlow.activateCore(this,
+                (CoreUpdate) mCurrentTask);
+      }
+
       deleteTemporaryFiles();
-      createVersionFile();
+      // La VERSION del núcleo la escribe y verifica
+      // CoreInstaller en filesDir; createVersionFile escribiría
+      // en el staging, que se limpia al terminar.
+      if (!(mCurrentTask instanceof CoreUpdate))
+        createVersionFile();
 
       // Único camino de activación: el componente queda activo y
       // aplicado (overlay) antes de anunciar DONE; si la salud
@@ -1726,6 +1800,13 @@ public class UpdateService extends IntentService
         if(!(mCurrentTask instanceof CoreUpdate))
           wipe();
       }
+      // El staging del núcleo (863 MB) no se queda ocupando
+      // espacio ni tras instalar ni tras fallar: reintentar
+      // vuelve a descargar y extraer.
+      if(mCurrentTask instanceof CoreUpdate
+              && mCurrentTask.outputDir != null)
+        deleteRecursivelyQuietly(
+                new File(mCurrentTask.outputDir));
       stopSelf();
       mRunning = false;
     }

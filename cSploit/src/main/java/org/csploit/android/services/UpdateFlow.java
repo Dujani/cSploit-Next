@@ -9,6 +9,7 @@ import org.csploit.android.helpers.ThreadHelper;
 import org.csploit.android.update.ComponentInstaller;
 import org.csploit.android.update.ComponentOverlay;
 import org.csploit.android.update.ComponentRegistry;
+import org.csploit.android.update.CoreInstaller;
 import org.csploit.android.update.ApkUpdate;
 import org.csploit.android.update.ComponentUpdate;
 import org.csploit.android.update.CoreUpdate;
@@ -154,6 +155,61 @@ public final class UpdateFlow {
   }
 
   /**
+   * Activa el núcleo completo ya extraído en staging: overlay
+   * atómico archivo a archivo sobre filesDir y VERSION
+   * verificada al final (CoreInstaller). Después se invalidan
+   * los overlays de componentes (su backup era el núcleo
+   * anterior) y se reaplican los activados sobre el núcleo
+   * nuevo, para que marcador y contenido coincidan.
+   *
+   * @throws IOException con la causa concreta si el núcleo no
+   *                     quedó instalado y verificado
+   */
+  public static void activateCore(Context context,
+                                  CoreUpdate update)
+          throws IOException {
+    final File filesDir = context.getFilesDir();
+    CoreInstaller.Result result = CoreInstaller.install(
+            filesDir, new File(update.outputDir), update.version);
+    for (ComponentRegistry.Info info : ComponentRegistry.all()) {
+      if (info.overlayTarget == null)
+        continue;
+      File target = ".".equals(info.overlayTarget) ? filesDir
+              : new File(filesDir, info.overlayTarget);
+      new File(target,
+              ComponentOverlay.markerName(info.id)).delete();
+      new File(filesDir, "components/" + info.id
+              + "/overlay-manifest.txt").delete();
+      deleteRecursively(new File(filesDir, "components/"
+              + info.id + "/.overlay-backup"));
+    }
+    int reapplied = ComponentOverlay.reapplyAll(filesDir);
+    String installed = CoreInstaller.readFirstLine(
+            new File(filesDir, "VERSION"));
+    if (!update.version.equals(installed))
+      throw new IOException("VERSION quedó en " + installed
+              + " tras reaplicar componentes sobre el núcleo "
+              + update.version + "; no se da por instalado");
+    UpdateHistory.record(System.getSettings(), "activado",
+            "core " + update.version + " aplicado en filesDir ("
+                    + result.applied + " archivos, "
+                    + result.removedStale + " restos retirados, "
+                    + reapplied + " componentes reaplicados)");
+    Logger.info("Núcleo " + update.version + " instalado: "
+            + result.applied + " archivos, VERSION verificada");
+  }
+
+  private static void deleteRecursively(File file) {
+    if (file == null || !file.exists())
+      return;
+    File[] children = file.listFiles();
+    if (children != null)
+      for (File child : children)
+        deleteRecursively(child);
+    file.delete();
+  }
+
+  /**
    * Con el daemon aplicado por componentes, deja también
    * {@code filesDir/VERSION} (versión del daemon): es el archivo
    * que el camino heredado mira para saber si hay core, y la
@@ -163,6 +219,12 @@ public final class UpdateFlow {
   static void writeCoreVersionFile(File filesDir) {
     try {
       if (!new File(filesDir, "cSploitd").isFile())
+        return;
+      // Si ya hay VERSION (núcleo completo instalado, p. ej.
+      // 2.0.1) no se tapa con la del daemon (2.0): hacerlo
+      // dejaba el core como no actualizado y la actualización
+      // se reofrecía en bucle aunque se hubiera instalado.
+      if (new File(filesDir, "VERSION").isFile())
         return;
       String version = ComponentOverlay.appliedVersion(
               filesDir, "daemon");

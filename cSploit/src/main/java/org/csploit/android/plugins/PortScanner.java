@@ -936,7 +936,11 @@ public class PortScanner extends Plugin {
           state.setTextColor(ContextCompat.getColor(
                   getContext(), R.color.gray_text));
         }
-        detail.setText(item.banner == null ? "—" : item.banner);
+        // Detalle diseño 03: versión real del banner
+        // (OpenSSH 8.9); el banner completo queda en el
+        // registro y en la exportación.
+        detail.setText(item.banner == null ? "—"
+                : KnownServices.versionDetail(item.banner));
       }
       return row;
     }

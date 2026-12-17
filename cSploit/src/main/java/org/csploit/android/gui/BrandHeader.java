@@ -5,10 +5,8 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.text.SpannableString;
 import android.text.Spanned;
-import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.ReplacementSpan;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -88,9 +86,13 @@ public final class BrandHeader {
 
     /**
      * Cabecera de marca para pantallas con ActionBar (módulos,
-     * opciones y menús clásicos): icono + nombre cSploit
-     * completos (fitCenter, sin recorte) junto al título real
-     * de la pantalla, conservando la flecha de volver.
+     * opciones y menús clásicos): solo el icono + nombre
+     * cSploit completos (fitCenter, sin recorte), conservando
+     * la flecha de volver. Nada al lado del nombre: el título
+     * de la pantalla (p. ej. «IP > Escáner») no se añade junto
+     * a la marca en ninguna herramienta; el parámetro se
+     * conserva por compatibilidad con los llamantes y se
+     * ignora a propósito.
      */
     public static void installActionBar(AppCompatActivity activity,
                                         CharSequence title) {
@@ -117,22 +119,6 @@ public final class BrandHeader {
         lockup.setContentDescription(
                 activity.getString(R.string.app_name));
         row.addView(lockup);
-
-        if (title != null && title.length() > 0) {
-            TextView label = new TextView(activity);
-            LinearLayout.LayoutParams params =
-                    new LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT);
-            params.leftMargin = Math.round(10 * density);
-            label.setLayoutParams(params);
-            label.setSingleLine(true);
-            label.setEllipsize(TextUtils.TruncateAt.END);
-            label.setText(title);
-            label.setTextColor(Color.WHITE);
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            row.addView(label);
-        }
 
         bar.setDisplayShowCustomEnabled(true);
         bar.setDisplayShowTitleEnabled(false);

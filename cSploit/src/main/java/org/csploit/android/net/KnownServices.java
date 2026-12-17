@@ -125,6 +125,57 @@ public final class KnownServices {
         return null;
     }
 
+    /**
+     * Detalle de versión real para la columna Detalle del
+     * escáner (diseño 03: «OpenSSH 8.9», «vsftpd 3.0.5»,
+     * «Apache 2.4.52», «nginx 1.24»), extraído del banner que
+     * el servicio respondió de verdad. Sin banner o sin
+     * producto/versión reconocible se devuelve el banner tal
+     * cual; nunca se inventa una versión.
+     */
+    public static String versionDetail(String banner) {
+        if (banner == null)
+            return null;
+        String b = banner.trim();
+        if (b.isEmpty())
+            return null;
+        String[][] patterns = new String[][]{
+                {"OpenSSH[_ ]([0-9]+(?:\\.[0-9]+)*)", "OpenSSH"},
+                {"(?i)vsftpd[ /]([0-9]+(?:\\.[0-9]+)*)", "vsftpd"},
+                {"(?i)ProFTPD[ /]([0-9]+(?:\\.[0-9]+)*)",
+                        "ProFTPD"},
+                {"(?i)FileZilla Server[ /]([0-9]+(?:\\.[0-9]+)*)",
+                        "FileZilla Server"},
+                {"(?i)Apache[ /]([0-9]+(?:\\.[0-9]+)*)", "Apache"},
+                {"(?i)nginx[ /]([0-9]+(?:\\.[0-9]+)*)", "nginx"},
+                {"(?i)Microsoft-IIS[ /]([0-9]+(?:\\.[0-9]+)*)",
+                        "Microsoft-IIS"},
+                {"(?i)lighttpd[ /]([0-9]+(?:\\.[0-9]+)*)",
+                        "lighttpd"},
+                {"(?i)Exim[ /]([0-9]+(?:\\.[0-9]+)*)", "Exim"},
+                {"(?i)MariaDB[ /-]([0-9]+(?:\\.[0-9]+)*)",
+                        "MariaDB"},
+                {"(?i)MySQL[ /-]([0-9]+(?:\\.[0-9]+)*)", "MySQL"},
+        };
+        for (String[] pattern : patterns) {
+            java.util.regex.Matcher matcher =
+                    java.util.regex.Pattern.compile(pattern[0])
+                            .matcher(b);
+            if (matcher.find())
+                return pattern[1] + " " + matcher.group(1);
+        }
+        // Genérico producto/versión (Server: X/1.2.3).
+        java.util.regex.Matcher generic =
+                java.util.regex.Pattern.compile(
+                        "([A-Za-z][A-Za-z0-9_.-]*)/"
+                                + "([0-9]+(?:\\.[0-9]+)+)")
+                        .matcher(b);
+        if (generic.find()
+                && !"HTTP".equalsIgnoreCase(generic.group(1)))
+            return generic.group(1) + " " + generic.group(2);
+        return b;
+    }
+
     /** true si conviene sondear con una petición HTTP HEAD. */
     public static boolean looksHttpPort(int port) {
         String name = nameForPort(port);

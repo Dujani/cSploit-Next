@@ -126,6 +126,13 @@ public class Traceroute extends Plugin {
         return "ICMP con TTL vía ping del sistema, sin root";
     }
 
+    private void setStatState(String text) {
+        TextView state = (TextView) findViewById(
+                R.id.traceStatState);
+        if (state != null)
+            state.setText(text);
+    }
+
     private void setStatus(final String text) {
         runOnUiThread(new Runnable() {
             @Override
@@ -184,6 +191,7 @@ public class Traceroute extends Plugin {
                                     R.drawable.ic_hex_stop));
                 if (mToggleLabel != null)
                     mToggleLabel.setText("DETENER");
+                setStatState("● En curso");
                 refreshEmpty();
             }
         });
@@ -202,7 +210,8 @@ public class Traceroute extends Plugin {
                                     Traceroute.this,
                                     R.drawable.ic_hex_play));
                 if (mToggleLabel != null)
-                    mToggleLabel.setText("TRAZAR RUTA");
+                    mToggleLabel.setText("INICIAR TRAZADO");
+                setStatState("● Listo");
                 if (finalStatus != null && mStatus != null)
                     mStatus.setText(finalStatus);
                 refreshEmpty();
@@ -409,6 +418,32 @@ public class Traceroute extends Plugin {
         mPercent = (TextView) findViewById(R.id.tracePercent);
         mEmpty = (TextView) findViewById(R.id.traceEmpty);
         mLog = new LiveLog(this);
+
+        // Estadísticas reales del diseño: saltos máximos y
+        // protocolo según el modo que se va a usar de verdad.
+        TextView statHops = (TextView) findViewById(
+                R.id.traceStatHops);
+        if (statHops != null)
+            statHops.setText(String.valueOf(
+                    PingTraceroute.MAX_HOPS));
+        TextView statProtocol = (TextView) findViewById(
+                R.id.traceStatProtocol);
+        if (statProtocol != null)
+            statProtocol.setText(daemonNmapAvailable()
+                    ? "nmap" : "ICMP");
+        View toggleContainer = findViewById(
+                R.id.traceToggleContainer);
+        if (toggleContainer != null)
+            toggleContainer.setOnClickListener(
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            if (mRunning)
+                                stopTrace();
+                            else
+                                startTrace();
+                        }
+                    });
 
         mTraceImageButton.setOnClickListener(new View.OnClickListener() {
             @Override
