@@ -874,7 +874,7 @@ class AdbToolsActivity : AppCompatActivity() {
                 }
                 Spacer(modifier = Modifier.height(14.dp))
             }
-            CfgBottomNav(this, BottomNav.TOOLS)
+            CfgBottomNav(this@AdbToolsActivity, BottomNav.TOOLS)
         }
     }
 

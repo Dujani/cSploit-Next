@@ -413,12 +413,12 @@ class SettingsFragment(private val activity: AppCompatActivity) {
         val defaultValue: String
         when (key) {
             "RUBY_DIR" -> {
-                currentValue = System.getRubyPath()
-                defaultValue = System.getDefaultRubyPath()
+                currentValue = System.getRubyPath() ?: ""
+                defaultValue = System.getDefaultRubyPath() ?: ""
             }
             "MSF_DIR" -> {
-                currentValue = System.getMsfPath()
-                defaultValue = System.getDefaultMsfPath()
+                currentValue = System.getMsfPath() ?: ""
+                defaultValue = System.getDefaultMsfPath() ?: ""
             }
             else -> {
                 startDirectoryPicker(key)
@@ -796,13 +796,13 @@ class SettingsFragment(private val activity: AppCompatActivity) {
                 CfgNavRow(
                     R.drawable.ic_hex_save,
                     stringResource(R.string.pref_msfdir),
-                    System.getMsfPath()
+                    (System.getMsfPath() ?: "")
                 ) { directoryPrefClicked("MSF_DIR") }
                 CfgDivider()
                 CfgNavRow(
                     R.drawable.ic_hex_database,
                     stringResource(R.string.pref_rubydir),
-                    System.getRubyPath()
+                    (System.getRubyPath() ?: "")
                 ) { directoryPrefClicked("RUBY_DIR") }
                 CfgDivider()
                 TextRow(

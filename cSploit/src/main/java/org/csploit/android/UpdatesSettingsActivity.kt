@@ -99,6 +99,28 @@ class UpdatesSettingsActivity : AppCompatActivity() {
     private var mComponents: List<ComponentRegistry.Info> = emptyList()
     private var mInstalled: Map<String, String> = emptyMap()
 
+    private var mCompatibleSummary: String? = null
+    private var mIncompatibleSummary: String? = null
+    private var mStatus: String? = null
+    private var mPendingUpdate: Update? = null
+    private val mPendingUpdates: MutableMap<String, Update> = HashMap()
+    private var mChecking: Boolean = false
+    private var mInstalling: Boolean = false
+    private var mInstallAfterCheckId: String? = null
+    private var mInstallAfterCheckDownload: Boolean = false
+    private var mInstallingDownload: Boolean = false
+    private var mInstallingId: String? = null
+    private var mInstallPercent: Int = 0
+    private var mInstallPhase: String? = null
+    private var mHasResult: Boolean = false
+    private val mCompatibleIds: MutableSet<String> = HashSet()
+    private val mIncompatibleIds: MutableSet<String> = HashSet()
+    private val mDetailById: MutableMap<String, String> = HashMap()
+    private val mReasonById: MutableMap<String, String> = HashMap()
+    private var mChangelogs: MutableMap<String, String> = HashMap()
+    private var mOfferedById: Map<String, String> = HashMap()
+    private val mReceiver: UpdateReceiver = UpdateReceiver()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val themePrefs: SharedPreferences =
             getSharedPreferences("THEME", 0)
