@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -e
 adb install -r cSploit/build/outputs/apk/pruebas/debug/*.apk
+adb root || true
+adb wait-for-device
+sleep 3
 mkdir -p screenshots
 # Primer arranque: crea el directorio de datos del clon.
 adb shell am start -n org.csploit.android.pruebas/org.csploit.android.MainActivity
