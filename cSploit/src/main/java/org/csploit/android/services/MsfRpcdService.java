@@ -1,5 +1,7 @@
 package org.csploit.android.services;
 
+import org.csploit.android.BuildConfig;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -20,7 +22,7 @@ import java.io.IOException;
  */
 public class MsfRpcdService extends NativeService implements MenuControllableService {
 
-  public static final String STATUS_ACTION = "MsfRpcdService.action.STATUS";
+  public static final String STATUS_ACTION = BuildConfig.APPLICATION_ID + ".MsfRpcdService.action.STATUS";
   public static final String STATUS = "MsfRpcdService.data.STATUS";
 
   final String host, user;

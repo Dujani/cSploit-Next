@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Clon de auditoria: nombre visible distinto para no confundirlo con
+     la app normal en el lanzador ni en Ajustes. Ver docs/CLON-AUDITORIA.md. -->
+<resources>
+    <string name="app_name" translatable="false">cSploit PRUEBAS</string>
+    <string name="title_activity_main" translatable="false">cSploit PRUEBAS</string>
+</resources>

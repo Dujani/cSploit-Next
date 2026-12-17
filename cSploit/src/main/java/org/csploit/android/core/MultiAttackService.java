@@ -1,5 +1,7 @@
 package org.csploit.android.core;
 
+import org.csploit.android.BuildConfig;
+
 import android.app.IntentService;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -36,7 +38,8 @@ public class MultiAttackService extends IntentService {
   private static final int NOTIFICATION_ID = 2;
   private static final int CANCEL_CODE = 1;
   private static final int CLICK_CODE = 2;
-  private static final String NOTIFICATION_CANCELLED = "org.csploit.android.core.MultiAttackService.CANCELLED";
+  private static final String NOTIFICATION_CANCELLED =
+      BuildConfig.APPLICATION_ID + ".core.MultiAttackService.CANCELLED";
 
   private final static int TRACE    = 1;
   private final static int SCAN     = 2;

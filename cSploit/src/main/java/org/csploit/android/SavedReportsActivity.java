@@ -193,7 +193,7 @@ public class SavedReportsActivity extends AppCompatActivity {
     private void shareReport(File report) {
         try {
             Uri uri = FileProvider.getUriForFile(this,
-                    "org.csploit.android.fileprovider", report);
+                    org.csploit.android.core.PrivateFiles.FILE_PROVIDER_AUTHORITY, report);
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType("text/plain");
             send.putExtra(Intent.EXTRA_STREAM, uri);
