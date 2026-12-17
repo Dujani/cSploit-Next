@@ -155,21 +155,15 @@ fun CSploitBottomNav(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 20.dp)
-                .shadow(12.dp, RoundedCornerShape(
-                    topStart = 20.dp, topEnd = 20.dp), clip = false,
-                    spotColor = AccentCyan)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = 20.dp, topEnd = 20.dp
-                    )
-                )
-                .background(Brush.horizontalGradient(listOf(
-                    Color(0xFF0A1F16), colors.surface,
-                    colors.tertiaryContainer)))
-                .border(
-                    1.dp, Brush.horizontalGradient(listOf(
-                        Phosphor, AccentCyan, AccentViolet)),
-                    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                .csploitRelief(
+                    shape = RoundedCornerShape(
+                        topStart = CSploitTokens.RadiusNavTop,
+                        topEnd = CSploitTokens.RadiusNavTop
+                    ),
+                    brush = Brush.horizontalGradient(listOf(
+                        CSploitTokens.CardGreenTop, colors.surface,
+                        colors.tertiaryContainer)),
+                    elevation = 12.dp
                 )
                 .padding(
                     start = 6.dp, top = 6.dp,
@@ -213,11 +207,9 @@ fun CSploitBottomNav(
                 .shadow(12.dp, CircleShape, clip = false,
                     spotColor = Phosphor)
                 .clip(CircleShape)
+                .background(CSploitTokens.accentDiagonalBrush())
                 .background(
-                    Brush.linearGradient(
-                        listOf(Phosphor, AccentCyan, AccentViolet)
-                    )
-                )
+                    CSploitTokens.highlightBrush(), CircleShape)
                 .border(4.dp, colors.background, CircleShape)
                 .clickable(role = Role.Button) {
                     AppLog.button("Barra inferior: escaneo central")
@@ -264,23 +256,29 @@ private fun NavItem(
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val tint = if (selected) Color(0xFF031507)
+    val tint = if (selected) CSploitTokens.OnAccent
         else colors.onSurfaceVariant
     Column(
         modifier = modifier
             .height(52.dp)
             .then(
                 if (selected) Modifier.shadow(
-                    7.dp, RoundedCornerShape(12.dp), clip = false,
+                    7.dp, RoundedCornerShape(
+                        CSploitTokens.RadiusControl), clip = false,
                     spotColor = AccentCyan
                 ) else Modifier
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CSploitTokens.RadiusControl))
             .background(
-                if (selected) Brush.horizontalGradient(
-                    listOf(Phosphor, AccentCyan)
-                ) else Brush.horizontalGradient(listOf(
+                if (selected) CSploitTokens.accentBrush()
+                else Brush.horizontalGradient(listOf(
                     Color.Transparent, Color.Transparent))
+            )
+            .then(
+                if (selected) Modifier.background(
+                    CSploitTokens.highlightBrush(),
+                    RoundedCornerShape(CSploitTokens.RadiusControl)
+                ) else Modifier
             )
             .clickable(role = Role.Button) { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,

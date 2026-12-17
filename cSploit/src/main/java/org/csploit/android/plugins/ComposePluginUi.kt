@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -93,6 +94,8 @@ import org.csploit.android.core.System
 import org.csploit.android.gui.BottomNav
 import org.csploit.android.services.LanSweepScanner
 import org.csploit.android.services.Services
+import org.csploit.android.ui.compose.CSploitTokens
+import org.csploit.android.ui.compose.csploitRelief
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -111,24 +114,33 @@ import kotlin.math.sin
  * estados de abajo son estado Compose real (mutableStateOf)
  * que la logica del plugin actualiza y la pantalla lee.
  */
+/**
+ * Alias de los tokens v4 (CSploitTokens): sin colores propios.
+ * El fondo pasa del verde #020604 al unico #05070F y el
+ * degradado primario al verde -> cian -> violeta; por eso
+ * PhosphorBright/PhosphorEnd aliasan los extremos del acento.
+ */
 object PluginColors {
-    val Background = Color(0xFF020604)
-    val CardTop = Color(0xFF031007)
-    val CardMid = Color(0xFF071A0D)
-    val ChipBg = Color(0xFF04150A)
-    val IconBg = Color(0xFF06240F)
-    val ConsoleBg = Color(0xFF020604)
-    val Border = Color(0xFF1E7A35)
-    val BorderDim = Color(0xFF14532D)
-    val Phosphor = Color(0xFF39FF6A)
-    val PhosphorBright = Color(0xFF4DFF4D)
-    val PhosphorEnd = Color(0xFF22E85E)
-    val OnPhosphor = Color(0xFF031507)
-    val Muted = Color(0xFFB9D8C0)
-    val Hint = Color(0xFF5F7A66)
-    val Amber = Color(0xFFFFB020)
-    val Red = Color(0xFFFF3B30)
-    val Orange = Color(0xFFFF6B35)
+    val Background = CSploitTokens.Background
+    val CardTop = CSploitTokens.CardTop
+    val CardMid = CSploitTokens.CardMid
+    val ChipBg = CSploitTokens.ChipBg
+    val IconBg = CSploitTokens.IconBg
+    val ConsoleBg = CSploitTokens.ConsoleBg
+    val Border = CSploitTokens.BorderGreen
+    val BorderDim = CSploitTokens.BorderDim
+    val Phosphor = CSploitTokens.Phosphor
+    val PhosphorBright = CSploitTokens.Phosphor
+    val PhosphorEnd = CSploitTokens.Cyan
+    val Cyan = CSploitTokens.Cyan
+    val Violet = CSploitTokens.Violet
+    val Magenta = CSploitTokens.Magenta
+    val OnPhosphor = CSploitTokens.OnAccent
+    val Muted = CSploitTokens.Muted
+    val Hint = CSploitTokens.Hint
+    val Amber = CSploitTokens.Amber
+    val Red = CSploitTokens.Red
+    val Orange = CSploitTokens.Orange
 }
 
 /** Texto observable: lo escribe la logica, lo lee Compose. */
@@ -482,7 +494,7 @@ fun PluginHeader(
     }
 }
 
-/** Tarjeta diseno 03/04 con degradado y borde verde. */
+/** Tarjeta con relieve v4: degradado, borde tricolor, sombra y luz. */
 @Composable
 fun PluginCard(
     modifier: Modifier = Modifier,
@@ -492,20 +504,7 @@ fun PluginCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        PluginColors.CardTop,
-                        PluginColors.CardMid,
-                        PluginColors.Background
-                    )
-                )
-            )
-            .border(
-                1.dp, PluginColors.Border,
-                RoundedCornerShape(16.dp)
-            )
+            .csploitRelief()
             .padding(contentPadding),
         content = content
     )
@@ -521,11 +520,13 @@ fun PluginIconBox(
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(12.dp))
-            .background(PluginColors.IconBg)
-            .border(
-                1.dp, PluginColors.Phosphor,
-                RoundedCornerShape(12.dp)
+            .csploitRelief(
+                shape = RoundedCornerShape(
+                    CSploitTokens.RadiusControl),
+                brush = Brush.linearGradient(listOf(
+                    PluginColors.IconBg,
+                    CSploitTokens.SecondaryContainer)),
+                elevation = 6.dp
             )
             .padding(iconPadding),
         contentAlignment = Alignment.Center
@@ -580,12 +581,14 @@ fun StateChip(
 ) {
     if (state.visibility == View.GONE) return
     Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(PluginColors.ChipBg)
-            .border(
-                1.dp, PluginColors.Border,
-                RoundedCornerShape(10.dp)
+        modifier = modifier.csploitRelief(
+                shape = RoundedCornerShape(
+                    CSploitTokens.RadiusChip),
+                brush = Brush.horizontalGradient(listOf(
+                    PluginColors.ChipBg,
+                    CSploitTokens.CardVioletBottom)),
+                elevation = 4.dp,
+                borderBrush = CSploitTokens.accentBrush(alpha = 0.55f)
             )
             .then(
                 if (onClick != null)
@@ -636,19 +639,16 @@ fun PrimaryButton(
     Box(
         modifier = modifier
             .height(height)
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                if (enabled) Brush.horizontalGradient(
-                    listOf(
-                        PluginColors.PhosphorBright,
-                        PluginColors.PhosphorEnd
-                    )
-                ) else Brush.horizontalGradient(
-                    listOf(
-                        PluginColors.BorderDim,
-                        PluginColors.BorderDim
-                    )
-                )
+            .csploitRelief(
+                shape = RoundedCornerShape(
+                    CSploitTokens.RadiusControl),
+                brush = if (enabled) CSploitTokens.accentBrush()
+                else Brush.horizontalGradient(listOf(
+                    PluginColors.BorderDim,
+                    PluginColors.BorderDim)),
+                elevation = if (enabled) 8.dp else 0.dp,
+                borderBrush = CSploitTokens.accentBrush(
+                    alpha = if (enabled) 1f else 0.3f)
             )
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 12.dp),
@@ -680,12 +680,17 @@ fun OutlineButton(
     Box(
         modifier = modifier
             .height(height)
-            .clip(RoundedCornerShape(14.dp))
-            .border(
-                1.dp,
-                if (enabled) PluginColors.Border
-                else PluginColors.BorderDim,
-                RoundedCornerShape(14.dp)
+            .csploitRelief(
+                shape = RoundedCornerShape(
+                    CSploitTokens.RadiusControl),
+                brush = CSploitTokens.controlBrush(),
+                elevation = 6.dp,
+                borderBrush = if (enabled)
+                    Brush.horizontalGradient(listOf(
+                        PluginColors.Cyan, PluginColors.Violet))
+                else Brush.horizontalGradient(listOf(
+                    PluginColors.BorderDim,
+                    PluginColors.BorderDim))
             )
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 12.dp),
@@ -715,25 +720,16 @@ fun SelectChip(
     Box(
         modifier = modifier
             .height(height)
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                if (selected) Brush.horizontalGradient(
-                    listOf(
-                        PluginColors.Phosphor,
-                        PluginColors.PhosphorEnd
-                    )
-                ) else Brush.horizontalGradient(
-                    listOf(
-                        PluginColors.ChipBg,
-                        PluginColors.ChipBg
-                    )
-                )
-            )
-            .then(
-                if (!selected) Modifier.border(
-                    1.dp, PluginColors.Border,
-                    RoundedCornerShape(10.dp)
-                ) else Modifier
+            .csploitRelief(
+                shape = RoundedCornerShape(
+                    CSploitTokens.RadiusChip),
+                brush = if (selected) CSploitTokens.accentBrush()
+                else Brush.horizontalGradient(listOf(
+                    PluginColors.ChipBg,
+                    CSploitTokens.CardVioletBottom)),
+                elevation = if (selected) 7.dp else 4.dp,
+                borderBrush = CSploitTokens.accentBrush(
+                    alpha = if (selected) 1f else 0.5f)
             )
             .clickable { onClick() }
             .padding(horizontal = 8.dp),
@@ -770,23 +766,21 @@ fun PluginTextField(
     onImeAction: (() -> Unit)? = null
 ) {
     if (state.visibility == View.GONE) return
-    val shape = RoundedCornerShape(if (singleLine) 10.dp else 14.dp)
+    val shape = RoundedCornerShape(CSploitTokens.RadiusControl)
     Box(
         modifier = modifier
             .then(
                 if (height != null) Modifier.height(height)
                 else Modifier.heightIn(min = 48.dp)
             )
-            .clip(shape)
-            .background(
-                if (singleLine) PluginColors.ChipBg
-                else PluginColors.ConsoleBg
-            )
-            .border(
-                1.dp,
-                if (singleLine) PluginColors.Border
-                else PluginColors.BorderDim,
-                shape
+            .csploitRelief(
+                shape = shape,
+                brush = Brush.linearGradient(listOf(
+                    if (singleLine) PluginColors.ChipBg
+                    else PluginColors.ConsoleBg,
+                    CSploitTokens.CardBlueMid)),
+                elevation = 5.dp,
+                borderBrush = CSploitTokens.accentBrush(alpha = 0.55f)
             )
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
@@ -862,11 +856,15 @@ fun <T> PluginDropdown(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
-                .clip(RoundedCornerShape(10.dp))
-                .background(PluginColors.ChipBg)
-                .border(
-                    1.dp, PluginColors.Border,
-                    RoundedCornerShape(10.dp)
+                .csploitRelief(
+                    shape = RoundedCornerShape(
+                        CSploitTokens.RadiusControl),
+                    brush = Brush.horizontalGradient(listOf(
+                        PluginColors.ChipBg,
+                        CSploitTokens.CardVioletBottom)),
+                    elevation = 5.dp,
+                    borderBrush = CSploitTokens.accentBrush(
+                        alpha = 0.55f)
                 )
                 .clickable(enabled = state.isEnabled) {
                     expanded = true
@@ -938,15 +936,17 @@ fun PluginCheckBox(
         Box(
             modifier = Modifier
                 .size(24.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(
-                    if (state.isChecked)
-                        PluginColors.Phosphor
-                    else PluginColors.ChipBg
-                )
-                .border(
-                    1.dp, PluginColors.Border,
-                    RoundedCornerShape(6.dp)
+                .csploitRelief(
+                    shape = RoundedCornerShape(
+                        CSploitTokens.RadiusSmall),
+                    brush = if (state.isChecked)
+                        CSploitTokens.accentDiagonalBrush()
+                    else Brush.linearGradient(listOf(
+                        PluginColors.ChipBg,
+                        CSploitTokens.CardBlueMid)),
+                    elevation = 3.dp,
+                    borderBrush = CSploitTokens.accentBrush(
+                        alpha = 0.6f)
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -1010,11 +1010,15 @@ fun LiveLogPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(
-                1.dp, MaterialTheme.colorScheme.secondary,
-                RoundedCornerShape(14.dp)
+            .csploitRelief(
+                shape = RoundedCornerShape(
+                    CSploitTokens.RadiusControl),
+                brush = Brush.linearGradient(listOf(
+                    CSploitTokens.ConsoleBg,
+                    CSploitTokens.CardBlueMid)),
+                elevation = 6.dp,
+                borderBrush = Brush.horizontalGradient(listOf(
+                    PluginColors.Cyan, PluginColors.Violet))
             )
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
@@ -1073,17 +1077,16 @@ fun PluginBottomNav(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 22.dp)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = 24.dp, topEnd = 24.dp
-                    )
-                )
-                .background(MaterialTheme.colorScheme.surface)
-                .border(
-                    1.dp, MaterialTheme.colorScheme.outline,
-                    RoundedCornerShape(
-                        topStart = 24.dp, topEnd = 24.dp
-                    )
+                .csploitRelief(
+                    shape = RoundedCornerShape(
+                        topStart = CSploitTokens.RadiusNavTop,
+                        topEnd = CSploitTokens.RadiusNavTop
+                    ),
+                    brush = Brush.horizontalGradient(listOf(
+                        CSploitTokens.CardGreenTop,
+                        MaterialTheme.colorScheme.surface,
+                        MaterialTheme.colorScheme.tertiaryContainer)),
+                    elevation = 12.dp
                 )
                 .padding(
                     start = 8.dp, top = 8.dp,
@@ -1193,26 +1196,20 @@ private fun RowScope.BottomNavItem(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val tint = if (selected)
-        MaterialTheme.colorScheme.primary
+    val tint = if (selected) PluginColors.OnPhosphor
     else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = Modifier
             .weight(1f)
             .height(56.dp)
             .then(
-                if (selected) Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        MaterialTheme
-                            .colorScheme.primaryContainer
-                    )
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.primary,
-                        RoundedCornerShape(14.dp)
-                    )
-                else Modifier
+                if (selected) Modifier.csploitRelief(
+                    shape = RoundedCornerShape(
+                        CSploitTokens.RadiusControl),
+                    brush = CSploitTokens.accentBrush(),
+                    elevation = 7.dp
+                ) else Modifier.clip(
+                    RoundedCornerShape(CSploitTokens.RadiusControl))
             )
             .clickable { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1265,15 +1262,11 @@ private fun CenterScanButton(
         modifier = modifier
             .size(64.dp)
             .scale(if (scanning) pulse else 1f)
+            .shadow(12.dp, CircleShape, clip = false,
+                spotColor = PluginColors.Phosphor)
             .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.secondary
-                    )
-                )
-            )
+            .background(CSploitTokens.accentDiagonalBrush())
+            .background(CSploitTokens.highlightBrush(), CircleShape)
             .border(
                 4.dp, MaterialTheme.colorScheme.background,
                 CircleShape
@@ -1320,7 +1313,7 @@ fun RadarCanvas(
         blips = state.blips,
         fixedAngle = if (state.running) angle else -45f,
         sweepColor = PluginColors.Phosphor,
-        ringColor = Color(0xFF1E7A35),
+        ringColor = PluginColors.Border,
         modifier = modifier
     )
 }
@@ -1350,12 +1343,12 @@ private fun RadarCanvas(
             )
         }
         drawLine(
-            Color(0xFF14532D),
+            PluginColors.BorderDim,
             Offset(cx - radius, cy), Offset(cx + radius, cy),
             strokeWidth = 1f
         )
         drawLine(
-            Color(0xFF14532D),
+            PluginColors.BorderDim,
             Offset(cx, cy - radius), Offset(cx, cy + radius),
             strokeWidth = 1f
         )
@@ -1409,12 +1402,12 @@ fun SparkCanvas(
         val h = size.height
         if (w <= 0 || h <= 0) return@Canvas
         drawLine(
-            Color(0xFF14532D), Offset(0f, h - 2f),
+            PluginColors.BorderDim, Offset(0f, h - 2f),
             Offset(w, h - 2f), strokeWidth = 1f
         )
         if (values.isEmpty()) {
             drawLine(
-                Color(0xFF2F6B3E), Offset(0f, h * 0.72f),
+                CSploitTokens.GridMid, Offset(0f, h * 0.72f),
                 Offset(w, h * 0.72f), strokeWidth = 1f
             )
             return@Canvas
@@ -1429,7 +1422,7 @@ fun SparkCanvas(
                 else max(5f, (h - 8f) * value / maxValue)
                 drawRect(
                     color = if (value <= 0)
-                        Color(0xFF365B40)
+                        CSploitTokens.GridSoft
                     else PluginColors.Phosphor,
                     topLeft = Offset(
                         i * slot + slot * 0.24f,
@@ -1482,7 +1475,7 @@ fun RingCanvas(
         )
         val arcSize = Size(side - inset * 2, side - inset * 2)
         drawArc(
-            color = Color(0xFF12351C),
+            color = CSploitTokens.GridDim,
             startAngle = 0f, sweepAngle = 360f,
             useCenter = false, topLeft = topLeft,
             size = arcSize,
@@ -1515,7 +1508,7 @@ fun RiskCanvas(
         val h = size.height
         if (w <= 0 || h <= 0) return@Canvas
         drawRoundRect(
-            color = Color(0xFF12351C),
+            color = CSploitTokens.GridDim,
             cornerRadius = CornerRadius(h / 2f, h / 2f)
         )
         val counts = intArrayOf(
@@ -1568,11 +1561,11 @@ fun TraceMapCanvas(
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        drawRect(Color(0xFF020A04))
+        drawRect(CSploitTokens.Background)
         val dotRadius = max(1.2f, w / 260f)
         dots.forEach { dot ->
             drawCircle(
-                Color(0xFF14532D), radius = dotRadius,
+                PluginColors.BorderDim, radius = dotRadius,
                 center = Offset(dot.x * w, dot.y * h)
             )
         }
@@ -1612,7 +1605,7 @@ fun TraceMapCanvas(
             val y = (1 - t) * (1 - t) * start.y +
                 2 * (1 - t) * t * control.y + t * t * end.y
             drawCircle(
-                Color(0xFF021006), radius = w / 34f,
+                CSploitTokens.OnAccent, radius = w / 34f,
                 center = Offset(x, y)
             )
             drawCircle(
@@ -1668,9 +1661,9 @@ fun LatencyCanvas(
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        drawRect(Color(0xFF020A04))
+        drawRect(CSploitTokens.Background)
         drawRect(
-            Color(0xFF14532D),
+            PluginColors.BorderDim,
             topLeft = Offset(0f, h - 2f),
             size = Size(w, 2f)
         )
@@ -1678,7 +1671,7 @@ fun LatencyCanvas(
             for (i in 0 until 28) {
                 val x = (i + 0.5f) * w / 28f
                 drawRect(
-                    Color(0xFF2F6B3E),
+                    CSploitTokens.GridMid,
                     topLeft = Offset(x - 2f, h - 8f),
                     size = Size(4f, 5f)
                 )
@@ -1694,7 +1687,7 @@ fun LatencyCanvas(
             else max(5f, (h - 10f) * value / maxValue)
             drawRect(
                 color = if (value <= 0)
-                    Color(0xFF365B40)
+                    CSploitTokens.GridSoft
                 else PluginColors.Phosphor,
                 topLeft = Offset(
                     i * slot + slot * 0.22f, h - barHeight

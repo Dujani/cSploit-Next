@@ -32,7 +32,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -51,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -82,12 +82,14 @@ import org.csploit.android.services.Services
  * fila 64dp, icono 40dp, boton 48dp, letra 24/18/16/15/13/12/11sp.
  */
 
-val CfgPhosphor = Color(0xFF39FF6A)
-val CfgPhosphorDark = Color(0xFF031507)
-val CfgDesignBg = Color(0xFF020604)
-val CfgDesignBorder = Color(0xFF1E7A35)
-val CfgDesignMuted = Color(0xFFB9D8C0)
-val CfgWarning = Color(0xFFFFB020)
+// Alias de los tokens v4 (CSploitTokens): sin colores propios.
+// CfgDesignBg pasa del verde #020604 al fondo unico #05070F.
+val CfgPhosphor = CSploitTokens.Phosphor
+val CfgPhosphorDark = CSploitTokens.OnAccent
+val CfgDesignBg = CSploitTokens.Background
+val CfgDesignBorder = CSploitTokens.BorderGreen
+val CfgDesignMuted = CSploitTokens.Muted
+val CfgWarning = CSploitTokens.Amber
 
 // ------------------------------------------------------------------
 // Dialogos Compose (sustituyen los dialogos de vistas)
@@ -291,12 +293,7 @@ fun CfgCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(
-                1.dp, MaterialTheme.colorScheme.outline,
-                RoundedCornerShape(18.dp)
-            )
+            .csploitRelief()
     ) { content() }
 }
 
@@ -308,22 +305,29 @@ fun CfgChip(
     kind: CfgChipKind = CfgChipKind.Neutral,
     modifier: Modifier = Modifier
 ) {
-    val bg: Color
+    val bg: Brush
     val fg: Color
-    val borderColor: Color
+    val borderBrush: Brush
     when (kind) {
         CfgChipKind.Online -> {
-            bg = Color(0xFF0B3316); fg = CfgPhosphor
-            borderColor = Color.Transparent
+            bg = Brush.horizontalGradient(listOf(
+                CSploitTokens.PrimaryContainer,
+                CSploitTokens.SecondaryContainer))
+            fg = CfgPhosphor
+            borderBrush = CSploitTokens.accentBrush(alpha = 0.55f)
         }
         CfgChipKind.Amber -> {
-            bg = Color(0xFF3A2A08); fg = CfgWarning
-            borderColor = Color.Transparent
+            bg = Brush.horizontalGradient(listOf(
+                CSploitTokens.AmberContainer,
+                CSploitTokens.MagentaContainer))
+            fg = CfgWarning
+            borderBrush = Brush.horizontalGradient(listOf(
+                CSploitTokens.Amber, CSploitTokens.Magenta))
         }
         CfgChipKind.Neutral -> {
-            bg = MaterialTheme.colorScheme.surface
+            bg = CSploitTokens.controlBrush()
             fg = MaterialTheme.colorScheme.onSurfaceVariant
-            borderColor = MaterialTheme.colorScheme.outline
+            borderBrush = CSploitTokens.accentBrush(alpha = 0.45f)
         }
     }
     Text(
@@ -331,11 +335,12 @@ fun CfgChip(
         color = fg,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(bg)
-            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 3.dp)
+        modifier = modifier.csploitRelief(
+            shape = RoundedCornerShape(CSploitTokens.RadiusChip),
+            brush = bg,
+            elevation = 4.dp,
+            borderBrush = borderBrush
+        ).padding(horizontal = 10.dp, vertical = 3.dp)
     )
 }
 
@@ -351,11 +356,11 @@ fun CfgPrimaryButton(
         modifier = modifier
             .height(48.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(CfgPhosphor, Color(0xFF22C55E))
-                )
+            .csploitRelief(
+                shape = RoundedCornerShape(
+                    CSploitTokens.RadiusControl),
+                brush = CSploitTokens.accentBrush(),
+                elevation = 8.dp
             )
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 14.dp)
@@ -385,10 +390,13 @@ fun CfgOutlineButton(
         modifier = modifier
             .height(48.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .clip(RoundedCornerShape(14.dp))
-            .border(
-                1.dp, MaterialTheme.colorScheme.outline,
-                RoundedCornerShape(14.dp)
+            .csploitRelief(
+                shape = RoundedCornerShape(
+                    CSploitTokens.RadiusControl),
+                brush = CSploitTokens.controlBrush(),
+                elevation = 6.dp,
+                borderBrush = Brush.horizontalGradient(listOf(
+                    CSploitTokens.Cyan, CSploitTokens.Violet))
             )
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 14.dp)
@@ -407,10 +415,12 @@ fun CfgOutlineButton(
 
 @Composable
 fun CfgDivider() {
-    HorizontalDivider(
-        color = MaterialTheme.colorScheme.outline,
-        thickness = 1.dp,
-        modifier = Modifier.padding(start = 72.dp, end = 14.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .padding(start = 72.dp, end = 14.dp)
+            .background(CSploitTokens.accentBrush(alpha = 0.35f))
     )
 }
 
@@ -424,7 +434,7 @@ fun CfgSwitch(checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> 
             checkedThumbColor = CfgPhosphorDark,
             checkedTrackColor = CfgPhosphor,
             uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = Color(0xFF3D545C),
+            uncheckedTrackColor = CSploitTokens.SurfaceVariant,
             uncheckedBorderColor = Color.Transparent
         )
     )
@@ -615,13 +625,16 @@ fun CfgBottomNav(activity: Activity, selected: Int) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 22.dp)
-                .clip(
-                    RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-                )
-                .background(MaterialTheme.colorScheme.surface)
-                .border(
-                    1.dp, MaterialTheme.colorScheme.outline,
-                    RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                .csploitRelief(
+                    shape = RoundedCornerShape(
+                        topStart = CSploitTokens.RadiusNavTop,
+                        topEnd = CSploitTokens.RadiusNavTop
+                    ),
+                    brush = Brush.horizontalGradient(listOf(
+                        CSploitTokens.CardGreenTop,
+                        MaterialTheme.colorScheme.surface,
+                        MaterialTheme.colorScheme.tertiaryContainer)),
+                    elevation = 12.dp
                 )
                 .padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 10.dp)
         ) {
@@ -657,12 +670,12 @@ fun CfgBottomNav(activity: Activity, selected: Int) {
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .size(64.dp)
+                .shadow(12.dp, CircleShape, clip = false,
+                    spotColor = CfgPhosphor)
                 .clip(CircleShape)
+                .background(CSploitTokens.accentDiagonalBrush())
                 .background(
-                    Brush.linearGradient(
-                        listOf(CfgPhosphor, Color(0xFF22C55E))
-                    )
-                )
+                    CSploitTokens.highlightBrush(), CircleShape)
                 .border(4.dp, MaterialTheme.colorScheme.background, CircleShape)
                 .clickable {
                     AppLog.button("Barra inferior: escaneo central")
@@ -709,12 +722,14 @@ private fun CfgNavItem(
         verticalArrangement = Arrangement.Center,
         modifier = modifier
             .height(56.dp)
-            .clip(RoundedCornerShape(14.dp))
             .then(
-                if (selected) Modifier
-                    .background(Color(0xFF0B3316))
-                    .border(1.dp, CfgPhosphor, RoundedCornerShape(14.dp))
-                else Modifier
+                if (selected) Modifier.csploitRelief(
+                    shape = RoundedCornerShape(
+                        CSploitTokens.RadiusControl),
+                    brush = CSploitTokens.accentBrush(),
+                    elevation = 7.dp
+                ) else Modifier.clip(
+                    RoundedCornerShape(CSploitTokens.RadiusControl))
             )
             .clickable { onClick() }
     ) {
@@ -726,7 +741,7 @@ private fun CfgNavItem(
         )
         Text(
             stringResource(labelRes),
-            color = if (selected) CfgPhosphor
+            color = if (selected) CfgPhosphorDark
             else MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 11.sp,
             modifier = Modifier.padding(top = 2.dp)
@@ -746,16 +761,7 @@ fun CfgDesignCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFF031007), Color(0xFF071A0D),
-                        Color(0xFF020604)
-                    )
-                )
-            )
-            .border(1.dp, CfgDesignBorder, RoundedCornerShape(16.dp))
+            .csploitRelief(brush = CSploitTokens.cardTintedBrush())
             .padding(14.dp)
     ) { content() }
 }
@@ -771,11 +777,13 @@ fun CfgDesignChip(
         color = if (highlighted) CfgPhosphor else CfgDesignMuted,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF04150A))
-            .border(1.dp, CfgDesignBorder, RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 3.dp)
+        modifier = modifier.csploitRelief(
+            shape = RoundedCornerShape(CSploitTokens.RadiusChip),
+            brush = Brush.horizontalGradient(listOf(
+                CSploitTokens.ChipBg, CSploitTokens.CardVioletBottom)),
+            elevation = 4.dp,
+            borderBrush = CSploitTokens.accentBrush(alpha = 0.55f)
+        ).padding(horizontal = 10.dp, vertical = 3.dp)
     )
 }
 
@@ -785,9 +793,14 @@ fun CfgDesignIcon(iconRes: Int, size: Int = 48) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(size.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF06240F))
-            .border(1.dp, CfgPhosphor, RoundedCornerShape(12.dp))
+            .csploitRelief(
+                shape = RoundedCornerShape(
+                    CSploitTokens.RadiusControl),
+                brush = Brush.linearGradient(listOf(
+                    CSploitTokens.IconBg,
+                    CSploitTokens.SecondaryContainer)),
+                elevation = 6.dp
+            )
     ) {
         Image(
             painter = painterResource(iconRes),
@@ -812,15 +825,13 @@ fun CfgInfoRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                if (highlighted) Color(0xFF06240F)
-                else Color(0xFF071A0D)
-            )
-            .border(
-                1.dp,
-                if (highlighted) CfgPhosphor else CfgDesignBorder,
-                RoundedCornerShape(16.dp)
+            .csploitRelief(
+                brush = if (highlighted)
+                    CSploitTokens.cardContainerBrush()
+                else CSploitTokens.cardBrush(),
+                elevation = 6.dp,
+                borderBrush = CSploitTokens.accentBrush(
+                    alpha = if (highlighted) 1f else 0.45f)
             )
             .padding(13.dp)
     ) {
@@ -852,18 +863,18 @@ fun CfgPhosphorButton(
         modifier = modifier
             .heightIn(min = 48.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(Color(0xFF4DFF4D), Color(0xFF22E85E))
-                )
+            .csploitRelief(
+                shape = RoundedCornerShape(
+                    CSploitTokens.RadiusControl),
+                brush = CSploitTokens.accentBrush(),
+                elevation = 8.dp
             )
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         Text(
             text,
-            color = Color.Black,
+            color = CfgPhosphorDark,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
@@ -883,9 +894,16 @@ fun CfgDesignOutlineButton(
         modifier = modifier
             .heightIn(min = 48.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF04150A))
-            .border(1.dp, CfgDesignBorder, RoundedCornerShape(10.dp))
+            .csploitRelief(
+                shape = RoundedCornerShape(
+                    CSploitTokens.RadiusControl),
+                brush = Brush.horizontalGradient(listOf(
+                    CSploitTokens.ChipBg,
+                    CSploitTokens.CardVioletBottom)),
+                elevation = 5.dp,
+                borderBrush = Brush.horizontalGradient(listOf(
+                    CSploitTokens.Cyan, CSploitTokens.Violet))
+            )
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
@@ -918,12 +936,12 @@ fun CfgDesignField(
         ),
         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
             focusedBorderColor = CfgPhosphor,
-            unfocusedBorderColor = Color(0xFF14532D),
+            unfocusedBorderColor = CSploitTokens.BorderDim,
             focusedContainerColor = CfgDesignBg,
             unfocusedContainerColor = CfgDesignBg,
             cursorColor = CfgPhosphor
         ),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(CSploitTokens.RadiusControl),
         modifier = modifier
     )
 }
@@ -938,14 +956,21 @@ fun CfgLiveLog(lines: List<String>, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(CfgDesignBg)
-            .border(1.dp, Color(0xFF14532D), RoundedCornerShape(14.dp))
+            .csploitRelief(
+                shape = RoundedCornerShape(
+                    CSploitTokens.RadiusControl),
+                brush = Brush.linearGradient(listOf(
+                    CSploitTokens.ConsoleBg,
+                    CSploitTokens.CardBlueMid)),
+                elevation = 6.dp,
+                borderBrush = Brush.horizontalGradient(listOf(
+                    CSploitTokens.Cyan, CSploitTokens.Violet))
+            )
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Text(
             "REGISTRO EN VIVO",
-            color = Color(0xFF22C55E),
+            color = CSploitTokens.PhosphorSecondary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.3.sp
