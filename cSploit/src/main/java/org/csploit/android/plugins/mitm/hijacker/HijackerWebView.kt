@@ -217,6 +217,26 @@ open class HijackerWebView : AppCompatActivity() {
         // (imprescindible, ver cabecera de la clase).
         val webView = WebView(this)
         webView.setScrollBarStyle(android.view.View.SCROLLBARS_INSIDE_OVERLAY)
+        // El tema no define scrollbarThumbVertical: sin drawable
+        // propio, Android revienta al dibujar la barra
+        // (ScrollBarDrawable.mutate() sobre null, cierre real
+        // 2026-12-17 en la Terminal clasica). Se asigna thumb y
+        // track verdes; en API < 29 se desactiva la barra.
+        if (Build.VERSION.SDK_INT >= 29) {
+            val thumb = android.graphics.drawable.GradientDrawable()
+            thumb.setColor(0xFF39FF6A.toInt())
+            thumb.cornerRadius = 8f
+            val track = android.graphics.drawable.GradientDrawable()
+            track.setColor(0x33000000)
+            track.cornerRadius = 8f
+            webView.verticalScrollbarThumbDrawable = thumb
+            webView.verticalScrollbarTrackDrawable = track
+            webView.horizontalScrollbarThumbDrawable = thumb
+            webView.horizontalScrollbarTrackDrawable = track
+        } else {
+            webView.isVerticalScrollBarEnabled = false
+            webView.isHorizontalScrollBarEnabled = false
+        }
         mWebView = webView
         mSettings = webView.getSettings()
 
