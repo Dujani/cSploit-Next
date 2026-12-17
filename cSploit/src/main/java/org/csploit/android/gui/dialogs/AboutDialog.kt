@@ -24,9 +24,6 @@ import java.text.DateFormat
 
 class AboutDialog(activity: FragmentActivity) : AlertDialog(activity) {
     init {
-        val df = DateFormat.getDateTimeInstance()
-        val buildInfo = "Built by " + BuildConfig.BUILD_NAME + " on " +
-            df.format(BuildConfig.BUILD_TIME)
         setTitle(
             activity.getString(R.string.about_csploit_v_) +
                 System.getAppVersionName()
@@ -82,7 +79,10 @@ class AboutDialog(activity: FragmentActivity) : AlertDialog(activity) {
                             modifier = Modifier.padding(top = 12.dp)
                         )
                         Text(
-                            buildInfo,
+                            "Built by " + BuildConfig.BUILD_NAME +
+                                " on " + DateFormat
+                                .getDateTimeInstance()
+                                .format(BuildConfig.BUILD_TIME),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
