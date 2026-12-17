@@ -106,3 +106,30 @@ A: SSIM ≥0,95 y ΔE medio ≤3 · B: ≥0,85 y ≤6 ·
 C: ≥0,70 y ≤10 · D: ≥0,50 y ≤16 · E: por debajo.
 La clase se asigna solo con captura CI comparada; sin
 captura comparable no se asigna clase ni se afirma A/100%.
+
+## Medición real (emulador CI, corrida 50186687113)
+Capturas 1080×2400 del clon pruebas, comparadas 1:1
+(837×2051) contra el recorte de cada referencia.
+Iteración 1 (con diálogos de permiso): SSIM 0,28/0,23/0,28.
+Iteración 2 (sin diálogos): mejora medible en las tres.
+
+| Diseño | SSIM | PSNR dB | ΔE medio | ΔE mediana | Clase |
+|---|---|---|---|---|---|
+| 1 riel | 0,3422 | 11,82 | 27,56 | 19,98 | E |
+| 2 muelle azul | 0,2612 | 11,42 | 27,79 | 19,45 | E |
+| 3 muelle magenta | 0,3129 | 12,58 | 22,05 | 14,95 | E |
+
+Regiones (SSIM/PSNR/ΔE): diseño 3 cabecera
+0,388/12,60/14,9 · héroe 0,286/12,17/26,7 · contenido
+0,304/12,64/22,7 · navegación 0,392/13,11/17,9.
+Diseño 1: 0,453/11,89/23,6 · 0,270/11,23/29,8 ·
+0,345/12,21/25,4 · 0,420/11,29/37,3.
+Diseño 2: 0,286/11,26/22,9 · 0,224/10,57/34,0 ·
+0,252/11,60/27,9 · 0,350/12,61/20,7.
+Clase E en las tres: la referencia es un mockup con otra
+marca, textos y datos de ejemplo; la app real conserva
+marca aprobada, funciones y datos reales, así que la
+coincidencia píxel a píxel no puede acercarse a A sin
+falsificar contenido. Artefactos CI: capturas de
+Dispositivos/Red/Ajustes por diseño + superposición,
+diferencia y metricas.json por diseño.
