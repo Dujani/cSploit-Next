@@ -94,6 +94,7 @@ import org.csploit.android.core.System
 import org.csploit.android.gui.BottomNav
 import org.csploit.android.services.LanSweepScanner
 import org.csploit.android.services.Services
+import org.csploit.android.ui.compose.CSploitBottomNav
 import org.csploit.android.ui.compose.CSploitTokens
 import org.csploit.android.ui.compose.csploitRelief
 import java.text.SimpleDateFormat
@@ -106,19 +107,19 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * UI Compose pura compartida por los plugins migrados
- * (diseno 03/04: negro + verde fosforescente, tarjetas con
- * borde verde, chips, consola y barra inferior). Sustituye
- * los layouts XML, LiveLog/BottomNav enlazados por ids y las
- * vistas Canvas clasicas sin cambiar datos ni acciones: los
- * estados de abajo son estado Compose real (mutableStateOf)
- * que la logica del plugin actualiza y la pantalla lee.
+ * UI Compose pura compartida por las herramientas en el
+ * rediseño Material 3 oscuro sobrio: cabecera con acciones
+ * arriba y título grande debajo, tarjetas planas tonales
+ * de radio 24, chips píldora, campos tonales, consola plana
+ * y la navegación flotante única. Sin cambiar datos ni
+ * acciones: los estados de abajo son estado Compose real
+ * (mutableStateOf) que la lógica del plugin actualiza y la
+ * pantalla lee.
  */
 /**
- * Alias de los tokens v4 (CSploitTokens): sin colores propios.
- * El fondo pasa del verde #020604 al unico #05070F y el
- * degradado primario al verde -> cian -> violeta; por eso
- * PhosphorBright/PhosphorEnd aliasan los extremos del acento.
+ * Alias de los tokens del rediseño (CSploitTokens): sin
+ * colores propios. PhosphorBright/PhosphorEnd se conservan
+ * por compatibilidad y aliasan el acento sobrio.
  */
 object PluginColors {
     val Background = CSploitTokens.Background
@@ -417,8 +418,8 @@ fun PluginScreen(
                     else Modifier
                 )
                 .padding(
-                    start = 14.dp, top = 8.dp,
-                    end = 14.dp, bottom = 14.dp
+                    start = 20.dp, top = 12.dp,
+                    end = 20.dp, bottom = 20.dp
                 ),
             content = content
         )
@@ -426,7 +427,12 @@ fun PluginScreen(
     }
 }
 
-/** Cabecera con volver, titulo, subtitulo y accion derecha. */
+/**
+ * Cabecera de herramienta del rediseño: volver y acción
+ * derecha como botones circulares tonales en la primera
+ * fila; título grande y subtítulo debajo, alineados a la
+ * izquierda (antes título centrado entre flechas).
+ */
 @Composable
 fun PluginHeader(
     title: String,
@@ -436,65 +442,77 @@ fun PluginHeader(
     rightDescription: String? = null,
     onRight: (() -> Unit)? = null
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "←",
-            color = Color.White,
-            fontSize = 24.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .size(44.dp)
-                .clickable { onBack() }
-                .semantics { contentDescription = "Volver" }
-                .padding(top = 6.dp)
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.CenterHorizontally
+    val colors = MaterialTheme.colorScheme
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = title,
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (subtitle.isNotEmpty()) {
-                Text(
-                    text = subtitle,
-                    color = PluginColors.Muted,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        if (rightText != null && onRight != null) {
-            Text(
-                text = rightText,
-                color = Color.White,
-                fontSize = 24.sp,
-                textAlign = TextAlign.Center,
+            Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clickable { onRight() }
-                    .semantics {
-                        contentDescription =
-                            rightDescription ?: rightText
-                    }
-                    .padding(top = 6.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceContainerHigh)
+                    .border(1.dp, colors.outlineVariant, CircleShape)
+                    .clickable { onBack() }
+                    .semantics { contentDescription = "Volver" },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "←",
+                    color = colors.onSurface,
+                    fontSize = 20.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (rightText != null && onRight != null) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceContainerHigh)
+                        .border(
+                            1.dp, colors.outlineVariant, CircleShape
+                        )
+                        .clickable { onRight() }
+                        .semantics {
+                            contentDescription =
+                                rightDescription ?: rightText
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = rightText,
+                        color = colors.onSurface,
+                        fontSize = 20.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = title,
+            color = colors.onSurface,
+            style = MaterialTheme.typography.headlineMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (subtitle.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                color = colors.onSurfaceVariant,
+                fontSize = 14.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
-        } else {
-            Spacer(Modifier.size(44.dp))
         }
     }
 }
 
-/** Tarjeta con relieve v4: degradado, borde tricolor, sombra y luz. */
+/** Tarjeta plana tonal del rediseño (radio 24). */
 @Composable
 fun PluginCard(
     modifier: Modifier = Modifier,
@@ -505,12 +523,12 @@ fun PluginCard(
         modifier = modifier
             .fillMaxWidth()
             .csploitRelief()
-            .padding(contentPadding),
+            .padding(if (contentPadding == 14.dp) 18.dp else contentPadding),
         content = content
     )
 }
 
-/** Icono hex en caja verde con borde fosforescente. */
+/** Icono en contenedor tonal primario. */
 @Composable
 fun PluginIconBox(
     iconRes: Int,
@@ -520,14 +538,8 @@ fun PluginIconBox(
     Box(
         modifier = Modifier
             .size(size)
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = Brush.linearGradient(listOf(
-                    PluginColors.IconBg,
-                    CSploitTokens.SecondaryContainer)),
-                elevation = 6.dp
-            )
+            .clip(RoundedCornerShape(CSploitTokens.RadiusControl))
+            .background(MaterialTheme.colorScheme.primaryContainer)
             .padding(iconPadding),
         contentAlignment = Alignment.Center
     ) {
@@ -544,7 +556,7 @@ fun PluginIconBox(
 @Composable
 fun StateText(
     state: ComposeTextState,
-    color: Color = Color.White,
+    color: Color = Color.Unspecified,
     fontSize: TextUnit = 14.sp,
     fontWeight: FontWeight? = null,
     fontFamily: FontFamily? = null,
@@ -556,7 +568,9 @@ fun StateText(
     if (state.visibility == View.GONE) return
     Text(
         text = state.displayText(),
-        color = state.textColorInt?.let { Color(it) } ?: color,
+        color = state.textColorInt?.let { Color(it) }
+            ?: if (color == Color.Unspecified)
+                MaterialTheme.colorScheme.onSurface else color,
         fontSize = fontSize,
         fontWeight = fontWeight,
         fontFamily = fontFamily,
@@ -571,7 +585,7 @@ fun StateText(
     )
 }
 
-/** Chip de estado (fondo oscuro, borde verde). */
+/** Chip de estado píldora tonal. */
 @Composable
 fun StateChip(
     state: ComposeTextState,
@@ -580,40 +594,50 @@ fun StateChip(
     onClick: (() -> Unit)? = null
 ) {
     if (state.visibility == View.GONE) return
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(CSploitTokens.RadiusChip)
     Box(
-        modifier = modifier.csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusChip),
-                brush = Brush.horizontalGradient(listOf(
-                    PluginColors.ChipBg,
-                    CSploitTokens.CardVioletBottom)),
-                elevation = 4.dp,
-                borderBrush = CSploitTokens.accentBrush(alpha = 0.55f)
-            )
+        modifier = modifier
+            .clip(shape)
+            .background(colors.primaryContainer)
+            .border(1.dp, colors.primary, shape)
             .then(
                 if (onClick != null)
                     Modifier.clickable { onClick() }
                 else Modifier
             )
-            .padding(horizontal = 11.dp, vertical = 4.dp)
+            .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {
         StateText(
-            state, color = color, fontSize = 13.sp,
-            fontWeight = FontWeight.Bold
+            state, color = colors.onPrimaryContainer,
+            fontSize = 13.sp, fontWeight = FontWeight.Bold
         )
     }
+    @Suppress("UNUSED_EXPRESSION") color
 }
 
-/** Titulo de seccion blanco en negrita. */
+/** Título de sección con barra de acento corta. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        color = Color.White,
-        fontSize = 15.sp,
-        fontWeight = FontWeight.Bold,
-        modifier = modifier
-    )
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(18.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(colors.primary)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = text,
+            color = colors.onSurface,
+            style = MaterialTheme.typography.titleMedium
+        )
+    }
 }
 
 /** Etiqueta de campo atenuada. */
@@ -621,13 +645,14 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 fun FieldLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        color = PluginColors.Muted,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
         modifier = modifier
     )
 }
 
-/** Boton primario fosforescente, texto oscuro. */
+/** Botón primario sólido del rediseño. */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -636,29 +661,22 @@ fun PrimaryButton(
     enabled: Boolean = true,
     height: Dp = 52.dp
 ) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(CSploitTokens.RadiusControl)
     Box(
         modifier = modifier
             .height(height)
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = if (enabled) CSploitTokens.accentBrush()
-                else Brush.horizontalGradient(listOf(
-                    PluginColors.BorderDim,
-                    PluginColors.BorderDim)),
-                elevation = if (enabled) 8.dp else 0.dp,
-                borderBrush = CSploitTokens.accentBrush(
-                    alpha = if (enabled) 1f else 0.3f)
-            )
+            .alpha(if (enabled) 1f else 0.5f)
+            .clip(shape)
+            .background(colors.primary)
             .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = if (enabled) PluginColors.OnPhosphor
-            else PluginColors.Muted,
-            fontSize = 16.sp,
+            color = colors.onPrimary,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -667,7 +685,7 @@ fun PrimaryButton(
     }
 }
 
-/** Boton con borde, fondo transparente. */
+/** Botón secundario tonal con contorno. */
 @Composable
 fun OutlineButton(
     text: String,
@@ -675,32 +693,28 @@ fun OutlineButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     height: Dp = 52.dp,
-    textColor: Color = Color.White
+    textColor: Color = Color.Unspecified
 ) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(CSploitTokens.RadiusControl)
     Box(
         modifier = modifier
             .height(height)
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = CSploitTokens.controlBrush(),
-                elevation = 6.dp,
-                borderBrush = if (enabled)
-                    Brush.horizontalGradient(listOf(
-                        PluginColors.Cyan, PluginColors.Violet))
-                else Brush.horizontalGradient(listOf(
-                    PluginColors.BorderDim,
-                    PluginColors.BorderDim))
-            )
+            .alpha(if (enabled) 1f else 0.5f)
+            .clip(shape)
+            .background(colors.surfaceContainerHigh)
+            .border(1.dp, colors.outline, shape)
             .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = if (enabled) textColor
-            else PluginColors.Hint,
+            color = if (!enabled) colors.onSurfaceVariant
+                else if (textColor == Color.Unspecified)
+                    colors.onSurface else textColor,
             fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -708,38 +722,40 @@ fun OutlineButton(
     }
 }
 
-/** Chip seleccionable de protocolo/modo (TCP/UDP, filtros...). */
+/** Chip seleccionable píldora (protocolo/modo/filtro). */
 @Composable
 fun SelectChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = 42.dp
+    height: Dp = 44.dp
 ) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(CSploitTokens.RadiusChip)
     Box(
         modifier = modifier
             .height(height)
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusChip),
-                brush = if (selected) CSploitTokens.accentBrush()
-                else Brush.horizontalGradient(listOf(
-                    PluginColors.ChipBg,
-                    CSploitTokens.CardVioletBottom)),
-                elevation = if (selected) 7.dp else 4.dp,
-                borderBrush = CSploitTokens.accentBrush(
-                    alpha = if (selected) 1f else 0.5f)
+            .clip(shape)
+            .background(
+                if (selected) colors.primaryContainer
+                else colors.surfaceContainerHigh
+            )
+            .border(
+                1.dp,
+                if (selected) colors.primary
+                else colors.outlineVariant,
+                shape
             )
             .clickable { onClick() }
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = if (selected) PluginColors.OnPhosphor
-            else Color.White,
-            fontSize = 15.sp,
+            color = if (selected) colors.onPrimaryContainer
+                else colors.onSurfaceVariant,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -756,7 +772,7 @@ fun PluginTextField(
     singleLine: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
     monospace: Boolean = false,
-    textColor: Color = Color.White,
+    textColor: Color = Color.Unspecified,
     fontSize: TextUnit = 15.sp,
     height: Dp? = 48.dp,
     readOnly: Boolean = false,
@@ -773,16 +789,16 @@ fun PluginTextField(
                 if (height != null) Modifier.height(height)
                 else Modifier.heightIn(min = 48.dp)
             )
-            .csploitRelief(
-                shape = shape,
-                brush = Brush.linearGradient(listOf(
-                    if (singleLine) PluginColors.ChipBg
-                    else PluginColors.ConsoleBg,
-                    CSploitTokens.CardBlueMid)),
-                elevation = 5.dp,
-                borderBrush = CSploitTokens.accentBrush(alpha = 0.55f)
+            .clip(shape)
+            .background(
+                if (singleLine)
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                else CSploitTokens.ConsoleBg
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .border(
+                1.dp, MaterialTheme.colorScheme.outlineVariant, shape
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         if (state.text.isEmpty()) {
             Text(
@@ -797,7 +813,9 @@ fun PluginTextField(
             SelectionContainer {
                 Text(
                     text = state.displayText(),
-                    color = textColor,
+                    color = if (textColor == Color.Unspecified)
+                        MaterialTheme.colorScheme.onSurface
+                        else textColor,
                     fontSize = fontSize,
                     fontFamily = if (monospace)
                         FontFamily.Monospace else null,
@@ -818,7 +836,9 @@ fun PluginTextField(
                 enabled = state.isEnabled && !readOnly,
                 singleLine = singleLine,
                 textStyle = TextStyle(
-                    color = textColor,
+                    color = if (textColor == Color.Unspecified)
+                        MaterialTheme.colorScheme.onSurface
+                        else textColor,
                     fontSize = fontSize,
                     fontFamily = if (monospace)
                         FontFamily.Monospace
@@ -856,25 +876,23 @@ fun <T> PluginDropdown(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
-                .csploitRelief(
-                    shape = RoundedCornerShape(
-                        CSploitTokens.RadiusControl),
-                    brush = Brush.horizontalGradient(listOf(
-                        PluginColors.ChipBg,
-                        CSploitTokens.CardVioletBottom)),
-                    elevation = 5.dp,
-                    borderBrush = CSploitTokens.accentBrush(
-                        alpha = 0.55f)
+                .clip(RoundedCornerShape(CSploitTokens.RadiusControl))
+                .background(
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                )
+                .border(
+                    1.dp, MaterialTheme.colorScheme.outlineVariant,
+                    RoundedCornerShape(CSploitTokens.RadiusControl)
                 )
                 .clickable(enabled = state.isEnabled) {
                     expanded = true
                 }
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = state.selectedItem?.let(label) ?: "",
-                color = if (state.isEnabled) Color.White
+                color = if (state.isEnabled) MaterialTheme.colorScheme.onSurface
                 else PluginColors.Hint,
                 fontSize = 15.sp,
                 maxLines = 1,
@@ -889,7 +907,12 @@ fun <T> PluginDropdown(
         }
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            modifier = Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                )
         ) {
             state.items.forEachIndexed { index, item ->
                 DropdownMenuItem(
@@ -936,24 +959,25 @@ fun PluginCheckBox(
         Box(
             modifier = Modifier
                 .size(24.dp)
-                .csploitRelief(
-                    shape = RoundedCornerShape(
-                        CSploitTokens.RadiusSmall),
-                    brush = if (state.isChecked)
-                        CSploitTokens.accentDiagonalBrush()
-                    else Brush.linearGradient(listOf(
-                        PluginColors.ChipBg,
-                        CSploitTokens.CardBlueMid)),
-                    elevation = 3.dp,
-                    borderBrush = CSploitTokens.accentBrush(
-                        alpha = 0.6f)
+                .clip(RoundedCornerShape(CSploitTokens.RadiusSmall))
+                .background(
+                    if (state.isChecked)
+                        MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                )
+                .border(
+                    1.dp,
+                    if (state.isChecked)
+                        MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outline,
+                    RoundedCornerShape(CSploitTokens.RadiusSmall)
                 ),
             contentAlignment = Alignment.Center
         ) {
             if (state.isChecked) {
                 Text(
                     text = "✓",
-                    color = PluginColors.OnPhosphor,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -962,7 +986,7 @@ fun PluginCheckBox(
         Spacer(Modifier.width(10.dp))
         Text(
             text = label ?: state.displayText(),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = 15.sp
         )
     }
@@ -979,7 +1003,7 @@ fun PluginProgress(
         LinearProgressIndicator(
             modifier = modifier.fillMaxWidth(),
             color = PluginColors.Phosphor,
-            trackColor = PluginColors.BorderDim
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
         )
     } else {
         LinearProgressIndicator(
@@ -991,7 +1015,7 @@ fun PluginProgress(
             },
             modifier = modifier.fillMaxWidth(),
             color = PluginColors.Phosphor,
-            trackColor = PluginColors.BorderDim
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
         )
     }
 }
@@ -1010,21 +1034,17 @@ fun LiveLogPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = Brush.linearGradient(listOf(
-                    CSploitTokens.ConsoleBg,
-                    CSploitTokens.CardBlueMid)),
-                elevation = 6.dp,
-                borderBrush = Brush.horizontalGradient(listOf(
-                    PluginColors.Cyan, PluginColors.Violet))
+            .clip(RoundedCornerShape(CSploitTokens.RadiusControl))
+            .background(CSploitTokens.ConsoleBg)
+            .border(
+                1.dp, MaterialTheme.colorScheme.outlineVariant,
+                RoundedCornerShape(CSploitTokens.RadiusControl)
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         Text(
             text = "REGISTRO EN VIVO",
-            color = MaterialTheme.colorScheme.secondary,
+            color = MaterialTheme.colorScheme.primary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.3.sp
@@ -1039,7 +1059,7 @@ fun LiveLogPanel(
             SelectionContainer {
                 Text(
                     text = text,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace
                 )
@@ -1049,246 +1069,18 @@ fun LiveLogPanel(
 }
 
 /**
- * Barra inferior Compose (Dispositivos/Red/escaneo central/
- * Herramientas/Ajustes) con las mismas acciones reales que
- * gui.BottomNav: el centro lleva a Dispositivos y arranca el
- * escaneo, y solo gira/pulsa con escaneo real confirmado.
+ * Barra inferior de herramientas: la navegación flotante
+ * única del rediseño, con las mismas acciones reales
+ * (el centro lleva a Dispositivos y arranca el escaneo, y
+ * solo gira/pulsa con escaneo real confirmado).
  */
 @Composable
 fun PluginBottomNav(
     activity: Activity,
     selected: Int = BottomNav.TOOLS
 ) {
-    var scanning by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            scanning = try {
-                Services.getNetworkRadar()
-                    .isUserScanConfirmed() ||
-                    LanSweepScanner.isRunning()
-            } catch (t: Throwable) {
-                LanSweepScanner.isRunning()
-            }
-            delay(500L)
-        }
-    }
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 22.dp)
-                .csploitRelief(
-                    shape = RoundedCornerShape(
-                        topStart = CSploitTokens.RadiusNavTop,
-                        topEnd = CSploitTokens.RadiusNavTop
-                    ),
-                    brush = Brush.horizontalGradient(listOf(
-                        CSploitTokens.CardGreenTop,
-                        MaterialTheme.colorScheme.surface,
-                        MaterialTheme.colorScheme.tertiaryContainer)),
-                    elevation = 12.dp
-                )
-                .padding(
-                    start = 8.dp, top = 8.dp,
-                    end = 8.dp, bottom = 10.dp
-                ),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BottomNavItem(
-                iconRes = R.drawable.ic_ui_home,
-                labelRes = R.string.ui_devices,
-                selected = selected == BottomNav.DEVICES
-            ) { navigateBottomNav(activity, BottomNav.DEVICES, selected) }
-            BottomNavItem(
-                iconRes = R.drawable.ic_ui_globe,
-                labelRes = R.string.ui_network,
-                selected = selected == BottomNav.NETWORK
-            ) { navigateBottomNav(activity, BottomNav.NETWORK, selected) }
-            Spacer(Modifier.weight(1f))
-            BottomNavItem(
-                iconRes = R.drawable.ic_ui_tools,
-                labelRes = R.string.ui_tools,
-                selected = selected == BottomNav.TOOLS
-            ) { navigateBottomNav(activity, BottomNav.TOOLS, selected) }
-            BottomNavItem(
-                iconRes = R.drawable.ic_ui_settings,
-                labelRes = R.string.ui_settings_short,
-                selected = selected == BottomNav.SETTINGS
-            ) {
-                navigateBottomNav(
-                    activity, BottomNav.SETTINGS, selected
-                )
-            }
-        }
-        CenterScanButton(
-            scanning = scanning,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = 0.dp)
-        ) {
-            AppLog.button("Barra inferior: escaneo central")
-            val intent = Intent(
-                activity, MainActivity::class.java
-            )
-            intent.addFlags(
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
-            )
-            intent.putExtra(
-                MainActivity.EXTRA_START_NETWORK_SCAN, true
-            )
-            activity.startActivity(intent)
-        }
-    }
-}
-
-private fun navigateBottomNav(
-    activity: Activity, index: Int, selected: Int
-) {
-    if (index == selected) return
-    val names = arrayOf(
-        "Dispositivos", "Red", "Herramientas", "Ajustes"
-    )
-    AppLog.navigation("Barra inferior → " + names[index])
-    when (index) {
-        BottomNav.DEVICES -> {
-            val intent = Intent(
-                activity, MainActivity::class.java
-            )
-            intent.addFlags(
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
-            )
-            activity.startActivity(intent)
-        }
-        BottomNav.NETWORK -> activity.startActivity(
-            Intent(activity, WifiScannerActivity::class.java)
-        )
-        BottomNav.TOOLS ->
-            if (System.getCurrentTarget() != null) {
-                activity.startActivity(
-                    Intent(activity, ActionActivity::class.java)
-                )
-            } else {
-                Toast.makeText(
-                    activity, R.string.select_target,
-                    Toast.LENGTH_SHORT
-                ).show()
-                val intent = Intent(
-                    activity, MainActivity::class.java
-                )
-                intent.addFlags(
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-                )
-                activity.startActivity(intent)
-            }
-        BottomNav.SETTINGS -> activity.startActivity(
-            Intent(activity, SettingsUiActivity::class.java)
-        )
-    }
-}
-
-@Composable
-private fun RowScope.BottomNavItem(
-    iconRes: Int,
-    labelRes: Int,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val tint = if (selected) PluginColors.OnPhosphor
-    else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .height(56.dp)
-            .then(
-                if (selected) Modifier.csploitRelief(
-                    shape = RoundedCornerShape(
-                        CSploitTokens.RadiusControl),
-                    brush = CSploitTokens.accentBrush(),
-                    elevation = 7.dp
-                ) else Modifier.clip(
-                    RoundedCornerShape(CSploitTokens.RadiusControl))
-            )
-            .clickable { onClick() },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Image(
-            painter = painterResource(iconRes),
-            contentDescription = stringResource(labelRes),
-            modifier = Modifier.size(24.dp),
-            colorFilter = androidx.compose.ui.graphics
-                .ColorFilter.tint(tint)
-        )
-        Text(
-            text = stringResource(labelRes),
-            color = tint,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(top = 2.dp)
-        )
-    }
-}
-
-@Composable
-private fun CenterScanButton(
-    scanning: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val transition = rememberInfiniteTransition(
-        label = "scanCenter"
-    )
-    val angle by transition.animateFloat(
-        initialValue = -45f,
-        targetValue = 315f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(4500),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "sweep"
-    )
-    val pulse by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(650),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse"
-    )
-    Box(
-        modifier = modifier
-            .size(64.dp)
-            .scale(if (scanning) pulse else 1f)
-            .shadow(12.dp, CircleShape, clip = false,
-                spotColor = PluginColors.Phosphor)
-            .clip(CircleShape)
-            .background(CSploitTokens.accentDiagonalBrush())
-            .background(CSploitTokens.highlightBrush(), CircleShape)
-            .border(
-                4.dp, MaterialTheme.colorScheme.background,
-                CircleShape
-            )
-            .clickable { onClick() }
-            .semantics {
-                contentDescription =
-                    if (scanning) "Escaneando la red…"
-                    else "Escanear"
-            }
-            .padding(13.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        RadarCanvas(
-            running = scanning,
-            blips = 0,
-            fixedAngle = if (scanning) angle else -45f,
-            sweepColor = PluginColors.OnPhosphor,
-            ringColor = PluginColors.OnPhosphor.copy(alpha = 0.55f),
-            modifier = Modifier.fillMaxSize()
-        )
-    }
+    @Suppress("UNUSED_EXPRESSION") activity
+    CSploitBottomNav(selected = selected)
 }
 
 /** Radar: anillos, barrido y un punto por hallazgo confirmado. */

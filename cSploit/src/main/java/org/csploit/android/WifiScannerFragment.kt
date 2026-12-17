@@ -107,7 +107,10 @@ import org.csploit.android.ui.compose.CSploitBrandHeader
 import org.csploit.android.ui.compose.CSploitCard
 import org.csploit.android.ui.compose.CSploitChip
 import org.csploit.android.ui.compose.CSploitDeviceIcon
+import org.csploit.android.ui.compose.CSploitCircleButton
 import org.csploit.android.ui.compose.CSploitDivider
+import org.csploit.android.ui.compose.CSploitScreenHeader
+import org.csploit.android.ui.compose.CSploitStatTile
 import org.csploit.android.ui.compose.CSploitOutlineButton
 import org.csploit.android.ui.compose.CSploitPrimaryButton
 import org.csploit.android.ui.compose.CSploitSearchBar
@@ -2112,36 +2115,24 @@ open class WifiScannerFragment : Fragment() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(start = 16.dp, top = 10.dp, end = 16.dp)
+                        .padding(start = 20.dp, top = 14.dp, end = 20.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                    CSploitBrandHeader()
+                    Spacer(Modifier.height(18.dp))
+                    CSploitScreenHeader(
+                        eyebrow = stringResource(
+                            R.string.ui_my_local_network
+                        ),
+                        title = stringResource(R.string.ui_network)
                     ) {
-                        CSploitBrandHeader()
-                        Spacer(Modifier.weight(1f))
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.surface)
-                                .clickable(role = Role.Button) {
-                                    onBellClick()
-                                }
-                                .padding(8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(
-                                    R.drawable.ic_ui_bell
-                                ),
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp),
-                                contentScale = ContentScale.Fit
-                            )
-                        }
+                        CSploitCircleButton(
+                            iconRes = R.drawable.ic_ui_bell,
+                            contentDescriptionRes =
+                                R.string.ui_notifications,
+                            onClick = { onBellClick() }
+                        )
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(20.dp))
                     CSploitSearchBar(
                         value = mSearchText,
                         onValueChange = { onSearchTextChanged(it) },
@@ -2154,9 +2145,9 @@ open class WifiScannerFragment : Fragment() {
                             R.string.ui_filter_all,
                         onFilter = { onFilterButtonClick() }
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(16.dp))
                     CurrentNetworkCard()
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(16.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2174,20 +2165,28 @@ open class WifiScannerFragment : Fragment() {
                             )
                         }
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(24.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .height(20.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(colors.primary)
+                        )
+                        Spacer(Modifier.width(10.dp))
                         Text(
                             text = stringResource(
                                 R.string.ui_nearby_networks
                             ),
                             color = colors.onSurface,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(10.dp))
                         CSploitChip(
                             text = mFoundCountText,
                             kind = ChipKind.ONLINE
@@ -2278,7 +2277,7 @@ open class WifiScannerFragment : Fragment() {
                             contentPadding =
                                 PaddingValues(bottom = 10.dp),
                             verticalArrangement =
-                                Arrangement.spacedBy(10.dp)
+                                Arrangement.spacedBy(12.dp)
                         ) {
                             itemsIndexed(
                                 mVisibleNetworks,
@@ -2328,21 +2327,20 @@ open class WifiScannerFragment : Fragment() {
                 CSploitDeviceIcon(
                     iconRes = R.drawable.ic_ui_wifi,
                     kind = DeviceIconKind.GREEN,
-                    size = 40.dp,
-                    iconPadding = 9.dp
+                    size = 52.dp,
+                    iconPadding = 12.dp
                 )
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 12.dp)
+                        .padding(start = 14.dp)
                 ) {
                     Text(
                         text = stringResource(
                             R.string.ui_my_local_network
-                        ),
-                        color = colors.onSurface,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
+                        ).uppercase(),
+                        color = colors.primary,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -2371,79 +2369,54 @@ open class WifiScannerFragment : Fragment() {
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            CSploitDivider()
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                NetworkValue(
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CSploitStatTile(
                     value = mSignalValue, label = "Señal",
                     modifier = Modifier.weight(1f)
                 )
-                VerticalDivider()
-                NetworkValue(
+                CSploitStatTile(
                     value = mSecurityValue, label = "Seguridad",
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 12.dp)
-                )
-                VerticalDivider()
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 12.dp)
-                ) {
-                    Text(
-                        text = mBandValue,
-                        color = colors.onSurface,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = mChannelValue,
-                        color = colors.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        maxLines = 1
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            CSploitDivider()
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                NetworkValue(
-                    value = mLocalIpValue,
-                    label = stringResource(R.string.ui_local_ip),
-                    labelFirst = true,
                     modifier = Modifier.weight(1f)
                 )
-                VerticalDivider(height = 32)
-                NetworkValue(
-                    value = mSubnetValue,
-                    label = stringResource(R.string.ui_subnet),
-                    labelFirst = true,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 10.dp)
+                CSploitStatTile(
+                    value = mBandValue, label = mChannelValue,
+                    modifier = Modifier.weight(1f)
                 )
-                VerticalDivider(height = 32)
-                NetworkValue(
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CSploitStatTile(
+                    value = mLocalIpValue,
+                    label = stringResource(R.string.ui_local_ip),
+                    modifier = Modifier.weight(1f)
+                )
+                CSploitStatTile(
                     value = mGatewayValue,
                     label = stringResource(R.string.ui_gateway),
-                    labelFirst = true,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 10.dp)
+                    modifier = Modifier.weight(1f)
                 )
-                VerticalDivider(height = 32)
-                NetworkValue(
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CSploitStatTile(
+                    value = mSubnetValue,
+                    label = stringResource(R.string.ui_subnet),
+                    modifier = Modifier.weight(1f)
+                )
+                CSploitStatTile(
                     value = mMaskValue,
                     label = stringResource(R.string.ui_mask),
-                    labelFirst = true,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 10.dp)
+                    modifier = Modifier.weight(1f)
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -2506,59 +2479,6 @@ open class WifiScannerFragment : Fragment() {
                     text = stringResource(R.string.ui_view_detail),
                     color = colors.primary,
                     fontSize = 13.sp
-                )
-            }
-        }
-    }
-
-    @Composable
-    private fun VerticalDivider(height: Int = 36) {
-        Box(
-            Modifier
-                .width(1.dp)
-                .height(height.dp)
-                .background(MaterialTheme.colorScheme.outline)
-        )
-    }
-
-    @Composable
-    private fun NetworkValue(
-        value: String,
-        label: String,
-        modifier: Modifier = Modifier,
-        labelFirst: Boolean = false
-    ) {
-        val colors = MaterialTheme.colorScheme
-        Column(modifier = modifier) {
-            if (labelFirst) {
-                Text(
-                    text = label,
-                    color = colors.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    maxLines = 1
-                )
-                Text(
-                    text = value,
-                    color = colors.onSurface,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            } else {
-                Text(
-                    text = value,
-                    color = colors.onSurface,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = label,
-                    color = colors.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    maxLines = 1
                 )
             }
         }

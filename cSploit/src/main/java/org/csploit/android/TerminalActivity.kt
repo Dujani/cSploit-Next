@@ -81,7 +81,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.csploit.android.gui.dialogs.InputDialog
+import org.csploit.android.ui.compose.CSploitBottomNav
+import org.csploit.android.ui.compose.CSploitScreenHeader
 import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.CSploitTokens
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import org.csploit.android.core.AppLog
@@ -2223,8 +2226,8 @@ class TerminalActivity : AppCompatActivity() {
 
     @Composable
     private fun TerminalScreen() {
-        val phosphor = Color(0xFF39FF6A)
-        val pale = Color(0xFFB9D8C0)
+        val phosphor = CSploitTokens.Phosphor
+        val pale = CSploitTokens.Muted
         // Con el teclado visible se ocultan sesión, chips,
         // distribuciones y avanzado para no aplastar la consola
         // (mismo criterio que el ajuste por insets anterior).
@@ -2233,7 +2236,7 @@ class TerminalActivity : AppCompatActivity() {
         val collapsed = keyboardVisible || consoleFullscreen
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFF020604)
+            color = CSploitTokens.Background
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Column(
@@ -2241,51 +2244,73 @@ class TerminalActivity : AppCompatActivity() {
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Cabecera
+                    // Cabecera del rediseño: acciones
+                    // circulares tonales arriba, título grande
+                    // debajo.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_hex_back),
-                            contentDescription = "Volver",
+                        Box(
                             modifier = Modifier
                                 .size(44.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    CSploitTokens.SurfaceContainerHigh
+                                )
+                                .border(
+                                    1.dp, CSploitTokens.OutlineVariant,
+                                    CircleShape
+                                )
                                 .clickable {
                                     AppLog.button("Terminal: atrás")
                                     finish()
-                                }
-                                .padding(8.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.ui_terminal_title),
-                                color = Color.White,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                stringResource(
-                                    R.string.ui_terminal_subtitle
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(
+                                    R.drawable.ic_hex_back
                                 ),
-                                color = pale,
-                                fontSize = 13.sp
+                                contentDescription = "Volver",
+                                modifier = Modifier.size(22.dp)
                             )
                         }
-                        Text(
-                            "⋮",
-                            color = Color.White,
-                            fontSize = 24.sp,
-                            textAlign = TextAlign.Center,
+                        Spacer(Modifier.weight(1f))
+                        Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .clickable { onMenuClick() }
-                                .padding(top = 6.dp)
-                        )
+                                .clip(CircleShape)
+                                .background(
+                                    CSploitTokens.SurfaceContainerHigh
+                                )
+                                .border(
+                                    1.dp, CSploitTokens.OutlineVariant,
+                                    CircleShape
+                                )
+                                .clickable { onMenuClick() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "⋮",
+                                color = CSploitTokens.OnSurface,
+                                fontSize = 22.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
+                    CSploitScreenHeader(
+                        eyebrow = null,
+                        title = stringResource(
+                            R.string.ui_terminal_title
+                        ),
+                        subtitle = stringResource(
+                            R.string.ui_terminal_subtitle
+                        )
+                    )
 
                     if (!collapsed) {
                         // Sesión local
@@ -2298,7 +2323,7 @@ class TerminalActivity : AppCompatActivity() {
                                     modifier = Modifier
                                         .size(58.dp)
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(Color(0xFF0B3316))
+                                        .background(CSploitTokens.PrimaryContainer)
                                         .padding(11.dp)
                                 ) {
                                     Image(
@@ -2339,7 +2364,7 @@ class TerminalActivity : AppCompatActivity() {
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(50))
-                                            .background(Color(0xFF0B3316))
+                                            .background(CSploitTokens.PrimaryContainer)
                                             .padding(
                                                 horizontal = 11.dp,
                                                 vertical = 4.dp
@@ -2385,15 +2410,15 @@ class TerminalActivity : AppCompatActivity() {
                                             .replace(" ARM", "") +
                                         (if (installedDistro) " ✓" else ""),
                                     color = if (highlighted)
-                                        Color(0xFF021006)
+                                        CSploitTokens.OnAccent
                                     else
-                                        Color(0xFFD7E8DA),
+                                        CSploitTokens.OnSurface,
                                     fontSize = 13.sp,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
                                         .background(
                                             if (highlighted) phosphor
-                                            else Color(0xFF0B3316)
+                                            else CSploitTokens.PrimaryContainer
                                         )
                                         .clickable {
                                             onDistroChosen(distro)
@@ -2469,11 +2494,11 @@ class TerminalActivity : AppCompatActivity() {
                             )) {
                                 Text(
                                     command,
-                                    color = Color(0xFFD7E8DA),
+                                    color = CSploitTokens.OnSurface,
                                     fontSize = 13.sp,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
-                                        .background(Color(0xFF0B3316))
+                                        .background(CSploitTokens.PrimaryContainer)
                                         .clickable {
                                             onQuickCommand(command)
                                         }
@@ -2530,9 +2555,9 @@ class TerminalActivity : AppCompatActivity() {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(Color(0xFF07110A))
+                                    .background(CSploitTokens.SurfaceContainer)
                                     .border(
-                                        1.dp, Color(0xFF1E4D2A),
+                                        1.dp, CSploitTokens.OutlineVariant,
                                         RoundedCornerShape(16.dp)
                                     )
                                     .clickable {
@@ -2546,7 +2571,7 @@ class TerminalActivity : AppCompatActivity() {
                                     modifier = Modifier
                                         .size(48.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFF0B3316)),
+                                        .background(CSploitTokens.PrimaryContainer),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -2903,7 +2928,7 @@ class TerminalActivity : AppCompatActivity() {
                             .padding(8.dp)
                     )
                 }
-                TerminalBottomNav(phosphor, pale)
+                CSploitBottomNav(selected = BottomNav.TOOLS)
             }
         }
     }
@@ -2913,186 +2938,12 @@ class TerminalActivity : AppCompatActivity() {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF07110A))
-                .border(1.dp, Color(0xFF1E4D2A), RoundedCornerShape(16.dp))
-                .padding(14.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(CSploitTokens.SurfaceContainer)
+                .border(1.dp, CSploitTokens.OutlineVariant, RoundedCornerShape(24.dp))
+                .padding(18.dp)
         ) {
             content()
-        }
-    }
-
-    /** Barra inferior del diseño, cableada a pantallas reales. */
-    @Composable
-    private fun TerminalBottomNav(phosphor: Color, pale: Color) {
-        var scanning by mutableStateOf(BottomNav.isScanningReal())
-        LaunchedEffect(Unit) {
-            while (true) {
-                scanning = BottomNav.isScanningReal()
-                delay(500)
-            }
-        }
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 22.dp)
-                    .clip(
-                        RoundedCornerShape(
-                            topStart = 20.dp, topEnd = 20.dp
-                        )
-                    )
-                    .background(Color(0xFF07110A))
-                    .padding(
-                        start = 8.dp, top = 8.dp,
-                        end = 8.dp, bottom = 10.dp
-                    ),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TerminalBottomNavItem(
-                    R.drawable.ic_ui_home, R.string.ui_devices,
-                    false, phosphor, pale
-                ) { navigateTerminalBottom(BottomNav.DEVICES) }
-                TerminalBottomNavItem(
-                    R.drawable.ic_ui_globe, R.string.ui_network,
-                    false, phosphor, pale
-                ) { navigateTerminalBottom(BottomNav.NETWORK) }
-                Spacer(modifier = Modifier.weight(1f))
-                TerminalBottomNavItem(
-                    R.drawable.ic_ui_tools, R.string.ui_tools,
-                    true, phosphor, pale
-                ) { }
-                TerminalBottomNavItem(
-                    R.drawable.ic_ui_settings,
-                    R.string.ui_settings_short,
-                    false, phosphor, pale
-                ) { navigateTerminalBottom(BottomNav.SETTINGS) }
-            }
-            val transition = rememberInfiniteTransition(label = "radar")
-            val rotation by transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(1600, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "radarRotation"
-            )
-            val pulse by transition.animateFloat(
-                initialValue = 1f,
-                targetValue = 1.07f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(650),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "radarPulse"
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .size(64.dp)
-                    .scale(if (scanning) pulse else 1f)
-                    .clip(CircleShape)
-                    .background(phosphor)
-                    .clickable {
-                        AppLog.button("Barra inferior: escaneo central")
-                        val intent = Intent(
-                            this@TerminalActivity, MainActivity::class.java
-                        )
-                        intent.addFlags(
-                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        )
-                        intent.putExtra(
-                            MainActivity.EXTRA_START_NETWORK_SCAN, true
-                        )
-                        startActivity(intent)
-                    }
-                    .padding(13.dp)
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_radar_sweep),
-                    contentDescription = stringResource(R.string.ui_scan),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .rotate(if (scanning) rotation else 0f)
-                )
-            }
-        }
-    }
-
-    @Composable
-    private fun androidx.compose.foundation.layout.RowScope.TerminalBottomNavItem(
-        iconRes: Int,
-        labelRes: Int,
-        selected: Boolean,
-        phosphor: Color,
-        pale: Color,
-        onClick: () -> Unit
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(50))
-                .background(
-                    if (selected) Color(0xFF0B3316) else Color.Transparent
-                )
-                .clickable { onClick() }
-                .padding(vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Image(
-                painter = painterResource(iconRes),
-                contentDescription = stringResource(labelRes),
-                modifier = Modifier.size(24.dp)
-            )
-            Text(
-                stringResource(labelRes),
-                color = if (selected) phosphor else pale,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
-    }
-
-    private fun navigateTerminalBottom(index: Int) {
-        val names = arrayOf(
-            "Dispositivos", "Red", "Herramientas", "Ajustes"
-        )
-        AppLog.navigation("Barra inferior → " + names[index])
-        when (index) {
-            BottomNav.DEVICES -> {
-                val intent = Intent(this, MainActivity::class.java)
-                intent.addFlags(
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-                )
-                startActivity(intent)
-            }
-            BottomNav.NETWORK ->
-                startActivity(
-                    Intent(this, WifiScannerActivity::class.java)
-                )
-            BottomNav.TOOLS ->
-                if (System.getCurrentTarget() != null) {
-                    startActivity(
-                        Intent(this, ActionActivity::class.java)
-                    )
-                } else {
-                    Toast.makeText(
-                        this, R.string.select_target, Toast.LENGTH_SHORT
-                    ).show()
-                    val intent = Intent(this, MainActivity::class.java)
-                    intent.addFlags(
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    )
-                    startActivity(intent)
-                }
-            BottomNav.SETTINGS ->
-                startActivity(
-                    Intent(this, SettingsUiActivity::class.java)
-                )
         }
     }
 

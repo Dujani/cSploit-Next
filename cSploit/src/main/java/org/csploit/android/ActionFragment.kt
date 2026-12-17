@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
@@ -68,6 +70,8 @@ import org.csploit.android.ui.compose.CSploitCard
 import org.csploit.android.ui.compose.CSploitChip
 import org.csploit.android.ui.compose.CSploitDeviceIcon
 import org.csploit.android.ui.compose.CSploitDivider
+import org.csploit.android.ui.compose.CSploitSectionHeader
+import org.csploit.android.ui.compose.CSploitStatTile
 import org.csploit.android.ui.compose.CSploitOutlineButton
 import org.csploit.android.ui.compose.CSploitPrimaryButton
 import org.csploit.android.ui.compose.CSploitSearchBar
@@ -2249,14 +2253,13 @@ open class ActionFragment : Fragment() {
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
                         .padding(
-                            start = 16.dp, top = 12.dp,
-                            end = 16.dp, bottom = 16.dp
+                            start = 20.dp, top = 16.dp,
+                            end = 20.dp, bottom = 20.dp
                         )
                 ) {
                     DeviceDetailCard()
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(20.dp))
                     ToolsTabs()
-                    CSploitDivider()
                     if (mSelectedTab == TAB_SERVICES) {
                         ServicesSection()
                     } else {
@@ -2327,120 +2330,84 @@ open class ActionFragment : Fragment() {
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            CSploitDivider()
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                DetailStat(
-                    iconRes = R.drawable.ic_ui_computer,
-                    labelRes = R.string.ui_type,
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CSploitStatTile(
                     value = mDetailType,
+                    label = stringResource(R.string.ui_type),
+                    iconRes = R.drawable.ic_ui_computer,
                     modifier = Modifier.weight(1f)
                 )
-                Box(
-                    Modifier
-                        .width(1.dp)
-                        .height(40.dp)
-                        .background(colors.outline)
-                )
-                DetailStat(
-                    iconRes = R.drawable.ic_ui_globe,
-                    labelRes = R.string.ui_system,
+                CSploitStatTile(
                     value = mDetailSystem,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 12.dp)
+                    label = stringResource(R.string.ui_system),
+                    iconRes = R.drawable.ic_ui_globe,
+                    modifier = Modifier.weight(1f)
                 )
-                Box(
-                    Modifier
-                        .width(1.dp)
-                        .height(40.dp)
-                        .background(colors.outline)
-                )
-                DetailStat(
-                    iconRes = R.drawable.ic_ui_radar,
-                    labelRes = R.string.ui_latency,
+                CSploitStatTile(
                     value = mDetailLatency,
-                    valueColor = if (mDetailLatencyMeasuredOk) Phosphor
-                    else colors.onSurface,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 12.dp)
+                    label = stringResource(R.string.ui_latency),
+                    iconRes = R.drawable.ic_ui_radar,
+                    valueColor = if (mDetailLatencyMeasuredOk)
+                        Phosphor else colors.onSurface,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
     }
 
-    @Composable
-    private fun DetailStat(
-        iconRes: Int,
-        labelRes: Int,
-        value: String,
-        modifier: Modifier = Modifier,
-        valueColor: Color = MaterialTheme.colorScheme.onSurface
-    ) {
-        val colors = MaterialTheme.colorScheme
-        Column(modifier = modifier) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    contentScale = ContentScale.Fit
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = stringResource(labelRes),
-                    color = colors.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    maxLines = 1
-                )
-            }
-            Text(
-                text = value,
-                color = valueColor,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
-    }
-
+    /** Pestañas como control segmentado tonal. */
     @Composable
     private fun ToolsTabs() {
         val colors = MaterialTheme.colorScheme
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(
+                    androidx.compose.foundation.shape
+                        .RoundedCornerShape(999.dp)
+                )
+                .background(colors.surfaceContainerHigh)
+                .border(
+                    1.dp, colors.outlineVariant,
+                    androidx.compose.foundation.shape
+                        .RoundedCornerShape(999.dp)
+                )
+                .padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
             listOf(
                 TAB_SERVICES to R.string.ui_services,
                 TAB_TOOLS to R.string.ui_tools
             ).forEach { (tab, labelRes) ->
                 val selected = mSelectedTab == tab
-                Column(
+                Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clickable(role = Role.Tab) { selectTab(tab) }
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .height(44.dp)
+                        .clip(
+                            androidx.compose.foundation.shape
+                                .RoundedCornerShape(999.dp)
+                        )
+                        .background(
+                            if (selected) colors.primaryContainer
+                            else colors.surfaceContainerHigh
+                        )
+                        .clickable(role = Role.Tab) { selectTab(tab) },
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = stringResource(labelRes),
-                        color = if (selected) colors.onSurface
+                        color = if (selected)
+                            colors.onPrimaryContainer
                         else colors.onSurfaceVariant,
                         fontSize = 15.sp,
                         fontWeight = if (selected) FontWeight.Bold
-                        else FontWeight.Normal,
+                            else FontWeight.Medium,
                         textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .background(
-                                if (selected) Phosphor
-                                else Color.Transparent
-                            )
                     )
                 }
             }
@@ -2450,14 +2417,11 @@ open class ActionFragment : Fragment() {
     @Composable
     private fun ServicesSection() {
         val colors = MaterialTheme.colorScheme
-        Column(modifier = Modifier.padding(top = 14.dp)) {
-            Text(
-                text = stringResource(R.string.ui_services),
-                color = colors.onSurface,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
+        Column(modifier = Modifier.padding(top = 24.dp)) {
+            CSploitSectionHeader(
+                title = stringResource(R.string.ui_services)
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
             if (mServicesPorts.isEmpty()) {
                 CSploitCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
@@ -2471,8 +2435,8 @@ open class ActionFragment : Fragment() {
                     CSploitCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 10.dp),
-                        contentPadding = 12.dp
+                            .padding(bottom = 12.dp),
+                        contentPadding = 16.dp
                     ) {
                         Row(
                             verticalAlignment =
@@ -2530,11 +2494,7 @@ open class ActionFragment : Fragment() {
     @Composable
     private fun ToolsSection() {
         val colors = MaterialTheme.colorScheme
-        Column(modifier = Modifier.padding(top = 14.dp)) {
-            CoreHeroCard()
-            Spacer(Modifier.height(12.dp))
-            CatalogStatsCard()
-            Spacer(Modifier.height(12.dp))
+        Column(modifier = Modifier.padding(top = 24.dp)) {
             CSploitSearchBar(
                 value = mCatalogSearchText,
                 onValueChange = { onCatalogSearchChanged(it) },
@@ -2564,17 +2524,14 @@ open class ActionFragment : Fragment() {
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            CoreHeroCard()
+            Spacer(Modifier.height(12.dp))
+            CatalogStatsCard()
+            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(24.dp))
+            CSploitSectionHeader(
+                title = stringResource(R.string.ui_modules)
             ) {
-                Text(
-                    text = stringResource(R.string.ui_modules),
-                    color = colors.onSurface,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
                 Text(
                     text = stringResource(
                         if (mShowAllModules) R.string.ui_view_less
@@ -2597,7 +2554,7 @@ open class ActionFragment : Fragment() {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 10.dp),
+                        .padding(bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     rowEntries.forEach { entry ->
@@ -2623,14 +2580,11 @@ open class ActionFragment : Fragment() {
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = stringResource(R.string.ui_quick_actions),
-                color = colors.onSurface,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
+            Spacer(Modifier.height(24.dp))
+            CSploitSectionHeader(
+                title = stringResource(R.string.ui_quick_actions)
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -2725,34 +2679,22 @@ open class ActionFragment : Fragment() {
 
     @Composable
     private fun CatalogStatsCard() {
-        val colors = MaterialTheme.colorScheme
-        CSploitCard(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            design04 = true
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                listOf(
-                    mCatalogStatTools to "Herramientas",
-                    mCatalogStatInstalled to "Instaladas",
-                    mCatalogStatReady to "Listas para usar"
-                ).forEach { (value, label) ->
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = value,
-                            color = colors.onSurface,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = label,
-                            color = colors.onSurfaceVariant,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
+            CSploitStatTile(
+                value = mCatalogStatTools, label = "Herramientas",
+                modifier = Modifier.weight(1f)
+            )
+            CSploitStatTile(
+                value = mCatalogStatInstalled, label = "Instaladas",
+                modifier = Modifier.weight(1f)
+            )
+            CSploitStatTile(
+                value = mCatalogStatReady, label = "Listas para usar",
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 
@@ -2766,12 +2708,23 @@ open class ActionFragment : Fragment() {
             onClick = { showToolModeDialog(entry) }
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(data.iconRes),
-                    contentDescription = null,
-                    modifier = Modifier.size(36.dp),
-                    contentScale = ContentScale.Fit
-                )
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(
+                            androidx.compose.foundation.shape
+                                .RoundedCornerShape(14.dp)
+                        )
+                        .background(colors.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(data.iconRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(28.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 Image(
                     painter = painterResource(R.drawable.ic_ui_chevron),
@@ -2798,12 +2751,10 @@ open class ActionFragment : Fragment() {
                 overflow = TextOverflow.Ellipsis
             )
             if (data.badge != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
+                Spacer(Modifier.height(10.dp))
+                CSploitChip(
                     text = data.badge,
-                    color = data.badgeColor,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                    kind = ChipKind.ONLINE
                 )
             }
         }

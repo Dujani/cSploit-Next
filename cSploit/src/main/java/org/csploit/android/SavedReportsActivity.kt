@@ -224,20 +224,19 @@ private fun SavedReportsScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 contentPadding = PaddingValues(
-                    start = 16.dp, top = 14.dp,
-                    end = 16.dp, bottom = 16.dp
+                    start = 20.dp, top = 14.dp,
+                    end = 20.dp, bottom = 20.dp
                 )
             ) {
                 item {
                     CSploitBrandHeader()
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(18.dp))
                     Text(
                         text = stringResource(R.string.ui_saved_reports),
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.headlineMedium
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = if (reports.isEmpty()) {
                             stringResource(R.string.ui_saved_reports_desc)
@@ -257,16 +256,18 @@ private fun SavedReportsScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
+                                .clip(RoundedCornerShape(24.dp))
                                 .background(
-                                    MaterialTheme.colorScheme.surface
+                                    MaterialTheme.colorScheme
+                                        .surfaceContainer
                                 )
                                 .border(
                                     1.dp,
-                                    MaterialTheme.colorScheme.outline,
-                                    RoundedCornerShape(18.dp)
+                                    MaterialTheme.colorScheme
+                                        .outlineVariant,
+                                    RoundedCornerShape(24.dp)
                                 )
-                                .padding(20.dp),
+                                .padding(24.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -291,7 +292,7 @@ private fun SavedReportsScreen(
                             },
                             onShare = { onShare(report) },
                             onDelete = { deleteCandidate = report },
-                            modifier = Modifier.padding(bottom = 10.dp)
+                            modifier = Modifier.padding(bottom = 12.dp)
                         )
                     }
                 }
@@ -302,6 +303,8 @@ private fun SavedReportsScreen(
 
     opened?.let { (report, content) ->
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(28.dp),
             onDismissRequest = { opened = null },
             title = { Text(report.name) },
             text = {
@@ -324,6 +327,8 @@ private fun SavedReportsScreen(
 
     deleteCandidate?.let { report ->
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(28.dp),
             onDismissRequest = { deleteCandidate = null },
             title = { Text(report.name) },
             text = {

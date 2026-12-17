@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,9 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -41,7 +41,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -50,15 +49,20 @@ import androidx.compose.ui.unit.sp
 import org.csploit.android.R
 
 /**
- * Piezas compartidas del diseño 03 (negro/verde fosforescente) en
- * Compose puro, equivalentes a los fondos bg_*_ui de los layouts:
- * tarjeta superficie con borde outline radio 18, tarjeta degradada
- * primaryContainer→secondaryContainer, chips píldora, buscador,
- * botones primario/degradado y contorno, e icono de dispositivo en
- * cuadrado redondeado de color por tipo. Sin XML ni AndroidView.
+ * Piezas compartidas del rediseño Material 3 oscuro sobrio.
+ *
+ * Cambia el acomodo, no solo el color: la marca va sola en
+ * su fila y las acciones en la fila de título siguiente;
+ * cada sección abre con etiqueta (eyebrow) + título grande;
+ * las estadísticas viven en baldosas tonales separadas en
+ * vez de columnas con divisores verticales; las listas se
+ * agrupan en tarjetas planas de radio 24 con borde
+ * outlineVariant; chips y buscador son píldoras; el botón
+ * primario es sólido y el secundario tonal con contorno.
+ * Sin degradados neón ni bordes tricolor.
  */
 
-// Alias de los tokens v4 (CSploitTokens): sin colores propios.
+// Alias de los tokens (CSploitTokens): sin colores propios.
 val Phosphor = CSploitTokens.Phosphor
 val PhosphorBrand = CSploitTokens.PhosphorBrand
 val PhosphorSecondary = CSploitTokens.PhosphorSecondary
@@ -89,22 +93,168 @@ fun CSploitBrandName(modifier: Modifier = Modifier) {
     )
 }
 
-/** Tarjeta diseño 03: superficie o degradada, borde outline, radio 18. */
+/**
+ * Cabecera de pantalla del rediseño: etiqueta de sección en
+ * mayúsculas, título grande y subtítulo opcional, con las
+ * acciones a la derecha de esta fila (nunca junto a la
+ * marca, que va sola en la fila anterior).
+ */
+@Composable
+fun CSploitScreenHeader(
+    eyebrow: String?,
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    actions: @Composable () -> Unit = {}
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            if (!eyebrow.isNullOrEmpty()) {
+                Text(
+                    text = eyebrow.uppercase(),
+                    color = colors.primary,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+            Text(
+                text = title,
+                color = colors.onSurface,
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!subtitle.isNullOrEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = subtitle,
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        actions()
+    }
+}
+
+/**
+ * Encabezado de sección dentro de una pantalla: barra de
+ * acento corta + título, con acción opcional a la derecha.
+ */
+@Composable
+fun CSploitSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {}
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(20.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(colors.primary)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = title,
+            color = colors.onSurface,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        trailing()
+    }
+}
+
+/**
+ * Baldosa de estadística: valor grande sobre etiqueta, en
+ * superficie tonal propia. Sustituye las columnas con
+ * divisores verticales dentro de una misma tarjeta.
+ */
+@Composable
+fun CSploitStatTile(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    iconRes: Int = 0,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(CSploitTokens.RadiusControl))
+            .background(colors.surfaceContainerHigh)
+            .border(
+                1.dp, colors.outlineVariant,
+                RoundedCornerShape(CSploitTokens.RadiusControl)
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (iconRes != 0) {
+                Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = value,
+                color = valueColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            color = colors.onSurfaceVariant,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Tarjeta plana del rediseño: superficie tonal, radio 24,
+ * borde outlineVariant. [gradient] marca la tarjeta
+ * protagonista (contenedor primario) y [design04] la
+ * destacada con tinte verdoso leve; ya no hay degradados.
+ */
 @Composable
 fun CSploitCard(
     modifier: Modifier = Modifier,
     gradient: Boolean = false,
     design04: Boolean = false,
     onClick: (() -> Unit)? = null,
-    contentPadding: Dp = 14.dp,
+    contentPadding: Dp = 18.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(CSploitTokens.RadiusCard)
     var box = modifier.csploitRelief(
         shape = shape,
         brush = when {
-            design04 -> CSploitTokens.cardTintedBrush()
             gradient -> CSploitTokens.cardContainerBrush()
+            design04 -> CSploitTokens.cardTintedBrush()
             else -> CSploitTokens.cardBrush()
         }
     )
@@ -115,7 +265,11 @@ fun CSploitCard(
 
 enum class ChipKind { SELECTED, NEUTRAL, ONLINE, AMBER, FILTER, FILTER_SELECTED }
 
-/** Chip píldora diseño 03 (bg_chip_*_ui / bg_chip_filter_*_ui). */
+/**
+ * Chip píldora tonal: seleccionado en contenedor primario
+ * con texto claro, estado en línea con punto de acento,
+ * filtro neutro con contorno. Sin degradados.
+ */
 @Composable
 fun CSploitChip(
     text: String,
@@ -126,36 +280,30 @@ fun CSploitChip(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(CSploitTokens.RadiusChip)
+    val selected = kind == ChipKind.SELECTED ||
+        kind == ChipKind.FILTER_SELECTED
     var box = modifier
-        .shadow(5.dp, shape, clip = false, spotColor = AccentCyan)
-        .clip(shape).background(
-        when (kind) {
-            ChipKind.SELECTED, ChipKind.FILTER_SELECTED ->
-                Brush.horizontalGradient(listOf(Phosphor, AccentCyan))
-            ChipKind.ONLINE -> Brush.horizontalGradient(
-                listOf(CSploitTokens.PrimaryContainer,
-                    CSploitTokens.SecondaryContainer))
-            ChipKind.AMBER -> Brush.horizontalGradient(
-                listOf(CSploitTokens.AmberContainer,
-                    CSploitTokens.MagentaContainer))
-            ChipKind.FILTER -> Brush.horizontalGradient(
-                listOf(CSploitTokens.CardBlueMid,
-                    CSploitTokens.CardVioletBottom))
-            ChipKind.NEUTRAL -> Brush.horizontalGradient(
-                listOf(colors.surfaceVariant, colors.surface))
-        }
-    )
-    if (kind == ChipKind.NEUTRAL || kind == ChipKind.FILTER)
-        box = box.border(
+        .clip(shape)
+        .background(
+            when (kind) {
+                ChipKind.SELECTED, ChipKind.FILTER_SELECTED ->
+                    colors.primaryContainer
+                ChipKind.ONLINE -> colors.primaryContainer
+                ChipKind.AMBER -> CSploitTokens.AmberContainer
+                ChipKind.FILTER, ChipKind.NEUTRAL ->
+                    colors.surfaceContainerHigh
+            }
+        )
+        .border(
             1.dp,
-            if (kind == ChipKind.FILTER) CSploitTokens.BorderGreen
-            else colors.outline,
+            if (selected || kind == ChipKind.ONLINE) colors.primary
+            else colors.outlineVariant,
             shape
         )
     if (onClick != null)
         box = box.clickable(role = Role.Button) { onClick() }
     Row(
-        modifier = box.padding(horizontal = 12.dp, vertical = 7.dp),
+        modifier = box.padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (iconRes != 0) {
@@ -171,23 +319,26 @@ fun CSploitChip(
             text = text,
             color = when (kind) {
                 ChipKind.SELECTED, ChipKind.FILTER_SELECTED ->
-                    CSploitTokens.OnAccent
-                ChipKind.ONLINE -> Phosphor
+                    colors.onPrimaryContainer
+                ChipKind.ONLINE -> colors.onPrimaryContainer
                 ChipKind.AMBER -> WarningAmber
-                ChipKind.FILTER -> Color.White
-                ChipKind.NEUTRAL -> colors.onSurfaceVariant
+                ChipKind.FILTER, ChipKind.NEUTRAL ->
+                    colors.onSurfaceVariant
             },
             fontSize = 13.sp,
-            fontWeight = if (kind == ChipKind.SELECTED ||
-                kind == ChipKind.FILTER_SELECTED
-            ) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (selected || kind == ChipKind.ONLINE)
+                FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
     }
 }
 
-/** Buscador redondeado diseño 03 con icono y botón de filtro opcional. */
+/**
+ * Buscador píldora del rediseño: superficie tonal alta,
+ * icono en círculo de contenedor y filtro como botón tonal
+ * separado a la derecha (o dentro, según la pantalla).
+ */
 @Composable
 fun CSploitSearchBar(
     value: String,
@@ -200,39 +351,46 @@ fun CSploitSearchBar(
     onFilter: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
+    val pill = RoundedCornerShape(CSploitTokens.RadiusChip)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp),
+            .height(56.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
-                .csploitRelief(
-                    shape = RoundedCornerShape(
-                        CSploitTokens.RadiusControl),
-                    brush = CSploitTokens.controlBrush(),
-                    elevation = 7.dp
-                )
-                .padding(start = 14.dp, end = 8.dp),
+                .height(56.dp)
+                .clip(pill)
+                .background(colors.surfaceContainerHigh)
+                .border(1.dp, colors.outlineVariant, pill)
+                .padding(start = 8.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(searchIconRes),
-                contentDescription = hint,
-                modifier = Modifier.size(24.dp),
-                contentScale = ContentScale.Fit
-            )
-            Spacer(Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(colors.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(searchIconRes),
+                    contentDescription = hint,
+                    modifier = Modifier.size(20.dp),
+                    contentScale = ContentScale.Fit
+                )
+            }
+            Spacer(Modifier.width(12.dp))
             Box(modifier = Modifier.weight(1f)) {
                 if (value.isEmpty())
                     Text(
                         text = hint,
                         color = colors.onSurfaceVariant,
                         fontSize = 15.sp,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 BasicTextField(
                     value = value,
@@ -255,15 +413,10 @@ fun CSploitSearchBar(
                 // Filtro dentro del buscador (Dispositivos).
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .csploitRelief(
-                            shape = RoundedCornerShape(
-                                CSploitTokens.RadiusControl),
-                            brush = CSploitTokens.controlBrush(),
-                            elevation = 5.dp
-                        )
-                        .clickable(role = Role.Button) { onFilter() }
-                        .padding(10.dp),
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceContainerHighest)
+                        .clickable(role = Role.Button) { onFilter() },
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -278,19 +431,15 @@ fun CSploitSearchBar(
         if (onFilter != null && filterIconRes != 0 &&
             filterContentDescriptionRes != 0
         ) {
-            // Filtro como botón cuadrado aparte (Red).
-            Spacer(Modifier.width(8.dp))
+            // Filtro como botón circular aparte (Red).
+            Spacer(Modifier.width(10.dp))
             Box(
                 modifier = Modifier
-                    .size(52.dp)
-                    .csploitRelief(
-                        shape = RoundedCornerShape(
-                            CSploitTokens.RadiusControl),
-                        brush = CSploitTokens.controlBrush(),
-                        elevation = 6.dp
-                    )
-                    .clickable(role = Role.Button) { onFilter() }
-                    .padding(14.dp),
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceContainerHigh)
+                    .border(1.dp, colors.outlineVariant, CircleShape)
+                    .clickable(role = Role.Button) { onFilter() },
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -305,7 +454,7 @@ fun CSploitSearchBar(
     }
 }
 
-/** Botón circular de cabecera (bg_circle_ui). */
+/** Botón circular tonal de cabecera (acciones de pantalla). */
 @Composable
 fun CSploitCircleButton(
     iconRes: Int,
@@ -316,30 +465,23 @@ fun CSploitCircleButton(
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .size(42.dp)
-            .csploitRelief(
-                shape = CircleShape,
-                brush = Brush.linearGradient(
-                    listOf(colors.surfaceVariant,
-                        colors.tertiaryContainer)),
-                elevation = 6.dp,
-                borderBrush = Brush.linearGradient(
-                    listOf(AccentCyan, AccentViolet))
-            )
-            .clickable(role = Role.Button) { onClick() }
-            .padding(8.dp),
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(colors.surfaceContainerHigh)
+            .border(1.dp, colors.outlineVariant, CircleShape)
+            .clickable(role = Role.Button) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Image(
             painter = painterResource(iconRes),
             contentDescription = stringResource(contentDescriptionRes),
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(22.dp),
             contentScale = ContentScale.Fit
         )
     }
 }
 
-/** Botón primario degradado fosforescente (bg_button_primary_ui). */
+/** Botón primario sólido (verde atenuado, texto oscuro). */
 @Composable
 fun CSploitPrimaryButton(
     text: String,
@@ -348,42 +490,40 @@ fun CSploitPrimaryButton(
     iconRes: Int = 0,
     enabled: Boolean = true
 ) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(CSploitTokens.RadiusControl)
     Row(
         modifier = modifier
-            .height(46.dp)
+            .height(52.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = CSploitTokens.accentBrush(),
-                elevation = 8.dp
-            )
+            .clip(shape)
+            .background(colors.primary)
             .clickable(enabled = enabled, role = Role.Button) { onClick() }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement =
-            androidx.compose.foundation.layout.Arrangement.Center
+        horizontalArrangement = Arrangement.Center
     ) {
         if (iconRes != 0) {
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(22.dp),
                 contentScale = ContentScale.Fit
             )
             Spacer(Modifier.width(8.dp))
         }
         Text(
             text = text,
-            color = CSploitTokens.OnAccent,
-            fontSize = 16.sp,
+            color = colors.onPrimary,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
-/** Botón contorno diseño 03 (bg_button_outline_ui). */
+/** Botón secundario tonal con contorno. */
 @Composable
 fun CSploitOutlineButton(
     text: String,
@@ -393,81 +533,69 @@ fun CSploitOutlineButton(
     enabled: Boolean = true
 ) {
     val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(CSploitTokens.RadiusControl)
     Row(
         modifier = modifier
-            .height(46.dp)
+            .height(52.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = CSploitTokens.controlBrush(),
-                elevation = 6.dp,
-                borderBrush = Brush.horizontalGradient(
-                    listOf(AccentCyan, AccentViolet))
-            )
+            .clip(shape)
+            .background(colors.surfaceContainerHigh)
+            .border(1.dp, colors.outline, shape)
             .clickable(enabled = enabled, role = Role.Button) { onClick() }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement =
-            androidx.compose.foundation.layout.Arrangement.Center
+        horizontalArrangement = Arrangement.Center
     ) {
         if (iconRes != 0) {
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(22.dp),
                 contentScale = ContentScale.Fit
             )
             Spacer(Modifier.width(8.dp))
         }
         Text(
             text = text,
-            color = AccentCyan,
+            color = colors.onSurface,
             fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
 enum class DeviceIconKind { GREEN, BLUE, PURPLE, ORANGE }
 
-/** Glifo en cuadrado redondeado de color por tipo (bg_device_*_ui). */
+/**
+ * Glifo en contenedor tonal redondeado por tipo de
+ * dispositivo: verde red/router, cian equipo, violeta
+ * móvil/remoto, ámbar TV. Sin degradados.
+ */
 @Composable
 fun CSploitDeviceIcon(
     iconRes: Int,
     kind: DeviceIconKind,
     modifier: Modifier = Modifier,
-    size: Dp = 60.dp,
+    size: Dp = 56.dp,
     iconPadding: Dp = 14.dp,
     alpha: Float = 1f,
     contentDescriptionRes: Int = 0
 ) {
-    val (start, end, stroke) = when (kind) {
-        DeviceIconKind.ORANGE ->
-            Triple(CSploitTokens.AmberDeep, CSploitTokens.MagentaDeep, WarningAmber)
-        DeviceIconKind.PURPLE ->
-            Triple(CSploitTokens.TertiaryContainer,
-                CSploitTokens.MagentaDark, AccentMagenta)
-        DeviceIconKind.BLUE ->
-            Triple(CSploitTokens.SecondaryContainer,
-                CSploitTokens.BlueDeep, AccentCyan)
-        DeviceIconKind.GREEN ->
-            Triple(CSploitTokens.PrimaryContainer,
-                CSploitTokens.SecondaryContainer, Phosphor)
+    val colors = MaterialTheme.colorScheme
+    val container = when (kind) {
+        DeviceIconKind.ORANGE -> CSploitTokens.AmberContainer
+        DeviceIconKind.PURPLE -> colors.tertiaryContainer
+        DeviceIconKind.BLUE -> colors.secondaryContainer
+        DeviceIconKind.GREEN -> colors.primaryContainer
     }
     Box(
         modifier = modifier
             .size(size)
             .alpha(alpha)
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = Brush.linearGradient(listOf(start, end)),
-                elevation = 7.dp,
-                borderBrush = Brush.linearGradient(
-                    listOf(stroke, stroke))
-            )
+            .clip(RoundedCornerShape(CSploitTokens.RadiusControl))
+            .background(container)
             .padding(iconPadding),
         contentAlignment = Alignment.Center
     ) {
@@ -481,25 +609,27 @@ fun CSploitDeviceIcon(
     }
 }
 
-/** Separador fino outline del diseño 03. */
+/** Separador fino outlineVariant del rediseño. */
 @Composable
 fun CSploitDivider(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(CSploitTokens.accentBrush())
+            .background(MaterialTheme.colorScheme.outlineVariant)
     )
 }
 
 /**
- * Gráfica de actividad de 7 días en Compose (equivalente a
- * ActivityChartView: rejilla outline, área secundaria translúcida,
- * línea y puntos fosforescentes con los conteos reales).
+ * Gráfica de actividad de 7 días: rejilla outlineVariant,
+ * área primaria translúcida y línea/puntos primarios con
+ * los conteos reales.
  */
 @Composable
 fun CSploitActivityChart(values: IntArray, modifier: Modifier = Modifier) {
-    val outline = MaterialTheme.colorScheme.outline
+    val colors = MaterialTheme.colorScheme
+    val outline = colors.outlineVariant
+    val lineColor = colors.primary
     Canvas(modifier = modifier.fillMaxWidth().height(72.dp)) {
         val padLeft = 4.dp.toPx()
         val padRight = 4.dp.toPx()
@@ -537,16 +667,16 @@ fun CSploitActivityChart(values: IntArray, modifier: Modifier = Modifier) {
         }
         area.lineTo(padLeft + stepX * (values.size - 1), baseline)
         area.close()
-        drawPath(area, PhosphorSecondary.copy(alpha = 46f / 255f))
+        drawPath(area, lineColor.copy(alpha = 0.16f))
         drawPath(
-            line, Phosphor,
+            line, lineColor,
             style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
         )
         for (i in values.indices) {
             if (values[i] <= 0) continue
             val x = padLeft + stepX * i
             val y = baseline - height * values[i] / max.toFloat()
-            drawCircle(Phosphor, radius = 3.dp.toPx(), center = Offset(x, y))
+            drawCircle(lineColor, radius = 3.dp.toPx(), center = Offset(x, y))
         }
     }
 }

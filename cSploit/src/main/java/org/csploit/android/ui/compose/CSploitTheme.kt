@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -21,200 +22,293 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.csploit.android.R
 
 /**
- * Tokens visuales unicos de la clonacion v4.
+ * Rediseño desde cero (Material 3 oscuro, sobrio).
  *
- * Una sola fuente de verdad para tema, tarjetas, plugins y
- * ajustes: fondo #05070F, superficies azuladas, degradado de
- * acento verde #39FF6A -> cian #22D3EE -> violeta #A78BFA y
- * magenta/ambar semanticos. PluginColors y los Cfg* de ajustes
- * aliasan estos tokens; no definen colores propios. Radios
- * coherentes en toda la interfaz: 8 / 12 / 14 / 18 / 24 dp.
- * Icono y nombre aprobados no se tocan (PhosphorBrand es el
- * verde exacto ya aprobado de la "c", fuera del degradado).
+ * Sustituye el lenguaje anterior (degradados neón verde→cian→
+ * violeta en cada tarjeta, borde tricolor y relieve con luz
+ * cenital) por superficies tonales planas en escalera
+ * (background < surfaceContainerLow < surfaceContainer <
+ * surfaceContainerHigh), un acento principal verde atenuado,
+ * cian y violeta solo como acentos semánticos puntuales
+ * (información / tipo de dispositivo) y ámbar/magenta solo
+ * para aviso. La jerarquía la dan el tamaño tipográfico, el
+ * espaciado y la agrupación, no el brillo.
+ *
+ * Los nombres de token se conservan porque pantallas y
+ * plugins los aliasan (PluginColors, Cfg*); cambian los
+ * valores y la geometría: radios 10/999/16/24/28, tarjetas
+ * planas con borde outlineVariant de 1dp y sombra neutra
+ * mínima. El icono y el nombre aprobados no se tocan:
+ * PhosphorBrand sigue siendo el verde exacto de la «c» y el
+ * lockup se muestra completo, sin recorte y sin nada junto
+ * a la marca (las cabeceras ponen las acciones en otra fila).
  */
 object CSploitTokens {
-    // Fondo y superficies
-    val Background = Color(0xFF05070F)
-    val Surface = Color(0xFF0B1220)
-    val SurfaceVariant = Color(0xFF14213A)
-    val SurfaceElevated = Color(0xFF101E33)
-    val CardTop = SurfaceElevated
-    val CardMid = Surface
-    val CardBottom = Color(0xFF120E2A)
-    val CardGreenTop = Color(0xFF0A1F16)
-    val CardBlueMid = Color(0xFF0B1B33)
-    val CardVioletBottom = Color(0xFF1B1035)
-    val ChipBg = CardBlueMid
-    val ConsoleBg = Background
+    // Fondo y escalera tonal de superficies (neutro azulado)
+    val Background = Color(0xFF0B0F14)
+    val Surface = Color(0xFF131A22)
+    val SurfaceVariant = Color(0xFF1E2833)
+    val SurfaceElevated = Color(0xFF1A232E)
+    val SurfaceContainerLow = Color(0xFF10161E)
+    val SurfaceContainer = Surface
+    val SurfaceContainerHigh = Color(0xFF1C2631)
+    val SurfaceContainerHighest = Color(0xFF243140)
+    val CardTop = SurfaceContainer
+    val CardMid = SurfaceContainer
+    val CardBottom = SurfaceContainerLow
+    val CardGreenTop = Color(0xFF14231B)
+    val CardBlueMid = Color(0xFF16222E)
+    val CardVioletBottom = Color(0xFF1E1B2E)
+    val ChipBg = SurfaceContainerHigh
+    val ConsoleBg = Color(0xFF0D1219)
 
-    // Acentos del degradado v4 y semanticos
-    val Phosphor = Color(0xFF39FF6A)
+    // Acentos sobrios combinados: verde principal atenuado,
+    // cian informativo, violeta de tipo, ámbar/magenta aviso.
+    val Phosphor = Color(0xFF6FE08C)
     val PhosphorBrand = Color(0xFF35FF0A)
-    val PhosphorSecondary = Color(0xFF22C55E)
-    val Cyan = Color(0xFF22D3EE)
-    val Violet = Color(0xFFA78BFA)
-    val Magenta = Color(0xFFF472B6)
-    val Amber = Color(0xFFFFB020)
-    val Red = Color(0xFFFF3B30)
-    val Orange = Color(0xFFFF6B35)
-    val OnAccent = Color(0xFF031507)
+    val PhosphorSecondary = Color(0xFF4CAF72)
+    val Cyan = Color(0xFF6FC7D9)
+    val Violet = Color(0xFFB3A6E0)
+    val Magenta = Color(0xFFE08AB4)
+    val Amber = Color(0xFFE8B34B)
+    val Red = Color(0xFFF28B82)
+    val Orange = Color(0xFFE8A15C)
+    val OnAccent = Color(0xFF0A1F10)
 
-    // Contenedores tenidos por acento
-    val PrimaryContainer = Color(0xFF0B3316)
-    val SecondaryContainer = Color(0xFF083344)
-    val TertiaryContainer = Color(0xFF2E1065)
-    val MagentaContainer = Color(0xFF4A1030)
-    val AmberContainer = Color(0xFF3A2A08)
+    // Contenedores tenidos por acento (tonal, sin neón)
+    val PrimaryContainer = Color(0xFF1D3A28)
+    val SecondaryContainer = Color(0xFF1B3442)
+    val TertiaryContainer = Color(0xFF2C2748)
+    val MagentaContainer = Color(0xFF3E2433)
+    val AmberContainer = Color(0xFF3D3016)
     val IconBg = PrimaryContainer
-    val AmberDeep = Color(0xFF6E4210)
-    val MagentaDeep = Color(0xFF7A1030)
-    val MagentaDark = Color(0xFF6D1039)
-    val BlueDeep = Color(0xFF1E3A8A)
+    val AmberDeep = Color(0xFF4A3A1C)
+    val MagentaDeep = Color(0xFF4A2A3C)
+    val MagentaDark = Color(0xFF3E2433)
+    val BlueDeep = Color(0xFF22364A)
 
     // Texto y bordes
-    val OnSurface = Color(0xFFF2F7FF)
-    val Muted = Color(0xFFC3D4EE)
-    val Hint = Color(0xFF8AA3C7)
-    val Outline = Color(0xFF2E5E8C)
-    val BorderGreen = Color(0xFF1E7A35)
-    val BorderDim = Color(0xFF14532D)
-    val GridDim = Color(0xFF12351C)
-    val GridMid = Color(0xFF2F6B3E)
-    val GridSoft = Color(0xFF365B40)
+    val OnSurface = Color(0xFFE6EDF3)
+    val Muted = Color(0xFFB4C2CF)
+    val Hint = Color(0xFF8496A6)
+    val Outline = Color(0xFF54687A)
+    val OutlineVariant = Color(0xFF2A3642)
+    val BorderGreen = Color(0xFF2E4A38)
+    val BorderDim = OutlineVariant
+    val GridDim = Color(0xFF1E2E26)
+    val GridMid = Color(0xFF33523F)
+    val GridSoft = Color(0xFF2A3E33)
 
-    // Radios coherentes: pequeno / chip / control / tarjeta / barra
-    val RadiusSmall = 8.dp
-    val RadiusChip = 12.dp
-    val RadiusControl = 14.dp
-    val RadiusCard = 18.dp
-    val RadiusNavTop = 24.dp
+    // Geometría: control pequeño / píldora / control /
+    // tarjeta / navegación flotante.
+    val RadiusSmall = 10.dp
+    val RadiusChip = 999.dp
+    val RadiusControl = 16.dp
+    val RadiusCard = 24.dp
+    val RadiusNavTop = 28.dp
 
-    /** Degradado de acento v4: verde -> cian -> violeta. */
+    // Espaciado de pantalla y de sección (ritmo único).
+    val ScreenPadding = 20.dp
+    val SectionGap = 24.dp
+    val ItemGap = 12.dp
+
+    /**
+     * Acento combinado sobrio: verde→cian atenuados. Se usa
+     * solo en piezas protagonistas (botón central, progreso),
+     * nunca como borde de cada tarjeta.
+     */
     fun accentBrush(alpha: Float = 1f): Brush =
         Brush.horizontalGradient(
             listOf(
                 Phosphor.copy(alpha = alpha),
-                Cyan.copy(alpha = alpha),
-                Violet.copy(alpha = alpha)
+                Cyan.copy(alpha = alpha)
             )
         )
 
-    /** Degradado diagonal de acento (boton central, iconos). */
+    /** Variante diagonal del acento (botón central). */
     fun accentDiagonalBrush(alpha: Float = 1f): Brush =
         Brush.linearGradient(
             listOf(
                 Phosphor.copy(alpha = alpha),
-                Cyan.copy(alpha = alpha),
-                Violet.copy(alpha = alpha)
+                Cyan.copy(alpha = alpha)
             )
         )
 
-    /** Superficie de tarjeta: elevada -> superficie -> violeta. */
+    /** Tarjeta plana: un solo tono, sin degradado. */
     fun cardBrush(): Brush = Brush.linearGradient(
-        listOf(CardTop, CardMid, CardBottom)
+        listOf(SurfaceContainer, SurfaceContainer)
     )
 
-    /** Tarjeta tenida por acentos (verde -> azul -> violeta). */
+    /** Tarjeta destacada: tono verdoso muy leve. */
     fun cardTintedBrush(): Brush = Brush.linearGradient(
-        listOf(CardGreenTop, CardBlueMid, CardVioletBottom)
+        listOf(CardGreenTop, CardGreenTop)
     )
 
-    /** Tarjeta de contenedores primary -> secondary -> tertiary. */
+    /** Tarjeta de contenedor principal (selección/hero). */
     fun cardContainerBrush(): Brush = Brush.linearGradient(
-        listOf(PrimaryContainer, SecondaryContainer, TertiaryContainer)
+        listOf(PrimaryContainer, PrimaryContainer)
     )
 
-    /** Superficie de control: variante -> superficie. */
+    /** Superficie de control (buscador, campos, botones). */
     fun controlBrush(): Brush = Brush.linearGradient(
-        listOf(SurfaceVariant, Surface)
+        listOf(SurfaceContainerHigh, SurfaceContainerHigh)
     )
 
     /**
-     * Relieve interior: luz cenital arriba y sombra abajo,
-     * pintado sobre el degradado y bajo el contenido.
+     * Antes era luz cenital + sombra interior; el rediseño es
+     * plano, así que devuelve transparente y las piezas que
+     * aún lo pintan no cambian de aspecto.
      */
     fun highlightBrush(): Brush = Brush.verticalGradient(
-        colorStops = arrayOf(
-            0f to Color.White.copy(alpha = 0.16f),
-            0.18f to Color.White.copy(alpha = 0.04f),
-            0.45f to Color.Transparent,
-            1f to Color.Black.copy(alpha = 0.22f)
-        )
+        listOf(Color.Transparent, Color.Transparent)
     )
 }
 
 /**
- * Relieve real compartido: sombra coloreada + degradado de
- * superficie + highlight cenital/sombra inferior + borde
- * multicolor verde -> cian -> violeta, todo con el mismo radio.
- * Solo presentacion: no cambia datos, acciones ni tamanos.
+ * Superficie compartida del rediseño: tono plano, borde
+ * outlineVariant de 1dp y sombra neutra mínima. El parámetro
+ * [borderBrush] se conserva por compatibilidad con las
+ * llamadas existentes, pero ya no pinta bordes de colores:
+ * el borde es siempre el outlineVariant sobrio. Solo
+ * presentación: no cambia datos, acciones ni tamaños.
  */
 fun Modifier.csploitRelief(
     shape: Shape = RoundedCornerShape(CSploitTokens.RadiusCard),
     brush: Brush = CSploitTokens.cardBrush(),
-    elevation: Dp = 10.dp,
+    elevation: Dp = 2.dp,
     borderBrush: Brush = CSploitTokens.accentBrush()
 ): Modifier = this
-    .shadow(
-        elevation, shape, clip = false,
-        ambientColor = CSploitTokens.Cyan,
-        spotColor = CSploitTokens.Phosphor
-    )
+    .shadow(elevation.coerceAtMost(3.dp), shape, clip = false)
     .clip(shape)
     .background(brush, shape)
-    .background(CSploitTokens.highlightBrush(), shape)
-    .border(1.dp, borderBrush, shape)
+    .border(1.dp, CSploitTokens.OutlineVariant, shape)
 
 private val DarkColors = darkColorScheme(
     primary = CSploitTokens.Phosphor,
     onPrimary = CSploitTokens.OnAccent,
     primaryContainer = CSploitTokens.PrimaryContainer,
-    onPrimaryContainer = Color(0xFFB9FFC9),
+    onPrimaryContainer = Color(0xFFC9F2D4),
     secondary = CSploitTokens.Cyan,
-    onSecondary = Color(0xFF03202B),
+    onSecondary = Color(0xFF0C242E),
     secondaryContainer = CSploitTokens.SecondaryContainer,
-    onSecondaryContainer = Color(0xFFCFFAFE),
+    onSecondaryContainer = Color(0xFFCDEBF3),
     tertiary = CSploitTokens.Violet,
-    onTertiary = Color(0xFF1E1033),
+    onTertiary = Color(0xFF241E42),
     tertiaryContainer = CSploitTokens.TertiaryContainer,
-    onTertiaryContainer = Color(0xFFEDE9FE),
+    onTertiaryContainer = Color(0xFFE3DEF7),
     background = CSploitTokens.Background,
     onBackground = CSploitTokens.OnSurface,
     surface = CSploitTokens.Surface,
     onSurface = CSploitTokens.OnSurface,
     surfaceVariant = CSploitTokens.SurfaceVariant,
     onSurfaceVariant = CSploitTokens.Muted,
+    surfaceContainerLowest = Color(0xFF080C10),
+    surfaceContainerLow = CSploitTokens.SurfaceContainerLow,
+    surfaceContainer = CSploitTokens.SurfaceContainer,
+    surfaceContainerHigh = CSploitTokens.SurfaceContainerHigh,
+    surfaceContainerHighest = CSploitTokens.SurfaceContainerHighest,
     outline = CSploitTokens.Outline,
-    error = Color(0xFFFF8A80)
+    outlineVariant = CSploitTokens.OutlineVariant,
+    error = CSploitTokens.Red,
+    onError = Color(0xFF3A100D),
+    errorContainer = Color(0xFF4A2422),
+    onErrorContainer = Color(0xFFF6D5D2)
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF047857),
+    primary = Color(0xFF1E7A46),
     onPrimary = Color.White,
-    background = Color(0xFFF2F7F5),
-    onBackground = Color(0xFF10201C),
-    surface = Color.White,
-    onSurface = Color(0xFF10201C),
-    surfaceVariant = Color(0xFFE2EFEA),
-    onSurfaceVariant = Color(0xFF4A625C),
-    outline = Color(0xFFB9CFC8),
+    primaryContainer = Color(0xFFC9F2D4),
+    onPrimaryContainer = Color(0xFF0E3520),
+    secondary = Color(0xFF1B6E82),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFCDEBF3),
+    onSecondaryContainer = Color(0xFF0C2E38),
+    tertiary = Color(0xFF5B4E9E),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE3DEF7),
+    onTertiaryContainer = Color(0xFF2A2154),
+    background = Color(0xFFF4F7F9),
+    onBackground = Color(0xFF141C24),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF141C24),
+    surfaceVariant = Color(0xFFE2EAF0),
+    onSurfaceVariant = Color(0xFF4C5D6B),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF0F4F7),
+    surfaceContainer = Color(0xFFEAF0F4),
+    surfaceContainerHigh = Color(0xFFE2EAF0),
+    surfaceContainerHighest = Color(0xFFD8E2EA),
+    outline = Color(0xFF7A8D9C),
+    outlineVariant = Color(0xFFC4D2DC),
     error = Color(0xFFB3261E)
 )
 
-/** Tema Compose con los tokens v4 (fondo #05070F, acento tricolor). */
+/**
+ * Escala tipográfica del rediseño: títulos con tracking
+ * cerrado, etiquetas de sección en mayúsculas con tracking
+ * abierto (labelSmall) y cuerpo 15/13. Las pantallas que
+ * fijan fontSize a mano conservan su tamaño; las que usan
+ * MaterialTheme.typography heredan esta jerarquía.
+ */
+private val CSploitTypography = Typography(
+    displaySmall = TextStyle(
+        fontSize = 34.sp, lineHeight = 40.sp,
+        fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp
+    ),
+    headlineMedium = TextStyle(
+        fontSize = 28.sp, lineHeight = 34.sp,
+        fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp
+    ),
+    headlineSmall = TextStyle(
+        fontSize = 24.sp, lineHeight = 30.sp,
+        fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp
+    ),
+    titleLarge = TextStyle(
+        fontSize = 20.sp, lineHeight = 26.sp,
+        fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp
+    ),
+    titleMedium = TextStyle(
+        fontSize = 16.sp, lineHeight = 22.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    titleSmall = TextStyle(
+        fontSize = 14.sp, lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
+    bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 19.sp),
+    labelLarge = TextStyle(
+        fontSize = 14.sp, lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    labelMedium = TextStyle(
+        fontSize = 12.sp, lineHeight = 16.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    labelSmall = TextStyle(
+        fontSize = 11.sp, lineHeight = 16.sp,
+        fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp
+    )
+)
+
+/** Tema Compose del rediseño: oscuro tonal por defecto. */
 @Composable
 fun CSploitTheme(dark: Boolean = true, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (dark) DarkColors else LightColors,
-        typography = Typography(),
+        typography = CSploitTypography,
         shapes = Shapes(
             extraSmall = RoundedCornerShape(CSploitTokens.RadiusSmall),
-            small = RoundedCornerShape(CSploitTokens.RadiusChip),
+            small = RoundedCornerShape(12.dp),
             medium = RoundedCornerShape(CSploitTokens.RadiusControl),
             large = RoundedCornerShape(CSploitTokens.RadiusCard),
             extraLarge = RoundedCornerShape(CSploitTokens.RadiusNavTop)
@@ -223,13 +317,16 @@ fun CSploitTheme(dark: Boolean = true, content: @Composable () -> Unit) {
     )
 }
 
-/** Icono y nombre aprobados, completos y sin recorte (145x40dp). */
+/**
+ * Icono y nombre aprobados, completos y sin recorte
+ * (160x44dp). Va solo en su fila: nada junto a la marca.
+ */
 @Composable
 fun CSploitBrandHeader(modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(R.drawable.ic_csploit_lockup),
         contentDescription = stringResource(R.string.app_name),
-        modifier = modifier.width(145.dp).height(40.dp),
+        modifier = modifier.width(160.dp).height(44.dp),
         contentScale = ContentScale.Fit
     )
 }

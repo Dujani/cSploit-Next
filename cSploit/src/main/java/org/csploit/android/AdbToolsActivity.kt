@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -235,63 +237,96 @@ class AdbToolsActivity : AppCompatActivity() {
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 14.dp, top = 12.dp, end = 14.dp)
+                    .padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 20.dp)
             ) {
                 CSploitBrandHeader()
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Cabecera: volver, titulo/subtitulo, menu.
+                // Cabecera del rediseño: la marca va sola
+                // arriba; acciones circulares y título grande.
+                Spacer(modifier = Modifier.height(18.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        "←",
-                        color = Color.White,
-                        fontSize = 22.sp,
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { finish() }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 8.dp)
+                            .size(44.dp)
+                            .clip(
+                                androidx.compose.foundation.shape
+                                    .CircleShape
+                            )
+                            .background(
+                                MaterialTheme.colorScheme
+                                    .surfaceContainerHigh
+                            )
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme
+                                    .outlineVariant,
+                                androidx.compose.foundation.shape
+                                    .CircleShape
+                            )
+                            .clickable { finish() },
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            stringResource(
-                                if (mUsbMode) R.string.ui_module_usb
-                                else R.string.ui_module_wireless_debug
-                            ),
-                            color = Color.White,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            stringResource(
-                                if (mUsbMode)
-                                    R.string.ui_adb_usb_subtitle
-                                else
-                                    R.string.ui_adb_wireless_subtitle
-                            ),
-                            color = CfgDesignMuted,
-                            fontSize = 13.sp
+                            "←",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 20.sp
                         )
                     }
-                    Text(
-                        "⋮",
-                        color = Color.White,
-                        fontSize = 22.sp,
+                    Spacer(modifier = Modifier.weight(1f))
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { showMenu() }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
+                            .size(44.dp)
+                            .clip(
+                                androidx.compose.foundation.shape
+                                    .CircleShape
+                            )
+                            .background(
+                                MaterialTheme.colorScheme
+                                    .surfaceContainerHigh
+                            )
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme
+                                    .outlineVariant,
+                                androidx.compose.foundation.shape
+                                    .CircleShape
+                            )
+                            .clickable { showMenu() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "⋮",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 20.sp
+                        )
+                    }
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                // Heroe con chip de estado real.
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    stringResource(
+                        if (mUsbMode) R.string.ui_module_usb
+                        else R.string.ui_module_wireless_debug
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Text(
+                    stringResource(
+                        if (mUsbMode)
+                            R.string.ui_adb_usb_subtitle
+                        else
+                            R.string.ui_adb_wireless_subtitle
+                    ),
+                    color = CfgDesignMuted,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+                // Héroe con chip de estado real.
                 CfgDesignCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CfgDesignIcon(
@@ -309,7 +344,7 @@ class AdbToolsActivity : AppCompatActivity() {
                                 else stringResource(
                                     R.string.ui_module_wireless_debug
                                 ),
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -388,7 +423,7 @@ class AdbToolsActivity : AppCompatActivity() {
                         ) {
                             Text(
                                 "Emparejamiento",
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.weight(1f)
@@ -469,7 +504,7 @@ class AdbToolsActivity : AppCompatActivity() {
                         ) {
                             Text(
                                 "Conexión ADB",
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.weight(1f)
@@ -565,7 +600,7 @@ class AdbToolsActivity : AppCompatActivity() {
                             ) {
                                 Text(
                                     "Acceso concedido",
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -677,7 +712,7 @@ class AdbToolsActivity : AppCompatActivity() {
                     CfgDesignCard {
                         Text(
                             stringResource(R.string.ui_adb_tether),
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -740,7 +775,7 @@ class AdbToolsActivity : AppCompatActivity() {
                         )
                         Text(
                             stringResource(R.string.ui_adb_shell),
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(start = 8.dp)
@@ -893,7 +928,7 @@ class AdbToolsActivity : AppCompatActivity() {
                 )
                 Text(
                     value,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 6.dp)
@@ -910,13 +945,13 @@ class AdbToolsActivity : AppCompatActivity() {
         Column(
             modifier = modifier
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF04150A))
+                .background(org.csploit.android.ui.compose.CSploitTokens.ConsoleBg)
                 .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
             Text(label, color = CfgDesignMuted, fontSize = 11.sp)
             Text(
                 value,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -936,7 +971,7 @@ class AdbToolsActivity : AppCompatActivity() {
             ) {
                 Text(
                     title,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -958,7 +993,7 @@ class AdbToolsActivity : AppCompatActivity() {
         ) {
             Text(
                 title,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)

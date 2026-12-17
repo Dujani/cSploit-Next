@@ -71,6 +71,9 @@ import org.csploit.android.core.System
 import org.csploit.android.gui.BottomNav
 import org.csploit.android.helpers.ThreadHelper
 import org.csploit.android.ui.compose.CSploitBrandHeader
+import org.csploit.android.ui.compose.CSploitCircleButton
+import org.csploit.android.ui.compose.CSploitScreenHeader
+import org.csploit.android.ui.compose.CSploitSectionHeader
 import org.csploit.android.ui.compose.CSploitTheme
 import org.csploit.android.ui.compose.CfgBottomNav
 import org.csploit.android.ui.compose.CfgCard
@@ -170,61 +173,23 @@ class SettingsUiActivity : AppCompatActivity() {
         CfgScreen(bottomBar = { CfgBottomNav(this, BottomNav.SETTINGS) }) {
             CSploitBrandHeader()
 
-            // Cabecera: campana, titulo grande y subtitulo,
-            // engranaje tenue de fondo.
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Image(
-                    painter = painterResource(R.drawable.ic_hex_settings),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(y = 30.dp)
-                        .size(88.dp)
-                        .alpha(0.10f),
-                    contentScale = ContentScale.Fit
+            // Cabecera del rediseño: la marca va sola arriba;
+            // título grande con subtítulo y campana tonal.
+            Spacer(modifier = Modifier.height(18.dp))
+            CSploitScreenHeader(
+                eyebrow = null,
+                title = stringResource(R.string.ui_settings_short),
+                subtitle = stringResource(
+                    R.string.ui_settings_subtitle
                 )
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(
-                            1.dp, MaterialTheme.colorScheme.outline,
-                            RoundedCornerShape(18.dp)
-                        )
-                        .clickable { openNotificationSettings() }
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_ui_bell),
-                        contentDescription = stringResource(
-                            R.string.ui_notifications
-                        ),
-                        modifier = Modifier.size(22.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .padding(top = 14.dp, end = 64.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.ui_settings_short),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        stringResource(R.string.ui_settings_subtitle),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
+            ) {
+                CSploitCircleButton(
+                    iconRes = R.drawable.ic_ui_bell,
+                    contentDescriptionRes = R.string.ui_notifications,
+                    onClick = { openNotificationSettings() }
+                )
             }
-
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
             CfgCard {
                 // Tema oscuro: misma preferencia que el resto de la
                 // app (THEME/isDark), sincronizada con
@@ -325,13 +290,11 @@ class SettingsUiActivity : AppCompatActivity() {
                 }
             }
 
-            Text(
-                stringResource(R.string.ui_general),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 22.dp, bottom = 10.dp)
+            Spacer(modifier = Modifier.height(28.dp))
+            CSploitSectionHeader(
+                title = stringResource(R.string.ui_general)
             )
+            Spacer(modifier = Modifier.height(14.dp))
             CfgCard {
                 CfgNavRow(
                     R.drawable.ic_ui_refresh,
@@ -392,66 +355,42 @@ class SettingsUiActivity : AppCompatActivity() {
                 ) { showAbout(version) }
             }
 
-            // Tarjeta de marca con la version real.
-            Spacer(modifier = Modifier.height(14.dp))
+            // Tarjeta de marca: icono y nombre aprobados
+            // completos y solos; descripción y versión real
+            // debajo, nada junto a la marca.
+            Spacer(modifier = Modifier.height(24.dp))
             CfgCard {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp)
+                        .padding(18.dp)
                 ) {
-                    Image(
-                        painter = painterResource(
-                            R.drawable.ic_csploit_logo
-                        ),
-                        contentDescription = null,
-                        modifier = Modifier.size(48.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 14.dp)
+                    CSploitBrandHeader()
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        // c fosforescente, Sploit en color de
-                        // superficie, punto de la i fosforescente.
-                        val appName = stringResource(R.string.app_name)
-                        Text(
-                            buildAnnotatedString {
-                                if (appName.startsWith("c")) {
-                                    withStyle(
-                                        SpanStyle(color = CfgPhosphor)
-                                    ) { append("c") }
-                                    append(appName.substring(1))
-                                } else {
-                                    append(appName)
-                                }
-                            },
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
                         Text(
                             stringResource(R.string.ui_audit_tool),
                             color = MaterialTheme.colorScheme
                                 .onSurfaceVariant,
                             fontSize = 13.sp,
-                            modifier = Modifier.padding(top = 2.dp)
+                            modifier = Modifier.weight(1f)
                         )
-                    }
-                    if (version.isNotEmpty()) {
-                        CfgChip(
-                            text = "v" + version,
-                            kind = CfgChipKind.Online,
-                            modifier = Modifier.padding(start = 10.dp)
-                        )
+                        if (version.isNotEmpty()) {
+                            CfgChip(
+                                text = "v" + version,
+                                kind = CfgChipKind.Online,
+                                modifier = Modifier.padding(start = 10.dp)
+                            )
+                        }
                     }
                 }
             }
 
             // Resto de preferencias reales en la pantalla clasica.
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             CfgCard {
                 CfgNavRow(
                     R.drawable.ic_hex_settings,

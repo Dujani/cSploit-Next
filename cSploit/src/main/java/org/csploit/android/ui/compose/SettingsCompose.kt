@@ -76,10 +76,12 @@ import org.csploit.android.services.LanSweepScanner
 import org.csploit.android.services.Services
 
 /**
- * Composables compartidos de las pantallas de ajustes/herramienta
- * migradas a Compose puro (diseno 03 y diseno 04 ya aprobados).
- * Mismos tamanos que dimens.xml: pantalla 16dp, tarjeta 18dp,
- * fila 64dp, icono 40dp, boton 48dp, letra 24/18/16/15/13/12/11sp.
+ * Composables compartidos de ajustes/herramienta en el
+ * rediseño Material 3 oscuro sobrio: pantalla con margen
+ * 20dp, tarjetas planas agrupadas de radio 24 con filas
+ * separadas por divisores con sangría, icono de fila en
+ * contenedor tonal, chips píldora, botones sólidos/tonales
+ * de 52dp y la navegación flotante única de la app.
  */
 
 // Alias de los tokens v4 (CSploitTokens): sin colores propios.
@@ -148,6 +150,8 @@ fun CfgDialogHost(state: CfgDialogState) {
     val dialog = state.current ?: return
     when (dialog) {
         is CfgDialog.Message -> AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(28.dp),
             onDismissRequest = { state.dismiss() },
             title = { Text(dialog.title) },
             text = {
@@ -178,6 +182,8 @@ fun CfgDialogHost(state: CfgDialogState) {
         )
 
         is CfgDialog.Items -> AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(28.dp),
             onDismissRequest = { state.dismiss() },
             title = { Text(dialog.title) },
             text = {
@@ -210,6 +216,8 @@ fun CfgDialogHost(state: CfgDialogState) {
         )
 
         is CfgDialog.SingleChoice -> AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(28.dp),
             onDismissRequest = { state.dismiss() },
             title = { Text(dialog.title) },
             text = {
@@ -252,6 +260,8 @@ fun CfgDialogHost(state: CfgDialogState) {
         is CfgDialog.Input -> {
             var value by remember(dialog) { mutableStateOf(dialog.initial) }
             AlertDialog(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(28.dp),
                 onDismissRequest = { state.dismiss() },
                 title = { Text(dialog.title) },
                 text = {
@@ -290,10 +300,13 @@ fun CfgCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    // Grupo plano: las filas viven dentro de una sola
+    // superficie tonal; CfgDivider las separa con sangría.
     Column(
         modifier = modifier
             .fillMaxWidth()
             .csploitRelief()
+            .padding(vertical = 6.dp)
     ) { content() }
 }
 
@@ -305,29 +318,26 @@ fun CfgChip(
     kind: CfgChipKind = CfgChipKind.Neutral,
     modifier: Modifier = Modifier
 ) {
-    val bg: Brush
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(CSploitTokens.RadiusChip)
+    val bg: Color
     val fg: Color
-    val borderBrush: Brush
+    val borderColor: Color
     when (kind) {
         CfgChipKind.Online -> {
-            bg = Brush.horizontalGradient(listOf(
-                CSploitTokens.PrimaryContainer,
-                CSploitTokens.SecondaryContainer))
-            fg = CfgPhosphor
-            borderBrush = CSploitTokens.accentBrush(alpha = 0.55f)
+            bg = colors.primaryContainer
+            fg = colors.onPrimaryContainer
+            borderColor = colors.primary
         }
         CfgChipKind.Amber -> {
-            bg = Brush.horizontalGradient(listOf(
-                CSploitTokens.AmberContainer,
-                CSploitTokens.MagentaContainer))
+            bg = CSploitTokens.AmberContainer
             fg = CfgWarning
-            borderBrush = Brush.horizontalGradient(listOf(
-                CSploitTokens.Amber, CSploitTokens.Magenta))
+            borderColor = CSploitTokens.Amber
         }
         CfgChipKind.Neutral -> {
-            bg = CSploitTokens.controlBrush()
-            fg = MaterialTheme.colorScheme.onSurfaceVariant
-            borderBrush = CSploitTokens.accentBrush(alpha = 0.45f)
+            bg = colors.surfaceContainerHigh
+            fg = colors.onSurfaceVariant
+            borderColor = colors.outlineVariant
         }
     }
     Text(
@@ -335,12 +345,11 @@ fun CfgChip(
         color = fg,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
-        modifier = modifier.csploitRelief(
-            shape = RoundedCornerShape(CSploitTokens.RadiusChip),
-            brush = bg,
-            elevation = 4.dp,
-            borderBrush = borderBrush
-        ).padding(horizontal = 10.dp, vertical = 3.dp)
+        modifier = modifier
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, borderColor, shape)
+            .padding(horizontal = 12.dp, vertical = 5.dp)
     )
 }
 
@@ -351,30 +360,10 @@ fun CfgPrimaryButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .height(48.dp)
-            .alpha(if (enabled) 1f else 0.5f)
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = CSploitTokens.accentBrush(),
-                elevation = 8.dp
-            )
-            .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 14.dp)
-    ) {
-        Text(
-            text,
-            color = CfgPhosphorDark,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
-        )
-    }
+    CSploitPrimaryButton(
+        text = text, onClick = onClick,
+        modifier = modifier, enabled = enabled
+    )
 }
 
 @Composable
@@ -385,32 +374,13 @@ fun CfgOutlineButton(
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .height(48.dp)
-            .alpha(if (enabled) 1f else 0.5f)
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = CSploitTokens.controlBrush(),
-                elevation = 6.dp,
-                borderBrush = Brush.horizontalGradient(listOf(
-                    CSploitTokens.Cyan, CSploitTokens.Violet))
-            )
-            .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 14.dp)
-    ) {
-        Text(
-            text,
-            color = textColor,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
-        )
-    }
+    // textColor se conserva en la firma; el botón tonal del
+    // rediseño usa siempre onSurface para mantener contraste.
+    @Suppress("UNUSED_EXPRESSION") textColor
+    CSploitOutlineButton(
+        text = text, onClick = onClick,
+        modifier = modifier, enabled = enabled
+    )
 }
 
 @Composable
@@ -419,8 +389,8 @@ fun CfgDivider() {
         modifier = Modifier
             .fillMaxWidth()
             .height(1.dp)
-            .padding(start = 72.dp, end = 14.dp)
-            .background(CSploitTokens.accentBrush(alpha = 0.35f))
+            .padding(start = 76.dp, end = 18.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant)
     )
 }
 
@@ -431,11 +401,11 @@ fun CfgSwitch(checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> 
         onCheckedChange = onChange,
         enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = CfgPhosphorDark,
-            checkedTrackColor = CfgPhosphor,
-            uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = CSploitTokens.SurfaceVariant,
-            uncheckedBorderColor = Color.Transparent
+            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+            checkedTrackColor = MaterialTheme.colorScheme.primary,
+            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            uncheckedBorderColor = MaterialTheme.colorScheme.outline
         )
     )
 }
@@ -458,14 +428,22 @@ fun CfgSwitchRow(
             .heightIn(min = 64.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .clickable(enabled = enabled) { onChange(!checked) }
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Image(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            modifier = Modifier.size(40.dp).padding(2.dp),
-            contentScale = ContentScale.Fit
-        )
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                contentScale = ContentScale.Fit
+            )
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -474,7 +452,8 @@ fun CfgSwitchRow(
             Text(
                 title,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 16.sp
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium
             )
             if (description.isNotEmpty()) {
                 Text(
@@ -515,14 +494,22 @@ fun CfgNavRow(
             .heightIn(min = 64.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Image(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            modifier = Modifier.size(40.dp).padding(2.dp),
-            contentScale = ContentScale.Fit
-        )
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                contentScale = ContentScale.Fit
+            )
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -531,7 +518,8 @@ fun CfgNavRow(
             Text(
                 title,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 16.sp
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium
             )
             if (value.isNotEmpty()) {
                 Text(
@@ -556,201 +544,17 @@ fun CfgNavRow(
 // ------------------------------------------------------------------
 
 /**
- * Barra inferior Compose: Dispositivos / Red / escaneo central /
- * Herramientas / Ajustes, con las mismas acciones reales que
- * [BottomNav.setup] y el barrido girando solo mientras el escaneo
- * real esta confirmado en curso.
+ * Barra inferior de ajustes: la navegación flotante única
+ * del rediseño, con las mismas acciones reales de siempre.
  */
 @Composable
 fun CfgBottomNav(activity: Activity, selected: Int) {
-    var scanning by remember { mutableStateOf(BottomNav.isScanningReal()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            scanning = BottomNav.isScanningReal()
-            delay(500L)
-        }
-    }
-    val transition = rememberInfiniteTransition(label = "scan")
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1600, easing = LinearEasing)
-        ),
-        label = "scanAngle"
-    )
-
-    fun open(index: Int) {
-        if (index == selected) return
-        val names = arrayOf("Dispositivos", "Red", "Herramientas", "Ajustes")
-        AppLog.navigation("Barra inferior → " + names[index])
-        when (index) {
-            BottomNav.DEVICES -> {
-                val intent = Intent(activity, MainActivity::class.java)
-                intent.addFlags(
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-                )
-                activity.startActivity(intent)
-            }
-            BottomNav.NETWORK -> activity.startActivity(
-                Intent(activity, WifiScannerActivity::class.java)
-            )
-            BottomNav.TOOLS ->
-                if (System.getCurrentTarget() != null) {
-                    activity.startActivity(
-                        Intent(activity, ActionActivity::class.java)
-                    )
-                } else {
-                    Toast.makeText(
-                        activity, R.string.select_target,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    val intent = Intent(activity, MainActivity::class.java)
-                    intent.addFlags(
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    )
-                    activity.startActivity(intent)
-                }
-            BottomNav.SETTINGS -> activity.startActivity(
-                Intent(activity, SettingsUiActivity::class.java)
-            )
-        }
-    }
-
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 22.dp)
-                .csploitRelief(
-                    shape = RoundedCornerShape(
-                        topStart = CSploitTokens.RadiusNavTop,
-                        topEnd = CSploitTokens.RadiusNavTop
-                    ),
-                    brush = Brush.horizontalGradient(listOf(
-                        CSploitTokens.CardGreenTop,
-                        MaterialTheme.colorScheme.surface,
-                        MaterialTheme.colorScheme.tertiaryContainer)),
-                    elevation = 12.dp
-                )
-                .padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 10.dp)
-        ) {
-            val items = listOf(
-                Triple(BottomNav.DEVICES, R.drawable.ic_ui_home, R.string.ui_devices),
-                Triple(BottomNav.NETWORK, R.drawable.ic_ui_globe, R.string.ui_network)
-            )
-            val itemsRight = listOf(
-                Triple(BottomNav.TOOLS, R.drawable.ic_ui_tools, R.string.ui_tools),
-                Triple(
-                    BottomNav.SETTINGS, R.drawable.ic_ui_settings,
-                    R.string.ui_settings_short
-                )
-            )
-            for ((index, icon, label) in items) {
-                CfgNavItem(
-                    icon, label, index == selected,
-                    Modifier.weight(1f)
-                ) { open(index) }
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            for ((index, icon, label) in itemsRight) {
-                CfgNavItem(
-                    icon, label, index == selected,
-                    Modifier.weight(1f)
-                ) { open(index) }
-            }
-        }
-        // Boton central circular elevado: escanea de verdad en
-        // Dispositivos; gira solo con escaneo real confirmado.
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .size(64.dp)
-                .shadow(12.dp, CircleShape, clip = false,
-                    spotColor = CfgPhosphor)
-                .clip(CircleShape)
-                .background(CSploitTokens.accentDiagonalBrush())
-                .background(
-                    CSploitTokens.highlightBrush(), CircleShape)
-                .border(4.dp, MaterialTheme.colorScheme.background, CircleShape)
-                .clickable {
-                    AppLog.button("Barra inferior: escaneo central")
-                    val intent = Intent(activity, MainActivity::class.java)
-                    intent.addFlags(
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    )
-                    intent.putExtra(
-                        MainActivity.EXTRA_START_NETWORK_SCAN, true
-                    )
-                    activity.startActivity(intent)
-                    scanning = try {
-                        Services.getNetworkRadar()
-                            .isUserScanConfirmed() ||
-                            LanSweepScanner.isRunning()
-                    } catch (t: Throwable) {
-                        LanSweepScanner.isRunning()
-                    }
-                }
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_radar_sweep),
-                contentDescription = stringResource(R.string.ui_scan),
-                modifier = Modifier
-                    .size(38.dp)
-                    .rotate(if (scanning) angle else 0f),
-                contentScale = ContentScale.Fit
-            )
-        }
-    }
-}
-
-@Composable
-private fun CfgNavItem(
-    iconRes: Int,
-    labelRes: Int,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = modifier
-            .height(56.dp)
-            .then(
-                if (selected) Modifier.csploitRelief(
-                    shape = RoundedCornerShape(
-                        CSploitTokens.RadiusControl),
-                    brush = CSploitTokens.accentBrush(),
-                    elevation = 7.dp
-                ) else Modifier.clip(
-                    RoundedCornerShape(CSploitTokens.RadiusControl))
-            )
-            .clickable { onClick() }
-    ) {
-        Image(
-            painter = painterResource(iconRes),
-            contentDescription = stringResource(labelRes),
-            modifier = Modifier.size(24.dp),
-            contentScale = ContentScale.Fit
-        )
-        Text(
-            stringResource(labelRes),
-            color = if (selected) CfgPhosphorDark
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(top = 2.dp)
-        )
-    }
+    @Suppress("UNUSED_EXPRESSION") activity
+    CSploitBottomNav(selected = selected)
 }
 
 // ------------------------------------------------------------------
-// Piezas diseno 04 (negro / verde fosforescente: ToolDetail, ADB)
+// Piezas de herramienta (ToolDetail, ADB) del rediseño
 // ------------------------------------------------------------------
 
 @Composable
@@ -762,7 +566,7 @@ fun CfgDesignCard(
         modifier = modifier
             .fillMaxWidth()
             .csploitRelief(brush = CSploitTokens.cardTintedBrush())
-            .padding(14.dp)
+            .padding(18.dp)
     ) { content() }
 }
 
@@ -772,18 +576,11 @@ fun CfgDesignChip(
     highlighted: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    Text(
-        text,
-        color = if (highlighted) CfgPhosphor else CfgDesignMuted,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        modifier = modifier.csploitRelief(
-            shape = RoundedCornerShape(CSploitTokens.RadiusChip),
-            brush = Brush.horizontalGradient(listOf(
-                CSploitTokens.ChipBg, CSploitTokens.CardVioletBottom)),
-            elevation = 4.dp,
-            borderBrush = CSploitTokens.accentBrush(alpha = 0.55f)
-        ).padding(horizontal = 10.dp, vertical = 3.dp)
+    CfgChip(
+        text = text,
+        kind = if (highlighted) CfgChipKind.Online
+            else CfgChipKind.Neutral,
+        modifier = modifier
     )
 }
 
@@ -793,14 +590,8 @@ fun CfgDesignIcon(iconRes: Int, size: Int = 48) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(size.dp)
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = Brush.linearGradient(listOf(
-                    CSploitTokens.IconBg,
-                    CSploitTokens.SecondaryContainer)),
-                elevation = 6.dp
-            )
+            .clip(RoundedCornerShape(CSploitTokens.RadiusControl))
+            .background(MaterialTheme.colorScheme.primaryContainer)
     ) {
         Image(
             painter = painterResource(iconRes),
@@ -824,16 +615,13 @@ fun CfgInfoRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
+            .padding(top = 10.dp)
             .csploitRelief(
                 brush = if (highlighted)
                     CSploitTokens.cardContainerBrush()
-                else CSploitTokens.cardBrush(),
-                elevation = 6.dp,
-                borderBrush = CSploitTokens.accentBrush(
-                    alpha = if (highlighted) 1f else 0.45f)
+                else CSploitTokens.cardBrush()
             )
-            .padding(13.dp)
+            .padding(16.dp)
     ) {
         CfgDesignIcon(iconRes)
         Column(
@@ -842,7 +630,7 @@ fun CfgInfoRow(
                 .padding(start = 12.dp)
         ) {
             Text(
-                title, color = Color.White, fontSize = 15.sp,
+                title, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(detail, color = CfgDesignMuted, fontSize = 13.sp)
@@ -858,28 +646,10 @@ fun CfgPhosphorButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .alpha(if (enabled) 1f else 0.5f)
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = CSploitTokens.accentBrush(),
-                elevation = 8.dp
-            )
-            .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) {
-        Text(
-            text,
-            color = CfgPhosphorDark,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-    }
+    CSploitPrimaryButton(
+        text = text, onClick = onClick,
+        modifier = modifier, enabled = enabled
+    )
 }
 
 @Composable
@@ -889,34 +659,13 @@ fun CfgDesignOutlineButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .alpha(if (enabled) 1f else 0.5f)
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = Brush.horizontalGradient(listOf(
-                    CSploitTokens.ChipBg,
-                    CSploitTokens.CardVioletBottom)),
-                elevation = 5.dp,
-                borderBrush = Brush.horizontalGradient(listOf(
-                    CSploitTokens.Cyan, CSploitTokens.Violet))
-            )
-            .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-    ) {
-        Text(
-            text,
-            color = Color.White,
-            fontSize = 13.sp,
-            textAlign = TextAlign.Center
-        )
-    }
+    CSploitOutlineButton(
+        text = text, onClick = onClick,
+        modifier = modifier, enabled = enabled
+    )
 }
 
-/** Campo de texto diseno 04 (consola). */
+/** Campo de texto tonal del rediseño. */
 @Composable
 fun CfgDesignField(
     value: String,
@@ -932,14 +681,14 @@ fun CfgDesignField(
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         textStyle = androidx.compose.ui.text.TextStyle(
-            color = Color.White, fontSize = 15.sp
+            color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp
         ),
         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = CfgPhosphor,
-            unfocusedBorderColor = CSploitTokens.BorderDim,
-            focusedContainerColor = CfgDesignBg,
-            unfocusedContainerColor = CfgDesignBg,
-            cursorColor = CfgPhosphor
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            cursorColor = MaterialTheme.colorScheme.primary
         ),
         shape = RoundedCornerShape(CSploitTokens.RadiusControl),
         modifier = modifier
@@ -956,21 +705,17 @@ fun CfgLiveLog(lines: List<String>, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .csploitRelief(
-                shape = RoundedCornerShape(
-                    CSploitTokens.RadiusControl),
-                brush = Brush.linearGradient(listOf(
-                    CSploitTokens.ConsoleBg,
-                    CSploitTokens.CardBlueMid)),
-                elevation = 6.dp,
-                borderBrush = Brush.horizontalGradient(listOf(
-                    CSploitTokens.Cyan, CSploitTokens.Violet))
+            .clip(RoundedCornerShape(CSploitTokens.RadiusControl))
+            .background(CSploitTokens.ConsoleBg)
+            .border(
+                1.dp, MaterialTheme.colorScheme.outlineVariant,
+                RoundedCornerShape(CSploitTokens.RadiusControl)
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         Text(
             "REGISTRO EN VIVO",
-            color = CSploitTokens.PhosphorSecondary,
+            color = MaterialTheme.colorScheme.primary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.3.sp
@@ -978,7 +723,7 @@ fun CfgLiveLog(lines: List<String>, modifier: Modifier = Modifier) {
         SelectionContainer {
             Text(
                 lines.joinToString("\n"),
-                color = CfgPhosphor,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier
@@ -991,33 +736,43 @@ fun CfgLiveLog(lines: List<String>, modifier: Modifier = Modifier) {
     }
 }
 
-/** Cabecera con marca aprobada y volver (sustituye ActionBar). */
+/**
+ * Cabecera del rediseño: marca aprobada completa y sola en
+ * su fila (nada junto a ella); volver y la acción trailing
+ * van en la fila siguiente.
+ */
 @Composable
 fun CfgBrandTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     trailing: @Composable () -> Unit = {}
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 6.dp)
-    ) {
-        Text(
-            "←",
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 22.sp,
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable { onBack() }
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-        )
-        CSploitBrandHeader(
-            modifier = Modifier.width(108.dp).height(30.dp)
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        trailing()
+    val colors = MaterialTheme.colorScheme
+    Column(modifier = modifier.fillMaxWidth()) {
+        CSploitBrandHeader()
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceContainerHigh)
+                    .border(1.dp, colors.outlineVariant, CircleShape)
+                    .clickable { onBack() }
+            ) {
+                Text(
+                    "←",
+                    color = colors.onSurface,
+                    fontSize = 20.sp
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            trailing()
+        }
     }
 }
 
@@ -1036,7 +791,7 @@ fun CfgScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp)
+                .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 20.dp)
         ) { content() }
         bottomBar?.invoke()
     }

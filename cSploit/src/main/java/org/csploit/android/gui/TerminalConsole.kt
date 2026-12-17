@@ -443,7 +443,7 @@ class TerminalConsoleState {
 }
 
 /**
- * La consola en pantalla: monoespaciada 13sp fosforescente sobre
+ * La consola en pantalla: monoespaciada 13sp sobre
  * transparente, texto ajustado al ancho (no cortado) y scroll
  * vertical propio. [hint] se ve solo con la consola vacía.
  */
@@ -452,7 +452,7 @@ fun TerminalConsole(
     state: TerminalConsoleState,
     hint: String,
     modifier: Modifier = Modifier,
-    textColor: Color = Color(0xFF39FF6A)
+    textColor: Color = org.csploit.android.ui.compose.CSploitTokens.OnSurface
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
 

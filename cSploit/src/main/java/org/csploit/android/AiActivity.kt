@@ -81,7 +81,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.csploit.android.ui.compose.CSploitBottomNav
+import org.csploit.android.ui.compose.CSploitScreenHeader
 import org.csploit.android.ui.compose.CSploitTheme
+import org.csploit.android.ui.compose.CSploitTokens
 import androidx.appcompat.app.AppCompatActivity
 import org.csploit.android.ai.AiActionParser
 import org.csploit.android.ai.AiClient
@@ -1246,14 +1249,14 @@ class AiActivity : AppCompatActivity() {
 
     @Composable
     private fun AiScreen() {
-        val phosphor = Color(0xFF39FF6A)
-        val pale = Color(0xFFB9D8C0)
+        val phosphor = CSploitTokens.Phosphor
+        val pale = CSploitTokens.Muted
         val scroll = rememberScrollState()
         val scope = rememberCoroutineScope()
         var providerCardY by remember { mutableIntStateOf(0) }
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFF020604)
+            color = CSploitTokens.Background
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Column(
@@ -1261,52 +1264,75 @@ class AiActivity : AppCompatActivity() {
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(scroll)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Cabecera
+                    // Cabecera del rediseño: acciones
+                    // circulares tonales arriba, título grande
+                    // debajo.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_hex_back),
-                            contentDescription = "Volver",
+                        Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .clickable { finish() }
-                                .padding(8.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.ui_ai_title),
-                                color = Color.White,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                stringResource(R.string.ui_ai_subtitle),
-                                color = pale,
-                                fontSize = 13.sp
+                                .clip(CircleShape)
+                                .background(
+                                    CSploitTokens.SurfaceContainerHigh
+                                )
+                                .border(
+                                    1.dp, CSploitTokens.OutlineVariant,
+                                    CircleShape
+                                )
+                                .clickable { finish() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(
+                                    R.drawable.ic_hex_back
+                                ),
+                                contentDescription = "Volver",
+                                modifier = Modifier.size(22.dp)
                             )
                         }
-                        Image(
-                            painter = painterResource(
-                                R.drawable.ic_hex_settings
-                            ),
-                            contentDescription = "Ajustes de IA",
+                        Spacer(Modifier.weight(1f))
+                        Box(
                             modifier = Modifier
                                 .size(44.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    CSploitTokens.SurfaceContainerHigh
+                                )
+                                .border(
+                                    1.dp, CSploitTokens.OutlineVariant,
+                                    CircleShape
+                                )
                                 .clickable {
                                     scope.launch {
                                         scroll.animateScrollTo(
                                             providerCardY
                                         )
                                     }
-                                }
-                                .padding(8.dp)
-                        )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(
+                                    R.drawable.ic_hex_settings
+                                ),
+                                contentDescription = "Ajustes de IA",
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
+                    CSploitScreenHeader(
+                        eyebrow = null,
+                        title = stringResource(R.string.ui_ai_title),
+                        subtitle = stringResource(
+                            R.string.ui_ai_subtitle
+                        )
+                    )
 
                     // Asistente local
                     AiCard {
@@ -1315,7 +1341,7 @@ class AiActivity : AppCompatActivity() {
                                 modifier = Modifier
                                     .size(58.dp)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFF0B3316))
+                                    .background(CSploitTokens.PrimaryContainer)
                                     .padding(11.dp)
                             ) {
                                 Image(
@@ -1353,7 +1379,7 @@ class AiActivity : AppCompatActivity() {
                                     modifier = Modifier
                                         .padding(top = 6.dp)
                                         .clip(RoundedCornerShape(50))
-                                        .background(Color(0xFF0B3316))
+                                        .background(CSploitTokens.PrimaryContainer)
                                         .padding(
                                             horizontal = 11.dp,
                                             vertical = 4.dp
@@ -1370,7 +1396,10 @@ class AiActivity : AppCompatActivity() {
                     }
 
                     // Estadísticas reales
-                    Row(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         AiStat(statModelsText, "Modelos", pale)
                         AiStat(statStorageText, "Almacenamiento", pale)
                         AiStat(statCpuText, "Acelerado", pale)
@@ -1438,9 +1467,9 @@ class AiActivity : AppCompatActivity() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFF07110A))
+                                .background(CSploitTokens.SurfaceContainer)
                                 .border(
-                                    1.dp, Color(0xFF1E4D2A),
+                                    1.dp, CSploitTokens.OutlineVariant,
                                     RoundedCornerShape(16.dp)
                                 )
                                 .clickable {
@@ -1453,7 +1482,7 @@ class AiActivity : AppCompatActivity() {
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF0B3316)),
+                                    .background(CSploitTokens.PrimaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -1605,9 +1634,9 @@ class AiActivity : AppCompatActivity() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFF07110A))
+                                .background(CSploitTokens.SurfaceContainer)
                                 .border(
-                                    1.dp, Color(0xFF1E4D2A),
+                                    1.dp, CSploitTokens.OutlineVariant,
                                     RoundedCornerShape(16.dp)
                                 )
                                 .padding(14.dp),
@@ -1948,7 +1977,7 @@ class AiActivity : AppCompatActivity() {
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(Color(0xFF0B3316))
+                                .background(CSploitTokens.PrimaryContainer)
                                 .clickable { sendChat() }
                                 .padding(
                                     horizontal = 14.dp, vertical = 8.dp
@@ -1972,7 +2001,7 @@ class AiActivity : AppCompatActivity() {
                         }
                     }
                 }
-                AiBottomNav(phosphor, pale)
+                CSploitBottomNav(selected = BottomNav.TOOLS)
             }
         }
     }
@@ -1982,10 +2011,10 @@ class AiActivity : AppCompatActivity() {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF07110A))
-                .border(1.dp, Color(0xFF1E4D2A), RoundedCornerShape(16.dp))
-                .padding(14.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(CSploitTokens.SurfaceContainer)
+                .border(1.dp, CSploitTokens.OutlineVariant, RoundedCornerShape(24.dp))
+                .padding(18.dp)
         ) {
             content()
         }
@@ -1997,194 +2026,26 @@ class AiActivity : AppCompatActivity() {
         label: String,
         pale: Color
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(CSploitTokens.SurfaceContainerHigh)
+                .border(
+                    1.dp, CSploitTokens.OutlineVariant,
+                    RoundedCornerShape(16.dp)
+                )
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
             Text(
                 value,
-                color = Color.White,
+                color = CSploitTokens.OnSurface,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(label, color = pale, fontSize = 13.sp)
-        }
-    }
-
-    /** Barra inferior del diseño, cableada a pantallas reales. */
-    @Composable
-    private fun AiBottomNav(phosphor: Color, pale: Color) {
-        var scanning by mutableStateOf(BottomNav.isScanningReal())
-        LaunchedEffect(Unit) {
-            while (true) {
-                scanning = BottomNav.isScanningReal()
-                delay(500)
-            }
-        }
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 22.dp)
-                    .clip(
-                        RoundedCornerShape(
-                            topStart = 20.dp, topEnd = 20.dp
-                        )
-                    )
-                    .background(Color(0xFF07110A))
-                    .padding(
-                        start = 8.dp, top = 8.dp,
-                        end = 8.dp, bottom = 10.dp
-                    ),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AiBottomNavItem(
-                    R.drawable.ic_ui_home, R.string.ui_devices,
-                    false, phosphor, pale
-                ) { navigateAiBottom(BottomNav.DEVICES) }
-                AiBottomNavItem(
-                    R.drawable.ic_ui_globe, R.string.ui_network,
-                    false, phosphor, pale
-                ) { navigateAiBottom(BottomNav.NETWORK) }
-                Spacer(modifier = Modifier.weight(1f))
-                AiBottomNavItem(
-                    R.drawable.ic_ui_tools, R.string.ui_tools,
-                    true, phosphor, pale
-                ) { }
-                AiBottomNavItem(
-                    R.drawable.ic_ui_settings,
-                    R.string.ui_settings_short,
-                    false, phosphor, pale
-                ) { navigateAiBottom(BottomNav.SETTINGS) }
-            }
-            val transition = rememberInfiniteTransition(label = "radar")
-            val rotation by transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(1600, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "radarRotation"
-            )
-            val pulse by transition.animateFloat(
-                initialValue = 1f,
-                targetValue = 1.07f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(650),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "radarPulse"
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .size(64.dp)
-                    .scale(if (scanning) pulse else 1f)
-                    .clip(CircleShape)
-                    .background(phosphor)
-                    .clickable {
-                        org.csploit.android.core.AppLog.button(
-                            "Barra inferior: escaneo central"
-                        )
-                        val intent = Intent(
-                            this@AiActivity, MainActivity::class.java
-                        )
-                        intent.addFlags(
-                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        )
-                        intent.putExtra(
-                            MainActivity.EXTRA_START_NETWORK_SCAN, true
-                        )
-                        startActivity(intent)
-                    }
-                    .padding(13.dp)
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_radar_sweep),
-                    contentDescription = stringResource(R.string.ui_scan),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .rotate(if (scanning) rotation else 0f)
-                )
-            }
-        }
-    }
-
-    @Composable
-    private fun androidx.compose.foundation.layout.RowScope.AiBottomNavItem(
-        iconRes: Int,
-        labelRes: Int,
-        selected: Boolean,
-        phosphor: Color,
-        pale: Color,
-        onClick: () -> Unit
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(50))
-                .background(
-                    if (selected) Color(0xFF0B3316) else Color.Transparent
-                )
-                .clickable { onClick() }
-                .padding(vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Image(
-                painter = painterResource(iconRes),
-                contentDescription = stringResource(labelRes),
-                modifier = Modifier.size(24.dp)
-            )
-            Text(
-                stringResource(labelRes),
-                color = if (selected) phosphor else pale,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
-    }
-
-    private fun navigateAiBottom(index: Int) {
-        val names = arrayOf(
-            "Dispositivos", "Red", "Herramientas", "Ajustes"
-        )
-        org.csploit.android.core.AppLog.navigation(
-            "Barra inferior → " + names[index]
-        )
-        when (index) {
-            BottomNav.DEVICES -> {
-                val intent = Intent(this, MainActivity::class.java)
-                intent.addFlags(
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-                )
-                startActivity(intent)
-            }
-            BottomNav.NETWORK ->
-                startActivity(
-                    Intent(this, WifiScannerActivity::class.java)
-                )
-            BottomNav.TOOLS ->
-                if (System.getCurrentTarget() != null) {
-                    startActivity(
-                        Intent(this, ActionActivity::class.java)
-                    )
-                } else {
-                    Toast.makeText(
-                        this, R.string.select_target, Toast.LENGTH_SHORT
-                    ).show()
-                    val intent = Intent(this, MainActivity::class.java)
-                    intent.addFlags(
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    )
-                    startActivity(intent)
-                }
-            BottomNav.SETTINGS ->
-                startActivity(
-                    Intent(this, SettingsUiActivity::class.java)
-                )
         }
     }
 

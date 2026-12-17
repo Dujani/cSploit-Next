@@ -84,6 +84,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -113,12 +114,14 @@ import org.csploit.android.core.System
 import org.csploit.android.events.Event
 import org.csploit.android.gui.BottomNav
 import org.csploit.android.ui.compose.CSploitBottomNav
-import org.csploit.android.ui.compose.CSploitBrandName
+import org.csploit.android.ui.compose.CSploitBrandHeader
+import org.csploit.android.ui.compose.CSploitScreenHeader
+import org.csploit.android.ui.compose.CSploitSectionHeader
+import org.csploit.android.ui.compose.CSploitStatTile
 import org.csploit.android.ui.compose.CSploitCard
 import org.csploit.android.ui.compose.CSploitChip
 import org.csploit.android.ui.compose.CSploitCircleButton
 import org.csploit.android.ui.compose.CSploitDeviceIcon
-import org.csploit.android.ui.compose.CSploitDivider
 import org.csploit.android.ui.compose.CSploitOutlineButton
 import org.csploit.android.ui.compose.CSploitSearchBar
 import org.csploit.android.ui.compose.CSploitTheme
@@ -2738,13 +2741,13 @@ open class MainFragment : Fragment() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(start = 16.dp, top = 10.dp, end = 16.dp)
+                        .padding(start = 20.dp, top = 14.dp, end = 20.dp)
                 ) {
                     if (mSelectionMode)
                         SelectionBar()
                     else
                         DevicesHeader()
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(20.dp))
                     CSploitSearchBar(
                         value = mSearchText,
                         onValueChange = { onSearchTextChanged(it) },
@@ -2752,38 +2755,29 @@ open class MainFragment : Fragment() {
                         filterIconRes = R.drawable.ic_ui_filter,
                         onFilter = { onSearchFilterClick() }
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     NetworkCard()
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     FilterChipsRow()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Spacer(Modifier.height(24.dp))
+                    CSploitSectionHeader(
+                        title = stringResource(R.string.ui_devices)
                     ) {
-                        Text(
-                            text = stringResource(R.string.ui_devices),
-                            color = colors.onSurface,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
-                        )
                         Row(
                             modifier = Modifier
+                                .clip(
+                                    androidx.compose.foundation.shape
+                                        .RoundedCornerShape(999.dp)
+                                )
+                                .background(colors.primaryContainer)
                                 .clickable(role = Role.Button) {
                                     startScanWithState()
                                 }
-                                .padding(6.dp),
+                                .padding(
+                                    horizontal = 14.dp, vertical = 8.dp
+                                ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = stringResource(R.string.ui_scan),
-                                color = colors.primary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(Modifier.width(6.dp))
                             Image(
                                 painter = painterResource(
                                     R.drawable.ic_hex_refresh
@@ -2792,8 +2786,16 @@ open class MainFragment : Fragment() {
                                 modifier = Modifier.size(16.dp),
                                 contentScale = ContentScale.Fit
                             )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.ui_scan),
+                                color = colors.onPrimaryContainer,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
+                    Spacer(Modifier.height(14.dp))
                     if (mScanPanelVisible) {
                         ScanPanel()
                         Spacer(Modifier.height(12.dp))
@@ -2836,7 +2838,7 @@ open class MainFragment : Fragment() {
                                 .weight(1f),
                             contentPadding = PaddingValues(bottom = 12.dp),
                             verticalArrangement =
-                                Arrangement.spacedBy(10.dp)
+                                Arrangement.spacedBy(12.dp)
                         ) {
                             itemsIndexed(
                                 mVisibleTargets,
@@ -2889,49 +2891,33 @@ open class MainFragment : Fragment() {
         )
     }
 
+    /**
+     * Cabecera del rediseño: marca aprobada completa y sola
+     * en su fila; debajo, título de pantalla con subtítulo y
+     * las acciones (añadir / menú) a la derecha.
+     */
     @Composable
     private fun DevicesHeader() {
-        val colors = MaterialTheme.colorScheme
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CSploitCard(
-                modifier = Modifier.size(48.dp),
-                contentPadding = 5.dp
+        Column(modifier = Modifier.fillMaxWidth()) {
+            CSploitBrandHeader()
+            Spacer(Modifier.height(18.dp))
+            CSploitScreenHeader(
+                eyebrow = stringResource(R.string.ui_local_network),
+                title = stringResource(R.string.ui_devices)
             ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_csploit_logo),
-                    contentDescription = stringResource(R.string.app_name),
-                    modifier = Modifier.size(38.dp),
-                    contentScale = ContentScale.Fit
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp)
-            ) {
-                CSploitBrandName()
-                Text(
-                    text = stringResource(R.string.ui_local_network),
-                    color = colors.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    maxLines = 1
-                )
-            }
-            CSploitCircleButton(
-                iconRes = R.drawable.ic_hex_frame,
-                contentDescriptionRes = R.string.menu_add,
-                onClick = { showHeaderMenu(R.id.add) }
-            )
-            Box(modifier = Modifier.padding(start = 8.dp)) {
                 CSploitCircleButton(
-                    iconRes = R.drawable.ic_ui_more,
-                    contentDescriptionRes = R.string.ui_all_settings,
-                    onClick = { showHeaderMenu(0) }
+                    iconRes = R.drawable.ic_hex_frame,
+                    contentDescriptionRes = R.string.menu_add,
+                    onClick = { showHeaderMenu(R.id.add) }
                 )
-                HeaderMenu()
+                Box(modifier = Modifier.padding(start = 10.dp)) {
+                    CSploitCircleButton(
+                        iconRes = R.drawable.ic_ui_more,
+                        contentDescriptionRes = R.string.ui_all_settings,
+                        onClick = { showHeaderMenu(0) }
+                    )
+                    HeaderMenu()
+                }
             }
         }
     }
@@ -2944,7 +2930,7 @@ open class MainFragment : Fragment() {
         DropdownMenu(
             expanded = mHeaderMenuExpanded,
             onDismissRequest = { mHeaderMenuExpanded = false },
-            modifier = Modifier.background(colors.surface)
+            modifier = Modifier.background(colors.surfaceContainerHigh)
         ) {
             @Composable
             fun item(
@@ -3075,86 +3061,31 @@ open class MainFragment : Fragment() {
                     modifier = Modifier.padding(start = 8.dp)
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            CSploitDivider()
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                NetworkStat(
-                    iconRes = R.drawable.ic_hex_devices,
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CSploitStatTile(
                     value = mStatDevices,
-                    labelRes = R.string.ui_devices,
-                    valueSize = 16,
+                    label = stringResource(R.string.ui_devices),
+                    iconRes = R.drawable.ic_hex_devices,
                     modifier = Modifier.weight(1f)
                 )
-                Box(
-                    Modifier
-                        .width(1.dp)
-                        .height(36.dp)
-                        .background(colors.outline)
-                )
-                NetworkStat(
-                    iconRes = R.drawable.ic_hex_router,
+                CSploitStatTile(
                     value = mStatGateway,
-                    labelRes = R.string.ui_gateway,
-                    valueSize = 12,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 14.dp)
+                    label = stringResource(R.string.ui_gateway),
+                    iconRes = R.drawable.ic_hex_router,
+                    modifier = Modifier.weight(1f)
                 )
-                Box(
-                    Modifier
-                        .width(1.dp)
-                        .height(36.dp)
-                        .background(colors.outline)
-                )
-                NetworkStat(
-                    iconRes = R.drawable.ic_hex_network,
+                CSploitStatTile(
                     value = mStatMask,
-                    labelRes = R.string.ui_mask,
-                    valueSize = 16,
+                    label = stringResource(R.string.ui_mask),
+                    iconRes = R.drawable.ic_hex_network,
                     valueColor = colors.secondary,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 14.dp)
+                    modifier = Modifier.weight(1f)
                 )
             }
-        }
-    }
-
-    @Composable
-    private fun NetworkStat(
-        iconRes: Int,
-        value: String,
-        labelRes: Int,
-        valueSize: Int,
-        modifier: Modifier = Modifier,
-        valueColor: Color = MaterialTheme.colorScheme.onSurface
-    ) {
-        val colors = MaterialTheme.colorScheme
-        Column(modifier = modifier) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    contentScale = ContentScale.Fit
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = value,
-                    color = valueColor,
-                    fontSize = valueSize.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Text(
-                text = stringResource(labelRes),
-                color = colors.onSurfaceVariant,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 2.dp)
-            )
         }
     }
 
@@ -3168,7 +3099,7 @@ open class MainFragment : Fragment() {
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             mChipLabels.forEachIndexed { filter, label ->
                 CSploitChip(
@@ -3296,8 +3227,8 @@ open class MainFragment : Fragment() {
                 CSploitDeviceIcon(
                     iconRes = iconRes,
                     kind = iconKind,
-                    size = 60.dp,
-                    iconPadding = 14.dp,
+                    size = 52.dp,
+                    iconPadding = 12.dp,
                     alpha = if (connected) 1f else 0.5f
                 )
                 Column(
@@ -3334,6 +3265,25 @@ open class MainFragment : Fragment() {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (kind != KIND_NETWORK) {
+                        val openedPorts = target.getOpenPorts().size
+                        Spacer(Modifier.height(8.dp))
+                        CSploitChip(
+                            text = when {
+                                openedPorts > 0 -> stringResource(
+                                    R.string.ui_ports_count, openedPorts
+                                )
+                                DeviceState.hasCompletedPortScan(target) ->
+                                    stringResource(
+                                        R.string.ui_ports_count, 0
+                                    )
+                                else -> stringResource(
+                                    R.string.ui_not_scanned
+                                )
+                            },
+                            kind = ChipKind.NEUTRAL
+                        )
+                    }
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3361,25 +3311,6 @@ open class MainFragment : Fragment() {
                             contentDescription = null,
                             modifier = Modifier.size(24.dp),
                             contentScale = ContentScale.Fit
-                        )
-                    }
-                    if (kind != KIND_NETWORK) {
-                        val openedPorts = target.getOpenPorts().size
-                        Spacer(Modifier.height(6.dp))
-                        CSploitChip(
-                            text = when {
-                                openedPorts > 0 -> stringResource(
-                                    R.string.ui_ports_count, openedPorts
-                                )
-                                DeviceState.hasCompletedPortScan(target) ->
-                                    stringResource(
-                                        R.string.ui_ports_count, 0
-                                    )
-                                else -> stringResource(
-                                    R.string.ui_not_scanned
-                                )
-                            },
-                            kind = ChipKind.NEUTRAL
                         )
                     }
                 }

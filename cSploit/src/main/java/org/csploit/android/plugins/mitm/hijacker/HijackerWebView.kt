@@ -263,13 +263,13 @@ open class HijackerWebView : AppCompatActivity() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(
-                                    start = 16.dp,
+                                    start = 20.dp,
                                     top = 14.dp,
-                                    end = 16.dp
+                                    end = 20.dp
                                 )
                         ) {
                             CSploitBrandHeader()
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(18.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Image(
                                     painter = painterResource(R.drawable.ic_hex_back),
@@ -284,8 +284,7 @@ open class HijackerWebView : AppCompatActivity() {
                                 Text(
                                     text = screenTitle,
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleLarge,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)

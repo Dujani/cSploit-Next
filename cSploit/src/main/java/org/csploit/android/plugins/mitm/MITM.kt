@@ -1470,17 +1470,17 @@ open class MITM : Plugin(
 
 
     // ------------------------------------------------------------------
-    // Compose puro (diseño 04): cabecera, héroe, puertos,
+    // Compose puro (rediseño sobrio): cabecera, héroe, puertos,
     // acciones, registro en vivo y barra inferior.
     // ------------------------------------------------------------------
 
     @Composable
     override fun ComposeContent() {
-        val phosphor = Color(0xFF39FF6A)
-        val pale = Color(0xFFB9D8C0)
+        val phosphor = org.csploit.android.ui.compose.CSploitTokens.Phosphor
+        val pale = org.csploit.android.ui.compose.CSploitTokens.Muted
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFF020604)
+            color = org.csploit.android.ui.compose.CSploitTokens.Background
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Column(
@@ -1488,8 +1488,8 @@ open class MITM : Plugin(
                         .weight(1f)
                         .fillMaxWidth()
                         .padding(
-                            start = 14.dp, top = 8.dp,
-                            end = 14.dp, bottom = 10.dp
+                            start = 20.dp, top = 12.dp,
+                            end = 20.dp, bottom = 20.dp
                         )
                 ) {
                     // Cabecera: volver, título y ajustes de sesión.

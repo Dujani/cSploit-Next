@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Diseno aprobado: Material 3 oscuro verde/cian por defecto,
+    <!-- Rediseño: Material 3 oscuro tonal sobrio por defecto,
          claro con la misma paleta si el usuario lo elige en ajustes.
          Se conservan los parents MaterialComponents con ActionBar
          (las actividades usan la ActionBar de AppCompat). -->
@@ -163,7 +163,7 @@
     </style>
 
     <style name="Widget.CSploitButton" parent="Widget.MaterialComponents.Button">
-        <item name="cornerRadius">14dp</item>
+        <item name="cornerRadius">16dp</item>
         <item name="android:textAllCaps">false</item>
     </style>
 
@@ -193,7 +193,7 @@
 
     <style name="ShapeAppearance.CSploit.Large" parent="ShapeAppearance.MaterialComponents.LargeComponent">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">20dp</item>
+        <item name="cornerSize">24dp</item>
     </style>
 
     <style name="AppAnimation" parent="android:Animation.Dialog">

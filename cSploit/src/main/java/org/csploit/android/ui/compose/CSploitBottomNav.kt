@@ -13,13 +13,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -38,16 +38,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.csploit.android.ActionActivity
@@ -60,13 +58,15 @@ import org.csploit.android.core.System
 import org.csploit.android.gui.BottomNav
 
 /**
- * Barra de navegación inferior del diseño 03 en Compose puro
- * (Dispositivos / Red / escaneo central / Herramientas / Ajustes),
- * equivalente a bottom_nav_ui + BottomNav.setup: mismas pantallas
- * y acciones reales, seleccionado en píldora verde y botón central
- * circular degradado elevado cuyo barrido gira y pulsa solo con el
- * escaneo real confirmado (BottomNav.isScanningReal, vigilado cada
- * 500 ms igual que antes).
+ * Navegación inferior flotante del rediseño: píldora tonal
+ * despegada de los bordes (márgenes laterales e inferior),
+ * destino seleccionado con indicador de contenedor primario
+ * y botón central de escaneo sólido elevado sobre la
+ * píldora, cuyo barrido gira y pulsa solo con el escaneo
+ * real confirmado (BottomNav.isScanningReal, vigilado cada
+ * 500 ms). Es la única barra de la app: la usan pantallas
+ * principales, plugins, ajustes, Terminal e IA con las
+ * mismas acciones reales de siempre.
  *
  * @param selected BottomNav.DEVICES / NETWORK / TOOLS / SETTINGS.
  * @param onScanAction acción de escaneo de la pantalla actual; si
@@ -150,25 +150,27 @@ fun CSploitBottomNav(
         }
     }
 
-    Box(modifier = modifier.fillMaxWidth()) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 20.dp)
-                .csploitRelief(
-                    shape = RoundedCornerShape(
-                        topStart = CSploitTokens.RadiusNavTop,
-                        topEnd = CSploitTokens.RadiusNavTop
-                    ),
-                    brush = Brush.horizontalGradient(listOf(
-                        CSploitTokens.CardGreenTop, colors.surface,
-                        colors.tertiaryContainer)),
-                    elevation = 12.dp
+                .padding(top = 18.dp)
+                .shadow(
+                    10.dp,
+                    RoundedCornerShape(CSploitTokens.RadiusNavTop),
+                    clip = false
                 )
-                .padding(
-                    start = 6.dp, top = 6.dp,
-                    end = 6.dp, bottom = 8.dp
-                ),
+                .clip(RoundedCornerShape(CSploitTokens.RadiusNavTop))
+                .background(colors.surfaceContainerHigh)
+                .border(
+                    1.dp, colors.outlineVariant,
+                    RoundedCornerShape(CSploitTokens.RadiusNavTop)
+                )
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             NavItem(
@@ -202,15 +204,12 @@ fun CSploitBottomNav(
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .size(58.dp)
+                .size(60.dp)
                 .scale(if (scanning) pulse else 1f)
-                .shadow(12.dp, CircleShape, clip = false,
-                    spotColor = Phosphor)
+                .shadow(10.dp, CircleShape, clip = false)
                 .clip(CircleShape)
-                .background(CSploitTokens.accentDiagonalBrush())
-                .background(
-                    CSploitTokens.highlightBrush(), CircleShape)
-                .border(4.dp, colors.background, CircleShape)
+                .background(colors.primary)
+                .border(5.dp, colors.background, CircleShape)
                 .clickable(role = Role.Button) {
                     AppLog.button("Barra inferior: escaneo central")
                     if (onScanAction != null) {
@@ -228,8 +227,7 @@ fun CSploitBottomNav(
                         activity.startActivity(intent)
                     }
                     scanning = BottomNav.isScanningReal()
-                }
-                .padding(13.dp),
+                },
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -239,7 +237,7 @@ fun CSploitBottomNav(
                     else R.string.ui_scan
                 ),
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(32.dp)
                     .rotate(if (scanning) sweepRotation else 0f),
                 contentScale = ContentScale.Fit
             )
@@ -256,49 +254,35 @@ private fun NavItem(
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val tint = if (selected) CSploitTokens.OnAccent
+    val tint = if (selected) colors.onPrimaryContainer
         else colors.onSurfaceVariant
     Column(
         modifier = modifier
-            .height(52.dp)
-            .then(
-                if (selected) Modifier.shadow(
-                    7.dp, RoundedCornerShape(
-                        CSploitTokens.RadiusControl), clip = false,
-                    spotColor = AccentCyan
-                ) else Modifier
-            )
-            .clip(RoundedCornerShape(CSploitTokens.RadiusControl))
+            .height(54.dp)
+            .clip(RoundedCornerShape(20.dp))
             .background(
-                if (selected) CSploitTokens.accentBrush()
-                else Brush.horizontalGradient(listOf(
-                    Color.Transparent, Color.Transparent))
-            )
-            .then(
-                if (selected) Modifier.background(
-                    CSploitTokens.highlightBrush(),
-                    RoundedCornerShape(CSploitTokens.RadiusControl)
-                ) else Modifier
+                if (selected) colors.primaryContainer
+                else colors.surfaceContainerHigh
             )
             .clickable(role = Role.Button) { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement =
-            androidx.compose.foundation.layout.Arrangement.Center
+        verticalArrangement = Arrangement.Center
     ) {
         Image(
             painter = painterResource(iconRes),
             contentDescription = stringResource(labelRes),
-            modifier = Modifier.size(21.dp),
+            modifier = Modifier.size(22.dp),
             contentScale = ContentScale.Fit,
             colorFilter = ColorFilter.tint(tint)
         )
+        Spacer(Modifier.height(3.dp))
         Text(
             text = stringResource(labelRes),
             color = tint,
             fontSize = 11.sp,
             maxLines = 1,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            modifier = Modifier.offset(y = 3.dp)
+            fontWeight = if (selected) FontWeight.Bold
+                else FontWeight.Medium
         )
     }
 }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -166,11 +167,12 @@ class ToolDetailActivity : AppCompatActivity() {
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 14.dp, top = 12.dp, end = 14.dp)
+                    .padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 20.dp)
             ) {
                 CfgBrandTopBar(onBack = { onBackPressed() })
 
                 // Héroe: icono, nombre, versión, descripción, chip.
+                Spacer(modifier = Modifier.height(18.dp))
                 CfgDesignCard {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -182,11 +184,10 @@ class ToolDetailActivity : AppCompatActivity() {
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(84.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF06240F))
-                                .border(
-                                    1.dp, CfgPhosphor,
-                                    RoundedCornerShape(12.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(
+                                    MaterialTheme.colorScheme
+                                        .primaryContainer
                                 )
                         ) {
                             Image(
@@ -201,7 +202,7 @@ class ToolDetailActivity : AppCompatActivity() {
                         }
                         Text(
                             mName,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
@@ -235,7 +236,7 @@ class ToolDetailActivity : AppCompatActivity() {
                         )
                         Text(
                             lastCheck,
-                            color = Color(0xFF7FA98A),
+                            color = CfgDesignMuted,
                             fontSize = 12.sp,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
@@ -245,7 +246,7 @@ class ToolDetailActivity : AppCompatActivity() {
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     StatCard("Estado", statState, Modifier.weight(1f))
                     Spacer(modifier = Modifier.width(10.dp))
@@ -253,7 +254,7 @@ class ToolDetailActivity : AppCompatActivity() {
                         "Privilegio", statPrivilege, Modifier.weight(1f)
                     )
                 }
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     StatCard(
                         "Componente", statComponent, Modifier.weight(1f)
@@ -262,7 +263,7 @@ class ToolDetailActivity : AppCompatActivity() {
                     StatCard("Objetivo", statTarget, Modifier.weight(1f))
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 CfgDesignCard {
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Text(
@@ -281,18 +282,18 @@ class ToolDetailActivity : AppCompatActivity() {
                     }
                     Text(
                         detailTable,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 13.sp,
                         fontFamily = FontFamily.Monospace,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 CfgDesignCard {
                     Text(
                         "Proceso",
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -322,7 +323,7 @@ class ToolDetailActivity : AppCompatActivity() {
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 CfgLiveLog(logLines)
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -331,11 +332,11 @@ class ToolDetailActivity : AppCompatActivity() {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
             ) {
                 Text(
                     "Acciones",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -354,7 +355,7 @@ class ToolDetailActivity : AppCompatActivity() {
                     else
                         runChecks(true)
                 }
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 CfgDesignCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
@@ -384,7 +385,7 @@ class ToolDetailActivity : AppCompatActivity() {
                 Text(label, color = CfgDesignMuted, fontSize = 12.sp)
                 Text(
                     value,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 3.dp)

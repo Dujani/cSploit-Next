@@ -2,7 +2,10 @@ package org.csploit.android.ui.compose
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -23,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,18 +72,32 @@ fun ComposeOverflowMenuButton(
     if (visibleActions.isEmpty())
         return
     Box(modifier = modifier) {
-        IconButton(onClick = { expanded = true }) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceContainerHigh)
+                .border(1.dp, colors.outlineVariant, CircleShape)
+                .clickable { expanded = true },
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
                 painter = painterResource(R.drawable.ic_ui_more),
                 contentDescription = contentDescription,
                 tint = colors.onSurface,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(colors.surface)
+            modifier = Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(colors.surfaceContainerHigh)
+                .border(
+                    1.dp, colors.outlineVariant,
+                    RoundedCornerShape(20.dp)
+                )
         ) {
             for (action in visibleActions) {
                 DropdownMenuItem(
@@ -131,10 +151,11 @@ fun ComposeOverflowMenuButton(
 }
 
 /**
- * Cabecera de marca Compose que sustituye a la ActionBar:
- * volver (si la pantalla no trae ya el suyo), icono + nombre
- * cSploit completos sin recorte (ic_csploit_lockup) y menú
- * ⋮ de la pantalla. Nada junto a la marca, como antes.
+ * Cabecera de marca del rediseño que sustituye a la
+ * ActionBar: el icono + nombre cSploit aprobados, completos
+ * y sin recorte (ic_csploit_lockup), van solos en su fila,
+ * sin nada junto a la marca. Volver y el menú ⋮ de la
+ * pantalla viven en la fila de acciones siguiente.
  */
 @Composable
 fun ComposeBrandTopBar(
@@ -144,31 +165,53 @@ fun ComposeBrandTopBar(
         { emptyList() }
 ) {
     val colors = MaterialTheme.colorScheme
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
             .background(colors.background)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = 20.dp, top = 14.dp, end = 20.dp)
     ) {
+        CSploitBrandHeader()
         if (onBack != null) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    painter = painterResource(
-                        R.drawable.ic_ui_back
-                    ),
-                    contentDescription = "Volver",
-                    tint = colors.onSurface,
-                    modifier = Modifier.size(24.dp)
-                )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceContainerHigh)
+                        .border(
+                            1.dp, colors.outlineVariant, CircleShape
+                        )
+                        .clickable { onBack() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            R.drawable.ic_ui_back
+                        ),
+                        contentDescription = "Volver",
+                        tint = colors.onSurface,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                ComposeOverflowMenuButton(actions = actions)
             }
         } else {
-            Spacer(Modifier.width(12.dp))
+            // Sin volver propio: el menú, si lo hay, también va
+            // en su fila bajo la marca.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Spacer(Modifier.weight(1f))
+                ComposeOverflowMenuButton(actions = actions)
+            }
         }
-        CSploitBrandHeader()
-        Spacer(Modifier.weight(1f))
-        ComposeOverflowMenuButton(actions = actions)
     }
 }
 
@@ -191,8 +234,13 @@ fun ComposeSelectionBar(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
-            .background(colors.surface)
-            .padding(horizontal = 4.dp),
+            .clip(RoundedCornerShape(CSploitTokens.RadiusChip))
+            .background(colors.primaryContainer)
+            .border(
+                1.dp, colors.primary,
+                RoundedCornerShape(CSploitTokens.RadiusChip)
+            )
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onClose) {
@@ -204,7 +252,7 @@ fun ComposeSelectionBar(
         }
         Text(
             text = title,
-            color = colors.onSurface,
+            color = colors.onPrimaryContainer,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,

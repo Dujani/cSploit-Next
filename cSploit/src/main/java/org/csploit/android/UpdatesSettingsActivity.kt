@@ -186,8 +186,12 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                         R.string.ui_all_settings
                     ),
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(44.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(
+                            MaterialTheme.colorScheme
+                                .surfaceContainerHigh
+                        )
                         .clickable {
                             startActivity(
                                 Intent(
@@ -200,18 +204,17 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                     contentScale = ContentScale.Fit
                 )
             }
+            Spacer(modifier = Modifier.height(18.dp))
             Text(
                 stringResource(R.string.ui_updates_settings),
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 6.dp)
+                style = MaterialTheme.typography.headlineMedium
             )
             Text(
                 stringResource(R.string.ui_keep_updated),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(top = 2.dp, bottom = 16.dp)
+                fontSize = 14.sp,
+                modifier = Modifier.padding(top = 4.dp, bottom = 20.dp)
             )
 
             // Banner de estado real del comprobador.
@@ -219,27 +222,31 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(24.dp))
                     .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primaryContainer,
-                                MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        )
+                        MaterialTheme.colorScheme.primaryContainer
                     )
-                    .border(
-                        1.dp, MaterialTheme.colorScheme.outline,
-                        RoundedCornerShape(18.dp)
-                    )
-                    .padding(14.dp)
+                    .padding(18.dp)
             ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_hex_download),
-                    contentDescription = null,
-                    modifier = Modifier.size(40.dp).padding(2.dp),
-                    contentScale = ContentScale.Fit
-                )
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            MaterialTheme.colorScheme
+                                .surfaceContainerHigh
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(
+                            R.drawable.ic_hex_download
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier.size(28.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                }
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -274,13 +281,22 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 20.dp, bottom = 10.dp)
+                    .padding(top = 28.dp, bottom = 14.dp)
             ) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(
+                            MaterialTheme.colorScheme.primary
+                        )
+                )
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     stringResource(R.string.ui_components),
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
@@ -305,7 +321,7 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                 if (!info.consumable)
                     continue
                 ComponentCard(info)
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
@@ -385,11 +401,11 @@ class UpdatesSettingsActivity : AppCompatActivity() {
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
                                     if (compatible)
-                                        androidx.compose.ui.graphics
-                                            .Color(0xFF0B3316)
+                                        MaterialTheme.colorScheme
+                                            .primaryContainer
                                     else
-                                        androidx.compose.ui.graphics
-                                            .Color(0xFF3A2A08)
+                                        org.csploit.android.ui.compose
+                                            .CSploitTokens.AmberContainer
                                 )
                                 .padding(
                                     horizontal = 9.dp, vertical = 3.dp
