@@ -36,9 +36,9 @@ import org.csploit.android.R;
 import org.csploit.android.core.Plugin;
 import org.csploit.android.core.System;
 import org.csploit.android.gui.Console;
+import org.csploit.android.gui.LiveLog;
 import org.csploit.android.gui.dialogs.ChoiceDialog;
 import org.csploit.android.gui.dialogs.ErrorDialog;
-import org.csploit.android.gui.dialogs.FinishDialog;
 import org.csploit.android.gui.dialogs.ListChoiceDialog;
 import org.csploit.android.net.Target;
 import org.csploit.android.net.metasploit.RPCClient;
@@ -49,6 +49,17 @@ import java.util.ArrayList;
 
 public class Sessions extends Plugin {
 	private ListView mListView = null;
+  private TextView mStatus = null;
+  private android.widget.ProgressBar mProgress = null;
+  private LiveLog mLog = null;
+
+  private void setStatus(final String text) {
+    runOnUiThread(new Runnable() {
+      @Override public void run() {
+        if (mStatus != null) mStatus.setText(text);
+      }
+    });
+  }
   private ArrayList<Session> mResults;
   private ArrayAdapter<Session> mAdapter = null;
   private Sessions              UIThread = null;
@@ -176,22 +187,39 @@ public class Sessions extends Plugin {
 		super.onCreate(savedInstanceState);
 
     UIThread = this;
-
-    if(System.getMsfRpc()==null) {
-      new FinishDialog(getString(R.string.error),
-              getString(R.string.ui_msf_rpc_not_connected),
-              Sessions.this).show();
-      return;
-		}
+    mStatus = (TextView) findViewById(R.id.sessionsStatus);
+    mProgress = (android.widget.ProgressBar)
+            findViewById(R.id.sessionsProgress);
+    mLog = new LiveLog(this);
 
     Target currentTarget = System.getCurrentTarget();
     if(currentTarget == null) {
-      new FinishDialog(getString(R.string.error),
-              getString(R.string.something_went_wrong),
-              Sessions.this).show();
-      return;
+      setStatus("No hay objetivo seleccionado: vuelve a "
+              + "Dispositivos y elige uno.");
+      if (mLog != null) mLog.log("Sin objetivo seleccionado.");
+      mResults = new ArrayList<Session>();
+    } else if(System.getMsfRpc()==null) {
+      String msg = getString(R.string.ui_msf_rpc_not_connected)
+              + " Las sesiones de Metasploit necesitan el core "
+              + "instalado (Actualizaciones) y root/daemon "
+              + "activo (Ajustes) para arrancar msfrpcd.";
+      setStatus(msg);
+      if (mLog != null) mLog.log(msg);
+      mResults = currentTarget.getSessions();
+      if (mResults == null)
+        mResults = new ArrayList<Session>();
+    } else {
+      setStatus("Objetivo: "
+              + currentTarget.getCommandLineRepresentation()
+              + "\nConsultando sesiones reales de Metasploit…");
+      if (mProgress != null)
+        mProgress.setVisibility(android.view.View.VISIBLE);
+      if (mLog != null)
+        mLog.log("Consultando sesiones de Metasploit para "
+                + currentTarget.getCommandLineRepresentation()
+                + "…");
+      mResults = currentTarget.getSessions();
     }
-    mResults = currentTarget.getSessions();
     if(mResults == null)
       mResults = new ArrayList<Session>();
 
@@ -233,9 +261,23 @@ public class Sessions extends Plugin {
           public void run() {
             if(isFinishing() || isDestroyed())
               return;
+            if (mProgress != null)
+              mProgress.setVisibility(android.view.View.INVISIBLE);
             if(mResults == null || mResults.isEmpty()) {
-              new FinishDialog(getString(R.string.warning),getString(R.string.no_opened_sessions),Sessions.this).show();
+              String msg = getString(R.string.no_opened_sessions)
+                      + " Ejecuta antes un exploit desde "
+                      + "Vulnerabilidades o comprueba que msfrpcd "
+                      + "está activo (core + root/daemon).";
+              setStatus(msg);
+              if (mLog != null) mLog.log(msg);
             } else {
+              setStatus(mResults.size()
+                      + " sesión(es) abierta(s). Toca una para "
+                      + "abrir su consola; mantén pulsado para "
+                      + "más opciones.");
+              if (mLog != null)
+                mLog.log(mResults.size()
+                        + " sesión(es) encontrada(s).");
               mAdapter.notifyDataSetChanged();
             }
           }
@@ -250,8 +292,11 @@ public class Sessions extends Plugin {
       return;
     if(this!=UIThread)
       UIThread.onRpcChange(currentValue);
-    else if(currentValue == null)
-      new FinishDialog(getString(R.string.error),getString(R.string.msfrpc_disconnected),Sessions.this).show();
+    else if(currentValue == null) {
+      String msg = getString(R.string.msfrpc_disconnected);
+      setStatus(msg);
+      if (mLog != null) mLog.log(msg);
+    }
 	}
 
   @Override

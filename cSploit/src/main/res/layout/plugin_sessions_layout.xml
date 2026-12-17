@@ -1,45 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Sesiones / Consola remota, diseño 03: panel de estado,
+     lista de sesiones reales y registro en vivo. Sin sesiones o
+     sin RPC se explica en pantalla, no se cierra con diálogo. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:paddingStart="12dp"
-    android:paddingTop="8dp"
-    android:paddingEnd="12dp">
+    android:orientation="vertical"
+    android:padding="@dimen/ui_screen_padding">
 
-    <ListView
-        android:divider="@android:color/transparent"
-        android:dividerHeight="0dp"
-        android:listSelector="@drawable/list_selector"
-        android:id="@android:id/list"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_alignParentBottom="true"
-        android:layout_alignParentLeft="true"
-        android:layout_below="@+id/textView"
-        android:animateLayoutChanges="true" />
+        android:background="@drawable/bg_submenu_panel_ui"
+        android:orientation="vertical"
+        android:padding="@dimen/ui_card_padding">
 
-    <View
-        android:id="@+id/separator"
-        android:layout_width="fill_parent"
-        android:layout_height="1dp"
-        android:layout_alignBottom="@+id/textView"
-        android:layout_alignParentLeft="true"
-        android:background="?attr/colorOutline" />
+        <TextView
+            android:id="@+id/textView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.04"
+            android:text="@string/sessions_title"
+            android:textAllCaps="true"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="@dimen/ui_button_size"
+            android:textStyle="bold" />
 
-    <TextView
-        android:id="@+id/textView"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_alignParentLeft="true"
-        android:layout_alignParentRight="true"
-        android:layout_alignParentTop="true"
-        android:padding="5dp"
-        android:text="@string/sessions_title"
-        android:letterSpacing="0.04"
-        android:textAllCaps="true"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="@dimen/ui_button_size"
-        android:textStyle="bold" />
+        <TextView
+            android:id="@+id/sessionsStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/ui_body_size" />
 
-</RelativeLayout>
+        <ProgressBar
+            android:id="@+id/sessionsProgress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:layout_marginTop="10dp"
+            android:indeterminate="true"
+            android:indeterminateTint="?attr/colorPrimary"
+            android:progressDrawable="@drawable/progress_submenu_ui"
+            android:visibility="invisible" />
+    </LinearLayout>
+
+    <ListView
+        android:id="@android:id/list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="12dp"
+        android:layout_weight="1"
+        android:animateLayoutChanges="true"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="0dp"
+        android:listSelector="@drawable/list_selector" />
+
+    <include layout="@layout/submenu_live_log" />
+</LinearLayout>

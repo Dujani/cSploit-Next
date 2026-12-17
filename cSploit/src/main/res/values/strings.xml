@@ -643,7 +643,7 @@
     <string name="ui_subnet">Subnet</string>
     <string name="ui_devices_on_network">%1$d devices on the network</string>
     <string name="ui_view_detail">View detail</string>
-    <string name="ui_search_wifi_hint">Search WiFi network…</string>
+    <string name="ui_search_wifi_hint">Search by name or SSID…</string>
     <string name="ui_filter_all">All</string>
     <string name="ui_filter_open">Open</string>
     <string name="ui_filter_secure">Secure</string>

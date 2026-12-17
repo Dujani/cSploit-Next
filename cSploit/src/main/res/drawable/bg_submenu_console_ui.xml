@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Consola de registro en vivo: fondo oscuro azul petróleo con
+     borde cian/verde, igual en tema oscuro; en claro usa la
+     superficie variante para no romper la paleta. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/colorSurfaceVariant" />
+    <stroke android:width="1dp" android:color="?attr/colorSecondary" />
+    <corners android:radius="14dp" />
+</shape>

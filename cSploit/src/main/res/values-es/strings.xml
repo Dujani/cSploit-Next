@@ -431,7 +431,7 @@
     <string name="ui_subnet">Subred</string>
     <string name="ui_devices_on_network">%1$d dispositivos en la red</string>
     <string name="ui_view_detail">Ver detalle</string>
-    <string name="ui_search_wifi_hint">Buscar red WiFi…</string>
+    <string name="ui_search_wifi_hint">Buscar por nombre o SSID…</string>
     <string name="ui_filter_all">Todas</string>
     <string name="ui_filter_open">Abiertas</string>
     <string name="ui_filter_secure">Seguras</string>

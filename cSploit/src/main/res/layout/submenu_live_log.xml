@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Registro en vivo compartido: consola monoespaciada donde el
+     proceso cuenta lo que hace en tiempo real. Lo enlaza
+     org.csploit.android.gui.LiveLog por ids liveLog/liveLogScroll. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_submenu_console_ui"
+    android:orientation="vertical"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:letterSpacing="0.12"
+        android:text="REGISTRO EN VIVO"
+        android:textAllCaps="true"
+        android:textColor="?attr/colorSecondary"
+        android:textSize="@dimen/ui_label_size"
+        android:textStyle="bold" />
+
+    <ScrollView
+        android:id="@+id/liveLogScroll"
+        android:layout_width="match_parent"
+        android:layout_height="72dp"
+        android:layout_marginTop="4dp"
+        android:fadeScrollbars="true">
+
+        <TextView
+            android:id="@+id/liveLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textColor="?attr/colorPrimary"
+            android:textSize="@dimen/ui_label_size" />
+    </ScrollView>
+</LinearLayout>

@@ -5,7 +5,7 @@
                 android:layout_width="fill_parent"
                 android:layout_height="fill_parent"
                 android:orientation="vertical"
-                android:padding="8dp">
+                android:padding="@dimen/ui_screen_padding">
 
     <LinearLayout
             android:id="@+id/linearLayout1"
@@ -204,6 +204,7 @@
                     android:layout_height="wrap_content"
                     android:layout_above="@+id/progressBar"
                     android:layout_alignParentRight="true"
+                    android:indeterminateTint="?attr/colorPrimary"
                     android:visibility="invisible"/>
 
         </RelativeLayout>

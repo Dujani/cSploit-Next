@@ -173,6 +173,12 @@ public class WifiScannerFragment extends ListFragment
     private TextView mMaskValue = null;
     private TextView mDevicesCountText = null;
     private TextView mFoundCountText = null;
+    private TextView mSignalValue = null;
+    private TextView mSecurityValue = null;
+    private TextView mBandValue = null;
+    private TextView mChannelValue = null;
+    private TextView mUpdatedText = null;
+    private long mLastScanAtMs = 0;
     private EditText mSearchInput = null;
     private TextView[] mFilterChips = null;
     private boolean mIsDark = true;
@@ -316,6 +322,11 @@ public class WifiScannerFragment extends ListFragment
         mMaskValue = (TextView) v.findViewById(R.id.maskValue);
         mDevicesCountText = (TextView) v.findViewById(R.id.devicesCountText);
         mFoundCountText = (TextView) v.findViewById(R.id.foundCountText);
+        mSignalValue = (TextView) v.findViewById(R.id.signalValue);
+        mSecurityValue = (TextView) v.findViewById(R.id.securityValue);
+        mBandValue = (TextView) v.findViewById(R.id.bandValue);
+        mChannelValue = (TextView) v.findViewById(R.id.channelValue);
+        mUpdatedText = (TextView) v.findViewById(R.id.updatedText);
         mSearchInput = (EditText) v.findViewById(R.id.searchInput);
         mEmptyState = v.findViewById(R.id.wifiEmptyState);
         mEmptyTitle = (TextView) v.findViewById(R.id.wifiEmptyTitle);
@@ -753,9 +764,24 @@ public class WifiScannerFragment extends ListFragment
     }
 
     private void updateFoundCount() {
-        if(mFoundCountText != null && getActivity() != null)
-            mFoundCountText.setText(getString(R.string.ui_found_count,
+        if(mFoundCountText != null)
+            mFoundCountText.setText(String.valueOf(
                     mAdapter == null ? 0 : mAdapter.getCount()));
+        if(mUpdatedText != null) {
+            if(mLastScanAtMs <= 0) {
+                mUpdatedText.setText("");
+            } else {
+                long seconds = Math.max(0,
+                        (System.currentTimeMillis()
+                                - mLastScanAtMs) / 1000);
+                mUpdatedText.setText(seconds < 5
+                        ? "Actualizado ahora"
+                        : seconds < 60
+                        ? "Actualizado hace " + seconds + " s"
+                        : "Actualizado hace "
+                        + (seconds / 60) + " min");
+            }
+        }
     }
 
     // ---- Permiso, estado vacío y escaneo honesto ----
@@ -981,6 +1007,8 @@ public class WifiScannerFragment extends ListFragment
             if(result.timestamp > newest)
                 newest = result.timestamp;
         }
+        if(newest > 0)
+            mLastScanAtMs = System.currentTimeMillis();
         mAdapter.reset();
         for(ScanResult result : results)
             mAdapter.addResult(result);
@@ -1383,6 +1411,30 @@ public class WifiScannerFragment extends ListFragment
         mGatewayValue.setText(valueOrUnknown(gateway));
         mMaskValue.setText(valueOrUnknown(mask));
 
+        // Señal / Seguridad / Banda-Canal de la imagen Red,
+        // con datos reales o «Desconocido», nunca inventados.
+        if(mSignalValue != null)
+            mSignalValue.setText(connected && rssi != 0
+                    && rssi != -127 ? rssi + " dBm"
+                    : getString(R.string.ui_unknown));
+        if(mBandValue != null) {
+            String band = bandLabel(frequency);
+            mBandValue.setText(connected && band != null ? band
+                    : getString(R.string.ui_unknown));
+        }
+        if(mChannelValue != null) {
+            int channel = channelOf(frequency);
+            mChannelValue.setText(connected && channel > 0
+                    ? "Canal " + channel : "Canal —");
+        }
+        if(mSecurityValue != null)
+            mSecurityValue.setText(connected
+                    ? currentSecurityLabel(bssid)
+                    : getString(R.string.ui_unknown));
+        // Detalle bajo el SSID: subred real como en la imagen.
+        if(connected && subnet != null && !subnet.trim().isEmpty())
+            mCurrentWifiDetailText.setText(subnet.trim());
+
         int devices = 0;
         try {
             // Solo dispositivos reales: sin red, puerta, este
@@ -1401,6 +1453,41 @@ public class WifiScannerFragment extends ListFragment
             spanned.setSpan(new RelativeSizeSpan(1.3f), numberStart, numberEnd, 0);
         }
         mDevicesCountText.setText(spanned);
+    }
+
+    /** Seguridad real de la red actual según su BSSID en el escaneo. */
+    private String currentSecurityLabel(String bssid) {
+        try {
+            if(mWifiManager != null && bssid != null) {
+                List<ScanResult> results =
+                        mWifiManager.getScanResults();
+                if(results != null) {
+                    for(ScanResult result : results) {
+                        if(bssid.equalsIgnoreCase(result.BSSID)) {
+                            String cap = result.capabilities == null
+                                    ? "" : result.capabilities;
+                            if(cap.contains("WPA3")
+                                    || cap.contains("SAE"))
+                                return "WPA3";
+                            if(cap.contains("WPA2")
+                                    || cap.contains("PSK"))
+                                return "WPA2";
+                            if(cap.contains("WPA"))
+                                return "WPA";
+                            if(cap.contains("WEP"))
+                                return "WEP";
+                            if(cap.contains("EAP")
+                                    || cap.contains("802.1X"))
+                                return "WPA2-Enterprise";
+                            return "Abierta";
+                        }
+                    }
+                }
+            }
+        } catch(Exception e) {
+            System.errorLogging(e);
+        }
+        return getString(R.string.ui_unknown);
     }
 
     private static boolean isEap(ScanResult ap) {
@@ -2047,13 +2134,14 @@ public class WifiScannerFragment extends ListFragment
                     ? getString(R.string.ui_unknown) : result.SSID);
 
             String band = bandLabel(result.frequency);
-            String detail = securityLabel(result);
-            if(band != null)
-                detail += " \u00b7 " + band;
+            String detail = band == null ? "" : band;
             int channel = channelOf(result.frequency);
             if(channel > 0)
-                detail += " \u00b7 " + getString(R.string.wifi_channel, channel);
-            detail += " \u00b7 " + result.level + " dBm";
+                detail += (detail.isEmpty() ? "" : " \u00b7 ")
+                        + getString(R.string.wifi_channel, channel);
+            detail += (detail.isEmpty() ? "" : " \u00b7 ")
+                    + result.level + " dBm";
+            detail += " \u00b7 " + securityLabel(result);
             holder.detail.setText(detail);
             if(holder.bssid != null)
                 holder.bssid.setText(result.BSSID == null ? "" : result.BSSID);

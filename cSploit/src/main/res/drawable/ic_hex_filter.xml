@@ -8,16 +8,16 @@
         android:strokeWidth="1.6" android:strokeLineJoin="round">
         <aapt:attr name="android:strokeColor">
             <gradient android:startX="3" android:startY="3" android:endX="21" android:endY="21" android:type="linear">
-                <item android:offset="0" android:color="#2EE6A8"/>
-                <item android:offset="1" android:color="#22D3EE"/>
+                <item android:offset="0" android:color="#39FF6A"/>
+                <item android:offset="1" android:color="#39FF6A"/>
             </gradient>
         </aapt:attr>
     </path>
     <group android:scaleX="0.58" android:scaleY="0.58" android:translateX="5.04" android:translateY="5.04">
         <path android:pathData="M3,5h18v2H3zM6,11h12v2H6zM10,17h4v2h-4z"><aapt:attr name="android:fillColor">
             <gradient android:startX="3" android:startY="3" android:endX="21" android:endY="21" android:type="linear">
-                <item android:offset="0" android:color="#2EE6A8"/>
-                <item android:offset="1" android:color="#22D3EE"/>
+                <item android:offset="0" android:color="#39FF6A"/>
+                <item android:offset="1" android:color="#39FF6A"/>
             </gradient>
         </aapt:attr></path>
     </group>

@@ -40,7 +40,6 @@ import org.csploit.android.net.DeviceState;
 import org.csploit.android.net.Target;
 import org.csploit.android.plugins.PortScanner;
 import org.csploit.android.tools.CoreToolCatalog;
-import org.csploit.android.tools.Raw;
 import org.csploit.android.update.InstalledVersions;
 
 import java.io.File;
@@ -162,9 +161,15 @@ public class ActionFragment extends Fragment {
         }
     }
 
-    /** Puertos TCP de «Descubrir servicios»: FTP, DNS, HTTP, SMB, HTTPS, SMB, HTTP alternativo. */
+    /**
+     * Puertos TCP de «Descubrir servicios»: FTP, SSH, Telnet,
+     * SMTP, DNS, HTTP, POP3, NetBIOS/SMB, IMAP, HTTPS, SMB,
+     * MySQL, RDP, VNC y HTTP alternativo. Cada abierto se
+     * confirma con su banner real sin root.
+     */
     private static final String DISCOVER_SERVICES_PORTS =
-            "21,53,80,139,443,445,8080";
+            "21,22,23,25,53,80,110,139,143,443,445,3306,3389,"
+            + "5900,8080";
     private Target mTarget;
     private View mRoot;
     private boolean mLatencyMeasured = false;
@@ -283,13 +288,9 @@ public class ActionFragment extends Fragment {
                                 : blockedReason(
                                 new ModuleEntry(scanner));
                         if (blocked != null) {
-                            new AlertDialog.Builder(getActivity())
-                                    .setTitle(R.string
-                                            .ui_module_port_scan)
-                                    .setMessage(blocked)
-                                    .setPositiveButton(
-                                            R.string.ui_close, null)
-                                    .show();
+                            openBlockedModuleDetail(
+                                    new ModuleEntry(scanner),
+                                    blocked);
                             return;
                         }
                         if (scanner == null) {
@@ -1076,14 +1077,16 @@ public class ActionFragment extends Fragment {
         return null;
     }
 
-    /** Módulos que ejecutan herramientas del core descargable. */
+    /**
+     * Módulos que de verdad ejecutan herramientas del core
+     * descargable. Escaneo de puertos, Fingerprint, Trazar ruta
+     * y Vulnerabilidades ya funcionan sin core ni root (TCP
+     * connect + banner, ICMP/TTL y búsqueda por servicios), así
+     * que sus tarjetas nunca quedan muertas por falta de core.
+     */
     private boolean requiresCore(String className) {
-        return "PortScanner".equals(className)
-                || "Inspector".equals(className)
-                || "Traceroute".equals(className)
-                || "LoginCracker".equals(className)
+        return "LoginCracker".equals(className)
                 || "Sessions".equals(className)
-                || "ExploitFinder".equals(className)
                 || "MITM".equals(className)
                 || "PacketForger".equals(className);
         // RouterPwn es web: no requiere core.
@@ -1319,13 +1322,7 @@ public class ActionFragment extends Fragment {
         }
         String blocked = blockedReason(entry);
         if (blocked != null) {
-            new AlertDialog.Builder(activity)
-                    .setTitle(entry.titleRes != 0
-                            ? entry.titleRes
-                            : entry.plugin.getName())
-                    .setMessage(blocked)
-                    .setPositiveButton(R.string.ui_close, null)
-                    .show();
+            openBlockedModuleDetail(entry, blocked);
             return;
         }
         launchPlugin(entry.plugin, null, entry.presetPorts != null,
@@ -1361,25 +1358,13 @@ public class ActionFragment extends Fragment {
             return;
 
         // MITM/PacketForger exigen root (CAP_NET_RAW/CAP_NET_ADMIN):
-        // con solo Shizuku (shell) o sin privilegios se avisa claro y
-        // no se abre el modulo fingiendo que puede funcionar.
+        // con solo Shizuku (shell) o sin privilegios se abre su
+        // pantalla detallada diseño 03 con el motivo, la acción
+        // que desbloquea y alternativa sin root. Nada muerto.
         if (PrivilegeProvider.requiresRoot(pluginClassName(plugin))
                 && !PrivilegeProvider.isRootActive()) {
-            new AlertDialog.Builder(activity)
-                    .setTitle(R.string.ui_requires_root_title)
-                    .setMessage(getString(R.string.ui_requires_root_msg,
-                            getString(plugin.getName())))
-                    .setPositiveButton(R.string.ui_go_settings,
-                            new DialogInterface.OnClickListener() {
-                                @Override
-                                public void onClick(DialogInterface dialog,
-                                                    int which) {
-                                    startActivity(new Intent(activity,
-                                            SettingsUiActivity.class));
-                                }
-                            })
-                    .setNegativeButton(R.string.cancel, null)
-                    .show();
+            openBlockedModuleDetail(new ModuleEntry(plugin),
+                    getString(R.string.ui_module_requires_root));
             return;
         }
 
@@ -1434,11 +1419,126 @@ public class ActionFragment extends Fragment {
             startActivity(intent);
             activity.overridePendingTransition(R.anim.fadeout, R.anim.fadein);
         } else {
-            // Actividad real, no el contexto de aplicación:
-            // startActivity desde aplicación sin
-            // FLAG_ACTIVITY_NEW_TASK cierra la app (RouterPwn).
-            plugin.onActionClick(activity);
+            // Sin layout propio (RouterPwn): primero su pantalla
+            // detallada diseño 03 con proceso/resultado y botón
+            // que abre la web, como el resto de Herramientas.
+            openToolDetail(titleText,
+                    getString(plugin.getDescription()),
+                    moduleIcon(plugin), "● Lista para usar",
+                    "Herramienta web para routers: se abre en el "
+                            + "navegador con el objetivo actual "
+                            + "como referencia. No requiere root "
+                            + "ni core.",
+                    null, System.isCoreInstalled(), false, null,
+                    "web", "Abrir RouterPwn",
+                    pluginClassName(plugin), null,
+                    "https://routerpwn.com/", null, null);
         }
+    }
+
+    /**
+     * Abre la pantalla detallada diseño 03 de una herramienta:
+     * proceso de comprobación en vivo, tabla, resultado y botón
+     * con la acción real. Sustituye a los diálogos pelados para
+     * que ninguna tarjeta de Herramientas quede muerta.
+     */
+    private void openToolDetail(String name, String description,
+                                int iconRes, String state,
+                                String reason, String note,
+                                boolean installed,
+                                boolean requiresRoot,
+                                String component, String action,
+                                String actionLabel,
+                                String pluginClass,
+                                String daemonCommand, String url,
+                                String altPluginClass,
+                                String altLabel) {
+        Activity activity = getActivity();
+        if (activity == null)
+            return;
+        Intent intent = new Intent(activity,
+                ToolDetailActivity.class);
+        intent.putExtra(ToolDetailActivity.EXTRA_NAME, name);
+        intent.putExtra(ToolDetailActivity.EXTRA_DESCRIPTION,
+                description);
+        intent.putExtra(ToolDetailActivity.EXTRA_ICON, iconRes);
+        intent.putExtra(ToolDetailActivity.EXTRA_STATE, state);
+        intent.putExtra(ToolDetailActivity.EXTRA_REASON, reason);
+        intent.putExtra(ToolDetailActivity.EXTRA_NOTE, note);
+        intent.putExtra(ToolDetailActivity.EXTRA_INSTALLED,
+                installed);
+        intent.putExtra(ToolDetailActivity.EXTRA_REQUIRES_ROOT,
+                requiresRoot);
+        intent.putExtra(ToolDetailActivity.EXTRA_COMPONENT,
+                component);
+        intent.putExtra(ToolDetailActivity.EXTRA_ACTION, action);
+        intent.putExtra(ToolDetailActivity.EXTRA_ACTION_LABEL,
+                actionLabel);
+        intent.putExtra(ToolDetailActivity.EXTRA_PLUGIN_CLASS,
+                pluginClass);
+        intent.putExtra(ToolDetailActivity.EXTRA_DAEMON_COMMAND,
+                daemonCommand);
+        intent.putExtra(ToolDetailActivity.EXTRA_URL, url);
+        intent.putExtra(ToolDetailActivity.EXTRA_ALT_PLUGIN_CLASS,
+                altPluginClass);
+        intent.putExtra(ToolDetailActivity.EXTRA_ALT_LABEL,
+                altLabel);
+        startActivity(intent);
+        activity.overridePendingTransition(R.anim.fadeout,
+                R.anim.fadein);
+    }
+
+    /** Detalle de un módulo bloqueado, con acción que desbloquea. */
+    private void openBlockedModuleDetail(ModuleEntry entry,
+                                         String blocked) {
+        Plugin plugin = entry.plugin;
+        String className = pluginClassName(plugin);
+        boolean rootBlocked =
+                PrivilegeProvider.requiresRoot(className)
+                        && !PrivilegeProvider.isRootActive();
+        boolean coreBlocked = requiresCore(className)
+                && !System.isCoreInstalled();
+        String action = coreBlocked ? "updates"
+                : rootBlocked ? "settings" : "recheck";
+        String actionLabel = coreBlocked
+                ? "Ir a Actualizaciones"
+                : rootBlocked ? "Ir a Ajustes (root/daemon)"
+                : "Comprobar de nuevo";
+        String alt = null;
+        String altLabel = null;
+        if ("MITM".equals(className)
+                || "PacketForger".equals(className)) {
+            alt = "PortScanner";
+            altLabel = "Alternativa sin root: puertos";
+        } else if ("LoginCracker".equals(className)
+                || "Sessions".equals(className)) {
+            alt = "Inspector";
+            altLabel = "Alternativa sin root: fingerprint";
+        }
+        openToolDetail(
+                entry.titleRes != 0 ? getString(entry.titleRes)
+                        : getString(plugin.getName()),
+                entry.descriptionRes != 0
+                        ? getString(entry.descriptionRes)
+                        : getString(plugin.getDescription()),
+                entry.iconRes != 0 ? entry.iconRes
+                        : moduleIcon(plugin),
+                "● " + blocked, blocked,
+                rootBlocked
+                        ? "La red cruda (CAP_NET_RAW/CAP_NET_ADMIN) "
+                        + "exige root/daemon; Shizuku (shell) no "
+                        + "basta. Mientras tanto, la alternativa "
+                        + "sin root sí funciona de verdad."
+                        : coreBlocked
+                        ? "Este módulo ejecuta una herramienta del "
+                        + "core descargable: instálala en "
+                        + "Actualizaciones y vuelve aquí."
+                        : "Elige un objetivo compatible en "
+                        + "Dispositivos y vuelve a intentarlo.",
+                System.isCoreInstalled(),
+                PrivilegeProvider.requiresRoot(className),
+                null, action, actionLabel, className, null, null,
+                alt, altLabel);
     }
 
     /**
@@ -1466,160 +1566,62 @@ public class ActionFragment extends Fragment {
             }
             if (tool.launch
                     == CoreToolCatalog.Launch.DAEMON_COMMAND) {
-                runDaemonToolCommand(tool);
+                openToolDetail(tool.name, tool.description,
+                        coreToolIcon(tool),
+                        coreToolBadge(status), status.reason,
+                        tool.note, coreToolInstalled(tool),
+                        tool.requiresRoot, tool.componentId,
+                        "daemon",
+                        "Ejecutar \u00ab" + tool.daemonCommand
+                                + "\u00bb",
+                        null, tool.daemonCommand, null, null, null);
                 return;
             }
         }
-        StringBuilder message = new StringBuilder();
-        message.append(tool.description).append("\n\n")
-                .append(status.reason);
+        String action;
+        String actionLabel;
+        String alt = null;
+        String altLabel = null;
+        switch (status.state) {
+            case NOT_INSTALLED:
+                action = "updates";
+                actionLabel = "Ir a Actualizaciones";
+                break;
+            case REQUIRES_ROOT:
+                action = "settings";
+                actionLabel = "Ir a Ajustes (root/daemon)";
+                break;
+            case NOT_IN_CORE:
+                action = "updates";
+                actionLabel = "Comprobar en Actualizaciones";
+                break;
+            default:
+                action = "recheck";
+                actionLabel = "Comprobar estado";
+                break;
+        }
+        if (tool.pluginClassName != null
+                && ("MITM".equals(tool.pluginClassName)
+                || "LoginCracker".equals(tool.pluginClassName)
+                || "Sessions".equals(tool.pluginClassName))) {
+            alt = "MITM".equals(tool.pluginClassName)
+                    ? "PortScanner" : "Inspector";
+            altLabel = "Alternativa sin root";
+        }
+        String note = tool.note;
         if (status.state == CoreToolCatalog.State.NOT_INSTALLED
                 && tool.requiresRoot
                 && !PrivilegeProvider.isRootActive())
-            message.append("\n\nAdemás, cuando esté instalada "
-                    + "necesitará root/daemon activo (Ajustes); "
-                    + "Shizuku (shell) no basta para esta "
-                    + "herramienta.");
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
-                .setTitle(tool.name)
-                .setMessage(message.toString())
-                .setNegativeButton("Cerrar", null);
-        if (status.state == CoreToolCatalog.State.NOT_INSTALLED) {
-            builder.setPositiveButton("Ir a Actualizaciones",
-                    new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog,
-                                            int which) {
-                            startActivity(new Intent(activity,
-                                    UpdatesSettingsActivity.class));
-                        }
-                    });
-        } else if (status.state
-                == CoreToolCatalog.State.REQUIRES_ROOT) {
-            builder.setPositiveButton("Ir a Ajustes",
-                    new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog,
-                                            int which) {
-                            startActivity(new Intent(activity,
-                                    SettingsUiActivity.class));
-                        }
-                    });
-        }
-        builder.show();
-    }
-
-    /**
-     * Ruby del core: comando fijo «ruby -v» por el daemon
-     * (handler raw con allowlist, entorno Ruby del ToolBox) y
-     * salida real en un diálogo. Si el daemon no lo inicia, el
-     * error se dice en español y queda en el registro.
-     */
-    private void runDaemonToolCommand(
-            final CoreToolCatalog.Entry tool) {
-        final Activity activity = getActivity();
-        if (activity == null)
-            return;
-        ActivityLog.record(ActivityLog.Type.MODULE,
-                DeviceState.keyOf(mTarget), 0);
-        AppLog.command(tool.daemonCommand + "  [daemon, "
-                + tool.name + "]");
-        final StringBuilder output = new StringBuilder();
-        try {
-            System.getTools().ruby.async(tool.daemonCommand,
-                    new Raw.RawReceiver() {
-                        @Override
-                        public void onNewLine(String line) {
-                            synchronized (output) {
-                                if (output.length() > 0)
-                                    output.append('\n');
-                                output.append(line);
-                            }
-                        }
-
-                        @Override
-                        public void onEnd(final int exitCode) {
-                            activity.runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    String text;
-                                    synchronized (output) {
-                                        text = output.toString();
-                                    }
-                                    String result = exitCode == 0
-                                            ? (text.isEmpty()
-                                            ? "Ruby respondió sin "
-                                            + "salida (código 0)."
-                                            : text)
-                                            : "«" + tool.daemonCommand
-                                            + "» terminó con código "
-                                            + exitCode
-                                            + (text.isEmpty() ? "."
-                                            : ":\n" + text);
-                                    AppLog.result(tool.name + ": "
-                                            + result);
-                                    if (!activity.isFinishing())
-                                        new AlertDialog.Builder(
-                                                activity)
-                                                .setTitle(tool.name)
-                                                .setMessage(result)
-                                                .setPositiveButton(
-                                                        "Cerrar", null)
-                                                .show();
-                                }
-                            });
-                        }
-
-                        @Override
-                        public void onDeath(final int signal) {
-                            activity.runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    String result = "El proceso de "
-                                            + tool.name + " murió por "
-                                            + "la señal " + signal
-                                            + " en el daemon.";
-                                    AppLog.error(result);
-                                    if (!activity.isFinishing())
-                                        new AlertDialog.Builder(
-                                                activity)
-                                                .setTitle(tool.name)
-                                                .setMessage(result)
-                                                .setPositiveButton(
-                                                        "Cerrar", null)
-                                                .show();
-                                }
-                            });
-                        }
-                    });
-            Toast.makeText(activity,
-                    "Ejecutando «" + tool.daemonCommand
-                            + "» en el daemon…",
-                    Toast.LENGTH_SHORT).show();
-        } catch (ChildManager.ChildNotStartedException e) {
-            String msg = "El daemon no pudo iniciar «"
-                    + tool.daemonCommand + "». Comprueba que el "
-                    + "core está instalado (Actualizaciones) y "
-                    + "root/daemon activo (Ajustes).";
-            AppLog.error(tool.name + ": " + msg, e);
-            new AlertDialog.Builder(activity)
-                    .setTitle(tool.name)
-                    .setMessage(msg)
-                    .setPositiveButton("Ir a Actualizaciones",
-                            new DialogInterface.OnClickListener() {
-                                @Override
-                                public void onClick(
-                                        DialogInterface dialog,
-                                        int which) {
-                                    startActivity(new Intent(
-                                            activity,
-                                            UpdatesSettingsActivity
-                                                    .class));
-                                }
-                            })
-                    .setNegativeButton("Cerrar", null)
-                    .show();
-        }
+            note = (note == null ? "" : note + "\n\n")
+                    + "Además, cuando esté instalada necesitará "
+                    + "root/daemon activo (Ajustes); Shizuku "
+                    + "(shell) no basta para esta herramienta.";
+        openToolDetail(tool.name, tool.description,
+                coreToolIcon(tool), coreToolBadge(status),
+                status.reason, note, coreToolInstalled(tool),
+                tool.requiresRoot, tool.componentId, action,
+                actionLabel, tool.pluginClassName,
+                tool.daemonCommand, null, alt, altLabel);
     }
 
     private String buildReport() {
