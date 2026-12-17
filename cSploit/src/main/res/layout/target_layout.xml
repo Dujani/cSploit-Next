@@ -263,7 +263,7 @@
                         android:maxLines="1"
                         android:text="@string/ui_unknown"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="@dimen/ui_button_size"
+                        android:textSize="@dimen/ui_small_size"
                         android:textStyle="bold" />
 
                     <TextView

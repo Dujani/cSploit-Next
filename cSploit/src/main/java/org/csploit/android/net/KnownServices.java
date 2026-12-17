@@ -164,6 +164,14 @@ public final class KnownServices {
             if (matcher.find())
                 return pattern[1] + " " + matcher.group(1);
         }
+        // Server: thttpd (sin versión: se muestra el producto
+        // real, no toda la línea de estado HTTP).
+        java.util.regex.Matcher server =
+                java.util.regex.Pattern.compile(
+                        "(?i)Server:\\s*([A-Za-z][A-Za-z0-9_.-]*)")
+                        .matcher(b);
+        if (server.find())
+            return server.group(1);
         // Genérico producto/versión (Server: X/1.2.3).
         java.util.regex.Matcher generic =
                 java.util.regex.Pattern.compile(

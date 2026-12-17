@@ -116,6 +116,10 @@ public class TerminalActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setTheme(R.style.DarkTheme);
         setContentView(R.layout.terminal);
+        // Sin título de ActionBar sobre la marca: la pantalla
+        // ya trae su cabecera con cSploit y botón de volver.
+        if (getSupportActionBar() != null)
+            getSupportActionBar().hide();
         distroManager = new DistroManager(this);
         termuxRepo = new TermuxRepo(this);
         adbBridge = new AdbBridge(this,
@@ -195,6 +199,24 @@ public class TerminalActivity extends AppCompatActivity {
             return;
         final float density = getResources()
                 .getDisplayMetrics().density;
+        // Con adjustResize y decorFitsSystemWindows por defecto
+        // el inset IME no siempre llega a la raíz (comprobado
+        // en el clon: la consola quedaba a 0 con el teclado
+        // abierto): el marco visible manda como respaldo.
+        root.getViewTreeObserver().addOnGlobalLayoutListener(
+                new android.view.ViewTreeObserver
+                        .OnGlobalLayoutListener() {
+                    @Override
+                    public void onGlobalLayout() {
+                        android.graphics.Rect frame =
+                                new android.graphics.Rect();
+                        root.getWindowVisibleDisplayFrame(frame);
+                        int hidden = root.getRootView()
+                                .getHeight() - frame.bottom;
+                        applyKeyboardVisibility(collapsible,
+                                hidden > 120 * density);
+                    }
+                });
         ViewCompat.setOnApplyWindowInsetsListener(root,
                 new androidx.core.view.OnApplyWindowInsetsListener() {
                     @Override
@@ -207,23 +229,29 @@ public class TerminalActivity extends AppCompatActivity {
                         // API 30, el inset inferior sí.
                         boolean keyboardVisible =
                                 imeBottom > 120 * density;
-                        int visibility = keyboardVisible
-                                ? View.GONE : View.VISIBLE;
-                        for (View zone : collapsible)
-                            if (zone != null)
-                                zone.setVisibility(visibility);
-                        if (keyboardVisible && outputView != null)
-                            outputView.post(new Runnable() {
-                                @Override
-                                public void run() {
-                                    int length = outputView
-                                            .getText().length();
-                                    outputView.setSelection(length);
-                                }
-                            });
+                        applyKeyboardVisibility(collapsible,
+                                keyboardVisible);
                         return insets;
                     }
                 });
+    }
+
+    private void applyKeyboardVisibility(View[] collapsible,
+                                         boolean keyboardVisible) {
+        int visibility = keyboardVisible
+                ? View.GONE : View.VISIBLE;
+        for (View zone : collapsible)
+            if (zone != null
+                    && zone.getVisibility() != visibility)
+                zone.setVisibility(visibility);
+        if (keyboardVisible && outputView != null)
+            outputView.post(new Runnable() {
+                @Override
+                public void run() {
+                    outputView.setSelection(
+                            outputView.getText().length());
+                }
+            });
     }
 
     private void bindViews() {

@@ -57,6 +57,8 @@ public class SubmenuNetTest {
                 "HTTP/1.1 200 OK · Server: Apache/2.4.52 (Ubuntu)"));
         assertEquals("nginx 1.24.0", KnownServices.versionDetail(
                 "HTTP/1.1 200 OK · Server: nginx/1.24.0"));
+        assertEquals("thttpd", KnownServices.versionDetail(
+                "HTTP/1.0 501 Not Implemented Server: thttpd"));
         assertEquals("hola", KnownServices.versionDetail("hola"));
         assertNull(KnownServices.versionDetail(null));
     }

@@ -154,7 +154,7 @@ public class Traceroute extends Plugin {
         mEmpty.setVisibility(View.VISIBLE);
         mEmpty.setText(mRunning
                 ? "Trazando… aún no ha respondido ningún salto."
-                : "Sin saltos todavía. Pulsa TRAZAR RUTA; cada "
+                : "Sin saltos todavía. Pulsa INICIAR TRAZADO; cada "
                 + "salto aparecerá en vivo con su tiempo.");
     }
 

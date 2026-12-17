@@ -5,6 +5,7 @@
      Salto|Dirección|Tiempo, registro en vivo y botón verde
      INICIAR TRAZADO / DETENER. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -258,7 +259,8 @@
             android:contentDescription="@string/ui_scan"
             android:padding="6dp"
             android:scaleType="centerInside"
-            android:src="@drawable/ic_hex_play" />
+            android:src="@drawable/ic_hex_play"
+            app:tint="@color/md_on_primary_dark" />
 
         <TextView
             android:id="@+id/traceToggleLabel"
