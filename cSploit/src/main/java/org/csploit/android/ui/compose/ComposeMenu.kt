@@ -74,7 +74,7 @@ fun ComposeOverflowMenuButton(
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(40.dp)
                 .clip(CircleShape)
                 .background(colors.surfaceContainerHigh)
                 .border(1.dp, colors.outlineVariant, CircleShape)
@@ -85,7 +85,7 @@ fun ComposeOverflowMenuButton(
                 painter = painterResource(R.drawable.ic_ui_more),
                 contentDescription = contentDescription,
                 tint = colors.onSurface,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(19.dp)
             )
         }
         DropdownMenu(
@@ -132,7 +132,7 @@ fun ComposeOverflowMenuButton(
                                         action.iconRes
                                     ),
                                     contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(18.dp),
                                     contentScale = ContentScale.Fit
                                 )
                             }
@@ -180,7 +180,7 @@ fun ComposeBrandTopBar(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
                         .background(colors.surfaceContainerHigh)
                         .border(
@@ -195,7 +195,7 @@ fun ComposeBrandTopBar(
                         ),
                         contentDescription = "Volver",
                         tint = colors.onSurface,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
                 Spacer(Modifier.weight(1f))
@@ -266,7 +266,7 @@ fun ComposeSelectionBar(
             Image(
                 painter = painterResource(actionIconRes),
                 contentDescription = actionTitle,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(21.dp),
                 contentScale = ContentScale.Fit,
                 alpha = if (actionEnabled) 1f else 0.4f
             )

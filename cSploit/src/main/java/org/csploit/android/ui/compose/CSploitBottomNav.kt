@@ -201,7 +201,7 @@ private fun NavItem(
         else colors.onSurfaceVariant
     Column(
         modifier = modifier
-            .height(62.dp)
+            .height(58.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(
                 if (selected) Brush.verticalGradient(
@@ -229,7 +229,7 @@ private fun NavItem(
         Image(
             painter = painterResource(iconRes),
             contentDescription = stringResource(labelRes),
-            modifier = Modifier.size(25.dp),
+            modifier = Modifier.size(21.dp).scale(if (selected) 1.08f else 0.96f),
             contentScale = ContentScale.Fit,
             colorFilter = ColorFilter.tint(tint)
         )
@@ -402,7 +402,7 @@ private fun RailItem(
         Image(
             painter = painterResource(iconRes),
             contentDescription = stringResource(labelRes),
-            modifier = Modifier.size(27.dp),
+            modifier = Modifier.size(23.dp),
             contentScale = ContentScale.Fit,
             colorFilter = ColorFilter.tint(tint)
         )

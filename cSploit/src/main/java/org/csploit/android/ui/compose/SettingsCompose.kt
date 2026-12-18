@@ -432,7 +432,7 @@ fun CfgSwitchRow(
     ) {
         Box(
             modifier = Modifier
-                .size(50.dp)
+                .size(44.dp)
                 .shadow(8.dp, CircleShape, clip = false)
                 .clip(CircleShape)
                 .background(CSploitTokens.cardContainerBrush())
@@ -445,7 +445,7 @@ fun CfgSwitchRow(
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(22.dp),
                 contentScale = ContentScale.Fit
             )
         }
@@ -503,7 +503,7 @@ fun CfgNavRow(
     ) {
         Box(
             modifier = Modifier
-                .size(50.dp)
+                .size(44.dp)
                 .shadow(8.dp, CircleShape, clip = false)
                 .clip(CircleShape)
                 .background(CSploitTokens.cardContainerBrush())
@@ -516,7 +516,7 @@ fun CfgNavRow(
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(22.dp),
                 contentScale = ContentScale.Fit
             )
         }
@@ -543,7 +543,7 @@ fun CfgNavRow(
         Box(
             modifier = Modifier
                 .padding(start = 8.dp)
-                .size(38.dp)
+                .size(34.dp)
                 .shadow(6.dp, CircleShape, clip = false)
                 .clip(CircleShape)
                 .background(CSploitTokens.controlBrush())
@@ -556,7 +556,7 @@ fun CfgNavRow(
             Image(
                 painter = painterResource(R.drawable.ic_ui_chevron),
                 contentDescription = null,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
                 contentScale = ContentScale.Fit
             )
         }
@@ -609,18 +609,26 @@ fun CfgDesignChip(
 }
 
 @Composable
-fun CfgDesignIcon(iconRes: Int, size: Int = 48) {
+fun CfgDesignIcon(iconRes: Int, size: Int = 40) {
+    val transition = rememberInfiniteTransition(label = "cfgIcon")
+    val pulse by transition.animateFloat(
+        initialValue = 1f, targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            tween(1500), RepeatMode.Reverse
+        ), label = "cfgIconScale"
+    )
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(size.dp)
+            .scale(pulse)
             .clip(RoundedCornerShape(CSploitTokens.RadiusControl))
             .background(MaterialTheme.colorScheme.primaryContainer)
     ) {
         Image(
             painter = painterResource(iconRes),
             contentDescription = null,
-            modifier = Modifier.size((size - 18).dp),
+            modifier = Modifier.size((size - 15).dp),
             contentScale = ContentScale.Fit
         )
     }

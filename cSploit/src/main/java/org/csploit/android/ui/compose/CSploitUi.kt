@@ -1,5 +1,10 @@
 package org.csploit.android.ui.compose
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -410,7 +415,7 @@ fun CSploitSearchBar(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(colors.primaryContainer),
                 contentAlignment = Alignment.Center
@@ -418,7 +423,7 @@ fun CSploitSearchBar(
                 Image(
                     painter = painterResource(searchIconRes),
                     contentDescription = hint,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                     contentScale = ContentScale.Fit
                 )
             }
@@ -453,7 +458,7 @@ fun CSploitSearchBar(
                 // Filtro dentro del buscador (Dispositivos).
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .background(colors.surfaceContainerHighest)
                         .clickable(role = Role.Button) { onFilter() },
@@ -462,7 +467,7 @@ fun CSploitSearchBar(
                     Image(
                         painter = painterResource(filterIconRes),
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                         contentScale = ContentScale.Fit
                     )
                 }
@@ -486,7 +491,7 @@ fun CSploitSearchBar(
                     painter = painterResource(filterIconRes),
                     contentDescription =
                         stringResource(filterContentDescriptionRes),
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(21.dp),
                     contentScale = ContentScale.Fit
                 )
             }
@@ -505,7 +510,7 @@ fun CSploitCircleButton(
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .size(48.dp)
+            .size(42.dp)
             .shadow(7.dp, CircleShape, clip = false)
             .clip(CircleShape)
             .background(CSploitTokens.controlBrush())
@@ -516,7 +521,7 @@ fun CSploitCircleButton(
         Image(
             painter = painterResource(iconRes),
             contentDescription = stringResource(contentDescriptionRes),
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(19.dp),
             contentScale = ContentScale.Fit
         )
     }
@@ -555,7 +560,7 @@ fun CSploitPrimaryButton(
     ) {
         if (loading) {
             CircularProgressIndicator(
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(19.dp),
                 color = colors.onPrimary, strokeWidth = 2.5.dp
             )
             Spacer(Modifier.width(8.dp))
@@ -563,7 +568,7 @@ fun CSploitPrimaryButton(
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(19.dp),
                 contentScale = ContentScale.Fit
             )
             Spacer(Modifier.width(8.dp))
@@ -613,7 +618,7 @@ fun CSploitOutlineButton(
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(19.dp),
                 contentScale = ContentScale.Fit
             )
             Spacer(Modifier.width(8.dp))
@@ -641,8 +646,8 @@ fun CSploitDeviceIcon(
     iconRes: Int,
     kind: DeviceIconKind,
     modifier: Modifier = Modifier,
-    size: Dp = 56.dp,
-    iconPadding: Dp = 14.dp,
+    size: Dp = 46.dp,
+    iconPadding: Dp = 10.dp,
     alpha: Float = 1f,
     contentDescriptionRes: Int = 0
 ) {
@@ -655,10 +660,20 @@ fun CSploitDeviceIcon(
     }
     val iconShape = if (CSploitDesign.current ==
         CSploitDesign.OPTION_3
-    ) CircleShape else RoundedCornerShape(18.dp)
+    ) CircleShape else RoundedCornerShape(15.dp)
+    val compactSize = size * 0.84f
+    val compactPadding = iconPadding * 0.78f
+    val transition = rememberInfiniteTransition(label = "iconPulse")
+    val pulse by transition.animateFloat(
+        initialValue = 1f, targetValue = 1.035f,
+        animationSpec = infiniteRepeatable(
+            tween(1600), RepeatMode.Reverse
+        ), label = "iconScale"
+    )
     Box(
         modifier = modifier
-            .size(size)
+            .size(compactSize)
+            .scale(pulse)
             .alpha(alpha)
             .shadow(8.dp, iconShape, clip = false)
             .clip(iconShape)
@@ -673,14 +688,14 @@ fun CSploitDeviceIcon(
             .border(
                 1.5.dp, CSploitTokens.reliefBorderBrush(), iconShape
             )
-            .padding(iconPadding),
+            .padding(compactPadding),
         contentAlignment = Alignment.Center
     ) {
         Image(
             painter = painterResource(iconRes),
             contentDescription = if (contentDescriptionRes != 0)
                 stringResource(contentDescriptionRes) else null,
-            modifier = Modifier.size(size - iconPadding * 2),
+            modifier = Modifier.size(compactSize - compactPadding * 2),
             contentScale = ContentScale.Fit
         )
     }
