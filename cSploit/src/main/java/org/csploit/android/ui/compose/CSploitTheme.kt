@@ -65,6 +65,224 @@ import org.csploit.android.R
  * radios y navegación de toda la app. Icono/nombre aprobados
  * intactos (PhosphorBrand fijo).
  */
+
+/**
+ * Distribución por pantalla de cada diseño (reconstrucción
+ * estructural, no solo color): columnas de la lista/
+ * cuadrícula, orden de los bloques héroe/buscador/filtros y
+ * orientación interna de la tarjeta. La consumen
+ * Dispositivos (MainFragment), Red (WifiScannerFragment),
+ * Herramientas (ActionFragment) y Ajustes (SettingsCompose/
+ * SettingsUiActivity); ninguna pantalla inventa su propia
+ * distribución. Solo presentación: mismos datos reales,
+ * mismos toques y misma marca aprobada en los 13 diseños.
+ *
+ * Origen honesto (docs/DISTRIBUCION-PANTALLAS.md): diseños
+ * 1-3 desde el forense de PRECISION-VISUAL.md; 4-13 desde
+ * las láminas multipantalla del ZIP (DISENOS-10-
+ * FUTURISTAS.md), donde no hay un marco único medible: su
+ * distribución es reconstrucción coherente con navegación
+ * (riel/muelle), radio y densidad medidos, no una medición
+ * píxel a píxel de columnas. El diseño 3 (principal)
+ * conserva exactamente la distribución que ya tenía cada
+ * pantalla antes de este manifiesto.
+ */
+enum class LayoutBlock { HERO, SEARCH, FILTERS }
+
+enum class CardOrientation {
+    /** Icono a la izquierda, textos a la derecha. */
+    HORIZONTAL_ICON_LEFT,
+
+    /** Textos a la izquierda, icono a la derecha. */
+    HORIZONTAL_ICON_RIGHT,
+
+    /** Icono arriba, textos debajo (baldosa). */
+    VERTICAL
+}
+
+/**
+ * Distribución de una pantalla. [order] es una permutación
+ * de héroe/buscador/filtros; en Ajustes va vacía porque esa
+ * pantalla no tiene buscador ni filtros (no se inventan).
+ */
+data class ScreenLayout(
+    val columns: Int,
+    val order: List<LayoutBlock>,
+    val orientation: CardOrientation
+)
+
+data class LayoutSpec(
+    val design: Int,
+    val devices: ScreenLayout,
+    val network: ScreenLayout,
+    val tools: ScreenLayout,
+    val settings: ScreenLayout
+) {
+    val devicesColumns: Int get() = devices.columns
+    val networkColumns: Int get() = network.columns
+    val toolsColumns: Int get() = tools.columns
+    val settingsColumns: Int get() = settings.columns
+}
+
+private val OrderHeroSearchFilters = listOf(
+    LayoutBlock.HERO, LayoutBlock.SEARCH, LayoutBlock.FILTERS
+)
+private val OrderHeroFiltersSearch = listOf(
+    LayoutBlock.HERO, LayoutBlock.FILTERS, LayoutBlock.SEARCH
+)
+private val OrderSearchHeroFilters = listOf(
+    LayoutBlock.SEARCH, LayoutBlock.HERO, LayoutBlock.FILTERS
+)
+private val OrderSearchFiltersHero = listOf(
+    LayoutBlock.SEARCH, LayoutBlock.FILTERS, LayoutBlock.HERO
+)
+private val OrderFiltersSearchHero = listOf(
+    LayoutBlock.FILTERS, LayoutBlock.SEARCH, LayoutBlock.HERO
+)
+
+private fun screen(
+    columns: Int,
+    order: List<LayoutBlock>,
+    orientation: CardOrientation
+) = ScreenLayout(columns, order, orientation)
+
+private fun settingsScreen(
+    columns: Int,
+    orientation: CardOrientation
+) = ScreenLayout(columns, emptyList(), orientation)
+
+/** Manifiesto de distribución de los 13 diseños. */
+object CSploitLayouts {
+    private val Left = CardOrientation.HORIZONTAL_ICON_LEFT
+    private val Right = CardOrientation.HORIZONTAL_ICON_RIGHT
+    private val Vertical = CardOrientation.VERTICAL
+    private val HSF = OrderHeroSearchFilters
+    private val HFS = OrderHeroFiltersSearch
+    private val SHF = OrderSearchHeroFilters
+    private val SFH = OrderSearchFiltersHero
+    private val FSH = OrderFiltersSearchHero
+
+    val all: List<LayoutSpec> = listOf(
+        // 1: riel lateral; héroe con anillo a la derecha,
+        // filas de dispositivo a ancho completo.
+        LayoutSpec(
+            1,
+            screen(1, HSF, Right),
+            screen(2, HSF, Vertical),
+            screen(2, HSF, Vertical),
+            settingsScreen(1, Left)
+        ),
+        // 2: muelle azul; filas icono izquierdo, tarjetas
+        // de herramientas en baldosa vertical.
+        LayoutSpec(
+            2,
+            screen(1, HSF, Left),
+            screen(2, SFH, Vertical),
+            screen(2, SFH, Vertical),
+            settingsScreen(2, Vertical)
+        ),
+        // 3: principal magenta; distribución actual exacta
+        // de cada pantalla (sin regresión visual).
+        LayoutSpec(
+            3,
+            screen(1, HFS, Right),
+            screen(2, HSF, Vertical),
+            screen(2, SFH, Left),
+            settingsScreen(1, Left)
+        ),
+        // 4: riel compacto; buscador primero y filas
+        // horizontales a una columna por el ancho del riel.
+        LayoutSpec(
+            4,
+            screen(1, SHF, Left),
+            screen(1, SFH, Left),
+            screen(1, HSF, Left),
+            settingsScreen(1, Right)
+        ),
+        // 5: muelle, radio pequeño; baldosas verticales en
+        // las tres listas y selector de diseños en 2 col.
+        LayoutSpec(
+            5,
+            screen(2, SFH, Vertical),
+            screen(2, HSF, Vertical),
+            screen(2, SHF, Vertical),
+            settingsScreen(2, Vertical)
+        ),
+        // 6: muelle; dispositivo fila, red/herramientas 2.
+        LayoutSpec(
+            6,
+            screen(1, HSF, Left),
+            screen(2, SHF, Vertical),
+            screen(2, HFS, Left),
+            settingsScreen(1, Left)
+        ),
+        // 7: muelle; dispositivos baldosa, red fila con
+        // icono derecho y herramientas a una columna.
+        LayoutSpec(
+            7,
+            screen(2, HFS, Vertical),
+            screen(1, HSF, Right),
+            screen(1, SFH, Right),
+            settingsScreen(1, Right)
+        ),
+        // 8: riel muy compacto (margen 14, hueco 8): filas
+        // de dispositivo y baldosas densas en red/tools.
+        LayoutSpec(
+            8,
+            screen(1, SFH, Left),
+            screen(2, SFH, Vertical),
+            screen(2, SFH, Vertical),
+            settingsScreen(1, Left)
+        ),
+        // 9: muelle amplio (hueco 14): filas con icono
+        // derecho y baldosas en red/herramientas/ajustes.
+        LayoutSpec(
+            9,
+            screen(1, HSF, Right),
+            screen(2, HFS, Vertical),
+            screen(2, HSF, Vertical),
+            settingsScreen(2, Vertical)
+        ),
+        // 10: muelle; filtros primero en las tres listas.
+        LayoutSpec(
+            10,
+            screen(2, FSH, Vertical),
+            screen(2, FSH, Vertical),
+            screen(2, FSH, Vertical),
+            settingsScreen(1, Left)
+        ),
+        // 11: muelle amplio, radio 24; una columna con
+        // icono derecho en todo (tarjeta ancha).
+        LayoutSpec(
+            11,
+            screen(1, SHF, Right),
+            screen(1, SHF, Right),
+            screen(1, HSF, Right),
+            settingsScreen(1, Right)
+        ),
+        // 12: riel; una columna icono izquierdo y filtros
+        // antes que el héroe en red/herramientas.
+        LayoutSpec(
+            12,
+            screen(1, HFS, Left),
+            screen(1, FSH, Left),
+            screen(1, FSH, Left),
+            settingsScreen(1, Left)
+        ),
+        // 13: muelle con toque rosa; baldosas verticales.
+        LayoutSpec(
+            13,
+            screen(2, HSF, Vertical),
+            screen(2, HSF, Vertical),
+            screen(2, SFH, Vertical),
+            settingsScreen(2, Vertical)
+        )
+    )
+
+    fun forDesign(design: Int): LayoutSpec =
+        all.firstOrNull { it.design == design } ?: all[2]
+}
+
 object CSploitDesign {
     const val PREFS = "THEME"
     const val KEY = "design"
@@ -100,6 +318,14 @@ object CSploitDesign {
         current = value
     }
 
+    /** Distribución del diseño activo (columnas/orden/
+     * orientación por pantalla). */
+    val layout: LayoutSpec
+        get() = CSploitLayouts.forDesign(current)
+
+    fun layoutFor(design: Int): LayoutSpec =
+        CSploitLayouts.forDesign(design)
+
     /** Riel lateral: opción 1 y futuristas 1, 5 y 9. */
     val sideRail: Boolean
         get() = current in setOf(OPTION_1, OPTION_4, OPTION_8, OPTION_12)
@@ -128,7 +354,9 @@ private val Palette1 = Palette(
     tertiaryContainer = Color(0xFF12324A),
     outline = Color(0xFF4A6AA8), outlineVariant = Color(0xFF24366B),
     heroA = Color(0xFF0E3A5C), heroB = Color(0xFF2A1A6B),
-    tintA = Color(0xFF10294D), radiusCard = 24.dp
+    tintA = Color(0xFF10294D), radiusCard = 24.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 24.dp
 )
 private val Palette2 = Palette(
     background = Color(0xFF040818), surface = Color(0xFF0A1230),
@@ -141,7 +369,9 @@ private val Palette2 = Palette(
     tertiaryContainer = Color(0xFF0E3A4A),
     outline = Color(0xFF4A6AA8), outlineVariant = Color(0xFF22336B),
     heroA = Color(0xFF0E2E6B), heroB = Color(0xFF341A7A),
-    tintA = Color(0xFF0E2450), radiusCard = 22.dp
+    tintA = Color(0xFF0E2450), radiusCard = 22.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 24.dp
 )
 private val Palette3 = Palette(
     background = Color(0xFF060612), surface = Color(0xFF10101F),
@@ -154,7 +384,9 @@ private val Palette3 = Palette(
     tertiaryContainer = Color(0xFF2A1545),
     outline = Color(0xFF5A4A72), outlineVariant = Color(0xFF332A4A),
     heroA = Color(0xFF4A0E38), heroB = Color(0xFF331A08),
-    tintA = Color(0xFF38102E), radiusCard = 20.dp
+    tintA = Color(0xFF38102E), radiusCard = 20.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 28.dp
 )
 
 private val Palette4 = Palette(
@@ -383,6 +615,9 @@ object CSploitTokens {
     val RadiusControl = 16.dp
     val RadiusCard: Dp get() = palette.radiusCard
     val RadiusNavTop = 28.dp
+    /** Distribución activa: misma fuente que
+     * CSploitDesign.layout, para quien ya usa tokens. */
+    val Layout: LayoutSpec get() = CSploitDesign.layout
     val ScreenPadding: Dp get() = palette.screenPadding
     val SectionGap: Dp get() = palette.sectionGap
     val ItemGap: Dp get() = palette.itemGap

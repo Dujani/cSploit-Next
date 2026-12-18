@@ -800,7 +800,9 @@ fun CfgBrandTopBar(
     }
 }
 
-/** Pantalla completa con scroll y barra inferior opcional. */
+/** Pantalla completa con scroll y barra inferior opcional.
+ * El margen lateral es el del diseño activo
+ * (CSploitTokens.ScreenPadding, LayoutSpec en Ajustes). */
 @Composable
 fun CfgScreen(
     bottomBar: @Composable (() -> Unit)? = null,
@@ -818,8 +820,10 @@ fun CfgScreen(
                     modifier = contentModifier
                         .verticalScroll(rememberScrollState())
                         .padding(
-                            start = 16.dp, top = 16.dp,
-                            end = 16.dp, bottom = 20.dp
+                            start = CSploitTokens.ScreenPadding,
+                            top = 16.dp,
+                            end = CSploitTokens.ScreenPadding,
+                            bottom = 20.dp
                         )
                 ) { content() }
             }
@@ -831,8 +835,10 @@ fun CfgScreen(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(
-                            start = 16.dp, top = 16.dp,
-                            end = 16.dp, bottom = 20.dp
+                            start = CSploitTokens.ScreenPadding,
+                            top = 16.dp,
+                            end = CSploitTokens.ScreenPadding,
+                            bottom = 20.dp
                         )
                 ) { content() }
                 bottomBar?.invoke()

@@ -23,6 +23,28 @@ for d in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
   adb shell input tap 930 1920 || true
   sleep 3
   adb exec-out screencap -p > screenshots/dispositivos-diseno$d.png
+  # Herramientas exige un objetivo actual real: se toca la
+  # primera fila de dispositivo visible en Dispositivos y
+  # solo se captura si la pantalla abre de verdad (pestañas
+  # Herramientas/Servicios). Sin dispositivo en el emulador
+  # se omite y se declara, no se captura el diálogo de aviso
+  # como si fuera la pantalla.
+  adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/window_dump.xml /tmp/window_dump.xml >/dev/null 2>&1 || true
+  TAP=$(python3 tools/precision/tap_target.py /tmp/window_dump.xml 2>/dev/null || true)
+  if [ -n "$TAP" ]; then
+    adb shell input tap $TAP || true
+    sleep 8
+    adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/window_dump.xml /tmp/window_dump.xml >/dev/null 2>&1 || true
+    if python3 tools/precision/tap_target.py --check-tools /tmp/window_dump.xml; then
+      adb exec-out screencap -p > screenshots/herramientas-diseno$d.png
+    else
+      echo "herramientas-diseno$d: omitida, la pantalla no abrio tras tocar el dispositivo"
+    fi
+  else
+    echo "herramientas-diseno$d: omitida, sin dispositivo visible en el emulador"
+  fi
   adb shell am start -n org.csploit.android.pruebas/org.csploit.android.SettingsUiActivity
   sleep 6
   adb exec-out screencap -p > screenshots/ajustes-diseno$d.png

@@ -32,10 +32,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -91,6 +94,8 @@ import org.csploit.android.ui.compose.CSploitCard
 import org.csploit.android.ui.compose.CSploitChip
 import org.csploit.android.ui.compose.ChipKind
 import org.csploit.android.ui.compose.CSploitDesign
+import org.csploit.android.ui.compose.CSploitTokens
+import org.csploit.android.ui.compose.CardOrientation
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
@@ -242,13 +247,17 @@ class SettingsUiActivity : AppCompatActivity() {
             }
             // Temas > Diseños: selector funcional de los 13
             // diseños; se aplica completo y persiste.
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(
+                CSploitTokens.SectionGap
+            ))
             CSploitSectionHeader(
                 title = stringResource(R.string.ui_themes_designs)
             )
             Spacer(modifier = Modifier.height(14.dp))
             DesignSelector()
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(
+                CSploitTokens.SectionGap
+            ))
             CSploitSectionHeader(
                 title = stringResource(R.string.ui_section_scan_data)
             )
@@ -283,7 +292,9 @@ class SettingsUiActivity : AppCompatActivity() {
                     showState = true
                 )
             }
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(
+                CSploitTokens.SectionGap
+            ))
             CSploitSectionHeader(
                 title = stringResource(R.string.ui_section_privileges)
             )
@@ -325,7 +336,9 @@ class SettingsUiActivity : AppCompatActivity() {
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(
+                CSploitTokens.SectionGap
+            ))
             CSploitSectionHeader(
                 title = stringResource(R.string.ui_general)
             )
@@ -520,10 +533,26 @@ class SettingsUiActivity : AppCompatActivity() {
                 R.string.ui_design_option_13_desc
             )
         )
-        Column(verticalArrangement =
-            androidx.compose.foundation.layout.Arrangement
-                .spacedBy(12.dp)) {
-            options.forEach { (design, titleRes, descRes) ->
+        // Columnas y orientación del selector según el
+        // diseño activo (LayoutSpec.settings); el 3
+        // conserva una columna horizontal.
+        val settingsLayout = CSploitDesign.layout.settings
+        Column(
+            verticalArrangement = Arrangement.spacedBy(
+                CSploitTokens.ItemGap
+            )
+        ) {
+            options.chunked(settingsLayout.columns)
+                .forEach { rowOptions ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        CSploitTokens.ItemGap
+                    )
+                ) {
+                    rowOptions.forEach { (design, titleRes, descRes) ->
                 val selected = design == current
                 val (accentA, accentB, bg) = when (design) {
                     CSploitDesign.OPTION_1 -> Triple(
@@ -580,7 +609,9 @@ class SettingsUiActivity : AppCompatActivity() {
                     )
                 }
                 CSploitCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     gradient = selected,
                     onClick = {
                         CSploitDesign.save(
@@ -593,13 +624,20 @@ class SettingsUiActivity : AppCompatActivity() {
                     },
                     contentPadding = 14.dp
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Miniatura fiel: fondo, héroe degradado,
-                        // tarjetas y navegación del diseño.
+                    @Composable
+                    fun designThumbnail(
+                        modifier: Modifier = Modifier
+                    ) {
                         Box(
-                            modifier = Modifier
-                                .width(72.dp)
-                                .height(104.dp)
+                            modifier = modifier
+                                .width(
+                                    if (settingsLayout.columns > 1)
+                                        64.dp else 72.dp
+                                )
+                                .height(
+                                    if (settingsLayout.columns > 1)
+                                        92.dp else 104.dp
+                                )
                                 .shadow(
                                     8.dp, RoundedCornerShape(14.dp),
                                     clip = false
@@ -707,11 +745,13 @@ class SettingsUiActivity : AppCompatActivity() {
                                 }
                             }
                         }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 14.dp)
-                        ) {
+                    }
+
+                    @Composable
+                    fun designTexts(
+                        modifier: Modifier = Modifier
+                    ) {
+                        Column(modifier = modifier) {
                             Text(
                                 stringResource(titleRes),
                                 color = MaterialTheme.colorScheme
@@ -736,6 +776,10 @@ class SettingsUiActivity : AppCompatActivity() {
                                 )
                             }
                         }
+                    }
+
+                    @Composable
+                    fun designCheck() {
                         Image(
                             painter = painterResource(
                                 if (selected)
@@ -749,8 +793,61 @@ class SettingsUiActivity : AppCompatActivity() {
                             contentScale = ContentScale.Fit
                         )
                     }
+
+                    when (settingsLayout.orientation) {
+                        CardOrientation.VERTICAL -> Column(
+                            horizontalAlignment =
+                                Alignment.CenterHorizontally,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            designThumbnail()
+                            Spacer(Modifier.height(10.dp))
+                            designTexts(Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(8.dp))
+                            designCheck()
+                        }
+                        CardOrientation.HORIZONTAL_ICON_RIGHT ->
+                            Row(
+                                verticalAlignment =
+                                    Alignment.CenterVertically
+                            ) {
+                                designTexts(
+                                    Modifier
+                                        .weight(1f)
+                                        .padding(end = 14.dp)
+                                )
+                                Column(
+                                    horizontalAlignment =
+                                        Alignment.CenterHorizontally
+                                ) {
+                                    designThumbnail()
+                                    Spacer(Modifier.height(8.dp))
+                                    designCheck()
+                                }
+                            }
+                        CardOrientation.HORIZONTAL_ICON_LEFT ->
+                            Row(
+                                verticalAlignment =
+                                    Alignment.CenterVertically
+                            ) {
+                                designThumbnail()
+                                designTexts(
+                                    Modifier
+                                        .weight(1f)
+                                        .padding(start = 14.dp)
+                                )
+                                designCheck()
+                            }
+                    }
                 }
-            }
+                    }
+                    repeat(
+                        settingsLayout.columns - rowOptions.size
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+                }
         }
     }
 

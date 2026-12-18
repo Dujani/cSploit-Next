@@ -58,9 +58,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -132,6 +134,10 @@ import org.csploit.android.ui.compose.CSploitStateKind
 import org.csploit.android.ui.compose.CSploitStatePanel
 import org.csploit.android.ui.compose.ComposeSelectionBar
 import org.csploit.android.ui.compose.DeviceIconKind
+import org.csploit.android.ui.compose.CSploitDesign
+import org.csploit.android.ui.compose.CSploitTokens
+import org.csploit.android.ui.compose.CardOrientation
+import org.csploit.android.ui.compose.LayoutBlock
 import org.csploit.android.gui.dialogs.AboutDialog
 import org.csploit.android.gui.dialogs.ChoiceDialog
 import org.csploit.android.gui.dialogs.ConfirmDialog
@@ -2737,54 +2743,97 @@ open class MainFragment : Fragment() {
     @Composable
     private fun DevicesScreen() {
         val colors = MaterialTheme.colorScheme
+        // Distribución del diseño activo: columnas, orden
+        // héroe/buscador/filtros y orientación de tarjeta.
+        val layout = CSploitDesign.layout.devices
         // Recompone filas cuando cambia la selección/estado.
         @Suppress("UNUSED_EXPRESSION") mListTick
         Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
-            // Opción 3: héroe de red primero, acciones
-            // rápidas, filtros y buscador después; muelle
-            // inferior con escaneo central elevado.
+            // Orden de bloques según el diseño (LayoutSpec);
+            // el 3 conserva héroe > filtros > buscador.
             CSploitNavScaffold(
                 selected = BottomNav.DEVICES,
                 onScanAction = { startScanWithState() }
             ) { contentModifier ->
                 Column(
-                    modifier = contentModifier
-                        .padding(start = 16.dp, top = 14.dp, end = 16.dp)
+                    modifier = contentModifier.padding(
+                        start = CSploitTokens.ScreenPadding,
+                        top = 14.dp,
+                        end = CSploitTokens.ScreenPadding
+                    )
                 ) {
                     if (mSelectionMode)
                         SelectionBar()
                     else
                         DevicesHeader()
                     Spacer(Modifier.height(16.dp))
-                    NetworkCard()
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CSploitPrimaryButton(
-                            text = stringResource(R.string.ui_scan),
-                            iconRes = R.drawable.ic_hex_radar,
-                            onClick = { startScanWithState() },
-                            modifier = Modifier.weight(1f)
-                        )
-                        CSploitOutlineButton(
-                            text = stringResource(R.string.menu_wifi_scan),
-                            iconRes = R.drawable.ic_hex_signal,
-                            onClick = { handleMenuItem(R.id.wifi_scan) },
-                            modifier = Modifier.weight(1f)
-                        )
+                    // Bloques reordenables del diseño: héroe
+                    // (red + acciones rápidas), filtros y
+                    // buscador. Mismas acciones reales.
+                    layout.order.forEachIndexed { index, block ->
+                        if (index > 0)
+                            Spacer(
+                                Modifier.height(
+                                    CSploitTokens.ItemGap
+                                )
+                            )
+                        when (block) {
+                            LayoutBlock.HERO -> {
+                                NetworkCard()
+                                Spacer(Modifier.height(12.dp))
+                                Row(
+                                    modifier =
+                                        Modifier.fillMaxWidth(),
+                                    horizontalArrangement =
+                                        Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CSploitPrimaryButton(
+                                        text = stringResource(
+                                            R.string.ui_scan
+                                        ),
+                                        iconRes =
+                                            R.drawable.ic_hex_radar,
+                                        onClick = {
+                                            startScanWithState()
+                                        },
+                                        modifier =
+                                            Modifier.weight(1f)
+                                    )
+                                    CSploitOutlineButton(
+                                        text = stringResource(
+                                            R.string.menu_wifi_scan
+                                        ),
+                                        iconRes =
+                                            R.drawable.ic_hex_signal,
+                                        onClick = {
+                                            handleMenuItem(
+                                                R.id.wifi_scan
+                                            )
+                                        },
+                                        modifier =
+                                            Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                            LayoutBlock.FILTERS ->
+                                FilterChipsRow()
+                            LayoutBlock.SEARCH ->
+                                CSploitSearchBar(
+                                    value = mSearchText,
+                                    onValueChange = {
+                                        onSearchTextChanged(it)
+                                    },
+                                    hint = stringResource(
+                                        R.string.ui_search_hint
+                                    ),
+                                    filterIconRes =
+                                        R.drawable.ic_ui_filter,
+                                    onFilter = {
+                                        onSearchFilterClick()
+                                    }
+                                )
+                        }
                     }
-                    Spacer(Modifier.height(14.dp))
-                    FilterChipsRow()
-                    Spacer(Modifier.height(12.dp))
-                    CSploitSearchBar(
-                        value = mSearchText,
-                        onValueChange = { onSearchTextChanged(it) },
-                        hint = stringResource(R.string.ui_search_hint),
-                        filterIconRes = R.drawable.ic_ui_filter,
-                        onFilter = { onSearchFilterClick() }
-                    )
                     Spacer(Modifier.height(18.dp))
                     CSploitSectionHeader(
                         title = stringResource(R.string.ui_devices)
@@ -2864,7 +2913,9 @@ open class MainFragment : Fragment() {
                                 .weight(1f),
                             contentPadding = PaddingValues(bottom = 12.dp),
                             verticalArrangement =
-                                Arrangement.spacedBy(12.dp)
+                                Arrangement.spacedBy(
+                                    CSploitTokens.ItemGap
+                                )
                         ) {
                             grouped.forEach { (kind, members) ->
                                 item(key = "group-" + kind) {
@@ -2885,17 +2936,64 @@ open class MainFragment : Fragment() {
                                         )
                                     }
                                 }
-                                items(
-                                    members,
-                                    key = { indexed ->
-                                        indexed.index.toString() + ":" +
-                                            indexed.value
-                                                .getDisplayAddress()
+                                if (layout.columns <= 1) {
+                                    items(
+                                        members,
+                                        key = { indexed ->
+                                            indexed.index.toString() +
+                                                ":" + indexed.value
+                                                    .getDisplayAddress()
+                                        }
+                                    ) { indexed ->
+                                        TargetRow(
+                                            indexed.value,
+                                            indexed.index
+                                        )
                                     }
-                                ) { indexed ->
-                                    TargetRow(
-                                        indexed.value, indexed.index
-                                    )
+                                } else {
+                                    // Baldosas en columnas del
+                                    // diseño, mismo grupo y
+                                    // mismo índice de toque.
+                                    items(
+                                        members.chunked(
+                                            layout.columns
+                                        ),
+                                        key = { row ->
+                                            "row-" + kind + "-" +
+                                                row.first().index
+                                        }
+                                    ) { row ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(
+                                                    IntrinsicSize.Max
+                                                ),
+                                            horizontalArrangement =
+                                                Arrangement.spacedBy(
+                                                    CSploitTokens
+                                                        .ItemGap
+                                                )
+                                        ) {
+                                            row.forEach { indexed ->
+                                                TargetRow(
+                                                    indexed.value,
+                                                    indexed.index,
+                                                    Modifier
+                                                        .weight(1f)
+                                                        .fillMaxHeight()
+                                                )
+                                            }
+                                            repeat(
+                                                layout.columns -
+                                                    row.size
+                                            ) {
+                                                Spacer(
+                                                    Modifier.weight(1f)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -3247,8 +3345,11 @@ open class MainFragment : Fragment() {
 
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @Composable
-    private fun TargetRow(target: Target, position: Int) {
-        val colors = MaterialTheme.colorScheme
+    private fun TargetRow(
+        target: Target,
+        position: Int,
+        modifier: Modifier = Modifier
+    ) {
         val kind = classifyTarget(target)
         val connected = target.isConnected()
         val (iconRes, iconKind) = when (kind) {
@@ -3267,8 +3368,11 @@ open class MainFragment : Fragment() {
             else ->
                 R.drawable.ic_ui_computer to DeviceIconKind.BLUE
         }
+        // Orientación de tarjeta del diseño activo; mismos
+        // datos reales y mismo toque/largo en las tres.
+        val orientation = CSploitDesign.layout.devices.orientation
         CSploitCard(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .combinedClickable(
                     role = Role.Button,
@@ -3277,87 +3381,143 @@ open class MainFragment : Fragment() {
                 ),
             gradient = target.isSelected()
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (target.hasAlias())
-                            target.getAlias() ?: ""
-                        else if (kind == KIND_NETWORK)
-                            stringResource(R.string.ui_my_local_network)
-                        else target.getDisplayAddress() ?: "",
-                        color = if (connected) colors.onSurface
-                        else colors.onSurfaceVariant,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = target.getDisplayAddress() ?: "",
-                        color = colors.secondary,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = descriptionOf(
-                            requireContext(), target, kind
-                        ),
-                        color = colors.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (kind != KIND_NETWORK) {
-                        val openedPorts = target.getOpenPorts().size
-                        Spacer(Modifier.height(8.dp))
-                        CSploitChip(
-                            text = when {
-                                openedPorts > 0 -> stringResource(
-                                    R.string.ui_ports_count, openedPorts
-                                )
-                                DeviceState.hasCompletedPortScan(target) ->
-                                    stringResource(
-                                        R.string.ui_ports_count, 0
-                                    )
-                                else -> stringResource(
-                                    R.string.ui_not_scanned
-                                )
-                            },
-                            kind = ChipKind.NEUTRAL
+            when (orientation) {
+                CardOrientation.VERTICAL -> Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CSploitDeviceIcon(
+                            iconRes = iconRes,
+                            kind = iconKind,
+                            size = 52.dp,
+                            iconPadding = 12.dp,
+                            alpha = if (connected) 1f else 0.5f
+                        )
+                        Spacer(Modifier.weight(1f))
+                        TargetStateChip(kind, connected)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    TargetTexts(target, kind, connected)
+                }
+                CardOrientation.HORIZONTAL_ICON_LEFT ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(
+                            horizontalAlignment =
+                                Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(end = 12.dp)
+                        ) {
+                            CSploitDeviceIcon(
+                                iconRes = iconRes,
+                                kind = iconKind,
+                                size = 60.dp,
+                                iconPadding = 14.dp,
+                                alpha = if (connected) 1f else 0.5f
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            TargetStateChip(kind, connected)
+                        }
+                        TargetTexts(
+                            target, kind, connected,
+                            Modifier.weight(1f)
                         )
                     }
-                }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(start = 12.dp)
-                ) {
-                    CSploitDeviceIcon(
-                        iconRes = iconRes,
-                        kind = iconKind,
-                        size = 60.dp,
-                        iconPadding = 14.dp,
-                        alpha = if (connected) 1f else 0.5f
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    if (kind == KIND_REMOTE) {
-                        CSploitChip(
-                            text = "● " + stringResource(
-                                R.string.ui_remote
-                            ),
-                            kind = ChipKind.NEUTRAL
+                CardOrientation.HORIZONTAL_ICON_RIGHT ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TargetTexts(
+                            target, kind, connected,
+                            Modifier.weight(1f)
                         )
-                    } else {
-                        CSploitChip(
-                            text = "● " + stringResource(
-                                if (connected) R.string.ui_online
-                                else R.string.ui_offline
-                            ),
-                            kind = if (connected) ChipKind.ONLINE
-                            else ChipKind.NEUTRAL
-                        )
+                        Column(
+                            horizontalAlignment =
+                                Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(start = 12.dp)
+                        ) {
+                            CSploitDeviceIcon(
+                                iconRes = iconRes,
+                                kind = iconKind,
+                                size = 60.dp,
+                                iconPadding = 14.dp,
+                                alpha = if (connected) 1f else 0.5f
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            TargetStateChip(kind, connected)
+                        }
                     }
-                }
+            }
+        }
+    }
+
+    @Composable
+    private fun TargetStateChip(kind: Int, connected: Boolean) {
+        if (kind == KIND_REMOTE) {
+            CSploitChip(
+                text = "● " + stringResource(R.string.ui_remote),
+                kind = ChipKind.NEUTRAL
+            )
+        } else {
+            CSploitChip(
+                text = "● " + stringResource(
+                    if (connected) R.string.ui_online
+                    else R.string.ui_offline
+                ),
+                kind = if (connected) ChipKind.ONLINE
+                else ChipKind.NEUTRAL
+            )
+        }
+    }
+
+    @Composable
+    private fun TargetTexts(
+        target: Target,
+        kind: Int,
+        connected: Boolean,
+        modifier: Modifier = Modifier
+    ) {
+        val colors = MaterialTheme.colorScheme
+        Column(modifier = modifier) {
+            Text(
+                text = if (target.hasAlias())
+                    target.getAlias() ?: ""
+                else if (kind == KIND_NETWORK)
+                    stringResource(R.string.ui_my_local_network)
+                else target.getDisplayAddress() ?: "",
+                color = if (connected) colors.onSurface
+                else colors.onSurfaceVariant,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = target.getDisplayAddress() ?: "",
+                color = colors.secondary,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = descriptionOf(requireContext(), target, kind),
+                color = colors.onSurfaceVariant,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (kind != KIND_NETWORK) {
+                val openedPorts = target.getOpenPorts().size
+                Spacer(Modifier.height(8.dp))
+                CSploitChip(
+                    text = when {
+                        openedPorts > 0 -> stringResource(
+                            R.string.ui_ports_count, openedPorts
+                        )
+                        DeviceState.hasCompletedPortScan(target) ->
+                            stringResource(
+                                R.string.ui_ports_count, 0
+                            )
+                        else -> stringResource(
+                            R.string.ui_not_scanned
+                        )
+                    },
+                    kind = ChipKind.NEUTRAL
+                )
             }
         }
     }

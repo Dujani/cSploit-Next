@@ -18,8 +18,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -87,6 +89,9 @@ import org.csploit.android.ui.compose.ComposeBrandTopBar
 import org.csploit.android.ui.compose.DeviceIconKind
 import org.csploit.android.ui.compose.Phosphor
 import org.csploit.android.ui.compose.WarningAmber
+import org.csploit.android.ui.compose.CSploitDesign
+import org.csploit.android.ui.compose.CardOrientation
+import org.csploit.android.ui.compose.LayoutBlock
 import org.csploit.android.gui.dialogs.FinishDialog
 import org.csploit.android.net.DeviceState
 import org.csploit.android.net.Target
@@ -2251,9 +2256,9 @@ open class ActionFragment : Fragment() {
         val colors = MaterialTheme.colorScheme
         @Suppress("UNUSED_EXPRESSION") mGridTick
         Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
-            // Opción 3: contenido desplazable + muelle
-            // inferior; el escaneo central lleva a
-            // Dispositivos (el de puertos, en su acción).
+            // Contenido desplazable; distribución (orden,
+            // columnas, orientación) según el diseño. El
+            // escaneo central lleva a Dispositivos.
             CSploitNavScaffold(
                 selected = BottomNav.TOOLS
             ) { contentModifier ->
@@ -2261,8 +2266,10 @@ open class ActionFragment : Fragment() {
                     modifier = contentModifier
                         .verticalScroll(rememberScrollState())
                         .padding(
-                            start = 16.dp, top = 16.dp,
-                            end = 16.dp, bottom = 20.dp
+                            start = CSploitTokens.ScreenPadding,
+                            top = 16.dp,
+                            end = CSploitTokens.ScreenPadding,
+                            bottom = 20.dp
                         )
                 ) {
                     ComposeBrandTopBar(onBack = { onBackPressed() })
@@ -2442,19 +2449,37 @@ open class ActionFragment : Fragment() {
                     title = mServicesEmptyText
                 )
             } else {
-                mServicesPorts.chunked(2).forEach { pair ->
+                mServicesPorts.chunked(
+                    CSploitDesign.layout.tools.columns
+                ).forEach { pair ->
                   Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .height(IntrinsicSize.Max)
+                        .padding(bottom = CSploitTokens.ItemGap),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        CSploitTokens.ItemGap
+                    )
                   ) {
                    pair.forEach { port ->
                     CSploitCard(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         contentPadding = 14.dp
                     ) {
-                        Column {
+                        // Orientación del diseño; en 2 columnas
+                        // la baldosa vertical conserva la
+                        // legibilidad del puerto/servicio.
+                        val toolsLayout =
+                            CSploitDesign.layout.tools
+                        val vertical =
+                            toolsLayout.orientation ==
+                                CardOrientation.VERTICAL ||
+                                toolsLayout.columns > 1
+
+                        @Composable
+                        fun serviceIcon() {
                             Image(
                                 painter = painterResource(
                                     R.drawable.ic_hex_service
@@ -2465,11 +2490,16 @@ open class ActionFragment : Fragment() {
                                     .padding(2.dp),
                                 contentScale = ContentScale.Fit
                             )
-                            Column(
-                                modifier = Modifier.padding(top = 8.dp)
-                            ) {
+                        }
+
+                        @Composable
+                        fun serviceTexts(
+                            modifier: Modifier = Modifier
+                        ) {
+                            Column(modifier = modifier) {
                                 val title = StringBuilder()
-                                title.append(port.getNumber()).append('/')
+                                title.append(port.getNumber())
+                                    .append('/')
                                     .append(
                                         port.getProtocol()!!.name
                                             .lowercase(Locale.US)
@@ -2477,7 +2507,8 @@ open class ActionFragment : Fragment() {
                                 if (port.haveService())
                                     title.append(" · ")
                                         .append(
-                                            port.getService()!!.trim()
+                                            port.getService()!!
+                                                .trim()
                                         )
                                 Text(
                                     text = title.toString(),
@@ -2487,18 +2518,50 @@ open class ActionFragment : Fragment() {
                                 )
                                 if (port.haveVersion()) {
                                     Text(
-                                        text = port.getVersion()!!.trim(),
-                                        color = colors.onSurfaceVariant,
+                                        text = port.getVersion()!!
+                                            .trim(),
+                                        color =
+                                            colors.onSurfaceVariant,
                                         fontSize = 12.sp,
-                                        modifier =
-                                            Modifier.padding(top = 3.dp)
+                                        modifier = Modifier
+                                            .padding(top = 3.dp)
                                     )
                                 }
                             }
                         }
+
+                        when {
+                            vertical -> Column {
+                                serviceIcon()
+                                serviceTexts(
+                                    Modifier.padding(top = 8.dp)
+                                )
+                            }
+                            toolsLayout.orientation ==
+                                CardOrientation
+                                    .HORIZONTAL_ICON_RIGHT -> Row(
+                                verticalAlignment =
+                                    Alignment.CenterVertically
+                            ) {
+                                serviceTexts(Modifier.weight(1f))
+                                Spacer(Modifier.width(12.dp))
+                                serviceIcon()
+                            }
+                            else -> Row(
+                                verticalAlignment =
+                                    Alignment.CenterVertically
+                            ) {
+                                serviceIcon()
+                                Spacer(Modifier.width(12.dp))
+                                serviceTexts(Modifier.weight(1f))
+                            }
+                        }
                     }
                    }
-                   if (pair.size == 1) Spacer(Modifier.weight(1f))
+                   repeat(
+                        CSploitDesign.layout.tools.columns -
+                            pair.size
+                    ) { Spacer(Modifier.weight(1f)) }
                   }
                 }
             }
@@ -2508,59 +2571,82 @@ open class ActionFragment : Fragment() {
     @Composable
     private fun ToolsSection() {
         val colors = MaterialTheme.colorScheme
+        // Distribución del diseño activo (LayoutSpec).
+        val layout = CSploitDesign.layout.tools
         Column(modifier = Modifier.padding(top = 24.dp)) {
-            CSploitSearchBar(
-                value = mCatalogSearchText,
-                onValueChange = { onCatalogSearchChanged(it) },
-                hint = "Buscar herramienta…"
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
-                    CoreToolCatalog.Filter.TODOS to "Todos",
-                    CoreToolCatalog.Filter.INSTALADAS to "Instaladas",
-                    CoreToolCatalog.Filter.LISTAS to "Listas",
-                    CoreToolCatalog.Filter.NO_INSTALADAS to
-                        "No instaladas"
-                ).forEach { (filter, label) ->
-                    CSploitChip(
-                        text = label,
-                        kind = if (filter == mCatalogFilter)
-                            ChipKind.FILTER_SELECTED
-                        else ChipKind.FILTER,
-                        onClick = { onCatalogFilterSelected(filter) }
+            // Bloques reordenables: buscador, filtros y
+            // héroe (acciones rápidas + core + estadísticas
+            // reales). El diseño 3 conserva buscador >
+            // filtros > héroe, como estaba.
+            layout.order.forEachIndexed { index, block ->
+                if (index > 0)
+                    Spacer(
+                        Modifier.height(CSploitTokens.ItemGap)
                     )
+                when (block) {
+                    LayoutBlock.SEARCH -> CSploitSearchBar(
+                        value = mCatalogSearchText,
+                        onValueChange = {
+                            onCatalogSearchChanged(it)
+                        },
+                        hint = "Buscar herramienta…"
+                    )
+                    LayoutBlock.FILTERS -> Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement =
+                            Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            CoreToolCatalog.Filter.TODOS to "Todos",
+                            CoreToolCatalog.Filter.INSTALADAS to
+                                "Instaladas",
+                            CoreToolCatalog.Filter.LISTAS to "Listas",
+                            CoreToolCatalog.Filter.NO_INSTALADAS to
+                                "No instaladas"
+                        ).forEach { (filter, label) ->
+                            CSploitChip(
+                                text = label,
+                                kind = if (filter == mCatalogFilter)
+                                    ChipKind.FILTER_SELECTED
+                                else ChipKind.FILTER,
+                                onClick = {
+                                    onCatalogFilterSelected(filter)
+                                }
+                            )
+                        }
+                    }
+                    LayoutBlock.HERO -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement =
+                                Arrangement.spacedBy(10.dp)
+                        ) {
+                            CSploitPrimaryButton(
+                                text = stringResource(
+                                    R.string.ui_scan_now
+                                ),
+                                iconRes = R.drawable.ic_ui_radar,
+                                onClick = { onScanNowClick() },
+                                modifier = Modifier.weight(1f)
+                            )
+                            CSploitOutlineButton(
+                                text = stringResource(
+                                    R.string.ui_export_report
+                                ),
+                                iconRes = R.drawable.ic_ui_export,
+                                onClick = { exportReport() },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        CoreHeroCard()
+                        Spacer(Modifier.height(12.dp))
+                        CatalogStatsCard()
+                    }
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            // Acciones rápidas ARRIBA (antes al final).
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                CSploitPrimaryButton(
-                    text = stringResource(R.string.ui_scan_now),
-                    iconRes = R.drawable.ic_ui_radar,
-                    onClick = { onScanNowClick() },
-                    modifier = Modifier.weight(1f)
-                )
-                CSploitOutlineButton(
-                    text = stringResource(R.string.ui_export_report),
-                    iconRes = R.drawable.ic_ui_export,
-                    onClick = { exportReport() },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            CoreHeroCard()
-            Spacer(Modifier.height(12.dp))
-            CatalogStatsCard()
-            Spacer(Modifier.height(12.dp))
             Spacer(Modifier.height(24.dp))
             CSploitSectionHeader(
                 title = stringResource(R.string.ui_modules)
@@ -2581,9 +2667,8 @@ open class ActionFragment : Fragment() {
                 )
             }
             Spacer(Modifier.height(10.dp))
-            // Tarjetas de 2 columnas AGRUPADAS por categoría
-            // real (módulos / acceso / Red / Análisis /
-            // Explotación / Utilidades) con encabezado.
+            // Tarjetas en las columnas del diseño, AGRUPADAS
+            // por categoría real con encabezado.
             val shown = mVisibleEntries.take(mVisibleCount)
             val categories = LinkedHashMap<String, MutableList<ModuleEntry>>()
             for (entry in shown) {
@@ -2611,21 +2696,28 @@ open class ActionFragment : Fragment() {
                         kind = ChipKind.NEUTRAL
                     )
                 }
-                entries.chunked(2).forEach { rowEntries ->
+                entries.chunked(layout.columns).forEach { rowEntries ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 12.dp),
+                            .height(IntrinsicSize.Max)
+                            .padding(
+                                bottom = CSploitTokens.ItemGap
+                            ),
                         horizontalArrangement =
-                            Arrangement.spacedBy(10.dp)
+                            Arrangement.spacedBy(
+                                CSploitTokens.ItemGap
+                            )
                     ) {
                         rowEntries.forEach { entry ->
                             ModuleCard(
                                 entry = entry,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
-                        repeat(2 - rowEntries.size) {
+                        repeat(layout.columns - rowEntries.size) {
                             Spacer(Modifier.weight(1f))
                         }
                     }
@@ -2736,74 +2828,114 @@ open class ActionFragment : Fragment() {
 
     @Composable
     private fun ModuleCard(entry: ModuleEntry, modifier: Modifier) {
-        // Tarjeta opción 3: icono grande en contenedor
-        // degradado a la izquierda, nombre/descripción/
-        // estado a la derecha y chevron. Mismo toque real
-        // (diálogo IA/Terminal/Manualmente).
+        // Orientación según el diseño activo; mismo toque
+        // real (diálogo IA/Terminal/Manualmente) y mismos
+        // datos/estado en las tres orientaciones.
         val colors = MaterialTheme.colorScheme
         val data = moduleCardData(entry)
+        val orientation = CSploitDesign.layout.tools.orientation
+
+        @Composable
+        fun moduleIcon() {
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .shadow(10.dp, RoundedCornerShape(18.dp), clip = false)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(CSploitTokens.cardContainerBrush())
+                    .border(
+                        1.5.dp,
+                        CSploitTokens.reliefBorderBrush(),
+                        RoundedCornerShape(18.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(data.iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(34.dp),
+                    contentScale = ContentScale.Fit
+                )
+            }
+        }
+
+        @Composable
+        fun moduleTexts(modifier: Modifier = Modifier) {
+            Column(modifier = modifier) {
+                Text(
+                    text = data.name,
+                    color = colors.onSurface,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = data.description,
+                    color = colors.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (data.badge != null) {
+                    Spacer(Modifier.height(8.dp))
+                    CSploitChip(
+                        text = data.badge,
+                        kind = ChipKind.ONLINE
+                    )
+                }
+            }
+        }
+
+        @Composable
+        fun moduleChevron() {
+            Image(
+                painter = painterResource(R.drawable.ic_ui_chevron),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                contentScale = ContentScale.Fit
+            )
+        }
+
         CSploitCard(
             modifier = modifier.alpha(data.alpha),
             design04 = true,
             onClick = { showToolModeDialog(entry) },
             contentPadding = 14.dp
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(58.dp)
-                        .shadow(10.dp, RoundedCornerShape(18.dp), clip = false)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(CSploitTokens.cardContainerBrush())
-                        .border(
-                            1.5.dp,
-                            CSploitTokens.reliefBorderBrush(),
-                            RoundedCornerShape(18.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(data.iconRes),
-                        contentDescription = null,
-                        modifier = Modifier.size(34.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 12.dp)
-                ) {
-                    Text(
-                        text = data.name,
-                        color = colors.onSurface,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = data.description,
-                        color = colors.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (data.badge != null) {
-                        Spacer(Modifier.height(8.dp))
-                        CSploitChip(
-                            text = data.badge,
-                            kind = ChipKind.ONLINE
-                        )
+            when (orientation) {
+                CardOrientation.VERTICAL -> Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        moduleIcon()
+                        Spacer(Modifier.weight(1f))
+                        moduleChevron()
                     }
+                    Spacer(Modifier.height(10.dp))
+                    moduleTexts()
                 }
-                Image(
-                    painter = painterResource(R.drawable.ic_ui_chevron),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    contentScale = ContentScale.Fit
-                )
+                CardOrientation.HORIZONTAL_ICON_RIGHT -> Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    moduleTexts(
+                        Modifier.weight(1f).padding(end = 12.dp)
+                    )
+                    moduleIcon()
+                    Spacer(Modifier.width(6.dp))
+                    moduleChevron()
+                }
+                CardOrientation.HORIZONTAL_ICON_LEFT -> Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    moduleIcon()
+                    moduleTexts(
+                        Modifier.weight(1f).padding(start = 12.dp)
+                    )
+                    moduleChevron()
+                }
             }
         }
     }
