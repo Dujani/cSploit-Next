@@ -531,7 +531,7 @@ class SettingsUiActivity : AppCompatActivity() {
                 CSploitDesign.OPTION_13,
                 R.string.ui_design_option_13,
                 R.string.ui_design_option_13_desc
-            )
+            ),
             Triple(
                 CSploitDesign.OPTION_14,
                 R.string.ui_design_option_14,
