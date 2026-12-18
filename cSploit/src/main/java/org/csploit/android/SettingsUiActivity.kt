@@ -532,6 +532,56 @@ class SettingsUiActivity : AppCompatActivity() {
                 R.string.ui_design_option_13,
                 R.string.ui_design_option_13_desc
             )
+            Triple(
+                CSploitDesign.OPTION_14,
+                R.string.ui_design_option_14,
+                R.string.ui_design_option_14_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_15,
+                R.string.ui_design_option_15,
+                R.string.ui_design_option_15_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_16,
+                R.string.ui_design_option_16,
+                R.string.ui_design_option_16_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_17,
+                R.string.ui_design_option_17,
+                R.string.ui_design_option_17_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_18,
+                R.string.ui_design_option_18,
+                R.string.ui_design_option_18_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_19,
+                R.string.ui_design_option_19,
+                R.string.ui_design_option_19_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_20,
+                R.string.ui_design_option_20,
+                R.string.ui_design_option_20_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_21,
+                R.string.ui_design_option_21,
+                R.string.ui_design_option_21_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_22,
+                R.string.ui_design_option_22,
+                R.string.ui_design_option_22_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_23,
+                R.string.ui_design_option_23,
+                R.string.ui_design_option_23_desc
+            )
         )
         // Columnas y orientación del selector según el
         // diseño activo (LayoutSpec.settings); el 3
@@ -602,6 +652,46 @@ class SettingsUiActivity : AppCompatActivity() {
                     CSploitDesign.OPTION_13 -> Triple(
                         Color(0xFF70BEC0), Color(0xFFFF5C8A),
                         Color(0xFF040A10)
+                    )
+                    CSploitDesign.OPTION_14 -> Triple(
+                        Color(0xFF41D494), Color(0xFF1ED8FF),
+                        Color(0xFF050D09)
+                    )
+                    CSploitDesign.OPTION_15 -> Triple(
+                        Color(0xFFB84BAD), Color(0xFFA45BFF),
+                        Color(0xFF0C060B)
+                    )
+                    CSploitDesign.OPTION_16 -> Triple(
+                        Color(0xFF7D74BA), Color(0xFF3D8BFF),
+                        Color(0xFF07070B)
+                    )
+                    CSploitDesign.OPTION_17 -> Triple(
+                        Color(0xFF8D8582), Color(0xFF1ED8FF),
+                        Color(0xFF090909)
+                    )
+                    CSploitDesign.OPTION_18 -> Triple(
+                        Color(0xFF6576C4), Color(0xFFA45BFF),
+                        Color(0xFF06070C)
+                    )
+                    CSploitDesign.OPTION_19 -> Triple(
+                        Color(0xFF7CDF84), Color(0xFF22E06B),
+                        Color(0xFF050D06)
+                    )
+                    CSploitDesign.OPTION_20 -> Triple(
+                        Color(0xFFD8543C), Color(0xFFFF9F1A),
+                        Color(0xFF0D0605)
+                    )
+                    CSploitDesign.OPTION_21 -> Triple(
+                        Color(0xFF4771C7), Color(0xFF1ED8FF),
+                        Color(0xFF06080C)
+                    )
+                    CSploitDesign.OPTION_22 -> Triple(
+                        Color(0xFF8CEB8B), Color(0xFFF5D90A),
+                        Color(0xFF050D05)
+                    )
+                    CSploitDesign.OPTION_23 -> Triple(
+                        Color(0xFFDD4358), Color(0xFFFF9F1A),
+                        Color(0xFF0D0506)
                     )
                     else -> Triple(
                         Color(0xFFFF2D78), Color(0xFFFF8A1E),

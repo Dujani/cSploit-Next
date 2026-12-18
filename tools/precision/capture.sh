@@ -12,7 +12,7 @@ adb shell pm grant org.csploit.android.pruebas android.permission.NEARBY_WIFI_DE
 adb shell am start -n org.csploit.android.pruebas/org.csploit.android.MainActivity
 sleep 10
 adb shell am force-stop org.csploit.android.pruebas
-for d in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
+for d in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23; do
   adb shell am force-stop org.csploit.android.pruebas
   printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\"isDark\" value=\"true\" /><int name=\"design\" value=\"$d\" /></map>" > /tmp/THEME.xml
   adb push /tmp/THEME.xml /data/local/tmp/THEME.xml

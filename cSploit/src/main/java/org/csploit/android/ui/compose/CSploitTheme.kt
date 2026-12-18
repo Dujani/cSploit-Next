@@ -75,7 +75,7 @@ import org.csploit.android.R
  * Herramientas (ActionFragment) y Ajustes (SettingsCompose/
  * SettingsUiActivity); ninguna pantalla inventa su propia
  * distribución. Solo presentación: mismos datos reales,
- * mismos toques y misma marca aprobada en los 13 diseños.
+ * mismos toques y misma marca aprobada en los 23 diseños.
  *
  * Origen honesto (docs/DISTRIBUCION-PANTALLAS.md): diseños
  * 1-3 desde el forense de PRECISION-VISUAL.md; 4-13 desde
@@ -151,7 +151,7 @@ private fun settingsScreen(
     orientation: CardOrientation
 ) = ScreenLayout(columns, emptyList(), orientation)
 
-/** Manifiesto de distribución de los 13 diseños. */
+/** Manifiesto de distribución de los 23 diseños. */
 object CSploitLayouts {
     private val Left = CardOrientation.HORIZONTAL_ICON_LEFT
     private val Right = CardOrientation.HORIZONTAL_ICON_RIGHT
@@ -276,6 +276,105 @@ object CSploitLayouts {
             screen(2, HSF, Vertical),
             screen(2, SFH, Vertical),
             settingsScreen(2, Vertical)
+        )        ,
+        // 14: nuevo 1 del ZIP otros-10, tokens del
+        // Ejemplo (radio tarjeta 14, chip 9, boton 12).
+        LayoutSpec(
+            14,
+            screen(1, HSF, Right),
+            screen(2, HSF, Vertical),
+            screen(2, HSF, Vertical),
+            settingsScreen(1, Left)
+        )
+        ,
+        // 15: nuevo 2 del ZIP otros-10, tokens del
+        // Ejemplo (radio tarjeta 14, chip 9, boton 12).
+        LayoutSpec(
+            15,
+            screen(2, SHF, Vertical),
+            screen(2, SFH, Vertical),
+            screen(2, SFH, Vertical),
+            settingsScreen(2, Vertical)
+        )
+        ,
+        // 16: nuevo 3 del ZIP otros-10, tokens del
+        // Ejemplo (radio tarjeta 14, chip 9, boton 12).
+        LayoutSpec(
+            16,
+            screen(1, HSF, Left),
+            screen(1, HSF, Right),
+            screen(2, HFS, Left),
+            settingsScreen(1, Left)
+        )
+        ,
+        // 17: nuevo 4 del ZIP otros-10, tokens del
+        // Ejemplo (radio tarjeta 14, chip 9, boton 12).
+        LayoutSpec(
+            17,
+            screen(1, SFH, Left),
+            screen(2, SFH, Vertical),
+            screen(1, SFH, Right),
+            settingsScreen(1, Right)
+        )
+        ,
+        // 18: nuevo 5 del ZIP otros-10, tokens del
+        // Ejemplo (radio tarjeta 14, chip 9, boton 12).
+        LayoutSpec(
+            18,
+            screen(2, HFS, Vertical),
+            screen(2, HSF, Vertical),
+            screen(2, SHF, Vertical),
+            settingsScreen(2, Vertical)
+        )
+        ,
+        // 19: nuevo 6 del ZIP otros-10, tokens del
+        // Ejemplo (radio tarjeta 14, chip 9, boton 12).
+        LayoutSpec(
+            19,
+            screen(1, HSF, Right),
+            screen(2, HFS, Vertical),
+            screen(2, HSF, Left),
+            settingsScreen(1, Left)
+        )
+        ,
+        // 20: nuevo 7 del ZIP otros-10, tokens del
+        // Ejemplo (radio tarjeta 14, chip 9, boton 12).
+        LayoutSpec(
+            20,
+            screen(1, SHF, Right),
+            screen(1, SHF, Right),
+            screen(1, HSF, Right),
+            settingsScreen(1, Right)
+        )
+        ,
+        // 21: nuevo 8 del ZIP otros-10, tokens del
+        // Ejemplo (radio tarjeta 14, chip 9, boton 12).
+        LayoutSpec(
+            21,
+            screen(2, FSH, Vertical),
+            screen(2, FSH, Vertical),
+            screen(2, FSH, Vertical),
+            settingsScreen(1, Left)
+        )
+        ,
+        // 22: nuevo 9 del ZIP otros-10, tokens del
+        // Ejemplo (radio tarjeta 14, chip 9, boton 12).
+        LayoutSpec(
+            22,
+            screen(1, HFS, Left),
+            screen(2, HSF, Vertical),
+            screen(2, SFH, Vertical),
+            settingsScreen(2, Vertical)
+        )
+        ,
+        // 23: nuevo 10 del ZIP otros-10, tokens del
+        // Ejemplo (radio tarjeta 14, chip 9, boton 12).
+        LayoutSpec(
+            23,
+            screen(2, HSF, Vertical),
+            screen(2, HSF, Vertical),
+            screen(2, SFH, Vertical),
+            settingsScreen(2, Vertical)
         )
     )
 
@@ -300,6 +399,17 @@ object CSploitDesign {
     const val OPTION_11 = 11
     const val OPTION_12 = 12
     const val OPTION_13 = 13
+    // Otros 10 del ZIP (opciones 14-23), patron Ejemplo.
+    const val OPTION_14 = 14
+    const val OPTION_15 = 15
+    const val OPTION_16 = 16
+    const val OPTION_17 = 17
+    const val OPTION_18 = 18
+    const val OPTION_19 = 19
+    const val OPTION_20 = 20
+    const val OPTION_21 = 21
+    const val OPTION_22 = 22
+    const val OPTION_23 = 23
 
     var current by mutableIntStateOf(OPTION_3)
         private set
@@ -307,12 +417,12 @@ object CSploitDesign {
     fun load(context: Context): Int {
         val value = context.getSharedPreferences(PREFS, 0)
             .getInt(KEY, OPTION_3)
-        current = if (value in 1..13) value else OPTION_3
+        current = if (value in 1..23) value else OPTION_3
         return current
     }
 
     fun save(context: Context, design: Int) {
-        val value = if (design in 1..13) design else OPTION_3
+        val value = if (design in 1..23) design else OPTION_3
         context.getSharedPreferences(PREFS, 0).edit()
             .putInt(KEY, value).apply()
         current = value
@@ -328,7 +438,7 @@ object CSploitDesign {
 
     /** Riel lateral: opción 1 y futuristas 1, 5 y 9. */
     val sideRail: Boolean
-        get() = current in setOf(OPTION_1, OPTION_4, OPTION_8, OPTION_12)
+        get() = current in setOf(OPTION_1, OPTION_4, OPTION_8, OPTION_12, OPTION_14, OPTION_17, OPTION_21)
 }
 
 private class Palette(
@@ -540,6 +650,157 @@ private val Palette13 = Palette(
     sectionGap = 24.dp
 )
 
+private val Palette14 = Palette(
+    background = Color(0xFF050D09), surface = Color(0xFF091A13),
+    low = Color(0xFF07120D), high = Color(0xFF103223),
+    highest = Color(0xFF164A34), variant = Color(0xFF08252B),
+    primary = Color(0xFF41D494), secondary = Color(0xFF1ED8FF),
+    tertiary = Color(0xFF61DBA6),
+    primaryContainer = Color(0xFF143D2B),
+    secondaryContainer = Color(0xFF073640),
+    tertiaryContainer = Color(0xFF0F291E),
+    outline = Color(0xFF2D9568), outlineVariant = Color(0xFF184934),
+    heroA = Color(0xFF184E37), heroB = Color(0xFF083E49),
+    tintA = Color(0xFF123626), radiusCard = 14.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 24.dp
+)
+private val Palette15 = Palette(
+    background = Color(0xFF0C060B), surface = Color(0xFF180C16),
+    low = Color(0xFF110910), high = Color(0xFF2D162A),
+    highest = Color(0xFF421F3F), variant = Color(0xFF18082B),
+    primary = Color(0xFFB84BAD), secondary = Color(0xFFA45BFF),
+    tertiary = Color(0xFFC874C0),
+    primaryContainer = Color(0xFF371B34),
+    secondaryContainer = Color(0xFF210740),
+    tertiaryContainer = Color(0xFF251323),
+    outline = Color(0xFF853D7D), outlineVariant = Color(0xFF41203E),
+    heroA = Color(0xFF462042), heroB = Color(0xFF250849),
+    tintA = Color(0xFF30172E), radiusCard = 14.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 24.dp
+)
+private val Palette16 = Palette(
+    background = Color(0xFF07070B), surface = Color(0xFF0F0D16),
+    low = Color(0xFF0B0A10), high = Color(0xFF1B182A),
+    highest = Color(0xFF26233E), variant = Color(0xFF08162B),
+    primary = Color(0xFF7D74BA), secondary = Color(0xFF3D8BFF),
+    tertiary = Color(0xFF867DBF),
+    primaryContainer = Color(0xFF211E34),
+    secondaryContainer = Color(0xFF071E40),
+    tertiaryContainer = Color(0xFF171523),
+    outline = Color(0xFF4C457D), outlineVariant = Color(0xFF27233D),
+    heroA = Color(0xFF282442), heroB = Color(0xFF082249),
+    tintA = Color(0xFF1D1A2D), radiusCard = 14.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 24.dp
+)
+private val Palette17 = Palette(
+    background = Color(0xFF090909), surface = Color(0xFF121211),
+    low = Color(0xFF0D0D0C), high = Color(0xFF222120),
+    highest = Color(0xFF32302F), variant = Color(0xFF08252B),
+    primary = Color(0xFF8D8582), secondary = Color(0xFF1ED8FF),
+    tertiary = Color(0xFFA39C9A),
+    primaryContainer = Color(0xFF2A2827),
+    secondaryContainer = Color(0xFF073640),
+    tertiaryContainer = Color(0xFF1D1C1B),
+    outline = Color(0xFF655F5D), outlineVariant = Color(0xFF32302F),
+    heroA = Color(0xFF353231), heroB = Color(0xFF083E49),
+    tintA = Color(0xFF252322), radiusCard = 14.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 24.dp
+)
+private val Palette18 = Palette(
+    background = Color(0xFF06070C), surface = Color(0xFF0C0E18),
+    low = Color(0xFF090A11), high = Color(0xFF151A2D),
+    highest = Color(0xFF1E2543), variant = Color(0xFF18082B),
+    primary = Color(0xFF6576C4), secondary = Color(0xFFA45BFF),
+    tertiary = Color(0xFF7382C9),
+    primaryContainer = Color(0xFF1A1F37),
+    secondaryContainer = Color(0xFF210740),
+    tertiaryContainer = Color(0xFF131625),
+    outline = Color(0xFF3C4986), outlineVariant = Color(0xFF1F2542),
+    heroA = Color(0xFF202746), heroB = Color(0xFF250849),
+    tintA = Color(0xFF171C30), radiusCard = 14.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 24.dp
+)
+private val Palette19 = Palette(
+    background = Color(0xFF050D06), surface = Color(0xFF0A1A0B),
+    low = Color(0xFF071208), high = Color(0xFF113114),
+    highest = Color(0xFF17491B), variant = Color(0xFF0C2716),
+    primary = Color(0xFF7CDF84), secondary = Color(0xFF22E06B),
+    tertiary = Color(0xFF63D96D),
+    primaryContainer = Color(0xFF153D18),
+    secondaryContainer = Color(0xFF0E391F),
+    tertiaryContainer = Color(0xFF0F2911),
+    outline = Color(0xFF2F9337), outlineVariant = Color(0xFF19481D),
+    heroA = Color(0xFF194D1D), heroB = Color(0xFF104123),
+    tintA = Color(0xFF123515), radiusCard = 14.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 24.dp
+)
+private val Palette20 = Palette(
+    background = Color(0xFF0D0605), surface = Color(0xFF1B0C09),
+    low = Color(0xFF130907), high = Color(0xFF33150F),
+    highest = Color(0xFF4C1D15), variant = Color(0xFF2B1C08),
+    primary = Color(0xFFD8543C), secondary = Color(0xFFFF9F1A),
+    tertiary = Color(0xFFDF715D),
+    primaryContainer = Color(0xFF3F1A13),
+    secondaryContainer = Color(0xFF402807),
+    tertiaryContainer = Color(0xFF2A120E),
+    outline = Color(0xFF983B2A), outlineVariant = Color(0xFF4A1F17),
+    heroA = Color(0xFF501F16), heroB = Color(0xFF492E08),
+    tintA = Color(0xFF371711), radiusCard = 14.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 24.dp
+)
+private val Palette21 = Palette(
+    background = Color(0xFF06080C), surface = Color(0xFF0B0F19),
+    low = Color(0xFF080B12), high = Color(0xFF131C2F),
+    highest = Color(0xFF1A2946), variant = Color(0xFF08252B),
+    primary = Color(0xFF4771C7), secondary = Color(0xFF1ED8FF),
+    tertiary = Color(0xFF6A8CD2),
+    primaryContainer = Color(0xFF17233A),
+    secondaryContainer = Color(0xFF073640),
+    tertiaryContainer = Color(0xFF111827),
+    outline = Color(0xFF35528D), outlineVariant = Color(0xFF1C2945),
+    heroA = Color(0xFF1C2B4A), heroB = Color(0xFF083E49),
+    tintA = Color(0xFF141E33), radiusCard = 14.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 24.dp
+)
+private val Palette22 = Palette(
+    background = Color(0xFF050D05), surface = Color(0xFF091B08),
+    low = Color(0xFF071306), high = Color(0xFF0F340E),
+    highest = Color(0xFF144E13), variant = Color(0xFF2A2609),
+    primary = Color(0xFF8CEB8B), secondary = Color(0xFFF5D90A),
+    tertiary = Color(0xFF5BE25A),
+    primaryContainer = Color(0xFF124012),
+    secondaryContainer = Color(0xFF3E3809),
+    tertiaryContainer = Color(0xFF0E2B0D),
+    outline = Color(0xFF289B27), outlineVariant = Color(0xFF164C15),
+    heroA = Color(0xFF155214), heroB = Color(0xFF47400B),
+    tintA = Color(0xFF103810), radiusCard = 14.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 24.dp
+)
+private val Palette23 = Palette(
+    background = Color(0xFF0D0506), surface = Color(0xFF1B090B),
+    low = Color(0xFF130708), high = Color(0xFF340F14),
+    highest = Color(0xFF4D141C), variant = Color(0xFF2B1C08),
+    primary = Color(0xFFDD4358), secondary = Color(0xFFFF9F1A),
+    tertiary = Color(0xFFE15B6D),
+    primaryContainer = Color(0xFF3F1218),
+    secondaryContainer = Color(0xFF402807),
+    tertiaryContainer = Color(0xFF2B0D11),
+    outline = Color(0xFF9A2837), outlineVariant = Color(0xFF4B161D),
+    heroA = Color(0xFF51151D), heroB = Color(0xFF492E08),
+    tintA = Color(0xFF381015), radiusCard = 14.dp,
+    screenPadding = 16.dp, itemGap = 12.dp,
+    sectionGap = 24.dp
+)
+
 object CSploitTokens {
     private val palette: Palette
         get() = when (CSploitDesign.current) {
@@ -556,6 +817,16 @@ object CSploitTokens {
             CSploitDesign.OPTION_11 -> Palette11
             CSploitDesign.OPTION_12 -> Palette12
             CSploitDesign.OPTION_13 -> Palette13
+            CSploitDesign.OPTION_14 -> Palette14
+            CSploitDesign.OPTION_15 -> Palette15
+            CSploitDesign.OPTION_16 -> Palette16
+            CSploitDesign.OPTION_17 -> Palette17
+            CSploitDesign.OPTION_18 -> Palette18
+            CSploitDesign.OPTION_19 -> Palette19
+            CSploitDesign.OPTION_20 -> Palette20
+            CSploitDesign.OPTION_21 -> Palette21
+            CSploitDesign.OPTION_22 -> Palette22
+            CSploitDesign.OPTION_23 -> Palette23
             else -> Palette3
         }
 
