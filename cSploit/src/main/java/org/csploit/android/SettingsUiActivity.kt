@@ -240,7 +240,7 @@ class SettingsUiActivity : AppCompatActivity() {
                         .areNotificationsEnabled()
                 ) { openNotificationSettings() }
             }
-            // Temas > Diseños: selector funcional de los 3
+            // Temas > Diseños: selector funcional de los 13
             // diseños; se aplica completo y persiste.
             Spacer(modifier = Modifier.height(28.dp))
             CSploitSectionHeader(
@@ -468,6 +468,56 @@ class SettingsUiActivity : AppCompatActivity() {
                 CSploitDesign.OPTION_3,
                 R.string.ui_design_option_3,
                 R.string.ui_design_option_3_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_4,
+                R.string.ui_design_option_4,
+                R.string.ui_design_option_4_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_5,
+                R.string.ui_design_option_5,
+                R.string.ui_design_option_5_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_6,
+                R.string.ui_design_option_6,
+                R.string.ui_design_option_6_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_7,
+                R.string.ui_design_option_7,
+                R.string.ui_design_option_7_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_8,
+                R.string.ui_design_option_8,
+                R.string.ui_design_option_8_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_9,
+                R.string.ui_design_option_9,
+                R.string.ui_design_option_9_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_10,
+                R.string.ui_design_option_10,
+                R.string.ui_design_option_10_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_11,
+                R.string.ui_design_option_11,
+                R.string.ui_design_option_11_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_12,
+                R.string.ui_design_option_12,
+                R.string.ui_design_option_12_desc
+            ),
+            Triple(
+                CSploitDesign.OPTION_13,
+                R.string.ui_design_option_13,
+                R.string.ui_design_option_13_desc
             )
         )
         Column(verticalArrangement =
@@ -483,6 +533,46 @@ class SettingsUiActivity : AppCompatActivity() {
                     CSploitDesign.OPTION_2 -> Triple(
                         Color(0xFF38BDF8), Color(0xFF8B5CF6),
                         Color(0xFF040818)
+                    )
+                    CSploitDesign.OPTION_4 -> Triple(
+                        Color(0xFF3ED1DE), Color(0xFF2DD4A7),
+                        Color(0xFF05090D)
+                    )
+                    CSploitDesign.OPTION_5 -> Triple(
+                        Color(0xFF49C0F0), Color(0xFF3B82F6),
+                        Color(0xFF04070A)
+                    )
+                    CSploitDesign.OPTION_6 -> Triple(
+                        Color(0xFF64CBF3), Color(0xFF7C5CFF),
+                        Color(0xFF06090C)
+                    )
+                    CSploitDesign.OPTION_7 -> Triple(
+                        Color(0xFF48B1D1), Color(0xFF2563EB),
+                        Color(0xFF040A12)
+                    )
+                    CSploitDesign.OPTION_8 -> Triple(
+                        Color(0xFF49A5D4), Color(0xFF22D3EE),
+                        Color(0xFF050A10)
+                    )
+                    CSploitDesign.OPTION_9 -> Triple(
+                        Color(0xFF4CC5F0), Color(0xFF6366F1),
+                        Color(0xFF040B18)
+                    )
+                    CSploitDesign.OPTION_10 -> Triple(
+                        Color(0xFF53BCEE), Color(0xFF8B5CF6),
+                        Color(0xFF060B10)
+                    )
+                    CSploitDesign.OPTION_11 -> Triple(
+                        Color(0xFF57B8EE), Color(0xFF3B82F6),
+                        Color(0xFF050A16)
+                    )
+                    CSploitDesign.OPTION_12 -> Triple(
+                        Color(0xFF45ACE5), Color(0xFF2563EB),
+                        Color(0xFF040810)
+                    )
+                    CSploitDesign.OPTION_13 -> Triple(
+                        Color(0xFF70BEC0), Color(0xFFFF5C8A),
+                        Color(0xFF040A10)
                     )
                     else -> Triple(
                         Color(0xFFFF2D78), Color(0xFFFF8A1E),
@@ -574,8 +664,12 @@ class SettingsUiActivity : AppCompatActivity() {
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
-                                if (design ==
-                                    CSploitDesign.OPTION_1
+                                if (design in setOf(
+                                        CSploitDesign.OPTION_1,
+                                        CSploitDesign.OPTION_4,
+                                        CSploitDesign.OPTION_8,
+                                        CSploitDesign.OPTION_12
+                                    )
                                 ) {
                                     // Riel lateral izquierdo.
                                     Box(

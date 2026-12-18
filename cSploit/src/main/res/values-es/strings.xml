@@ -775,4 +775,24 @@
     <string name="ui_module_not_for_target">No disponible para este objetivo</string>
     <string name="ui_module_requires_router">Solo para la puerta de enlace/router</string>
     <string name="ui_module_requires_core">Requiere el core: descárgalo en Actualizaciones</string>
+    <string name="ui_design_option_4">Diseño 4 · Futurista 1</string>
+    <string name="ui_design_option_4_desc">Futurista 1: #3ED1DE a #2DD4A7, riel lateral</string>
+    <string name="ui_design_option_5">Diseño 5 · Futurista 2</string>
+    <string name="ui_design_option_5_desc">Futurista 2: #49C0F0 a #3B82F6, muelle inferior</string>
+    <string name="ui_design_option_6">Diseño 6 · Futurista 3</string>
+    <string name="ui_design_option_6_desc">Futurista 3: #64CBF3 a #7C5CFF, muelle inferior</string>
+    <string name="ui_design_option_7">Diseño 7 · Futurista 4</string>
+    <string name="ui_design_option_7_desc">Futurista 4: #48B1D1 a #2563EB, muelle inferior</string>
+    <string name="ui_design_option_8">Diseño 8 · Futurista 5</string>
+    <string name="ui_design_option_8_desc">Futurista 5: #49A5D4 a #22D3EE, riel lateral</string>
+    <string name="ui_design_option_9">Diseño 9 · Futurista 6</string>
+    <string name="ui_design_option_9_desc">Futurista 6: #4CC5F0 a #6366F1, muelle inferior</string>
+    <string name="ui_design_option_10">Diseño 10 · Futurista 7</string>
+    <string name="ui_design_option_10_desc">Futurista 7: #53BCEE a #8B5CF6, muelle inferior</string>
+    <string name="ui_design_option_11">Diseño 11 · Futurista 8</string>
+    <string name="ui_design_option_11_desc">Futurista 8: #57B8EE a #3B82F6, muelle inferior</string>
+    <string name="ui_design_option_12">Diseño 12 · Futurista 9</string>
+    <string name="ui_design_option_12_desc">Futurista 9: #45ACE5 a #2563EB, riel lateral</string>
+    <string name="ui_design_option_13">Diseño 13 · Futurista 10</string>
+    <string name="ui_design_option_13_desc">Futurista 10: #70BEC0 a #FF5C8A, muelle inferior</string>
 </resources>

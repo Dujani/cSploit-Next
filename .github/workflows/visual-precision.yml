@@ -33,7 +33,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Build pruebas debug APK
         run: ./gradlew --no-daemon :cSploit:assemblePruebasDebug
-      - name: Capture 3 designs on emulator (never a real phone)
+      - name: Capture 13 designs on emulator (never a real phone)
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -47,14 +47,18 @@ jobs:
         if: always()
         run: |
           python3 -m pip install --quiet pillow numpy
-          for d in 1 2 3; do
+          for d in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
             if [ -f screenshots/dispositivos-diseno$d.png ]; then
+              # 1-3: recorte de marco medido; 4-13: lamina
+              # completa (varias pantallas, sin marco unico).
+              if [ "$d" -le 3 ]; then CROP=""; else CROP="0,0,1,1"; fi
               python3 tools/precision/compare.py \
                 tools/precision/refs/opcion$d.webp \
                 screenshots/dispositivos-diseno$d.png \
-                screenshots/comparacion-diseno$d || true
+                screenshots/comparacion-diseno$d $CROP || true
             fi
           done
+          cat screenshots/comparacion-diseno*/metricas.json 2>/dev/null || true
           ls -R screenshots || true
       - uses: actions/upload-artifact@v4
         if: always()

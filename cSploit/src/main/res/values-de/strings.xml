@@ -852,4 +852,24 @@
     <string name="ui_design_option_3">Design 3 · Magenta dock</string>
     <string name="ui_design_option_3_desc">Magenta to orange, bottom dock (main)</string>
     <string name="ui_design_active">Active</string>
+    <string name="ui_design_option_4">Design 4 · Futurist 1</string>
+    <string name="ui_design_option_4_desc">Futurist 1: #3ED1DE to #2DD4A7, side rail</string>
+    <string name="ui_design_option_5">Design 5 · Futurist 2</string>
+    <string name="ui_design_option_5_desc">Futurist 2: #49C0F0 to #3B82F6, bottom dock</string>
+    <string name="ui_design_option_6">Design 6 · Futurist 3</string>
+    <string name="ui_design_option_6_desc">Futurist 3: #64CBF3 to #7C5CFF, bottom dock</string>
+    <string name="ui_design_option_7">Design 7 · Futurist 4</string>
+    <string name="ui_design_option_7_desc">Futurist 4: #48B1D1 to #2563EB, bottom dock</string>
+    <string name="ui_design_option_8">Design 8 · Futurist 5</string>
+    <string name="ui_design_option_8_desc">Futurist 5: #49A5D4 to #22D3EE, side rail</string>
+    <string name="ui_design_option_9">Design 9 · Futurist 6</string>
+    <string name="ui_design_option_9_desc">Futurist 6: #4CC5F0 to #6366F1, bottom dock</string>
+    <string name="ui_design_option_10">Design 10 · Futurist 7</string>
+    <string name="ui_design_option_10_desc">Futurist 7: #53BCEE to #8B5CF6, bottom dock</string>
+    <string name="ui_design_option_11">Design 11 · Futurist 8</string>
+    <string name="ui_design_option_11_desc">Futurist 8: #57B8EE to #3B82F6, bottom dock</string>
+    <string name="ui_design_option_12">Design 12 · Futurist 9</string>
+    <string name="ui_design_option_12_desc">Futurist 9: #45ACE5 to #2563EB, side rail</string>
+    <string name="ui_design_option_13">Design 13 · Futurist 10</string>
+    <string name="ui_design_option_13_desc">Futurist 10: #70BEC0 to #FF5C8A, bottom dock</string>
 </resources>

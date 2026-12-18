@@ -58,6 +58,8 @@ def metrics(a, b):
         "ssim": round(ssim(a.astype(float), b.astype(float)), 4),
         "psnr_db": round(psnr, 2) if psnr != float('inf') else None,
         "mse": round(mse, 2),
+        "mae": round(float(np.mean(np.abs(diff))), 2),
+        "rmse": round(float(np.sqrt(mse)), 2),
         "lab_delta_e_mean": round(float(de.mean()), 2),
         "lab_delta_e_median": round(float(np.median(de)), 2),
         "lab_delta_e_p90": round(float(np.percentile(de, 90)), 2),
@@ -67,10 +69,13 @@ def metrics(a, b):
 
 def main():
     ref_path, cap_path, out = sys.argv[1], sys.argv[2], sys.argv[3]
+    crop = CROP
+    if len(sys.argv) > 4 and sys.argv[4]:
+        crop = tuple(float(x) for x in sys.argv[4].split(","))
     os.makedirs(out, exist_ok=True)
     ref = Image.open(ref_path).convert("RGB")
     w, h = ref.size
-    box = (int(CROP[0]*w), int(CROP[1]*h), int(CROP[2]*w), int(CROP[3]*h))
+    box = (int(crop[0]*w), int(crop[1]*h), int(crop[2]*w), int(crop[3]*h))
     ref = ref.crop(box)
     cap = Image.open(cap_path).convert("RGB").resize(ref.size, Image.LANCZOS)
     a, b = np.array(ref), np.array(cap)
