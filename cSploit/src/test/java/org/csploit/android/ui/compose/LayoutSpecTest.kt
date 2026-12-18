@@ -3,17 +3,17 @@ package org.csploit.android.ui.compose
 import junit.framework.TestCase
 
 /**
- * Manifiesto de distribución por diseño: 13 diseños, columnas
+ * Manifiesto de distribución por diseño: 23 diseños, columnas
  * utilizables en vertical, orden héroe/buscador/filtros como
  * permutación completa y diseño 3 (principal) sin regresión
  * respecto a la distribución que ya tenía cada pantalla.
  */
 class LayoutSpecTest : TestCase() {
 
-    fun testThirteenDesignsWithUsableColumns() {
-        assertEquals(13, CSploitLayouts.all.size)
+    fun testTwentyThreeDesignsWithUsableColumns() {
+        assertEquals(23, CSploitLayouts.all.size)
         assertEquals(
-            (1..13).toList(),
+            (1..23).toList(),
             CSploitLayouts.all.map { it.design }
         )
         for (spec in CSploitLayouts.all) {
